@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Video, ResizeMode } from 'expo-av';
+import { VideoView } from 'expo-video';
 import Slider from '@react-native-community/slider';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -191,14 +191,11 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
                     playsInline
                   />
                 ) : (
-                  <Video
-                    ref={(ref) => mediaEngine.registerVideoRef(ref)}
+                  <VideoView
+                    player={mediaEngine.getNativeVideoPlayer()}
                     style={styles.videoPlayer}
-                    resizeMode={ResizeMode.CONTAIN}
-                    useNativeControls={false}
-                    onPlaybackStatusUpdate={(st) =>
-                      mediaEngine.handleNativeStatus(st)
-                    }
+                    contentFit="contain"
+                    nativeControls={false}
                   />
                 )
               ) : (

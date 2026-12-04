@@ -1,5 +1,11 @@
 import { Platform } from 'react-native';
-import { Audio, AVPlaybackStatus } from 'expo-av';
+import {
+  AudioPlayer,
+  AudioStatus,
+  createAudioPlayer,
+  setAudioModeAsync,
+} from 'expo-audio';
+import { createVideoPlayer, VideoPlayer } from 'expo-video';
 import { LiveStream, PlaybackMode, PlaybackState, Track } from '../types/catalog';
 import { getOfflineTrack } from './offlineStorage';
 import {
@@ -33,8 +39,10 @@ class MediaEngine {
   private state: PlaybackState = { ...INITIAL_STATE };
   private listeners = new Set<Listener>();
 
-  private nativeSound: Audio.Sound | null = null;
-  private nativeVideoRef: any = null;
+  private nativeSound: AudioPlayer | null = null;
+  private nativeAudioSub: { remove?: () => void } | null = null;
+  private nativeVideoPlayer: VideoPlayer | null = null;
+  private nativeVideoSubs: Array<{ remove?: () => void }> = [];
 
   private webAudio: HTMLAudioElement | null = null;
   private webVideo: HTMLVideoElement | null = null;
@@ -52,12 +60,12 @@ class MediaEngine {
   private async initAudioSession() {
     if (Platform.OS !== 'web') {
       try {
-        await Audio.setAudioModeAsync({
-          allowsRecordingIOS: false,
-          staysActiveInBackground: true,
-          playsInSilentModeIOS: true,
-          shouldDuckAndroid: true,
-          playThroughEarpieceAndroid: false,
+        await setAudioModeAsync({
+          allowsRecording: false,
+          shouldPlayInBackground: true,
+          playsInSilentMode: true,
+          interruptionMode: 'doNotMix',
+          shouldRouteThroughEarpiece: false,
         });
       } catch {
         // ignore in unsupported environments
@@ -107,9 +115,18 @@ class MediaEngine {
   public registerVideoRef(ref: any) {
     if (Platform.OS === 'web') {
       this.webVideo = ref;
-    } else {
-      this.nativeVideoRef = ref;
     }
+  }
+
+  public getNativeVideoPlayer(): VideoPlayer | null {
+    if (Platform.OS === 'web') return null;
+    if (!this.nativeVideoPlayer) {
+      this.nativeVideoPlayer = createVideoPlayer(null);
+      this.nativeVideoPlayer.staysActiveInBackground = true;
+      this.nativeVideoPlayer.timeUpdateEventInterval = 0.45;
+      this.nativeVideoPlayer.preservesPitch = true;
+    }
+    return this.nativeVideoPlayer;
   }
 
   private persistResumeIfNeeded(force = false) {
@@ -220,13 +237,43 @@ class MediaEngine {
       return;
     }
 
+    if (this.nativeAudioSub) {
+      try {
+        this.nativeAudioSub.remove?.();
+      } catch {
+        // ignore
+      }
+      this.nativeAudioSub = null;
+    }
+
     if (this.nativeSound) {
       try {
-        await this.nativeSound.unloadAsync();
+        this.nativeSound.pause();
+        this.nativeSound.clearLockScreenControls?.();
+        this.nativeSound.remove();
       } catch {
         // ignore
       }
       this.nativeSound = null;
+    }
+
+    if (this.nativeVideoSubs.length > 0) {
+      this.nativeVideoSubs.forEach((s) => {
+        try {
+          s.remove?.();
+        } catch {
+          // ignore
+        }
+      });
+      this.nativeVideoSubs = [];
+    }
+
+    if (this.nativeVideoPlayer) {
+      try {
+        this.nativeVideoPlayer.pause();
+      } catch {
+        // ignore
+      }
     }
   }
 
@@ -363,17 +410,52 @@ class MediaEngine {
       return;
     }
 
-    if (targetMode === 'video' && this.nativeVideoRef) {
+    if (targetMode === 'video') {
       try {
-        await this.nativeVideoRef.loadAsync(
-          { uri },
-          {
-            shouldPlay: autoPlay,
-            positionMillis: startPositionMillis,
-            rate: this.state.playbackRate,
-            shouldCorrectPitch: true,
-          }
-        );
+        const vp = this.getNativeVideoPlayer();
+        if (!vp) {
+          this.emit({ isPlaying: false, isBuffering: false });
+          return;
+        }
+        const isLive = Boolean(track.is_live_stream);
+        vp.preservesPitch = true;
+        vp.playbackRate = isLive ? 1.0 : this.state.playbackRate;
+        this.nativeVideoSubs = [
+          vp.addListener('statusChange', (ev) => {
+            this.emit({
+              isBuffering: ev.status === 'loading',
+              durationMillis: isLive
+                ? 0
+                : (vp.duration || 0) * 1000 || this.state.durationMillis,
+            });
+          }),
+          vp.addListener('playingChange', (ev) => {
+            this.emit({ isPlaying: ev.isPlaying });
+          }),
+          vp.addListener('timeUpdate', (ev) => {
+            const pos = (ev.currentTime || 0) * 1000;
+            this.emit({
+              positionMillis: pos,
+              durationMillis: isLive
+                ? 0
+                : (vp.duration || 0) * 1000 || this.state.durationMillis,
+            });
+            this.checkABLoopAndSleep(pos);
+            this.persistResumeIfNeeded(false);
+          }),
+          vp.addListener('playToEnd', () => {
+            if (!isLive) {
+              this.handleTrackEnded();
+            }
+          }),
+        ];
+        await vp.replaceAsync({ uri });
+        if (!isLive && startPositionMillis > 0) {
+          vp.currentTime = startPositionMillis / 1000;
+        }
+        if (autoPlay) {
+          vp.play();
+        }
         this.emit({ isPlaying: autoPlay, isBuffering: false });
       } catch {
         this.emit({ isPlaying: false, isBuffering: false });
@@ -382,17 +464,34 @@ class MediaEngine {
     }
 
     try {
-      const { sound } = await Audio.Sound.createAsync(
+      const player = createAudioPlayer(
         { uri },
-        {
-          shouldPlay: autoPlay,
-          positionMillis: track.is_live_stream ? 0 : startPositionMillis,
-          rate: track.is_live_stream ? 1.0 : this.state.playbackRate,
-          shouldCorrectPitch: true,
-        },
-        (status: AVPlaybackStatus) => this.handleNativeStatus(status)
+        { updateInterval: 450, keepAudioSessionActive: true }
       );
-      this.nativeSound = sound;
+      this.nativeAudioSub = player.addListener(
+        'playbackStatusUpdate',
+        (status: AudioStatus) => this.handleNativeStatus(status)
+      );
+      if (!track.is_live_stream && startPositionMillis > 0) {
+        await player.seekTo(startPositionMillis / 1000).catch(() => {});
+      }
+      if (!track.is_live_stream && this.state.playbackRate !== 1.0) {
+        player.setPlaybackRate(this.state.playbackRate);
+      }
+      try {
+        player.setActiveForLockScreen(true, {
+          title: track.title,
+          artist: track.reciter?.name || 'Lawaih',
+          albumTitle: track.album_or_collection || 'Lawaih',
+          artworkUrl: track.cover_url || undefined,
+        });
+      } catch {
+        // ignore if lock screen metadata unsupported
+      }
+      if (autoPlay) {
+        player.play();
+      }
+      this.nativeSound = player;
       this.emit({ isPlaying: autoPlay, isBuffering: false });
     } catch {
       this.emit({ isPlaying: false, isBuffering: false });
@@ -419,15 +518,16 @@ class MediaEngine {
     }, 450);
   }
 
-  public handleNativeStatus(status: AVPlaybackStatus) {
+  public handleNativeStatus(status: AudioStatus) {
     if (!status.isLoaded) return;
     const isLive = Boolean(this.state.currentTrack?.is_live_stream);
-    const pos = status.positionMillis || 0;
+    const pos = (status.currentTime || 0) * 1000;
+    const dur = (status.duration || 0) * 1000;
     this.emit({
-      isPlaying: status.isPlaying,
+      isPlaying: status.playing,
       isBuffering: status.isBuffering,
       positionMillis: pos,
-      durationMillis: isLive ? 0 : status.durationMillis || this.state.durationMillis,
+      durationMillis: isLive ? 0 : dur || this.state.durationMillis,
     });
     this.checkABLoopAndSleep(pos);
     this.persistResumeIfNeeded(false);
@@ -460,14 +560,14 @@ class MediaEngine {
       return;
     }
 
-    if (this.state.mode === 'video' && this.nativeVideoRef) {
-      await this.nativeVideoRef.playAsync();
+    if (this.state.mode === 'video' && this.nativeVideoPlayer) {
+      this.nativeVideoPlayer.play();
       this.emit({ isPlaying: true });
       return;
     }
 
     if (this.nativeSound) {
-      await this.nativeSound.playAsync();
+      this.nativeSound.play();
       this.emit({ isPlaying: true });
     }
   }
@@ -483,14 +583,14 @@ class MediaEngine {
       return;
     }
 
-    if (this.state.mode === 'video' && this.nativeVideoRef) {
-      await this.nativeVideoRef.pauseAsync();
+    if (this.state.mode === 'video' && this.nativeVideoPlayer) {
+      this.nativeVideoPlayer.pause();
       this.emit({ isPlaying: false });
       return;
     }
 
     if (this.nativeSound) {
-      await this.nativeSound.pauseAsync();
+      this.nativeSound.pause();
       this.emit({ isPlaying: false });
     }
   }
@@ -516,13 +616,13 @@ class MediaEngine {
       return;
     }
 
-    if (this.state.mode === 'video' && this.nativeVideoRef) {
-      await this.nativeVideoRef.setPositionAsync(clamped);
+    if (this.state.mode === 'video' && this.nativeVideoPlayer) {
+      this.nativeVideoPlayer.currentTime = clamped / 1000;
       return;
     }
 
     if (this.nativeSound) {
-      await this.nativeSound.setPositionAsync(clamped);
+      await this.nativeSound.seekTo(clamped / 1000).catch(() => {});
     }
   }
 
@@ -534,12 +634,20 @@ class MediaEngine {
       if (this.webVideo) this.webVideo.playbackRate = rate;
       return;
     }
-    if (this.state.mode === 'video' && this.nativeVideoRef) {
-      await this.nativeVideoRef.setRateAsync?.(rate, true).catch(() => {});
+    if (this.state.mode === 'video' && this.nativeVideoPlayer) {
+      try {
+        this.nativeVideoPlayer.playbackRate = rate;
+      } catch {
+        // ignore
+      }
       return;
     }
     if (this.nativeSound) {
-      await this.nativeSound.setRateAsync(rate, true).catch(() => {});
+      try {
+        this.nativeSound.setPlaybackRate(rate);
+      } catch {
+        // ignore
+      }
     }
   }
 
