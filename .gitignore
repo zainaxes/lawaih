@@ -12,3 +12,5 @@ npm-debug.*
 *.mobileprovision
 *.keystore
 android/app/build/
+
+android/.kotlin/

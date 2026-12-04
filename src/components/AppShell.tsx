@@ -19,9 +19,12 @@ import { HomeScreen } from '../screens/HomeScreen';
 import { SearchScreen } from '../screens/SearchScreen';
 import { BooksScreen } from '../screens/BooksScreen';
 import { BookReaderScreen } from '../screens/BookReaderScreen';
-import { LibraryScreen } from '../screens/LibraryScreen';
+import { CompanionRoute, LibraryScreen } from '../screens/LibraryScreen';
 import { ReciterScreen } from '../screens/ReciterScreen';
 import { NowPlayingModal } from '../screens/NowPlayingModal';
+import { SalahScreen } from '../screens/companion/SalahScreen';
+import { TasbihScreen } from '../screens/companion/TasbihScreen';
+import { HijriScreen } from '../screens/companion/HijriScreen';
 import { Book, Reciter } from '../types/catalog';
 
 export const AppShell: React.FC = () => {
@@ -39,6 +42,9 @@ export const AppShell: React.FC = () => {
   const [activeTab, setActiveTab] = useState<DesktopTab>('Home');
   const [selectedReciter, setSelectedReciter] = useState<Reciter | null>(null);
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
+  const [companionRoute, setCompanionRoute] = useState<CompanionRoute | null>(
+    null
+  );
   const [playerModalVisible, setPlayerModalVisible] = useState(false);
 
   const sharedTracks = useMemo(() => {
@@ -51,21 +57,34 @@ export const AppShell: React.FC = () => {
 
   const handleOpenReciter = (reciter: Reciter) => {
     setSelectedBook(null);
+    setCompanionRoute(null);
     setSelectedReciter(reciter);
   };
 
   const handleOpenBook = (book: Book) => {
     setSelectedReciter(null);
+    setCompanionRoute(null);
     setSelectedBook(book);
   };
 
   const handleSelectTab = (tab: DesktopTab) => {
     setSelectedReciter(null);
     setSelectedBook(null);
+    setCompanionRoute(null);
     setActiveTab(tab);
   };
 
   const renderMainContent = () => {
+    if (companionRoute === 'salah') {
+      return <SalahScreen onBack={() => setCompanionRoute(null)} />;
+    }
+    if (companionRoute === 'tasbih') {
+      return <TasbihScreen onBack={() => setCompanionRoute(null)} />;
+    }
+    if (companionRoute === 'hijri') {
+      return <HijriScreen onBack={() => setCompanionRoute(null)} />;
+    }
+
     if (selectedBook) {
       return (
         <BookReaderScreen
@@ -94,6 +113,7 @@ export const AppShell: React.FC = () => {
           <LibraryScreen
             initialFilter="all"
             onOpenReciter={handleOpenReciter}
+            onOpenCompanion={setCompanionRoute}
           />
         );
       case 'Downloads':
@@ -101,6 +121,7 @@ export const AppShell: React.FC = () => {
           <LibraryScreen
             initialFilter="downloaded"
             onOpenReciter={handleOpenReciter}
+            onOpenCompanion={setCompanionRoute}
           />
         );
       case 'Home':
@@ -158,13 +179,17 @@ export const AppShell: React.FC = () => {
           <DesktopSidebar
             activeTab={activeTab}
             onSelectTab={handleSelectTab}
+            onOpenCompanion={(route) => {
+              setSelectedBook(null);
+              setSelectedReciter(null);
+              setCompanionRoute(route);
+            }}
           />
         ) : null}
 
         <View style={styles.main}>{renderMainContent()}</View>
       </View>
 
-      {/* Persistent Bottom Player (works over Audio, Search, Books Reader & Library) */}
       <PlayerBar onOpenFullPlayer={() => setPlayerModalVisible(true)} />
 
       {!isDesktop ? (

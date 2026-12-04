@@ -14,6 +14,17 @@ export interface IslamicOccasion {
   categorySlugs: string[];
 }
 
+export interface HijriCalendarCell {
+  gregorianDate: Date;
+  hijriDay: number;
+  hijriMonth: number;
+  hijriYear: number;
+  weekday: number; // 0=Sun..6=Sat
+  isToday: boolean;
+  isFriday: boolean;
+  occasion: IslamicOccasion | null;
+}
+
 const HIJRI_MONTHS = [
   'Muharram',
   'Safar',
@@ -29,12 +40,7 @@ const HIJRI_MONTHS = [
   'Dhu al-Hijjah',
 ];
 
-/**
- * Pure offline Gregorian -> Hijri arithmetic conversion (Kuwaiti algorithm)
- * with optional -1 / 0 / +1 Moon-Sighting day offset.
- */
-export function getHijriDate(offsetDays: -1 | 0 | 1 = 0, baseDate = new Date()): HijriDateInfo {
-  const date = new Date(baseDate.getTime() + offsetDays * 86400000);
+function fallbackKuwaitiHijri(date: Date): { day: number; month: number; year: number } {
   let day = date.getDate();
   let month = date.getMonth();
   let year = date.getFullYear();
@@ -49,13 +55,6 @@ export function getHijriDate(offsetDays: -1 | 0 | 1 = 0, baseDate = new Date()):
   let a = Math.floor(y / 100);
   let b = 2 - a + Math.floor(a / 4);
   if (y < 1583) b = 0;
-  if (y === 1582) {
-    if (m > 10) b = -10;
-    if (m === 10) {
-      b = 0;
-      if (day > 4) b = -10;
-    }
-  }
 
   const jd =
     Math.floor(365.25 * (y + 4716)) +
@@ -95,18 +94,142 @@ export function getHijriDate(offsetDays: -1 | 0 | 1 = 0, baseDate = new Date()):
   if (im === 13) im = 12;
   const id = Math.floor(z - Math.floor(29.5001 * im - 29));
 
-  const hDay = Math.max(1, Math.min(30, id));
-  const hMonth = Math.max(1, Math.min(12, im));
-  const hYear = iy;
-  const monthName = HIJRI_MONTHS[hMonth - 1];
+  return {
+    day: Math.max(1, Math.min(30, id)),
+    month: Math.max(1, Math.min(12, im)),
+    year: iy,
+  };
+}
+
+export function getHijriDate(offsetDays: -1 | 0 | 1 = 0, baseDate = new Date()): HijriDateInfo {
+  const adjusted = new Date(baseDate.getTime() + offsetDays * 86400000);
+  let hDay = 1;
+  let hMonth = 1;
+  let hYear = 1448;
+
+  try {
+    const parts = new Intl.DateTimeFormat('en-TN-u-ca-islamic-umalqura', {
+      day: 'numeric',
+      month: 'numeric',
+      year: 'numeric',
+    }).formatToParts(adjusted);
+
+    const dPart = parts.find((p) => p.type === 'day')?.value;
+    const mPart = parts.find((p) => p.type === 'month')?.value;
+    const yPart = parts.find((p) => p.type === 'year')?.value;
+    if (dPart && mPart && yPart) {
+      hDay = parseInt(dPart, 10);
+      hMonth = parseInt(mPart, 10);
+      hYear = parseInt(yPart.replace(/\D/g, ''), 10);
+    } else {
+      throw new Error('Fallback');
+    }
+  } catch {
+    const fb = fallbackKuwaitiHijri(adjusted);
+    hDay = fb.day;
+    hMonth = fb.month;
+    hYear = fb.year;
+  }
+
+  const safeMonth = Math.max(1, Math.min(12, hMonth));
+  const monthName = HIJRI_MONTHS[safeMonth - 1];
 
   return {
     day: hDay,
-    month: hMonth,
+    month: safeMonth,
     year: hYear,
     monthName,
     formatted: `${hDay} ${monthName} ${hYear} AH`,
   };
+}
+
+export function getOccasionForHijriDay(
+  hMonth: number,
+  hDay: number,
+  isFriday: boolean
+): IslamicOccasion | null {
+  if (hMonth === 3 && hDay === 12) {
+    return {
+      id: 'milad-12',
+      title: '12th Rabi-ul-Awwal · Eid Milad-un-Nabi',
+      subtitle: 'Naat Sharif, Seerah & Durood selections',
+      matchKeywords: ['naat', 'milad', 'seerah', 'owais', 'mustafa'],
+      categorySlugs: ['naat-sharif', 'hamd', 'seerah-durood'],
+    };
+  }
+  if (hMonth === 4 && hDay === 11) {
+    return {
+      id: 'gyarahveen-11',
+      title: '11th Rabi-us-Thani · Gyarahveen Sharif',
+      subtitle: 'Manqabat Ghaus-e-Azam & Sufi reflections',
+      matchKeywords: ['manqabat', 'ghaus', 'jilani', 'baghdad'],
+      categorySlugs: ['manqabat', 'naat-sharif'],
+    };
+  }
+  if (hMonth === 2 && hDay === 25) {
+    return {
+      id: 'urs-ala-hazrat',
+      title: '25th Safar · Urs-e-Ala Hazrat',
+      subtitle: 'Kanz-ul-Iman, Hadaeq-e-Bakhshish & Razvi scholarship',
+      matchKeywords: ['ala hazrat', 'raza', 'hadaeq', 'kanz'],
+      categorySlugs: ['naat-sharif', 'bayan-lectures', 'manqabat'],
+    };
+  }
+  if (hMonth === 7 && hDay === 27) {
+    return {
+      id: 'miraj-27',
+      title: '27th Rajab · Shab-e-Miraj',
+      subtitle: 'Surah Al-Isra & Miraj reflections',
+      matchKeywords: ['isra', 'miraj', 'naat', 'bayan'],
+      categorySlugs: ['quran-tilawat', 'naat-sharif', 'bayan-lectures'],
+    };
+  }
+  if (hMonth === 8 && hDay === 15) {
+    return {
+      id: 'shaban-15',
+      title: "15th Sha'ban · Shab-e-Bara'at",
+      subtitle: 'Surah Yaseen, Istighfar & Azkar',
+      matchKeywords: ['yaseen', 'dua', 'azkar', 'astaghfirullah'],
+      categorySlugs: ['quran-tilawat', 'morning-evening-azkar'],
+    };
+  }
+  if (hMonth === 9 && [21, 23, 25, 27, 29].includes(hDay)) {
+    return {
+      id: `qadr-${hDay}`,
+      title: `${hDay} Ramadan · Laylat-ul-Qadr Search`,
+      subtitle: 'Surah Al-Qadr, complete Tilawat & night Azkar',
+      matchKeywords: ['qadr', 'tilawat', 'azkar', 'surah'],
+      categorySlugs: ['quran-tilawat', 'morning-evening-azkar'],
+    };
+  }
+  if (hMonth === 9) {
+    return {
+      id: 'ramadan-day',
+      title: `${hDay} Ramadan · Month of Quran`,
+      subtitle: 'Daily Quran Tilawat & Ramadan reflections',
+      matchKeywords: ['surah', 'tilawat', 'ramadan'],
+      categorySlugs: ['quran-tilawat', 'morning-evening-azkar'],
+    };
+  }
+  if (hMonth === 1 && hDay === 10) {
+    return {
+      id: 'ashura-10',
+      title: '10th Muharram · Yaum-e-Ashura',
+      subtitle: 'Manqabat Ahl-e-Bayt & Sunni reflections on Karbala',
+      matchKeywords: ['hussain', 'manqabat', 'karbala'],
+      categorySlugs: ['manqabat', 'bayan-lectures'],
+    };
+  }
+  if (isFriday) {
+    return {
+      id: 'jummah',
+      title: 'Jummah Mubarak · Surah Al-Kahf & Durood',
+      subtitle: 'Recommended Friday recitations & Naat Sharif',
+      matchKeywords: ['kahf', 'durood', 'naat', 'jummah'],
+      categorySlugs: ['quran-tilawat', 'naat-sharif', 'seerah-durood'],
+    };
+  }
+  return null;
 }
 
 export function getActiveOccasions(
@@ -114,78 +237,51 @@ export function getActiveOccasions(
   baseDate = new Date()
 ): IslamicOccasion[] {
   const hijri = getHijriDate(offsetDays, baseDate);
-  const isFriday = baseDate.getDay() === 5;
-  const occasions: IslamicOccasion[] = [];
+  const occ = getOccasionForHijriDay(
+    hijri.month,
+    hijri.day,
+    baseDate.getDay() === 5
+  );
+  return occ ? [occ] : [];
+}
 
-  if (isFriday) {
-    occasions.push({
-      id: 'jummah',
-      title: 'Jummah Mubarak · Kahf & Durood',
-      subtitle: 'Recommended Friday recitations & praise upon the Prophet ﷺ',
-      matchKeywords: ['kahf', 'durood', 'naat', 'jummah', 'salawat'],
-      categorySlugs: ['quran-tilawat', 'naat-sharif'],
-    });
+export function getHijriMonthGrid(
+  offsetDays: -1 | 0 | 1 = 0,
+  refDate = new Date()
+): {
+  monthName: string;
+  year: number;
+  month: number;
+  cells: HijriCalendarCell[];
+} {
+  const current = getHijriDate(offsetDays, refDate);
+  const todayKey = refDate.toISOString().slice(0, 10);
+
+  // Walk backwards/forwards around refDate to gather all days of the current Hijri month
+  const cells: HijriCalendarCell[] = [];
+  for (let delta = -32; delta <= 32; delta += 1) {
+    const g = new Date(refDate.getTime() + delta * 86400000);
+    const h = getHijriDate(offsetDays, g);
+    if (h.month === current.month && h.year === current.year) {
+      const isFriday = g.getDay() === 5;
+      cells.push({
+        gregorianDate: g,
+        hijriDay: h.day,
+        hijriMonth: h.month,
+        hijriYear: h.year,
+        weekday: g.getDay(),
+        isToday: g.toISOString().slice(0, 10) === todayKey,
+        isFriday,
+        occasion: getOccasionForHijriDay(h.month, h.day, isFriday),
+      });
+    }
   }
 
-  if (hijri.month === 3 && hijri.day >= 1 && hijri.day <= 15) {
-    occasions.push({
-      id: 'milad',
-      title: 'Rabi-ul-Awwal · Milad-un-Nabi ﷺ',
-      subtitle: 'Naat Sharif, Seerah & Salam selections for the blessed month',
-      matchKeywords: ['naat', 'milad', 'seerah', 'owais', 'mustafa', 'rasool'],
-      categorySlugs: ['naat-sharif', 'hamd', 'bayan-lectures'],
-    });
-  }
-
-  if (hijri.month === 4 && hijri.day >= 8 && hijri.day <= 14) {
-    occasions.push({
-      id: 'gyarahveen',
-      title: 'Gyarahveen Sharif · Ghaus-e-Azam',
-      subtitle: 'Manqabat & spiritual reflections of Shaykh Abd al-Qadir al-Jilani',
-      matchKeywords: ['manqabat', 'ghaus', 'jilani', 'baghdad'],
-      categorySlugs: ['manqabat', 'naat-sharif'],
-    });
-  }
-
-  if (hijri.month === 7 && hijri.day >= 25 && hijri.day <= 28) {
-    occasions.push({
-      id: 'miraj',
-      title: 'Shab-e-Miraj Reflections',
-      subtitle: 'Surah Al-Isra, Naat & Sunni Bayans on Al-Isra wal-Miraj',
-      matchKeywords: ['isra', 'miraj', 'naat', 'bayan'],
-      categorySlugs: ['quran-tilawat', 'naat-sharif', 'bayan-lectures'],
-    });
-  }
-
-  if (hijri.month === 8 && hijri.day >= 13 && hijri.day <= 16) {
-    occasions.push({
-      id: 'shaban',
-      title: "Shab-e-Bara'at · Night of Mercy",
-      subtitle: 'Istighfar, Surah Yaseen & Dua reflections',
-      matchKeywords: ['yaseen', 'dua', 'azkar', 'astaghfirullah'],
-      categorySlugs: ['quran-tilawat', 'morning-evening-azkar'],
-    });
-  }
-
-  if (hijri.month === 9) {
-    occasions.push({
-      id: 'ramadan',
-      title: 'Ramadan Mubarak · Quran & Qadr',
-      subtitle: 'Complete Tilawat, Tarawih reflections & Laylat-ul-Qadr',
-      matchKeywords: ['surah', 'qadr', 'tarawih', 'tilawat', 'ramadan'],
-      categorySlugs: ['quran-tilawat', 'morning-evening-azkar'],
-    });
-  }
-
-  if (hijri.month === 1 && hijri.day >= 1 && hijri.day <= 12) {
-    occasions.push({
-      id: 'ashura',
-      title: 'Muharram · Shuhada-e-Karbala',
-      subtitle: 'Manqabat Ahl-e-Bayt & Sunni reflections on Imam Hussain (RA)',
-      matchKeywords: ['hussain', 'manqabat', 'karbala', 'ahl'],
-      categorySlugs: ['manqabat', 'bayan-lectures'],
-    });
-  }
-
-  return occasions;
+  cells.sort((a, b) => a.hijriDay - b.hijriDay);
+  return {
+    monthName: current.monthName,
+    year: current.year,
+    month: current.month,
+    cells,
+  };
 }

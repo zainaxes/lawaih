@@ -11,6 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants';
 import { useLawaih } from '../context/LawaihContext';
+import { CompanionRoute } from '../screens/LibraryScreen';
 
 const LAWAIH_LOGO = require('../assets/images/lawaih-logo.png');
 
@@ -19,11 +20,13 @@ export type DesktopTab = 'Home' | 'Search' | 'Books' | 'Library' | 'Downloads';
 interface DesktopSidebarProps {
   activeTab: DesktopTab;
   onSelectTab: (tab: DesktopTab) => void;
+  onOpenCompanion: (route: CompanionRoute) => void;
 }
 
 export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   activeTab,
   onSelectTab,
+  onOpenCompanion,
 }) => {
   const {
     catalog,
@@ -113,6 +116,33 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
 
       <View style={styles.divider} />
 
+      <Text style={styles.sectionHeader}>COMPANION</Text>
+      <View style={styles.navBlock}>
+        <TouchableOpacity
+          style={styles.compItem}
+          onPress={() => onOpenCompanion('salah')}
+        >
+          <Ionicons name="compass-outline" size={17} color={colors.greyInactive} />
+          <Text style={styles.compLabel}>Salah & Qibla</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.compItem}
+          onPress={() => onOpenCompanion('tasbih')}
+        >
+          <Ionicons name="radio-button-on-outline" size={17} color={colors.greyInactive} />
+          <Text style={styles.compLabel}>Digital Tasbih</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.compItem}
+          onPress={() => onOpenCompanion('hijri')}
+        >
+          <Ionicons name="calendar-outline" size={17} color={colors.greyInactive} />
+          <Text style={styles.compLabel}>Hijri Calendar</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.divider} />
+
       {/* Dynamic Categories */}
       <Text style={styles.sectionHeader}>CATEGORIES</Text>
       <ScrollView style={styles.catScroll} showsVerticalScrollIndicator={false}>
@@ -192,7 +222,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 6,
-    marginBottom: 20,
+    marginBottom: 18,
   },
   logoFrame: {
     width: 42,
@@ -222,13 +252,13 @@ const styles = StyleSheet.create({
     padding: 6,
   },
   navBlock: {
-    gap: 4,
+    gap: 3,
   },
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    paddingVertical: 10,
+    paddingVertical: 9,
     paddingHorizontal: 12,
     borderRadius: 8,
   },
@@ -243,10 +273,22 @@ const styles = StyleSheet.create({
   navLabelActive: {
     color: colors.white,
   },
+  compItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+  },
+  compLabel: {
+    color: colors.greyLight,
+    fontSize: 13,
+    fontWeight: '600',
+  },
   divider: {
     height: 1,
     backgroundColor: '#222222',
-    marginVertical: 14,
+    marginVertical: 12,
   },
   sectionHeader: {
     color: colors.greyInactive,
@@ -254,19 +296,19 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1.1,
     paddingHorizontal: 10,
-    marginBottom: 8,
+    marginBottom: 6,
   },
   catScroll: {
     flex: 1,
   },
   catItem: {
-    paddingVertical: 8,
+    paddingVertical: 7,
     paddingHorizontal: 10,
     borderRadius: 6,
   },
   catText: {
     color: colors.greyInactive,
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '500',
   },
   catTextActive: {

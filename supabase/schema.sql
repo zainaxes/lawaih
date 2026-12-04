@@ -830,3 +830,17 @@ ON CONFLICT (slug) DO UPDATE SET
   category = EXCLUDED.category,
   sort_order = EXCLUDED.sort_order,
   is_active = true;
+
+
+-- Additional Categories for Multi-Source Sunni Content
+INSERT INTO public.categories (name, slug, gradient_colors, sort_order, is_active)
+VALUES
+  ('Seerah & Durood', 'seerah-durood', '["#0F5E48", "#05221A"]', 8, true),
+  ('Tafsir & Dars-e-Quran', 'tafsir-dars', '["#5C4B1B", "#211B09"]', 9, true),
+  ('Sunni Audiobooks', 'sunni-audiobooks', '["#2C3E50", "#0F161D"]', 10, true),
+  ('Kids & Madani Tarbiyah', 'kids-tarbiyah', '["#1E6B52", "#09241B"]', 11, true)
+ON CONFLICT (slug) DO UPDATE SET
+  name = EXCLUDED.name,
+  gradient_colors = EXCLUDED.gradient_colors,
+  sort_order = EXCLUDED.sort_order,
+  is_active = true;

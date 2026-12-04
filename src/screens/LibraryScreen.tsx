@@ -14,20 +14,22 @@ import { colors } from '../constants';
 import { useLawaih } from '../context/LawaihContext';
 import { TrackRow } from '../components/TrackRow';
 import { SmartArtwork } from '../components/SmartArtwork';
-import { TasbihCounter } from '../components/TasbihCounter';
-import { SalahQiblaWidget } from '../components/SalahQiblaWidget';
 import { formatBytes } from '../services/offlineStorage';
 import { encodeSharedPlaylist } from '../services/playlistShare';
 import { CustomPlaylist, Reciter } from '../types/catalog';
 
+export type CompanionRoute = 'salah' | 'tasbih' | 'hijri';
+
 interface LibraryScreenProps {
-  initialFilter?: 'all' | 'downloaded' | 'liked' | 'playlists' | 'utilities' | 'reciters';
+  initialFilter?: 'all' | 'downloaded' | 'liked' | 'playlists' | 'reciters';
   onOpenReciter: (reciter: Reciter) => void;
+  onOpenCompanion: (route: CompanionRoute) => void;
 }
 
 export const LibraryScreen: React.FC<LibraryScreenProps> = ({
   initialFilter = 'all',
   onOpenReciter,
+  onOpenCompanion,
 }) => {
   const {
     catalog,
@@ -43,7 +45,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
   } = useLawaih();
 
   const [filter, setFilter] = useState<
-    'all' | 'downloaded' | 'liked' | 'playlists' | 'utilities' | 'reciters'
+    'all' | 'downloaded' | 'liked' | 'playlists' | 'reciters'
   >(initialFilter);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [shareMsg, setShareMsg] = useState<string | null>(null);
@@ -67,11 +69,10 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
   }, [catalog, likedTrackIds]);
 
   const filters: Array<{
-    key: 'all' | 'downloaded' | 'liked' | 'playlists' | 'utilities' | 'reciters';
+    key: 'all' | 'downloaded' | 'liked' | 'playlists' | 'reciters';
     label: string;
   }> = [
     { key: 'all', label: 'All' },
-    { key: 'utilities', label: 'Tasbih & Salah' },
     { key: 'downloaded', label: `Downloaded (${downloads.length + offlineBooks.length})` },
     { key: 'playlists', label: `Playlists (${playlists.length})` },
     { key: 'liked', label: `Liked (${likedTracks.length})` },
@@ -96,6 +97,32 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
       });
     }
   };
+
+  const companionRows: Array<{
+    route: CompanionRoute;
+    title: string;
+    subtitle: string;
+    icon: keyof typeof Ionicons.glyphMap;
+  }> = [
+    {
+      route: 'salah',
+      title: 'Salah Times & Qibla',
+      subtitle: 'Offline Hanafi schedule & compass',
+      icon: 'compass-outline',
+    },
+    {
+      route: 'tasbih',
+      title: 'Digital Tasbih',
+      subtitle: 'Tactile circular Zikr counter',
+      icon: 'radio-button-on-outline',
+    },
+    {
+      route: 'hijri',
+      title: 'Hijri Calendar & Occasions',
+      subtitle: 'Monthly grid & blessed day feeds',
+      icon: 'calendar-outline',
+    },
+  ];
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -146,12 +173,30 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
         })}
       </ScrollView>
 
-      {/* Daily Spiritual Utilities: Digital Tasbih + Offline Salah & Qibla */}
-      {filter === 'all' || filter === 'utilities' ? (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Daily Spiritual Utilities</Text>
-          <TasbihCounter />
-          <SalahQiblaWidget />
+      {/* 3 Compact Spotify-style Drill-Down Action Rows */}
+      {filter === 'all' ? (
+        <View style={styles.companionBlock}>
+          {companionRows.map((item) => (
+            <TouchableOpacity
+              key={item.route}
+              style={styles.companionRow}
+              onPress={() => onOpenCompanion(item.route)}
+              activeOpacity={0.75}
+            >
+              <View style={styles.companionIconBox}>
+                <Ionicons name={item.icon} size={22} color={colors.white} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.companionTitle}>{item.title}</Text>
+                <Text style={styles.companionSub}>{item.subtitle}</Text>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={colors.greyInactive}
+              />
+            </TouchableOpacity>
+          ))}
         </View>
       ) : null}
 
@@ -174,8 +219,8 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
               />
               <Text style={styles.emptyTitle}>No offline audio/video yet</Text>
               <Text style={styles.emptySub}>
-                Tap the download icon on any track to choose 64kbps, 320kbps,
-                480p, or 720p for 100% offline playback.
+                Tap the download icon on any track to save locally for 100%
+                offline playback.
               </Text>
             </View>
           ) : (
@@ -200,7 +245,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
         </View>
       ) : null}
 
-      {/* Custom Playlists Section with Accountless Share */}
+      {/* Custom Playlists Section */}
       {filter === 'all' || filter === 'playlists' ? (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Custom Playlists (Shareable)</Text>
@@ -417,6 +462,36 @@ const styles = StyleSheet.create({
   chipTextActive: {
     color: '#000',
     fontWeight: '700',
+  },
+  companionBlock: {
+    gap: 8,
+    marginBottom: 24,
+  },
+  companionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#181818',
+    padding: 10,
+    borderRadius: 8,
+    gap: 12,
+  },
+  companionIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 6,
+    backgroundColor: '#242424',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  companionTitle: {
+    color: colors.white,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  companionSub: {
+    color: '#B3B3B3',
+    fontSize: 12.5,
+    marginTop: 2,
   },
   section: {
     marginBottom: 26,
