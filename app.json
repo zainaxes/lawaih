@@ -1,0 +1,62 @@
+{
+  "expo": {
+    "name": "Lawaih",
+    "description": "Lawaih — Free Halal Islamic Audio & Video Streaming",
+    "scheme": "lawaih",
+    "slug": "lawaih",
+    "privacy": "public",
+    "version": "1.0.0",
+    "platforms": [
+      "android",
+      "ios",
+      "web"
+    ],
+    "orientation": "default",
+    "primaryColor": "#121212",
+    "backgroundColor": "#121212",
+    "icon": "src/assets/icon.png",
+    "splash": {
+      "backgroundColor": "#121212",
+      "image": "src/assets/splash.png",
+      "resizeMode": "contain"
+    },
+    "updates": {
+      "fallbackToCacheTimeout": 0
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "android": {
+      "package": "com.zainaxes.lawaih",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "src/assets/adaptive-icon.png",
+        "backgroundColor": "#121212"
+      },
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.WAKE_LOCK"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.zainaxes.lawaih",
+      "supportsTablet": true
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "src/assets/icon.png"
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-asset",
+      "expo-font",
+      "expo-splash-screen",
+      "expo-sharing",
+      "expo-video",
+      "expo-audio",
+      "react-native-blob-util"
+    ]
+  }
+}

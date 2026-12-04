@@ -1,0 +1,13 @@
+name = "lawaih"
+main = "worker/index.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+not_found_handling = "single-page-application"
+
+[[r2_buckets]]
+binding = "LAWAIH_R2"
+bucket_name = "lawaih-updates"

@@ -1,0 +1,14 @@
+node_modules/**/*
+.expo/*
+web-build/*
+dist/
+.wrangler/
+.expo-shared/*
+.env
+npm-debug.*
+*.jks
+*.p12
+*.key
+*.mobileprovision
+*.keystore
+android/app/build/
