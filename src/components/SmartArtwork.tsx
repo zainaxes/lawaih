@@ -58,6 +58,8 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
           source={{ uri: uri! }}
           style={[{ width: '100%', height: '100%', borderRadius }, imageStyle]}
           resizeMode="cover"
+          // @ts-ignore - web prop to bypass external hotlink referrer blocks
+          referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
         />
       </View>

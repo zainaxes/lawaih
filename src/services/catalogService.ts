@@ -471,3 +471,72 @@ export async function submitContentReport(payload: {
   });
   if (error) throw error;
 }
+
+export async function fetchArticleCategories(): Promise<import('../types/catalog').ArticleCategory[]> {
+  try {
+    const { data, error } = await supabase
+      .from('article_categories')
+      .select('*')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true });
+    if (!error && data && data.length > 0) {
+      return data as import('../types/catalog').ArticleCategory[];
+    }
+  } catch {
+    // Fallback to local catalog before cloud push
+  }
+
+  const localCatalog = require('../../data/alahazrat_articles_catalog.json');
+  const cats = (localCatalog?.categories || []) as any[];
+  const byId = new Map<number, string>(cats.map((c) => [c.id, c.slug]));
+  return cats.map((c, idx) => ({
+    id: c.id,
+    source_id: c.id,
+    name: c.name,
+    slug: c.slug,
+    parent_slug: c.parent_id ? byId.get(c.parent_id) || null : null,
+    article_count: c.count ?? 0,
+    sort_order: idx,
+    is_active: true,
+  }));
+}
+
+export async function fetchArticles(categorySlug?: string): Promise<import('../types/catalog').Article[]> {
+  try {
+    let query = supabase
+      .from('articles')
+      .select('*')
+      .eq('is_verified_sunni', true)
+      .order('published_at', { ascending: false });
+    if (categorySlug && categorySlug !== 'all') {
+      query = query.contains('category_slugs', [categorySlug]);
+    }
+    const { data, error } = await query;
+    if (!error && data && data.length > 0) {
+      return data as import('../types/catalog').Article[];
+    }
+  } catch {
+    // Fallback to local catalog before cloud push
+  }
+
+  const localCatalog = require('../../data/alahazrat_articles_catalog.json');
+  const items = (localCatalog?.articles || []) as any[];
+  const mapped: import('../types/catalog').Article[] = items.map((a) => ({
+    id: String(a.id),
+    source_id: a.id,
+    title: a.title,
+    slug: a.slug,
+    url: a.url,
+    category_slugs: a.category_slugs || ['uncategorized'],
+    category_names: a.category_names || ['Uncategorized'],
+    excerpt: a.excerpt || '',
+    content_html: a.content_html || '',
+    published_at: a.published_at || null,
+    is_featured: false,
+    is_verified_sunni: true,
+  }));
+  if (categorySlug && categorySlug !== 'all') {
+    return mapped.filter((a) => a.category_slugs.includes(categorySlug));
+  }
+  return mapped;
+}
