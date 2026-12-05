@@ -322,7 +322,7 @@ async function exportSpotifyQuotePng(
 
   for (const line of selectedLines.slice(0, 4)) {
     const mainFont = isRtl
-      ? '700 46px "Noto Naskh Arabic", "Noto Nastaliq Urdu", sans-serif'
+      ? '700 46px "Scheherazade New", "Amiri Quran", "Noto Naskh Arabic", "Noto Nastaliq Urdu", serif'
       : '800 44px "Plus Jakarta Sans", sans-serif';
     const wrapped = wrapText(line.text, maxWidth, mainFont);
     ctx.fillStyle = '#FFFFFF';
@@ -844,7 +844,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                   style={{
                     textAlign: isRtl ? 'right' : 'left',
                     fontFamily: isRtl
-                      ? "'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif"
+                      ? "'Scheherazade New', 'Amiri Quran', 'Noto Naskh Arabic', 'Noto Nastaliq Urdu', serif"
                       : ENCORE.fontSans,
                     fontSize: compactMobileFullscreen
                       ? isRtl
@@ -1239,7 +1239,7 @@ export const MobileLyricsPreviewCard: React.FC<{
                 style={{
                   textAlign: isRtl ? 'right' : 'left',
                   fontFamily: isRtl
-                    ? "'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif"
+                    ? "'Scheherazade New', 'Amiri Quran', 'Noto Naskh Arabic', 'Noto Nastaliq Urdu', serif"
                     : ENCORE.fontSans,
                   fontSize: 20,
                   fontWeight: 700,

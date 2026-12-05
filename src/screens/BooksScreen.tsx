@@ -12,7 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE, getDominantAccent } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
-import { searchBooksPaginated } from '../services/catalogService';
+import { deduplicateBooksList, searchBooksPaginated } from '../services/catalogService';
 import { getAllBookProgress } from '../services/bookStorage';
 import { Book, BookProgress } from '../types/catalog';
 import { EncoreCard } from '../components/encore/EncoreCard';
@@ -134,11 +134,7 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
         offset,
         snapshot: catalog,
       });
-      setRemoteBooks((prev) => {
-        const seen = new Set(prev.map((b) => b.id));
-        const extra = res.books.filter((b) => !seen.has(b.id));
-        return [...prev, ...extra];
-      });
+      setRemoteBooks((prev) => deduplicateBooksList([...prev, ...res.books]));
       setHasMore(res.hasMore);
       setOffset((prev) => prev + res.books.length);
     } finally {
@@ -408,7 +404,7 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
               }}
             >
               {continueReading.map(({ book, progress }) => {
-                const total = Math.max(1, progress.totalPages || book.page_count || 120);
+                const total = Math.max(1, progress.totalPages || book.page_count || 1);
                 const pct = Math.min(100, Math.round((progress.lastPage / total) * 100));
                 return (
                   <button
@@ -546,7 +542,7 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
                     shape="portrait"
                     title={book.title}
                     subtitle={`${book.author?.name || 'Sunni Scholar'} · ${book.language}${
-                      book.page_count ? ` · ${book.page_count}p` : ''
+                      book.page_count && book.page_count > 0 && book.page_count !== 120 && book.page_count !== 100 ? ` · ${book.page_count}p` : ''
                     }`}
                     subject={book.category}
                     imageUri={book.cover_url}

@@ -341,7 +341,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
             collapsed={collapsed}
             active={currentPath === '/library'}
             title="Liked Reflections"
-            subtitle={`Playlist · ${likedTrackIds.length} tracks`}
+            subtitle={`Playlist · ${likedTrackIds.length} ${likedTrackIds.length === 1 ? 'track' : 'tracks'}`}
             onClick={() => onNavigate('/library')}
             thumb={
               <div
@@ -428,7 +428,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                 collapsed={collapsed}
                 active={currentPath === `/playlist/${encodeURIComponent(pl.id)}`}
                 title={pl.name}
-                subtitle={`Playlist · ${pl.trackIds.length} tracks`}
+                subtitle={`Playlist · ${pl.trackIds.length} ${pl.trackIds.length === 1 ? 'track' : 'tracks'}`}
                 onClick={() => onNavigate(`/playlist/${encodeURIComponent(pl.id)}`)}
                 thumb={
                   <CoverMosaic

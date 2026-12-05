@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AyahSegment } from '../types/catalog';
 
-const CACHE_PREFIX = 'lawaih_surah_kanz_v1_';
+const CACHE_PREFIX = 'lawaih_surah_kanz_v2_';
 
 const SURAH_NAMES_MAP: Array<[number, string[]]> = [
   [1, ['fatihah', 'fatiha']],
@@ -74,9 +74,18 @@ export async function getSurahWithKanzUlIman(
     const ur = editions[1]?.ayahs || [];
     const en = editions[2]?.ayahs || [];
 
+    const stripLeadingBismillah = (text: string, sNum: number, ayahIdx: number): string => {
+      if (ayahIdx !== 0 || sNum === 1 || sNum === 9 || !text) return text;
+      // AlQuran.cloud prepends Uthmani Bismillah to Ayah 1 of Surahs 2..114 (except 9)
+      const cleaned = text
+        .replace(/^\uFEFF?\s*بِسْمِ\s+ٱ?للَّهِ\s+ٱ?لرَّحْمَ[\u0670ٰ]?نِ\s+ٱ?لرَّحِيمِ\s*/u, '')
+        .trim();
+      return cleaned || text;
+    };
+
     rawAyahs = ar.map((a: any, idx: number) => ({
       numberInSurah: Number(a.numberInSurah || idx + 1),
-      arabic: a.text || '',
+      arabic: stripLeadingBismillah(a.text || '', surahNumber, idx),
       urduKanz: ur[idx]?.text || '',
       englishKanz: en[idx]?.text || '',
     }));

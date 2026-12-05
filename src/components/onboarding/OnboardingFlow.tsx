@@ -315,12 +315,12 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
 
     const leftCard = {
       id: 'fan-left',
-      image: buildPortraitSrc(secondScholar?.avatar_url, 0),
+      image: secondScholar?.avatar_url ? toDisplayImageUri(secondScholar.avatar_url) : null,
       label: secondScholar?.name || 'Quran Tilawat',
-      isPortrait: Boolean(secondScholar?.avatar_url),
-      rot: '-7deg',
-      x: '-42px',
-      y: '10px',
+      isPortrait: true,
+      rot: '-8deg',
+      x: '-92px',
+      y: '12px',
       scale: '0.92',
       zIndex: 1,
       delay: '0ms',
@@ -328,38 +328,39 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
 
     const centerCard = {
       id: 'fan-center',
-      image: buildPortraitSrc(firstScholar?.avatar_url, 1),
+      image: firstScholar?.avatar_url ? toDisplayImageUri(firstScholar.avatar_url) : null,
       label: firstScholar?.name || 'Ahl-us-Sunnah',
-      isPortrait: Boolean(firstScholar?.avatar_url),
+      isPortrait: true,
       rot: '0deg',
       x: '0px',
-      y: '-6px',
+      y: '-8px',
       scale: '1',
       zIndex: 3,
       delay: '60ms',
     };
 
-    const rightCard = matchingBook?.cover_url
+    const useThirdScholar = pickedScholars.length >= 3 || !matchingBook?.cover_url;
+    const rightCard = useThirdScholar
       ? {
           id: 'fan-right',
-          image: toDisplayImageUri(matchingBook.cover_url) || EDITORIAL_PHOTOS[3],
-          label: matchingBook.title,
-          isPortrait: false,
-          rot: '7deg',
-          x: '42px',
-          y: '10px',
+          image: thirdScholar?.avatar_url ? toDisplayImageUri(thirdScholar.avatar_url) : null,
+          label: thirdScholar?.name || 'Sunni Scholars',
+          isPortrait: true,
+          rot: '8deg',
+          x: '92px',
+          y: '12px',
           scale: '0.92',
           zIndex: 2,
           delay: '120ms',
         }
       : {
           id: 'fan-right',
-          image: buildPortraitSrc(thirdScholar?.avatar_url, 3),
-          label: thirdScholar?.name || 'Sunni Kutub',
-          isPortrait: Boolean(thirdScholar?.avatar_url),
-          rot: '7deg',
-          x: '42px',
-          y: '10px',
+          image: toDisplayImageUri(matchingBook!.cover_url) || EDITORIAL_PHOTOS[3],
+          label: matchingBook!.title,
+          isPortrait: false,
+          rot: '8deg',
+          x: '92px',
+          y: '12px',
           scale: '0.92',
           zIndex: 2,
           delay: '120ms',
@@ -585,7 +586,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                         idx === 2 && { transform: [{ rotate: '7deg' }, { translateX: -16 }], zIndex: 2 },
                       ]}
                     >
-                      <Image source={{ uri: c.image }} style={nativeStyles.fanImg} resizeMode="cover" />
+                      <Image source={{ uri: c.image || EDITORIAL_PHOTOS[idx % EDITORIAL_PHOTOS.length] }} style={nativeStyles.fanImg} resizeMode="cover" />
                     </View>
                   ))}
                 </View>
@@ -1026,14 +1027,22 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(3, 1fr)',
+                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                   gap: 16,
                 }}
               >
                 {scholars.map((scholar, idx) => {
                   const isSelected = selectedScholarIds.includes(scholar.id);
-                  const imgSrc = buildPortraitSrc(scholar.avatar_url, idx);
+                  const portraitUri = scholar.avatar_url ? toDisplayImageUri(scholar.avatar_url) : null;
                   const delayMs = Math.min(idx, 14) * 30;
+                  const initials = scholar.name
+                    .trim()
+                    .replace(/^(allama|maulana|mufti|hafiz|qari|sheikh|shaykh|haji|dr|syed|pir|peer|imam)\s+/i, '')
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((w) => w[0]?.toUpperCase() || '')
+                    .join('') || scholar.name.slice(0, 2).toUpperCase();
 
                   return (
                     <div
@@ -1067,7 +1076,10 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                           style={{
                             position: 'relative',
                             width: '100%',
+                            maxWidth: 108,
                             aspectRatio: '1 / 1',
+                            flexShrink: 0,
+                            flexGrow: 0,
                             borderRadius: '50%',
                             padding: 3,
                             border: isSelected
@@ -1079,26 +1091,46 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                         >
                           <div
                             style={{
+                              position: 'relative',
                               width: '100%',
                               height: '100%',
                               borderRadius: '50%',
                               overflow: 'hidden',
-                              backgroundColor: '#242424',
+                              backgroundColor: CARD_PALETTE[idx % CARD_PALETTE.length],
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
                             }}
                           >
-                            <img
-                              src={imgSrc}
-                              alt={scholar.name}
-                              loading="lazy"
-                              decoding="async"
-                              style={{
-                                width: '100%',
-                                height: '100%',
-                                objectFit: 'cover',
-                                objectPosition: 'top center',
-                                display: 'block',
-                              }}
-                            />
+                            {portraitUri ? (
+                              <img
+                                src={portraitUri}
+                                alt={scholar.name}
+                                loading="lazy"
+                                decoding="async"
+                                referrerPolicy="no-referrer"
+                                style={{
+                                  position: 'absolute',
+                                  inset: 0,
+                                  width: '100%',
+                                  height: '100%',
+                                  objectFit: 'cover',
+                                  objectPosition: 'top center',
+                                  display: 'block',
+                                }}
+                              />
+                            ) : (
+                              <span
+                                style={{
+                                  color: '#FFFFFF',
+                                  fontSize: 24,
+                                  fontWeight: 800,
+                                  letterSpacing: 0.5,
+                                }}
+                              >
+                                {initials}
+                              </span>
+                            )}
                           </div>
 
                           {isSelected ? (
@@ -1338,6 +1370,8 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                         lineHeight: 1.25,
                         letterSpacing: '-0.015em',
                         paddingRight: 26,
+                        fontFamily:
+                          "'Plus Jakarta Sans', 'Noto Sans Devanagari', 'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif",
                       }}
                     >
                       {lang.display}
@@ -1495,72 +1529,103 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
           <div
             style={{
               position: 'relative',
-              width: 260,
+              width: 340,
+              maxWidth: '100%',
               height: 210,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            {fanPreviewCards.map((card) => (
-              <div
-                key={card.id}
-                className="lawaih-fan-card"
-                style={
-                  {
-                    position: 'absolute',
-                    width: 146,
-                    height: 186,
-                    borderRadius: 12,
-                    overflow: 'hidden',
-                    backgroundColor: '#181818',
-                    border: '1px solid rgba(255, 255, 255, 0.16)',
-                    boxShadow: '0 20px 44px rgba(0, 0, 0, 0.65)',
-                    zIndex: card.zIndex,
-                    animationDelay: card.delay,
-                    '--fan-x': card.x,
-                    '--fan-y': card.y,
-                    '--fan-rot': card.rot,
-                    '--fan-scale': card.scale,
-                  } as React.CSSProperties
-                }
-              >
-                <img
-                  src={card.image}
-                  alt={card.label}
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'cover',
-                    objectPosition: card.isPortrait ? 'top center' : 'center center',
-                    display: 'block',
-                  }}
-                />
+            {fanPreviewCards.map((card, cIdx) => {
+              const cardInitials = card.label
+                .trim()
+                .replace(/^(allama|maulana|mufti|hafiz|qari|sheikh|shaykh|haji|dr|syed|pir|peer|imam)\s+/i, '')
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((w) => w[0]?.toUpperCase() || '')
+                .join('') || card.label.slice(0, 2).toUpperCase();
+              return (
                 <div
-                  style={{
-                    position: 'absolute',
-                    inset: 'auto 0 0 0',
-                    padding: '24px 10px 10px',
-                    background:
-                      'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.84) 100%)',
-                  }}
+                  key={card.id}
+                  className="lawaih-fan-card"
+                  style={
+                    {
+                      position: 'absolute',
+                      width: 132,
+                      height: 176,
+                      borderRadius: 12,
+                      overflow: 'hidden',
+                      backgroundColor: CARD_PALETTE[cIdx % CARD_PALETTE.length],
+                      border: '1px solid rgba(255, 255, 255, 0.16)',
+                      boxShadow: '0 20px 44px rgba(0, 0, 0, 0.65)',
+                      zIndex: card.zIndex,
+                      animationDelay: card.delay,
+                      '--fan-x': card.x,
+                      '--fan-y': card.y,
+                      '--fan-rot': card.rot,
+                      '--fan-scale': card.scale,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    } as React.CSSProperties
+                  }
                 >
+                  {card.image ? (
+                    <img
+                      src={card.image}
+                      alt={card.label}
+                      referrerPolicy="no-referrer"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        objectPosition: card.isPortrait ? 'top center' : 'center center',
+                        display: 'block',
+                      }}
+                    />
+                  ) : (
+                    <span
+                      style={{
+                        color: '#FFFFFF',
+                        fontSize: 34,
+                        fontWeight: 800,
+                        letterSpacing: 1,
+                        marginBottom: 24,
+                      }}
+                    >
+                      {cardInitials}
+                    </span>
+                  )}
                   <div
                     style={{
-                      color: '#FFFFFF',
-                      fontSize: 11.5,
-                      fontWeight: 700,
-                      lineHeight: 1.25,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
+                      position: 'absolute',
+                      inset: 'auto 0 0 0',
+                      padding: '26px 9px 9px',
+                      background:
+                        'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.88) 100%)',
                     }}
                   >
-                    {card.label}
+                    <div
+                      style={{
+                        color: '#FFFFFF',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        lineHeight: 1.25,
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                        textAlign: 'center',
+                      }}
+                    >
+                      {card.label}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 

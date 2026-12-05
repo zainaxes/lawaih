@@ -16,7 +16,12 @@ import {
   isRtlText,
 } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
-import { searchBooksPaginated, searchTracksPaginated } from '../services/catalogService';
+import {
+  normalizeCategoryDedupKey,
+  searchBooksPaginated,
+  searchCatalogLocal,
+  searchTracksPaginated,
+} from '../services/catalogService';
 import { getCategoryThumbnail } from '../data/categoryThumbnails';
 import { Book, Reciter, Track } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
@@ -124,7 +129,10 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
     }
   };
 
-  // Trigger loading state IMMEDIATELY on non-empty query change so "0 Results" never flashes
+  const catalogRef = useRef(catalog);
+  catalogRef.current = catalog;
+
+  // Instant local results + timed-out remote refinement (NEVER stuck on skeleton loader)
   useEffect(() => {
     if (!trimmed) {
       setTracks([]);
@@ -136,35 +144,56 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
     }
 
     let cancelled = false;
-    setLoading(true);
+    const snap = catalogRef.current;
+
+    // Immediately show local matches if available so UI never stalls
+    if (snap) {
+      const local = searchCatalogLocal(snap, trimmed);
+      if (local.tracks.length > 0 || local.books.length > 0) {
+        setTracks(local.tracks.slice(0, 40));
+        setTracksHasMore(local.tracks.length > 40);
+        setRemoteBooks(local.books.slice(0, 24));
+        setBooksHasMore(local.books.length > 24);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
+    } else {
+      setLoading(true);
+    }
 
     const timer = setTimeout(() => {
+      const activeSnap = catalogRef.current;
       Promise.all([
         searchTracksPaginated({
           query: trimmed,
           limit: 40,
           offset: 0,
-          snapshot: catalog,
+          snapshot: activeSnap,
         }).catch(() => ({ tracks: [] as Track[], hasMore: false })),
         searchBooksPaginated({
           query: trimmed,
           limit: 24,
           offset: 0,
-          snapshot: catalog,
+          snapshot: activeSnap,
         }).catch(() => ({ books: [] as Book[], hasMore: false })),
       ])
         .then(([trackRes, bookRes]) => {
           if (!cancelled) {
-            setTracks(trackRes.tracks);
-            setTracksHasMore(Boolean(trackRes.hasMore));
-            setRemoteBooks(bookRes.books);
-            setBooksHasMore(Boolean(bookRes.hasMore));
+            if (trackRes.tracks.length > 0 || !activeSnap) {
+              setTracks(trackRes.tracks);
+              setTracksHasMore(Boolean(trackRes.hasMore));
+            }
+            if (bookRes.books.length > 0 || !activeSnap) {
+              setRemoteBooks(bookRes.books);
+              setBooksHasMore(Boolean(bookRes.hasMore));
+            }
           }
         })
         .finally(() => {
           if (!cancelled) setLoading(false);
         });
-    }, 200);
+    }, 180);
 
     const historyTimer = setTimeout(() => {
       if (!cancelled && trimmed.length >= 2) {
@@ -177,7 +206,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
       clearTimeout(timer);
       clearTimeout(historyTimer);
     };
-  }, [trimmed, catalog]);
+  }, [trimmed]);
 
   const handleLoadMoreTracks = async () => {
     if (loadingMoreTracks || !tracksHasMore || !trimmed) return;
@@ -250,40 +279,70 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
   }, [trimmed, catalog, remoteBooks]);
 
   const browseTiles = useMemo(() => {
-    const cats = catalog?.categories || [];
-    if (cats.length > 0) {
-      // Prepend Books, Radios, and Offline if not already listed among audio categories
-      const existingSlugs = new Set(cats.map((c) => c.slug.toLowerCase()));
-      const extraFixed = FALLBACK_BROWSE_TILES.filter(
-        (f) => ['books', 'radios', 'offline'].includes(f.slug) && !existingSlugs.has(f.slug)
-      ).map((t, idx) => ({
-        key: t.slug,
-        slug: t.slug,
-        name: t.name,
-        path: `/${t.slug}`,
-        color: BROWSE_TILE_COLORS[(cats.length + idx) % BROWSE_TILE_COLORS.length],
-        art: getCategoryThumbnail(t.slug, t.name),
-      }));
+    const rawCats = catalog?.categories || [];
+    const seenKeys = new Set<string>();
+    const dedupedCats = rawCats.filter((cat) => {
+      const k = normalizeCategoryDedupKey(cat.slug, cat.name);
+      if (k && seenKeys.has(k)) return false;
+      if (k) seenKeys.add(k);
+      return true;
+    });
 
-      const mapped = cats.map((cat, idx) => ({
-        key: cat.id,
-        slug: cat.slug,
-        name: cat.name,
-        path: `/${encodeURIComponent(cat.slug)}`,
-        color: BROWSE_TILE_COLORS[idx % BROWSE_TILE_COLORS.length],
-        art: getCategoryThumbnail(cat.slug, cat.name),
-      }));
+    const baseList =
+      dedupedCats.length > 0
+        ? [
+            ...dedupedCats.map((cat, idx) => ({
+              key: cat.id,
+              slug: cat.slug,
+              name: cat.name,
+              path: `/${encodeURIComponent(cat.slug)}`,
+              color: BROWSE_TILE_COLORS[idx % BROWSE_TILE_COLORS.length],
+              candidateArt: getCategoryThumbnail(cat.slug, cat.name),
+            })),
+            ...FALLBACK_BROWSE_TILES.filter((f) => {
+              if (!['books', 'radios', 'offline'].includes(f.slug)) return false;
+              const k = normalizeCategoryDedupKey(f.slug, f.name);
+              return !seenKeys.has(k);
+            }).map((t, idx) => ({
+              key: t.slug,
+              slug: t.slug,
+              name: t.name,
+              path: `/${t.slug}`,
+              color: BROWSE_TILE_COLORS[(dedupedCats.length + idx) % BROWSE_TILE_COLORS.length],
+              candidateArt: getCategoryThumbnail(t.slug, t.name),
+            })),
+          ]
+        : FALLBACK_BROWSE_TILES.map((t, idx) => ({
+            key: t.slug,
+            slug: t.slug,
+            name: t.name,
+            path: `/${t.slug}`,
+            color: BROWSE_TILE_COLORS[idx % BROWSE_TILE_COLORS.length],
+            candidateArt: getCategoryThumbnail(t.slug, t.name),
+          }));
 
-      return [...mapped, ...extraFixed];
-    }
-    return FALLBACK_BROWSE_TILES.map((t, idx) => ({
-      key: t.slug,
-      slug: t.slug,
-      name: t.name,
-      path: `/${t.slug}`,
-      color: BROWSE_TILE_COLORS[idx % BROWSE_TILE_COLORS.length],
-      art: getCategoryThumbnail(t.slug, t.name),
-    }));
+    // Guarantee ZERO repeated stock photos across Browse All tiles:
+    // each local photo is assigned to at most one primary category; remaining categories
+    // render a unique tilted thematic editorial badge via SmartArtwork (seedId=slug).
+    const usedPhotos = new Set<string>();
+    return baseList.map((tile) => {
+      let uniqueArt: string | null = tile.candidateArt || null;
+      if (uniqueArt) {
+        if (usedPhotos.has(uniqueArt)) {
+          uniqueArt = null;
+        } else {
+          usedPhotos.add(uniqueArt);
+        }
+      }
+      return {
+        key: tile.key,
+        slug: tile.slug,
+        name: tile.name,
+        path: tile.path,
+        color: tile.color,
+        art: uniqueArt,
+      };
+    });
   }, [catalog]);
 
   // Determine Top Result (prefer exact scholar match, else first track, else first book)
@@ -572,31 +631,30 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                   >
                     {tile.name}
                   </span>
-                  {tile.art ? (
-                    <div
-                      style={{
-                        position: 'absolute',
-                        right: -10,
-                        bottom: -8,
-                        width: isDesktop ? 84 : 72,
-                        height: isDesktop ? 84 : 72,
-                        transform: 'rotate(22deg)',
-                        boxShadow: '0 6px 18px rgba(0, 0, 0, 0.45)',
-                        borderRadius: 6,
-                        overflow: 'hidden',
-                        zIndex: 1,
-                      }}
-                    >
-                      <SmartArtwork
-                        uri={tile.art}
-                        title={tile.name}
-                        categoryHint={tile.slug}
-                        variant="category"
-                        size={isDesktop ? 84 : 72}
-                        borderRadius={6}
-                      />
-                    </div>
-                  ) : null}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      right: -10,
+                      bottom: -8,
+                      width: isDesktop ? 84 : 72,
+                      height: isDesktop ? 84 : 72,
+                      transform: 'rotate(22deg)',
+                      boxShadow: '0 6px 18px rgba(0, 0, 0, 0.45)',
+                      borderRadius: 6,
+                      overflow: 'hidden',
+                      zIndex: 1,
+                    }}
+                  >
+                    <SmartArtwork
+                      uri={tile.art}
+                      seedId={`cat-${tile.slug}`}
+                      title={tile.name}
+                      categoryHint={tile.slug}
+                      variant={tile.art ? 'category' : 'auto'}
+                      size={isDesktop ? 84 : 72}
+                      borderRadius={6}
+                    />
+                  </div>
                 </button>
               ))}
             </div>

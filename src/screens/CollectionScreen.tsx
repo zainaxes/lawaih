@@ -135,7 +135,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
       return {
         kicker: 'Playlist',
         title: pl.name,
-        subtitle: `Your Library · ${items.length} tracks`,
+        subtitle: `Your Library · ${items.length} ${items.length === 1 ? 'track' : 'tracks'}`,
         tracks: items,
         cover: null as string | null,
         useMosaic: true,
@@ -189,7 +189,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
     return {
       kicker: 'Series & Collection',
       title,
-      subtitle: `${items[0].reciter?.name || 'Lawaih'} · ${items.length} tracks`,
+      subtitle: `${items[0].reciter?.name || 'Lawaih'} · ${items.length} ${items.length === 1 ? 'track' : 'tracks'}`,
       tracks: items,
       cover: items[0].cover_url || items[0].reciter?.avatar_url || null,
       useMosaic: false,

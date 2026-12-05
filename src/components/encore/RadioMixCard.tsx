@@ -193,7 +193,7 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
                 opacity: 0.85,
               }}
             >
-              {badge}
+              {isLive && badge === 'LIVE' ? '24/7' : badge}
             </span>
           </div>
 

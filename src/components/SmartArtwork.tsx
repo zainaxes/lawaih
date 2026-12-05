@@ -112,9 +112,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
     variant === 'book' ||
     (!isCircle && boxHeight > size * 1.2);
   const isTrackCard = variant === 'track';
-  const isCategoryTile =
-    variant === 'category' ||
-    (variant === 'auto' && !isCircle && !isBookCard && !scholarAvatarUri);
+  const isCategoryTile = variant === 'category';
 
   const primaryUri = toDisplayImageUri(uri);
   const scholarPhotoUri = toDisplayImageUri(scholarAvatarUri);
@@ -126,10 +124,11 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
       ? getCategoryThumbnail(categoryHint || title, `${title || ''} ${subtitle || ''}`)
       : null;
 
-  // For audio tracks without unique episode artwork, render the Scholar/Reciter's real
-  // high-resolution profile portrait full-bleed (NEVER plaster text inside the image box).
-  const effectiveUri = primaryUri || (isTrackCard ? scholarPhotoUri : null) || matchedStockUri;
-  const usingScholarPhoto = !primaryUri && isTrackCard && Boolean(scholarPhotoUri);
+  // Keep track cards visually distinct: only use a genuine unique episode cover_url here;
+  // when none exists, fall through to our unique ID-seeded editorial track cover with a
+  // small circular scholar portrait badge instead of repeating the same full-bleed portrait.
+  const effectiveUri = primaryUri || matchedStockUri;
+  const usingScholarPhoto = false;
 
   const [retryDirect, setRetryDirect] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -359,10 +358,207 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
     );
   }
 
-  // Clean icon-on-gradient fallback (never renders text boxes as track or scholar profile images)
+  // ============================================================================
+  // UNIQUE PER-TRACK EDITORIAL COVER (seeded by track.id + optional scholar badge)
+  // ============================================================================
   const pal = EDITORIAL_TRACK_PALETTES[hash % EDITORIAL_TRACK_PALETTES.length];
   const iconName = getFallbackIconName(isCircle, seed);
   const iconSize = Math.max(20, Math.min(44, Math.round(size * 0.36)));
+
+  if (Platform.OS === 'web' && isTrackCard && size >= 64) {
+    const rtl = isRtlText(title || '');
+    const ringOffset = (hash % 3) * 14;
+    const badgeSize = Math.max(24, Math.min(40, Math.round(size * 0.24)));
+    const catLabel = (categoryHint || 'AUDIO')
+      .replace(/[-_]+/g, ' ')
+      .toUpperCase()
+      .slice(0, 16);
+
+    return (
+      <div
+        style={{
+          width: size,
+          height: boxHeight,
+          borderRadius,
+          overflow: 'hidden',
+          position: 'relative',
+          flexShrink: 0,
+          background: `linear-gradient(${125 + (hash % 45)}deg, ${pal.bg[0]} 0%, ${pal.bg[1]} 100%)`,
+          border: '1px solid rgba(255,255,255,0.09)',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          padding: size >= 130 ? 14 : 10,
+          boxSizing: 'border-box',
+        }}
+      >
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            width: size * 0.9,
+            height: size * 0.9,
+            borderRadius: '50%',
+            border: `1.5px solid ${pal.accent}33`,
+            top: -size * 0.35 + ringOffset,
+            right: -size * 0.28,
+            pointerEvents: 'none',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            width: size * 0.55,
+            height: size * 0.55,
+            borderRadius: '50%',
+            background: `radial-gradient(circle, ${pal.accent}28 0%, transparent 72%)`,
+            bottom: -size * 0.12,
+            left: -size * 0.12,
+            pointerEvents: 'none',
+          }}
+        />
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            zIndex: 1,
+          }}
+        >
+          <span
+            style={{
+              color: pal.accent,
+              fontSize: size >= 130 ? 9.5 : 8,
+              fontWeight: 800,
+              letterSpacing: 1,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              maxWidth: '78%',
+            }}
+          >
+            {catLabel}
+          </span>
+          <Ionicons name={iconName} size={size >= 130 ? 15 : 12} color={`${pal.accent}CC`} />
+        </div>
+
+        <div
+          dir={rtl ? 'rtl' : 'ltr'}
+          style={{
+            zIndex: 1,
+            color: '#FFFFFF',
+            fontSize: size >= 130 ? (rtl ? 15 : 13.5) : 11,
+            fontWeight: 800,
+            lineHeight: rtl ? 1.55 : 1.24,
+            textAlign: rtl ? 'right' : 'left',
+            fontFamily: rtl
+              ? "'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif"
+              : "'Plus Jakarta Sans', sans-serif",
+            display: '-webkit-box',
+            WebkitLineClamp: 3,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+            textShadow: '0 1px 8px rgba(0,0,0,0.35)',
+          }}
+        >
+          {title || 'Lawaih Audio'}
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 6,
+            zIndex: 1,
+          }}
+        >
+          <span
+            style={{
+              color: 'rgba(255,255,255,0.75)',
+              fontSize: size >= 130 ? 10.5 : 9,
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              flex: 1,
+              minWidth: 0,
+            }}
+          >
+            {subtitle || ''}
+          </span>
+          {scholarPhotoUri ? (
+            <div
+              style={{
+                width: badgeSize,
+                height: badgeSize,
+                borderRadius: '50%',
+                overflow: 'hidden',
+                flexShrink: 0,
+                border: `1.5px solid ${pal.accent}`,
+                boxShadow: '0 2px 8px rgba(0,0,0,0.45)',
+              }}
+            >
+              <img
+                src={scholarPhotoUri}
+                alt={subtitle || title || ''}
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  objectPosition: 'top center',
+                  display: 'block',
+                }}
+              />
+            </div>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  // Crisp 2-letter monogram avatar for scholars without a portrait photo (e.g. ABDUL KHAN -> AK)
+  if (Platform.OS === 'web' && isCircle && title && title.trim().length > 0) {
+    const words = title
+      .trim()
+      .replace(/^(allama|maulana|mufti|hafiz|qari|sheikh|shaykh|haji|dr|syed|pir|peer|imam)\s+/i, '')
+      .split(/\s+/)
+      .filter(Boolean);
+    const initials =
+      words.length >= 2
+        ? `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase()
+        : (words[0] || title.trim()).slice(0, 2).toUpperCase();
+    const fontSize = Math.max(13, Math.min(44, Math.round(size * 0.36)));
+    return (
+      <div
+        style={{
+          width: size,
+          height: boxHeight,
+          borderRadius,
+          overflow: 'hidden',
+          flexShrink: 0,
+          background: `linear-gradient(135deg, ${pal.bg[0]} 0%, ${pal.bg[1]} 100%)`,
+          border: `1.5px solid ${pal.accent}55`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: '#FFFFFF',
+          fontSize,
+          fontWeight: 800,
+          letterSpacing: 0.5,
+          userSelect: 'none',
+          boxSizing: 'border-box',
+        }}
+      >
+        {initials}
+      </div>
+    );
+  }
 
   return (
     <LinearGradient

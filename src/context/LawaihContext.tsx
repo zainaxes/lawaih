@@ -20,7 +20,13 @@ import {
   PlaybackState,
   Track,
 } from '../types/catalog';
-import { CatalogSnapshot, loadCatalogSWR } from '../services/catalogService';
+import {
+  CatalogSnapshot,
+  deduplicateBooksList,
+  loadCatalogSWR,
+  sanitizeBook,
+  sanitizeTrack,
+} from '../services/catalogService';
 import { mediaEngine } from '../services/mediaEngine';
 import {
   downloadTrack,
@@ -208,8 +214,8 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
   const [reportModalTrack, setReportModalTrack] = useState<Track | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [onboarding, setOnboarding] = useState<OnboardingState>(() => readInitialOnboarding());
-  // Onboarding auto-opens ONE TIME after installation on native mobile (Android/iOS) ONLY — NEVER on web app.
-  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(false);
+  // Auto-open onboarding cleanly on first visit (web & native) until completed or skipped.
+  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() => !readInitialOnboarding().completed);
   const [personalizedFeed, setPersonalizedFeed] = useState<PersonalizedFeedData | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<any>(null);
@@ -306,11 +312,20 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         const res = await fetch(`${apiBase}/api/feed/personalized?${params.toString()}`);
         if (!res.ok) return null;
         const data = await res.json();
+        const recitersById = new Map((catalog?.reciters || []).map((r) => [r.id, r]));
+        const categoriesById = new Map((catalog?.categories || []).map((c) => [c.id, c]));
+        const authorsById = new Map((catalog?.authors || []).map((a) => [a.id, a]));
+        const sanitizedTracks = Array.isArray(data.pickedForYouTracks)
+          ? data.pickedForYouTracks.map((t: any) => sanitizeTrack(t, recitersById, categoriesById))
+          : [];
+        const sanitizedBooks = Array.isArray(data.pickedForYouBooks)
+          ? deduplicateBooksList(data.pickedForYouBooks.map((b: any) => sanitizeBook(b, authorsById)))
+          : [];
         const normalized: PersonalizedFeedData = {
           scholarIds: Array.isArray(data.scholarIds) ? data.scholarIds : scholarIds,
           languages: Array.isArray(data.languages) ? data.languages : languages,
-          pickedForYouTracks: Array.isArray(data.pickedForYouTracks) ? data.pickedForYouTracks : [],
-          pickedForYouBooks: Array.isArray(data.pickedForYouBooks) ? data.pickedForYouBooks : [],
+          pickedForYouTracks: sanitizedTracks,
+          pickedForYouBooks: sanitizedBooks,
         };
         setPersonalizedFeed(normalized);
         return normalized;
@@ -318,7 +333,7 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         return null;
       }
     },
-    []
+    [catalog]
   );
 
   useEffect(() => {

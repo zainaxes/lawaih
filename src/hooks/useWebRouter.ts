@@ -6,6 +6,7 @@ export type ParsedRoute =
   | { name: 'search'; query: string }
   | { name: 'books'; subject?: string }
   | { name: 'book'; slug: string }
+  | { name: 'scholars' }
   | { name: 'scholar'; slug: string }
   | { name: 'collection'; slug: string }
   | { name: 'track'; slug: string; startSec?: number }
@@ -32,6 +33,7 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   if (normalized.startsWith('/book/')) {
     return { name: 'book', slug: decodeURIComponent(normalized.slice(6)) };
   }
+  if (normalized === '/scholars') return { name: 'scholars' };
   if (normalized.startsWith('/scholar/')) {
     return { name: 'scholar', slug: decodeURIComponent(normalized.slice(9)) };
   }

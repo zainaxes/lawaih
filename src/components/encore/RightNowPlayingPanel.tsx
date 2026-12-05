@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ENCORE, isRtlText } from '../../constants/encoreTheme';
 import { useLawaih } from '../../context/LawaihContext';
 import { detectSurahNumber, loadSyncedSurahAyahs } from '../../services/quranSyncService';
+import { fetchSyncedLyrics, getCachedLyricsSync, SyncedLyricLine } from '../../services/lyricsService';
 import { AyahSegment } from '../../types/catalog';
 import { SmartArtwork } from '../SmartArtwork';
 
@@ -35,19 +36,39 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
   } = useLawaih();
 
   const [ayahs, setAyahs] = useState<AyahSegment[]>([]);
+  const [syncedLines, setSyncedLines] = useState<SyncedLyricLine[]>([]);
+  const [mushafLang, setMushafLang] = useState<'ur' | 'en'>('ur');
   const track = playback.currentTrack;
   const surahNum = track ? detectSurahNumber(track) : null;
+  const effectiveDurationMs =
+    playback.durationMillis > 0
+      ? playback.durationMillis
+      : track && track.duration_sec > 0
+      ? track.duration_sec * 1000
+      : 0;
 
   useEffect(() => {
     let active = true;
     if (!track || !surahNum) {
       setAyahs([]);
+      setSyncedLines([]);
       return;
     }
-    loadSyncedSurahAyahs(
-      surahNum,
-      playback.durationMillis || (track.duration_sec > 0 ? track.duration_sec * 1000 : 0)
-    )
+    const cached = getCachedLyricsSync(track.id);
+    if (cached && cached.lines.length > 0) {
+      setSyncedLines(cached.lines);
+    } else {
+      setSyncedLines([]);
+    }
+    fetchSyncedLyrics(track, effectiveDurationMs)
+      .then((payload) => {
+        if (active && payload?.lines?.length > 0) {
+          setSyncedLines(payload.lines);
+        }
+      })
+      .catch(() => {});
+
+    loadSyncedSurahAyahs(surahNum, effectiveDurationMs)
       .then((list) => {
         if (active) setAyahs(list);
       })
@@ -57,7 +78,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
     return () => {
       active = false;
     };
-  }, [track?.id, surahNum]);
+  }, [track?.id, surahNum, effectiveDurationMs]);
 
   if (Platform.OS !== 'web') return null;
 
@@ -70,12 +91,31 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
     .map((item, idx) => ({ item, idx }))
     .filter(({ idx }) => idx > playback.queueIndex);
 
-  const activeAyah =
-    ayahs.find(
-      (a) =>
-        playback.positionMillis >= a.startMillis &&
-        playback.positionMillis <= a.endMillis
-    ) || ayahs[0];
+  const activeSyncedLine = (() => {
+    if (syncedLines.length === 0) return null;
+    const pos = playback.positionMillis || 0;
+    let candidate = syncedLines[0];
+    for (let i = 0; i < syncedLines.length; i += 1) {
+      const line = syncedLines[i];
+      const s = line.startMs ?? Math.round(line.start * 1000);
+      const e = line.endMs ?? Math.round(line.end * 1000);
+      if (pos >= s && pos <= e) return line;
+      if (pos >= s) candidate = line;
+    }
+    return candidate;
+  })();
+
+  const activeAyah = (() => {
+    if (ayahs.length === 0) return undefined;
+    const pos = playback.positionMillis || 0;
+    const exact = ayahs.find((a) => pos >= a.startMillis && pos <= a.endMillis);
+    if (exact) return exact;
+    let last = ayahs[0];
+    for (let i = 0; i < ayahs.length; i += 1) {
+      if (pos >= ayahs[i].startMillis) last = ayahs[i];
+    }
+    return last;
+  })();
 
   const handleCopyLink = async () => {
     if (!track || typeof window === 'undefined' || !navigator.clipboard) return;
@@ -479,30 +519,125 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                 <span style={{ color: ENCORE.textPrimary, fontSize: 14, fontWeight: 700 }}>
                   Synced Mushaf
                 </span>
-                <button
-                  type="button"
-                  onClick={onOpenMushaf}
-                  className="encore-link-hover"
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    color: ENCORE.textSecondary,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Expand
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <button
+                    type="button"
+                    onClick={() => setMushafLang((m) => (m === 'ur' ? 'en' : 'ur'))}
+                    style={{
+                      backgroundColor: 'rgba(30, 215, 96, 0.16)',
+                      border: '1px solid rgba(30, 215, 96, 0.35)',
+                      color: ENCORE.accentGreen,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      borderRadius: 9999,
+                      padding: '2px 8px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {mushafLang === 'ur' ? 'اردو' : 'EN'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onOpenMushaf}
+                    className="encore-link-hover"
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: ENCORE.textSecondary,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Expand
+                  </button>
+                </div>
               </div>
-              {activeAyah ? (
+              {activeSyncedLine ? (
                 <>
+                  {activeSyncedLine.ayahNumber ? (
+                    <div
+                      style={{
+                        color: ENCORE.accentGreen,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        marginBottom: 4,
+                      }}
+                    >
+                      Ayah {activeSyncedLine.ayahNumber}
+                    </div>
+                  ) : null}
                   <div
                     dir="rtl"
                     style={{
-                      fontFamily: "'Noto Naskh Arabic', serif",
-                      fontSize: 20,
-                      lineHeight: 2,
+                      fontFamily: "'Scheherazade New', 'Amiri Quran', 'Noto Naskh Arabic', serif",
+                      fontSize: 22,
+                      lineHeight: 2.05,
+                      color: ENCORE.textPrimary,
+                      textAlign: 'right',
+                    }}
+                  >
+                    {activeSyncedLine.words && activeSyncedLine.words.length > 0
+                      ? activeSyncedLine.words.map((w, wi) => {
+                          const ws = w.startMs ?? Math.round(w.start * 1000);
+                          const we = w.endMs ?? Math.round(w.end * 1000);
+                          const isWordActive =
+                            playback.positionMillis >= ws && playback.positionMillis <= we;
+                          return (
+                            <span
+                              key={`${wi}-${w.word}`}
+                              style={{
+                                color: isWordActive ? ENCORE.accentGreen : ENCORE.textPrimary,
+                                transition: 'color 120ms ease',
+                              }}
+                            >
+                              {w.word}{' '}
+                            </span>
+                          );
+                        })
+                      : activeSyncedLine.text}
+                  </div>
+                  {(mushafLang === 'ur'
+                    ? activeSyncedLine.translation || activeSyncedLine.translationEn
+                    : activeSyncedLine.translationEn || activeSyncedLine.translation) ? (
+                    <div
+                      dir={mushafLang === 'ur' ? 'rtl' : 'ltr'}
+                      style={{
+                        color: ENCORE.textSecondary,
+                        fontSize: mushafLang === 'ur' ? 14 : 12.5,
+                        lineHeight: mushafLang === 'ur' ? 1.9 : 1.5,
+                        marginTop: 8,
+                        textAlign: mushafLang === 'ur' ? 'right' : 'left',
+                        fontFamily:
+                          mushafLang === 'ur'
+                            ? "'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif"
+                            : 'inherit',
+                      }}
+                    >
+                      {mushafLang === 'ur'
+                        ? activeSyncedLine.translation || activeSyncedLine.translationEn
+                        : activeSyncedLine.translationEn || activeSyncedLine.translation}
+                    </div>
+                  ) : null}
+                </>
+              ) : activeAyah ? (
+                <>
+                  <div
+                    style={{
+                      color: ENCORE.accentGreen,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      marginBottom: 4,
+                    }}
+                  >
+                    Ayah {activeAyah.numberInSurah}
+                  </div>
+                  <div
+                    dir="rtl"
+                    style={{
+                      fontFamily: "'Scheherazade New', 'Amiri Quran', 'Noto Naskh Arabic', serif",
+                      fontSize: 22,
+                      lineHeight: 2.05,
                       color: ENCORE.textPrimary,
                       textAlign: 'right',
                     }}
@@ -510,14 +645,22 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                     {activeAyah.arabic}
                   </div>
                   <div
+                    dir={mushafLang === 'ur' ? 'rtl' : 'ltr'}
                     style={{
                       color: ENCORE.textSecondary,
-                      fontSize: 12.5,
-                      lineHeight: 1.5,
+                      fontSize: mushafLang === 'ur' ? 14 : 12.5,
+                      lineHeight: mushafLang === 'ur' ? 1.9 : 1.5,
                       marginTop: 8,
+                      textAlign: mushafLang === 'ur' ? 'right' : 'left',
+                      fontFamily:
+                        mushafLang === 'ur'
+                          ? "'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif"
+                          : 'inherit',
                     }}
                   >
-                    {activeAyah.englishKanz}
+                    {mushafLang === 'ur'
+                      ? activeAyah.urduKanz || activeAyah.englishKanz
+                      : activeAyah.englishKanz || activeAyah.urduKanz}
                   </div>
                 </>
               ) : (

@@ -39,6 +39,7 @@ import { BooksScreen } from '../screens/BooksScreen';
 import { BookReaderScreen } from '../screens/BookReaderScreen';
 import { LibraryScreen } from '../screens/LibraryScreen';
 import { ReciterScreen } from '../screens/ReciterScreen';
+import { ScholarsScreen } from '../screens/ScholarsScreen';
 import { CollectionScreen } from '../screens/CollectionScreen';
 import { NowPlayingModal } from '../screens/NowPlayingModal';
 import { SalahScreen } from '../screens/companion/SalahScreen';
@@ -436,6 +437,8 @@ export const AppShell: React.FC = () => {
             onOpenMenu={handleOpenMenu}
           />
         );
+      case 'scholars':
+        return <ScholarsScreen onNavigate={router.navigate} />;
       case 'scholar':
         return (
           <ReciterScreen
@@ -1225,8 +1228,8 @@ export const AppShell: React.FC = () => {
             aria-live="polite"
             style={{
               position: 'fixed',
-              left: 16,
-              bottom: isDesktop ? 88 : 132,
+              right: 20,
+              bottom: isDesktop ? 92 : 132,
               backgroundColor: ENCORE.bgElevated,
               color: ENCORE.textPrimary,
               border: `1px solid ${ENCORE.borderSubtle}`,

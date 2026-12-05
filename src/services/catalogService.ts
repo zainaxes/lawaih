@@ -27,7 +27,31 @@ import {
   Track,
 } from '../types/catalog';
 
-const CACHE_KEY = 'lawaih_remote_catalog_v11';
+const CACHE_KEY = 'lawaih_remote_catalog_v12';
+
+function withTimeout<T>(promise: PromiseLike<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Request timed out')), ms);
+    Promise.resolve(promise).then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+export function normalizeCategoryDedupKey(slug?: string | null, name?: string | null): string {
+  const raw = (name || slug || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9؀-ۿ]+/g, '')
+    .replace(/([aeiou])\1+/g, '$1');
+  return raw;
+}
 
 type BookMetadataFixEntry = {
   title: string;
@@ -57,12 +81,26 @@ function cleanBookTitle(val?: string | null, fallback = 'Sunni Manuscript'): str
     .replace(/\s+/g, ' ')
     .trim();
 
-  // Turn hyphen-slug English titles like "fatawa-razawiyya-jild-1-part-1" into readable Title Case
+  // Normalize volume suffixes like "old-12vol", "12vol", "vol-3"
+  s = s
+    .replace(/\bold[-\s_]*(\d+)\s*vols?\b/gi, '($1 Volumes)')
+    .replace(/\b(\d+)\s*vols?\b/gi, '($1 Volumes)')
+    .replace(/\bold\b(?=\s*\(\d+\s+Volumes\))/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Turn hyphen-slug or all-lowercase raw English filenames into readable Title Case
   if (/^[a-z0-9]+(?:-[a-z0-9]+){2,}$/.test(s)) {
     s = s
       .split('-')
       .map((w) => (w.length > 0 ? w[0].toUpperCase() + w.slice(1) : w))
       .join(' ');
+  } else if (/^[a-z0-9\s\-()]+$/.test(s) && s === s.toLowerCase() && /[a-z]{3,}/.test(s)) {
+    s = s
+      .replace(/-/g, ' ')
+      .replace(/\b([a-z])/g, (_, ch: string) => ch.toUpperCase())
+      .replace(/\s+/g, ' ')
+      .trim();
   }
   return s || fallback;
 }
@@ -92,10 +130,14 @@ function normalizeScholarKey(name: string): string {
     .trim();
 }
 
-function normalizeDedupTitle(title: string): string {
+export function normalizeDedupTitle(title: string): string {
   return String(title || '')
     .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u0300-\u036f\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[إأآٱ]/g, 'ا')
+    .replace(/[يىئ]/g, 'ی')
+    .replace(/[ك]/g, 'ک')
+    .replace(/[ةهہ]/g, 'ہ')
     .toLowerCase()
     .replace(/\.(mp3|m4a|ogg|wav|flac|mp4|pdf|epub)$/i, '')
     .replace(/[_-]+/g, ' ')
@@ -180,7 +222,7 @@ function deduplicateTracksList(
   return enforceUniqueCovers(deduped);
 }
 
-function deduplicateBooksList(books: Book[]): Book[] {
+export function deduplicateBooksList(books: Book[]): Book[] {
   const seenPdf = new Set<string>();
   const seenTitle = new Set<string>();
   const deduped: Book[] = [];
@@ -455,7 +497,7 @@ function cleanLabel(val?: string | null, fallback = 'Lawaih Selection') {
   return cleanTrackTitle(val, fallback);
 }
 
-function sanitizeTrack(
+export function sanitizeTrack(
   raw: any,
   recitersById: Map<string, Reciter>,
   categoriesById: Map<string, Category>
@@ -518,7 +560,7 @@ function sanitizeTrack(
     audio_320k_url: raw.audio_320k_url || raw.audio_64k_url || null,
     video_480p_url: raw.video_480p_url || null,
     video_720p_url: raw.video_720p_url || null,
-    duration_sec: resolveVerifiedDurationSec(raw.id, raw.duration_sec),
+    duration_sec: resolveVerifiedDurationSec(raw.id, raw.duration_sec, cleanTrackTitle(raw.title), category?.slug || raw.category_slug),
     lyrics_or_translation: raw.lyrics_or_translation || null,
     is_featured: Boolean(raw.is_featured),
     is_verified_sunni: Boolean(raw.is_verified_sunni ?? true),
@@ -530,11 +572,19 @@ function sanitizeTrack(
   };
 }
 
-function sanitizeBook(raw: any, authorsById: Map<string, Author>): Book {
+export function sanitizeBook(raw: any, authorsById: Map<string, Author>): Book {
   const fix = raw?.id ? BOOK_FIX_BY_ID[raw.id] : undefined;
   const effectivePdfUrl = fix?.pdfUrl || raw.pdf_url;
   const effectiveTitle = cleanBookTitle(fix?.title || raw.title, 'Sunni Manuscript');
-  const effectiveLanguage = fix?.language || raw.language || 'Urdu';
+  let effectiveLanguage = (fix?.language || raw.language || 'Urdu').trim();
+  // Correct Urdu books mistakenly tagged Arabic (e.g. Kanz Ul Iman, Tibyan ul Quran, Urdu script chars)
+  if (
+    effectiveLanguage.toLowerCase() === 'arabic' &&
+    (/kanz\s*ul\s*iman|کنز\s*الایمان|تبیان\s*القرآن|جلدیں|مکمل|بہار\s*شریعت|فتاوی\s*رضویہ/i.test(effectiveTitle) ||
+      /[پٹڈڑژگںھہے]/.test(effectiveTitle))
+  ) {
+    effectiveLanguage = 'Urdu';
+  }
 
   const authorRaw =
     raw.author ||
@@ -575,7 +625,7 @@ function sanitizeBook(raw: any, authorsById: Map<string, Author>): Book {
     cover_url: resolvedCover,
     pdf_url: effectivePdfUrl,
     epub_or_text_url: raw.epub_or_text_url || null,
-    page_count: Number(raw.page_count) || 100,
+    page_count: Number(raw.page_count) > 0 && Number(raw.page_count) !== 100 && Number(raw.page_count) !== 120 ? Number(raw.page_count) : 0,
     file_size_mb: Number(raw.file_size_mb) || 4.0,
     description: cleanLabel(raw.description || fix?.publisher, ''),
     is_featured: Boolean(raw.is_featured),
@@ -660,13 +710,20 @@ export async function fetchRemoteCatalog(): Promise<CatalogSnapshot> {
   if (trackRes.error) throw trackRes.error;
   if (secRes.error) throw secRes.error;
 
-  const categories: Category[] = (catRes.data || []).map((c: any) => ({
-    ...c,
-    cover_icon_url: getCategoryThumbnail(c.slug, c.name),
-    gradient_colors: Array.isArray(c.gradient_colors)
-      ? c.gradient_colors
-      : ['#1DB954', '#121212'],
-  }));
+  const seenCatKeys = new Set<string>();
+  const categories: Category[] = [];
+  for (const c of (catRes.data || []) as any[]) {
+    const key = normalizeCategoryDedupKey(c.slug, c.name);
+    if (key && seenCatKeys.has(key)) continue;
+    if (key) seenCatKeys.add(key);
+    categories.push({
+      ...c,
+      cover_icon_url: getCategoryThumbnail(c.slug, c.name),
+      gradient_colors: Array.isArray(c.gradient_colors)
+        ? c.gradient_colors
+        : ['#1DB954', '#121212'],
+    });
+  }
 
   const moderationRules: ModerationRule[] = rulesRes.data || [];
   const rawReciters: Reciter[] = (recRes.data || []).map((r: any) => ({
@@ -847,16 +904,19 @@ export async function searchTracksPaginated(params: {
 
   // Tier 1: Fast PostgreSQL RPC
   try {
-    const { data, error } = await supabase.rpc('search_tracks_paginated', {
-      p_query: cleanQuery,
-      p_category_slug:
-        params.categorySlug && params.categorySlug !== 'all'
-          ? params.categorySlug
-          : null,
-      p_reciter_id: params.reciterId || null,
-      p_limit: limit,
-      p_offset: offset,
-    });
+    const { data, error } = await withTimeout(
+      supabase.rpc('search_tracks_paginated', {
+        p_query: cleanQuery,
+        p_category_slug:
+          params.categorySlug && params.categorySlug !== 'all'
+            ? params.categorySlug
+            : null,
+        p_reciter_id: params.reciterId || null,
+        p_limit: limit,
+        p_offset: offset,
+      }),
+      4500
+    );
     if (error) throw error;
     const rows = Array.isArray(data) ? data : [];
     const tracks = deduplicateTracksList(
@@ -896,7 +956,7 @@ export async function searchTracksPaginated(params: {
         }
       }
 
-      const { data, error } = await qb;
+      const { data, error } = await withTimeout(qb, 4500);
       if (!error && Array.isArray(data)) {
         const tracks = deduplicateTracksList(
           mergeKhrIfOffsetZero(
@@ -948,13 +1008,16 @@ export async function searchBooksPaginated(params: {
     params.language && params.language !== 'All' ? params.language.trim() : null;
 
   try {
-    const { data, error } = await supabase.rpc('search_books_paginated', {
-      p_query: cleanQuery,
-      p_subject: cleanSubject,
-      p_language: cleanLang,
-      p_limit: limit,
-      p_offset: offset,
-    });
+    const { data, error } = await withTimeout(
+      supabase.rpc('search_books_paginated', {
+        p_query: cleanQuery,
+        p_subject: cleanSubject,
+        p_language: cleanLang,
+        p_limit: limit,
+        p_offset: offset,
+      }),
+      4500
+    );
     if (error) throw error;
     const rows = Array.isArray(data) ? data : [];
     return {
@@ -988,7 +1051,7 @@ export async function searchBooksPaginated(params: {
         }
       }
 
-      const { data, error } = await qb;
+      const { data, error } = await withTimeout(qb, 4500);
       if (!error && Array.isArray(data)) {
         return {
           books: deduplicateBooksList(data.map((b: any) => sanitizeBook(b, authorsById))),

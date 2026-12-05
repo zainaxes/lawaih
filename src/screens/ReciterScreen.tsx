@@ -410,7 +410,12 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
               }}
             >
               {(() => {
-                const totalSec = tracks.reduce((sum, t) => sum + (t.duration_sec || 0), 0);
+                const knownDurTracks = tracks.filter((t) => (t.duration_sec || 0) > 0);
+                const hasReliableTotal =
+                  tracks.length > 0 && knownDurTracks.length / tracks.length >= 0.8;
+                const totalSec = hasReliableTotal
+                  ? knownDurTracks.reduce((sum, t) => sum + (t.duration_sec || 0), 0)
+                  : 0;
                 if (tracks.length > 0 && totalSec > 0) {
                   return `${formatCollectionDuration(tracks.length, totalSec)} · Verified Ahl-us-Sunnah`;
                 }
@@ -732,7 +737,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                 <EncoreCard
                   key={col.slug}
                   title={col.title}
-                  subtitle={`${col.tracks.length} tracks`}
+                  subtitle={`${col.tracks.length} ${col.tracks.length === 1 ? 'track' : 'tracks'}`}
                   imageUri={col.cover}
                   compact={!isDesktop}
                   onPress={() =>

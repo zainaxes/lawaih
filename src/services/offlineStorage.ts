@@ -351,6 +351,12 @@ export async function removeDownload(trackId: string): Promise<void> {
 }
 
 export async function checkIsOnline(): Promise<boolean> {
+  if (Platform.OS === 'web') {
+    if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') {
+      return navigator.onLine;
+    }
+    return true;
+  }
   try {
     const state = await NetInfo.fetch();
     return Boolean(state.isConnected && state.isInternetReachable !== false);
@@ -362,6 +368,17 @@ export async function checkIsOnline(): Promise<boolean> {
 export function subscribeNetworkStatus(
   callback: (isConnected: boolean) => void
 ): () => void {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const onOnline = () => callback(true);
+    const onOffline = () => callback(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    callback(typeof navigator !== 'undefined' ? navigator.onLine !== false : true);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }
   return NetInfo.addEventListener((state) => {
     callback(Boolean(state.isConnected && state.isInternetReachable !== false));
   });
