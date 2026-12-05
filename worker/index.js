@@ -37,6 +37,7 @@ const ALLOWED_IMAGE_HOST_SUFFIXES = [
   'sunnah.com',
   'ytimg.com',
   'googleusercontent.com',
+  'ggpht.com',
   'unsplash.com',
 ];
 
@@ -46,6 +47,7 @@ const ALLOWED_MEDIA_HOST_SUFFIXES = [
   'radiojar.com',
   'everyayah.com',
   'quran.com',
+  'qurancdn.com',
   'alquran.cloud',
   'server6.mp3quran.net',
   'server7.mp3quran.net',
@@ -423,15 +425,20 @@ function edgeDetectSurah(title = '') {
   return null;
 }
 
-function edgePickQuranReciterId(scholar = '') {
-  if (/sudais|sudaes/i.test(scholar)) return 3;
-  if (/shuraim|shuraym/i.test(scholar)) return 10;
-  if (/abdul\s*basit|abdulsamad/i.test(scholar)) return 2;
-  if (/hussary|husary/i.test(scholar)) return 6;
-  if (/minshawi/i.test(scholar)) return 9;
-  if (/ghamdi/i.test(scholar)) return 5;
-  if (/shatri/i.test(scholar)) return 4;
-  return 7;
+function edgePickQuranReciterId(scholar = '', title = '') {
+  const hay = String(scholar || '').trim();
+  if (!hay) return null;
+  const full = `${hay} ${title || ''}`;
+  if (/afasy|alafasi|mishar[iy]/i.test(hay)) return 7;
+  if (/sudais|sudaes/i.test(hay)) return 3;
+  if (/shuraim|shuraym/i.test(hay)) return 10;
+  if (/abdul\s*bas[ie]t|abdulsamad/i.test(hay)) return /mujawwad/i.test(full) ? 1 : 2;
+  if (/hussary|husary/i.test(hay)) return /muallim/i.test(full) ? 12 : 6;
+  if (/minshawi/i.test(hay)) return /mujawwad/i.test(full) ? 8 : 9;
+  if (/shatri/i.test(hay)) return 4;
+  if (/rifai|hani/i.test(hay)) return 5;
+  if (/tablawi/i.test(hay)) return 11;
+  return null;
 }
 
 function edgeParseLrc(lrcText, durationSec = 0) {
@@ -543,75 +550,138 @@ async function handleLyricsApi(request, env, ctx, trackId) {
     (surahNum !== null && !category.includes('bayan') && !category.includes('naat'));
 
   if (isQuran && surahNum) {
-    const reciterId = edgePickQuranReciterId(scholar);
-    const [textRes, timingRes] = await Promise.all([
-      fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,ur.kanzuliman,en.sahih`).catch(() => null),
-      fetch(`https://api.quran.com/api/v4/chapter_recitations/${reciterId}/${surahNum}?segments=true`).catch(() => null),
+    const reciterId = edgePickQuranReciterId(scholar, title);
+    const [versesRes, transRes, timingRes] = await Promise.all([
+      fetch(`https://api.quran.com/api/v4/verses/by_chapter/${surahNum}?words=true&word_fields=text_uthmani&per_page=300`).catch(() => null),
+      fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/editions/ur.kanzuliman,en.ahmedraza`).catch(() => null),
+      reciterId !== null
+        ? fetch(`https://api.quran.com/api/v4/chapter_recitations/${reciterId}/${surahNum}?segments=true`).catch(() => null)
+        : Promise.resolve(null),
     ]);
-    const textData = textRes && textRes.ok ? await textRes.json() : null;
+    const versesData = versesRes && versesRes.ok ? await versesRes.json() : null;
+    const transData = transRes && transRes.ok ? await transRes.json() : null;
     const timingData = timingRes && timingRes.ok ? await timingRes.json() : null;
-    const editions = Array.isArray(textData?.data) ? textData.data : [];
-    const arAyahs = editions[0]?.ayahs || [];
-    const urAyahs = editions[1]?.ayahs || [];
-    const enAyahs = editions[2]?.ayahs || [];
+    const verses = Array.isArray(versesData?.verses) ? versesData.verses : [];
+    const transEditions = Array.isArray(transData?.data) ? transData.data : [];
+    const urAyahs = transEditions[0]?.ayahs || [];
+    const enAyahs = transEditions[1]?.ayahs || [];
 
-    if (arAyahs.length > 0) {
+    if (verses.length > 0) {
+      const matchedAudioUrl =
+        typeof timingData?.audio_file?.audio_url === 'string' &&
+        timingData.audio_file.audio_url.startsWith('http')
+          ? timingData.audio_file.audio_url
+          : null;
       const tsMap = new Map();
       for (const ts of timingData?.audio_file?.timestamps || []) {
         if (ts?.verse_key) tsMap.set(ts.verse_key, ts);
       }
-      const totalChars = arAyahs.reduce((s, a) => s + Math.max(12, String(a.text || '').length), 0);
-      const fallbackDur = durationSec > 0 ? durationSec : Math.max(30, arAyahs.length * 6);
-      let cursor = 0;
+      const totalWords = verses.reduce((s, v) => {
+        const wc = Array.isArray(v.words) ? v.words.filter((w) => w.char_type_name === 'word').length : 4;
+        return s + Math.max(1, wc);
+      }, 0);
+      const fallbackDurMs = durationSec > 0 ? Math.round(durationSec * 1000) : Math.max(30000, verses.length * 6000);
+      let cursorMs = 0;
+      let exactWordCount = 0;
 
-      const lines = arAyahs.map((ar, idx) => {
-        const num = ar.numberInSurah || idx + 1;
-        const qTs = tsMap.get(`${surahNum}:${num}`);
-        const tokens = String(ar.text || '').trim().split(/\s+/).filter(Boolean);
-        let start = 0;
-        let end = 0;
+      const lines = verses.map((verse, idx) => {
+        const num = Number(verse.verse_number) || idx + 1;
+        const qTs = tsMap.get(verse.verse_key || `${surahNum}:${num}`);
+        const qWords = Array.isArray(verse.words)
+          ? verse.words.filter((w) => w && w.char_type_name === 'word' && w.text_uthmani)
+          : [];
+        const wordByPos = new Map();
+        for (const w of qWords) wordByPos.set(Number(w.position), String(w.text_uthmani).trim());
+        const fullArabic = qWords.map((w) => String(w.text_uthmani).trim()).join(' ');
+
+        let startMs = 0;
+        let endMs = 0;
         let words = [];
         if (qTs && Number.isFinite(qTs.timestamp_from) && Number.isFinite(qTs.timestamp_to)) {
-          start = qTs.timestamp_from / 1000;
-          end = Math.max(start + 0.4, qTs.timestamp_to / 1000);
-          if (Array.isArray(qTs.segments)) {
+          startMs = Math.max(0, Math.round(Number(qTs.timestamp_from)));
+          endMs = Math.max(startMs + 250, Math.round(Number(qTs.timestamp_to)));
+          if (Array.isArray(qTs.segments) && qTs.segments.length > 0) {
+            const segByPos = new Map();
             for (const seg of qTs.segments) {
-              const wi = Number(seg[0]) - 1;
-              if (wi >= 0 && wi < tokens.length) {
-                words.push({
-                  start: Number((Number(seg[1]) / 1000).toFixed(2)),
-                  end: Number((Number(seg[2]) / 1000).toFixed(2)),
-                  word: tokens[wi],
-                });
+              if (!Array.isArray(seg) || seg.length < 3) continue;
+              const pos = Number(seg[0]);
+              const ws = Math.round(Number(seg[1]));
+              const we = Math.round(Number(seg[2]));
+              if (!wordByPos.has(pos) || !Number.isFinite(ws) || !Number.isFinite(we)) continue;
+              const prev = segByPos.get(pos);
+              if (prev) {
+                prev.startMs = Math.min(prev.startMs, ws);
+                prev.endMs = Math.max(prev.endMs, we);
+              } else {
+                segByPos.set(pos, { pos, startMs: ws, endMs: Math.max(ws + 60, we), word: wordByPos.get(pos) });
               }
             }
+            words = qWords.map((qw, wi) => {
+              const hit = segByPos.get(Number(qw.position));
+              if (hit) {
+                exactWordCount += 1;
+                return {
+                  startMs: hit.startMs,
+                  endMs: hit.endMs,
+                  start: Number((hit.startMs / 1000).toFixed(3)),
+                  end: Number((hit.endMs / 1000).toFixed(3)),
+                  word: hit.word,
+                };
+              }
+              const stepMs = Math.max(250, endMs - startMs) / Math.max(1, qWords.length);
+              const es = Math.round(startMs + wi * stepMs);
+              const ee = Math.max(es + 60, Math.round(startMs + (wi + 1) * stepMs));
+              return {
+                startMs: es,
+                endMs: ee,
+                start: Number((es / 1000).toFixed(3)),
+                end: Number((ee / 1000).toFixed(3)),
+                word: String(qw.text_uthmani).trim(),
+              };
+            });
           }
         } else {
-          const span = Math.max(1.8, fallbackDur * (Math.max(12, String(ar.text || '').length) / totalChars));
-          start = cursor;
-          end = cursor + span;
-          cursor = end;
+          const spanMs = Math.max(1500, Math.round(fallbackDurMs * (Math.max(1, qWords.length) / Math.max(1, totalWords))));
+          startMs = cursorMs;
+          endMs = cursorMs + spanMs;
+          cursorMs = endMs;
         }
-        if (words.length < Math.max(1, Math.floor(tokens.length * 0.5)) && tokens.length > 0) {
-          const step = Math.max(0.4, end - start) / tokens.length;
-          words = tokens.map((w, wi) => ({
-            start: Number((start + wi * step).toFixed(2)),
-            end: Number((start + (wi + 1) * step).toFixed(2)),
-            word: w,
-          }));
+        if (words.length === 0 && qWords.length > 0) {
+          const stepMs = Math.max(300, endMs - startMs) / qWords.length;
+          words = qWords.map((qw, wi) => {
+            const ws = Math.round(startMs + wi * stepMs);
+            const we = Math.max(ws + 60, Math.round(startMs + (wi + 1) * stepMs));
+            return {
+              startMs: ws,
+              endMs: we,
+              start: Number((ws / 1000).toFixed(3)),
+              end: Number((we / 1000).toFixed(3)),
+              word: String(qw.text_uthmani).trim(),
+            };
+          });
         }
         return {
           ayahNumber: num,
-          start: Number(start.toFixed(2)),
-          end: Number(end.toFixed(2)),
-          text: String(ar.text || '').trim(),
+          startMs,
+          endMs,
+          start: Number((startMs / 1000).toFixed(3)),
+          end: Number((endMs / 1000).toFixed(3)),
+          text: fullArabic,
           translation: String(urAyahs[idx]?.text || '').trim() || undefined,
           translationEn: String(enAyahs[idx]?.text || '').trim() || undefined,
           words,
         };
       });
 
-      return lyricsJsonResponse({ source: 'quran_api', is_rtl: true, surahNumber: surahNum, lines });
+      return lyricsJsonResponse({
+        source: 'quran_api',
+        is_rtl: true,
+        surahNumber: surahNum,
+        quranComReciterId: reciterId,
+        matchedAudioUrl,
+        wordSyncExact: exactWordCount > 0,
+        lines,
+      });
     }
   }
 

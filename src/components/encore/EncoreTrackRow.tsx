@@ -151,6 +151,10 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
             uri={track.cover_url}
             title={track.title}
             subtitle={track.reciter?.name}
+            seedId={track.id}
+            scholarAvatarUri={track.reciter?.avatar_url}
+            categoryHint={track.category?.slug || track.category?.name}
+            variant="track"
             size={40}
             borderRadius={ENCORE.radiusThumbSm}
           />

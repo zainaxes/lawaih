@@ -591,6 +591,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                         uri={tile.art}
                         title={tile.name}
                         categoryHint={tile.slug}
+                        variant="category"
                         size={isDesktop ? 84 : 72}
                         borderRadius={6}
                       />
@@ -746,7 +747,27 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                           ? topResult.item.name
                           : topResult.item.title
                       }
+                      subtitle={
+                        topResult.kind === 'track'
+                          ? topResult.item.reciter?.name
+                          : topResult.kind === 'book'
+                          ? topResult.item.author?.name
+                          : undefined
+                      }
+                      subject={topResult.kind === 'book' ? topResult.item.category : undefined}
+                      seedId={topResult.item.id}
+                      scholarAvatarUri={
+                        topResult.kind === 'track' ? topResult.item.reciter?.avatar_url : undefined
+                      }
+                      variant={
+                        topResult.kind === 'reciter'
+                          ? 'scholar'
+                          : topResult.kind === 'book'
+                          ? 'book'
+                          : 'track'
+                      }
                       size={92}
+                      height={topResult.kind === 'book' ? 132 : 92}
                       borderRadius={topResult.kind === 'reciter' ? 46 : 6}
                     />
                     <div style={{ marginTop: 16 }}>
@@ -950,9 +971,12 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                 {matchedBooks.slice(0, 16).map((book) => (
                   <EncoreCard
                     key={book.id}
+                    seedId={book.id}
+                    variant="book"
                     shape="portrait"
                     title={book.title}
                     subtitle={`${book.author?.name || 'Sunni Scholar'} · ${book.language}`}
+                    subject={book.category}
                     imageUri={book.cover_url}
                     compact={!isDesktop}
                     onPress={() =>
@@ -977,9 +1001,12 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                   {matchedBooks.map((book) => (
                     <EncoreCard
                       key={book.id}
+                      seedId={book.id}
+                      variant="book"
                       shape="portrait"
                       title={book.title}
                       subtitle={`${book.author?.name || 'Sunni Scholar'} · ${book.language}`}
+                      subject={book.category}
                       imageUri={book.cover_url}
                       compact={!isDesktop}
                       onPress={() =>

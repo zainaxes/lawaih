@@ -15,6 +15,10 @@ import {
 } from './localUserData';
 import { computeSalahSchedule, isAdhanMinuteNow } from './salahService';
 import { setHealedDuration } from '../utils/formatDuration';
+import {
+  prefetchSurahQueue,
+  resolveQuranComMatchedAudio,
+} from './lyricsService';
 
 type Listener = (state: PlaybackState) => void;
 
@@ -126,6 +130,14 @@ class MediaEngine {
       }
     }
     return (this.state.positionMillis || 0) / 1000;
+  }
+
+  /**
+   * High-precision current playback time in milliseconds (`audio.currentTime * 1000`)
+   * for 60fps word-by-word Quran binary-search sync.
+   */
+  public getPreciseCurrentTimeMs(): number {
+    return this.getPreciseCurrentTimeSec() * 1000;
   }
 
   private healTrackDurationIfNeeded(track: Track, rawDurationSec: number) {
@@ -257,10 +269,16 @@ class MediaEngine {
       return [primaryUri];
     }
 
+    // For Quran Tilawat reciters with verified Quran.com v4 word segments, pair the exact
+    // Quran.com v4 MP3 first (with seamless fallback to DB audio URLs) so word timestamps
+    // are 100% locked to the exact spoken syllables.
+    const matchedQuranAudio =
+      mode === 'audio' ? resolveQuranComMatchedAudio(track) : null;
+
     const rawCandidates = (
       mode === 'video'
         ? [primaryUri, track.video_720p_url, track.video_480p_url, track.audio_320k_url, track.audio_64k_url]
-        : [primaryUri, track.audio_320k_url, track.audio_64k_url, track.video_480p_url]
+        : [matchedQuranAudio, primaryUri, track.audio_320k_url, track.audio_64k_url, track.video_480p_url]
     ).filter((u): u is string => Boolean(u && u.trim().length > 0));
 
     const uniqueRaw = Array.from(new Set(rawCandidates));
@@ -479,6 +497,8 @@ class MediaEngine {
     this.persistResumeIfNeeded(true);
 
     if (Platform.OS === 'web') {
+      // Silently preload current Surah & next Surah word-level segments into IndexedDB immediately
+      prefetchSurahQueue(track, nextQueue, nextIndex);
       this.updateWebMediaSession(track);
       const candidates = this.buildWebMediaCandidates(track, targetMode, uri, isOffline);
       let candidateIdx = 0;

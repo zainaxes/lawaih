@@ -163,6 +163,9 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
               uri={track.cover_url}
               title={track.title}
               subtitle={track.reciter?.name}
+              variant="track"
+              seedId={track.id}
+              scholarAvatarUri={track.reciter?.avatar_url}
               size={40}
               borderRadius={4}
             />
@@ -280,6 +283,9 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
             uri={track.cover_url}
             title={track.title}
             subtitle={track.reciter?.name}
+            variant="track"
+            seedId={track.id}
+            scholarAvatarUri={track.reciter?.avatar_url}
             size={40}
             borderRadius={4}
           />
@@ -410,6 +416,9 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
                 uri={track.cover_url}
                 title={track.title}
                 subtitle={track.reciter?.name}
+                variant="track"
+                seedId={track.id}
+                scholarAvatarUri={track.reciter?.avatar_url}
                 size={56}
                 borderRadius={4}
               />

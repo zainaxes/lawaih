@@ -214,6 +214,9 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                 uri={track.cover_url}
                 title={track.title}
                 subtitle={track.reciter?.name}
+                variant="track"
+                seedId={track.id}
+                scholarAvatarUri={track.reciter?.avatar_url}
                 size={44}
                 borderRadius={4}
               />
@@ -307,6 +310,9 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                       uri={item.cover_url}
                       title={item.title}
                       subtitle={item.reciter?.name}
+                      variant="track"
+                      seedId={item.id}
+                      scholarAvatarUri={item.reciter?.avatar_url}
                       size={40}
                       borderRadius={4}
                     />
@@ -367,6 +373,9 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
               uri={track.cover_url}
               title={track.title}
               subtitle={track.reciter?.name}
+              variant="track"
+              seedId={track.id}
+              scholarAvatarUri={track.reciter?.avatar_url}
               size={288}
               borderRadius={8}
             />
@@ -562,6 +571,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                   <SmartArtwork
                     uri={track.reciter.avatar_url}
                     title={track.reciter.name}
+                    variant="scholar"
                     size={48}
                     borderRadius={24}
                   />
@@ -671,6 +681,9 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                   uri={upcomingQueue[0].item.cover_url}
                   title={upcomingQueue[0].item.title}
                   subtitle={upcomingQueue[0].item.reciter?.name}
+                  variant="track"
+                  seedId={upcomingQueue[0].item.id}
+                  scholarAvatarUri={upcomingQueue[0].item.reciter?.avatar_url}
                   size={44}
                   borderRadius={4}
                 />

@@ -272,6 +272,9 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
               uri={track.cover_url}
               title={track.title}
               subtitle={track.reciter?.name}
+              variant="track"
+              seedId={track.id}
+              scholarAvatarUri={track.reciter?.avatar_url}
               size={340}
               borderRadius={8}
             />
@@ -737,6 +740,9 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
                       uri={item.cover_url}
                       title={item.title}
                       subtitle={item.reciter?.name}
+                      variant="track"
+                      seedId={item.id}
+                      scholarAvatarUri={item.reciter?.avatar_url}
                       size={40}
                       borderRadius={4}
                     />
@@ -823,6 +829,7 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
                   <SmartArtwork
                     uri={track.reciter.avatar_url}
                     title={track.reciter.name}
+                    variant="scholar"
                     size={48}
                     borderRadius={24}
                   />
@@ -897,6 +904,10 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
           <SmartArtwork
             uri={track.cover_url}
             title={track.title}
+            subtitle={track.reciter?.name}
+            variant="track"
+            seedId={track.id}
+            scholarAvatarUri={track.reciter?.avatar_url}
             size={280}
             borderRadius={8}
           />

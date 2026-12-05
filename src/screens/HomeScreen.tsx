@@ -710,6 +710,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                           title={item.title}
                           subtitle={item.subtitle}
                           categoryHint={item.categoryHint}
+                          variant="category"
                           size={tileHeight}
                           borderRadius={0}
                         />
@@ -783,9 +784,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {recentTracks.map((track) => (
                 <EncoreCard
                   key={`recent-${track.id}`}
+                  seedId={track.id}
+                  variant="track"
                   title={track.title}
                   subtitle={track.reciter?.name || track.category?.name}
-                  imageUri={track.cover_url || track.reciter?.avatar_url}
+                  imageUri={track.cover_url}
+                  scholarAvatarUri={track.reciter?.avatar_url}
                   categoryHint={track.category?.slug || track.category?.name}
                   compact={!isDesktop}
                   isPlaying={
@@ -810,9 +814,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {bayanAndTrending.map((track) => (
                 <EncoreCard
                   key={track.id}
+                  seedId={track.id}
+                  variant="track"
                   title={track.title}
                   subtitle={track.reciter?.name || track.album_or_collection}
-                  imageUri={track.cover_url || track.reciter?.avatar_url}
+                  imageUri={track.cover_url}
+                  scholarAvatarUri={track.reciter?.avatar_url}
                   categoryHint={track.category?.slug || 'bayans'}
                   compact={!isDesktop}
                   isPlaying={
@@ -875,9 +882,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 return (
                   <EncoreCard
                     key={col.slug}
+                    seedId={col.slug}
+                    variant="track"
                     title={col.title}
                     subtitle={`${col.subtitle} · ${col.tracks.length} tracks`}
-                    imageUri={col.cover}
+                    imageUri={col.tracks[0]?.cover_url || null}
+                    scholarAvatarUri={col.tracks[0]?.reciter?.avatar_url || col.cover}
                     categoryHint="quran"
                     compact={!isDesktop}
                     isPlaying={isPlayingCol}
@@ -939,9 +949,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {allBooks.slice(0, 16).map((book) => (
                 <EncoreCard
                   key={book.id}
+                  seedId={book.id}
+                  variant="book"
                   shape="portrait"
                   title={book.title}
                   subtitle={`${book.author?.name || 'Sunni Scholar'} · ${book.language}`}
+                  subject={book.category}
                   imageUri={book.cover_url}
                   categoryHint="books"
                   compact={!isDesktop}

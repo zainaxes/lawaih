@@ -1,0 +1,49 @@
+{
+  "generatedAt": "2026-12-05T09:53:10.514Z",
+  "stats": {
+    "scholarsScanned": 305,
+    "scholarsRemoved": 1,
+    "scholarsRemaining": 304,
+    "tracksScanned": 33927,
+    "tracksRemoved": 5540,
+    "tracksGarbageRemoved": 23,
+    "tracksUrlDuplicatesRemoved": 485,
+    "tracksMetaDuplicatesRemoved": 5032,
+    "tracksRemaining": 28387,
+    "booksScanned": 10936,
+    "booksRemoved": 148,
+    "booksGarbageRemoved": 0,
+    "booksUrlDuplicatesRemoved": 2,
+    "booksMetaDuplicatesRemoved": 146,
+    "booksRemaining": 10788,
+    "duplicateTrackCoverUrlsFound": 3,
+    "duplicateTrackCoverRowsCleared": 27630,
+    "duplicateBookCoverUrlsFound": 12,
+    "duplicateBookCoverRowsCleared": 10722,
+    "remainingDuplicateTrackCovers": 0,
+    "remainingDuplicateBookCovers": 0
+  },
+  "reciterIdRedirect": {
+    "771de879-dfe4-407e-9261-ddf9d6bf6093": "5b4ccbf2-53a6-4b1f-ba75-5d7c8bfd7a85"
+  },
+  "dropReciterIds": [
+    "771de879-dfe4-407e-9261-ddf9d6bf6093"
+  ],
+  "duplicateCoverUrls": [
+    "https://lawaih.zainaxes.com/api/art/cat-quran-tilawat.png",
+    "https://lawaih.zainaxes.com/api/art/cat-bayan-lectures.png",
+    "https://lawaih.zainaxes.com/api/art/cat-nasheed-naat.png",
+    "https://lawaih.zainaxes.com/api/art/cat-pdf-books.png",
+    "https://archive.org/services/img/faizahmadowaisibooks",
+    "https://archive.org/services/img/fatawarazawiyya",
+    "https://archive.org/services/img/sunibooksurduahlesunnat",
+    "https://archive.org/services/img/imamghazali_201510",
+    "https://archive.org/services/img/ihyauulumuddinimamghazzaliravol4page136269",
+    "https://archive.org/services/img/ihyaulumaldinvol1",
+    "https://archive.org/services/img/ihyaululoomuddeenbyimamghazalir.a-4volumesurdu",
+    "https://archive.org/services/img/ihyaulumiddin-imamgazali",
+    "https://archive.org/services/img/bahar-e-shariat-jild-1-a",
+    "https://archive.org/services/img/saheehbukhariurdutranslationvolume1_202001",
+    "https://archive.org/services/img/hanafiurduislamicbookpdfahlesunnathanafi"
+  ]
+}

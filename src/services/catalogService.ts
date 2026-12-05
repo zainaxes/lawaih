@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabaseClient';
 import {
   cleanTrackTitle,
+  enforceUniqueCovers,
   resolveBookCoverUrl,
   resolveTrackCoverUrl,
   sanitizeAvatarUrl,
@@ -10,6 +11,7 @@ import { resolveVerifiedDurationSec } from '../utils/formatDuration';
 import { getCategoryThumbnail, isGarbageTrack } from '../data/categoryThumbnails';
 import khadimRizviCatalogData from '../data/khadimRizviCatalog.json';
 import zainaxesArchiveBayansData from '../data/zainaxesArchiveBayans.json';
+import dedupRulesData from '../data/dedupRules.json';
 import {
   Author,
   Book,
@@ -23,7 +25,141 @@ import {
   Track,
 } from '../types/catalog';
 
-const CACHE_KEY = 'lawaih_remote_catalog_v8';
+const CACHE_KEY = 'lawaih_remote_catalog_v9';
+
+const DEDUP_RULES = dedupRulesData as {
+  reciterIdRedirect?: Record<string, string>;
+  dropReciterIds?: string[];
+};
+const RECITER_ID_REDIRECT = DEDUP_RULES.reciterIdRedirect || {};
+const DROP_RECITER_IDS = new Set<string>(DEDUP_RULES.dropReciterIds || []);
+
+const SCHOLAR_HONORIFICS_RE =
+  /\b(hazrat|hadrat|allama|allamah|alama|maulana|molana|mawlana|moulana|mufti|haji|al-haj|alhaj|dr|doctor|prof|professor|peer|pir|shaykh|sheikh|shaikh|qari|qaari|hafiz|haafiz|syed|sayyid|sayed|imam|ustadh|ustad|sahab|sahib|saheb)\b/gi;
+
+function normalizeScholarKey(name: string): string {
+  return String(name || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/['’`´]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(SCHOLAR_HONORIFICS_RE, ' ')
+    .replace(/\b(muhammad|mohammad|mohammed|muhammed|mohd|md)\b/g, 'muhammad')
+    .replace(/\b(abdul|abdel)\b/g, 'abdul')
+    .replace(/\b(al|el|ul)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeDedupTitle(title: string): string {
+  return String(title || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\.(mp3|m4a|ogg|wav|flac|mp4|pdf|epub)$/i, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/[^a-z0-9\u0600-\u06FF\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeMediaUrlKey(url?: string | null): string {
+  if (!url) return '';
+  return url.trim().replace(/^http:\/\//i, 'https://').replace(/\/+$/, '').toLowerCase();
+}
+
+function deduplicateRecitersList(reciters: Reciter[]): {
+  reciters: Reciter[];
+  redirectMap: Record<string, string>;
+} {
+  const redirectMap: Record<string, string> = { ...RECITER_ID_REDIRECT };
+  const byId = new Map<string, Reciter>();
+  const byNorm = new Map<string, Reciter>();
+  const out: Reciter[] = [];
+
+  for (const r of reciters) {
+    if (DROP_RECITER_IDS.has(r.id)) continue;
+    if (byId.has(r.id)) continue;
+    const norm = normalizeScholarKey(r.name);
+    if (norm.length >= 4 && byNorm.has(norm)) {
+      const existing = byNorm.get(norm)!;
+      // Prefer whichever has a verified portrait photo
+      if (!existing.avatar_url && r.avatar_url) {
+        const idx = out.findIndex((item) => item.id === existing.id);
+        if (idx >= 0) out[idx] = r;
+        byId.delete(existing.id);
+        byId.set(r.id, r);
+        byNorm.set(norm, r);
+        redirectMap[existing.id] = r.id;
+      } else {
+        redirectMap[r.id] = existing.id;
+      }
+      continue;
+    }
+    byId.set(r.id, r);
+    if (norm.length >= 4) byNorm.set(norm, r);
+    out.push(r);
+  }
+
+  return { reciters: out, redirectMap };
+}
+
+function deduplicateTracksList(
+  tracks: Track[],
+  recitersById: Map<string, Reciter>,
+  redirectMap: Record<string, string> = RECITER_ID_REDIRECT
+): Track[] {
+  const seenUrls = new Set<string>();
+  const seenMeta = new Set<string>();
+  const deduped: Track[] = [];
+
+  for (const raw of tracks) {
+    if (isGarbageTrack(raw)) continue;
+    const canonicalReciterId = redirectMap[raw.reciter_id] || raw.reciter_id;
+    const track: Track =
+      canonicalReciterId !== raw.reciter_id
+        ? {
+            ...raw,
+            reciter_id: canonicalReciterId,
+            reciter: recitersById.get(canonicalReciterId) || raw.reciter,
+          }
+        : raw;
+
+    const urlKey = normalizeMediaUrlKey(track.audio_320k_url || track.audio_64k_url);
+    if (urlKey && seenUrls.has(urlKey)) continue;
+
+    const metaKey = `${normalizeDedupTitle(track.title)}::${track.reciter_id}::${track.category_id}`;
+    if (seenMeta.has(metaKey)) continue;
+
+    if (urlKey) seenUrls.add(urlKey);
+    seenMeta.add(metaKey);
+    deduped.push(track);
+  }
+
+  return enforceUniqueCovers(deduped);
+}
+
+function deduplicateBooksList(books: Book[]): Book[] {
+  const seenPdf = new Set<string>();
+  const seenMeta = new Set<string>();
+  const deduped: Book[] = [];
+
+  for (const b of books) {
+    const cleanTitle = normalizeDedupTitle(b.title);
+    if (cleanTitle.length <= 2 || !b.pdf_url) continue;
+    const pdfKey = normalizeMediaUrlKey(b.pdf_url);
+    if (pdfKey && seenPdf.has(pdfKey)) continue;
+    const metaKey = `${cleanTitle}::${b.author_id}::${(b.language || 'urdu').toLowerCase()}`;
+    if (seenMeta.has(metaKey)) continue;
+
+    if (pdfKey) seenPdf.add(pdfKey);
+    seenMeta.add(metaKey);
+    deduped.push(b);
+  }
+
+  return enforceUniqueCovers(deduped);
+}
 
 type LocalScholarBundle = {
   scholar: {
@@ -167,7 +303,7 @@ function buildLocalBayanBundles(categories: Category[]): {
         category_id: bayanCat.id,
         genre_tags: ['Bayan', 'Urdu', 'Ahl-us-Sunnah'],
         album_or_collection: `${reciter.name} Bayans`,
-        cover_url: reciter.avatar_url || null,
+        cover_url: null,
         audio_64k_url: item.media_url,
         audio_320k_url: item.media_url,
         video_480p_url: null,
@@ -195,7 +331,7 @@ function buildLocalBayanBundles(categories: Category[]): {
         category_id: bayanCat.id,
         genre_tags: ['Bayan', 'Urdu', 'Pakistan', 'Ahl-us-Sunnah'],
         album_or_collection: 'Allama Khadim Hussain Rizvi Bayans',
-        cover_url: khrReciter.avatar_url || null,
+        cover_url: null,
         audio_64k_url: item.media_url,
         audio_320k_url: item.media_url,
         video_480p_url: null,
@@ -509,7 +645,10 @@ export async function fetchRemoteCatalog(): Promise<CatalogSnapshot> {
   });
 
   const newLocalReciters = localBundle.reciters.filter((r) => !mergedReciterIds.has(r.id));
-  const reciters: Reciter[] = [...newLocalReciters, ...updatedRemoteReciters];
+  const { reciters, redirectMap } = deduplicateRecitersList([
+    ...newLocalReciters,
+    ...updatedRemoteReciters,
+  ]);
 
   const authors: Author[] = (authorsRes.data || []).map((a: any) => ({
     ...a,
@@ -524,16 +663,14 @@ export async function fetchRemoteCatalog(): Promise<CatalogSnapshot> {
     .map((t: any) => sanitizeTrack(t, recitersById, categoriesById))
     .filter((t) => passesModerationRules(t, moderationRules) && !isGarbageTrack(t));
 
-  const seenTrackUrls = new Set(
-    remoteTracks.map((t) => (t.audio_320k_url || t.audio_64k_url || t.id).toLowerCase())
+  const tracks: Track[] = deduplicateTracksList(
+    [...remoteTracks, ...localBundle.tracks],
+    recitersById,
+    redirectMap
   );
-  const extraLocalTracks = localBundle.tracks.filter(
-    (t) => !seenTrackUrls.has((t.audio_320k_url || t.id).toLowerCase())
-  );
-  const tracks: Track[] = [...remoteTracks, ...extraLocalTracks];
 
-  const books: Book[] = (booksRes.data || []).map((b: any) =>
-    sanitizeBook(b, authorsById)
+  const books: Book[] = deduplicateBooksList(
+    (booksRes.data || []).map((b: any) => sanitizeBook(b, authorsById))
   );
 
   const liveStreams: LiveStream[] = (liveRes.data || []).map((s: any) => {
@@ -673,10 +810,13 @@ export async function searchTracksPaginated(params: {
     });
     if (error) throw error;
     const rows = Array.isArray(data) ? data : [];
-    const tracks = mergeKhrIfOffsetZero(
-      rows
-        .map((r: any) => sanitizeTrack(r, recitersById, categoriesById))
-        .filter((t) => passesModerationRules(t, rules))
+    const tracks = deduplicateTracksList(
+      mergeKhrIfOffsetZero(
+        rows
+          .map((r: any) => sanitizeTrack(r, recitersById, categoriesById))
+          .filter((t) => passesModerationRules(t, rules))
+      ),
+      recitersById
     );
     return {
       tracks,
@@ -709,10 +849,13 @@ export async function searchTracksPaginated(params: {
 
       const { data, error } = await qb;
       if (!error && Array.isArray(data)) {
-        const tracks = mergeKhrIfOffsetZero(
-          data
-            .map((r: any) => sanitizeTrack(r, recitersById, categoriesById))
-            .filter((t) => passesModerationRules(t, rules))
+        const tracks = deduplicateTracksList(
+          mergeKhrIfOffsetZero(
+            data
+              .map((r: any) => sanitizeTrack(r, recitersById, categoriesById))
+              .filter((t) => passesModerationRules(t, rules))
+          ),
+          recitersById
         );
         return { tracks, hasMore: data.length >= limit };
       }
@@ -766,7 +909,7 @@ export async function searchBooksPaginated(params: {
     if (error) throw error;
     const rows = Array.isArray(data) ? data : [];
     return {
-      books: rows.map((b: any) => sanitizeBook(b, authorsById)),
+      books: deduplicateBooksList(rows.map((b: any) => sanitizeBook(b, authorsById))),
       hasMore: rows.length >= limit,
     };
   } catch {
@@ -799,7 +942,7 @@ export async function searchBooksPaginated(params: {
       const { data, error } = await qb;
       if (!error && Array.isArray(data)) {
         return {
-          books: data.map((b: any) => sanitizeBook(b, authorsById)),
+          books: deduplicateBooksList(data.map((b: any) => sanitizeBook(b, authorsById))),
           hasMore: data.length >= limit,
         };
       }

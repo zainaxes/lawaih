@@ -508,6 +508,10 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                     <SmartArtwork
                       uri={dl.track.cover_url}
                       title={dl.track.title}
+                      subtitle={dl.track.reciter?.name}
+                      variant="track"
+                      seedId={dl.track.id}
+                      scholarAvatarUri={dl.track.reciter?.avatar_url}
                       size={44}
                       borderRadius={4}
                     />
@@ -567,6 +571,10 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                     <SmartArtwork
                       uri={ob.book.cover_url}
                       title={ob.book.title}
+                      subtitle={ob.book.author?.name}
+                      subject={ob.book.category}
+                      variant="book"
+                      seedId={ob.book.id}
                       size={40}
                       height={50}
                       borderRadius={4}

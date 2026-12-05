@@ -1,11 +1,29 @@
 import { Platform } from 'react-native';
 import scholarPortraitsData from '../data/scholarPortraits.json';
+import dedupRulesData from '../data/dedupRules.json';
 
 const portraitRegistry = scholarPortraitsData as {
   byId?: Record<string, string>;
   bySlug?: Record<string, string>;
   archiveRealAudioCovers?: Record<string, string>;
 };
+
+const KNOWN_DUPLICATE_COVER_URLS = new Set<string>(
+  ((dedupRulesData as { duplicateCoverUrls?: string[] }).duplicateCoverUrls || []).map((u) =>
+    u.trim().replace(/^http:\/\//i, 'https://').replace(/\/+$/, '').toLowerCase()
+  )
+);
+
+function normalizeCoverUrlKey(url?: string | null): string {
+  if (!url) return '';
+  return url.trim().replace(/^http:\/\//i, 'https://').replace(/\/+$/, '').toLowerCase();
+}
+
+export function isKnownDuplicateCoverUrl(url?: string | null): boolean {
+  const key = normalizeCoverUrlKey(url);
+  if (!key) return false;
+  return KNOWN_DUPLICATE_COVER_URLS.has(key);
+}
 
 /**
  * Rejects empty values and legacy synthetic /api/art/* placeholder URLs
@@ -19,14 +37,16 @@ export function isSyntheticPlaceholderUrl(url?: string | null): boolean {
 }
 
 /**
- * Strictly bans blurry Archive.org auto-generated audio waveforms/spectrograms
- * and synthetic placeholder thumbnails on ALL audio categories
+ * Strictly bans blurry Archive.org auto-generated audio waveforms/spectrograms,
+ * generic site logos/banners, and synthetic placeholder thumbnails on ALL audio categories
  * (quran_tilawat, bayan, nasheed_naat).
  */
 export function isBannedAudioThumbnailUrl(url?: string | null): boolean {
   if (isSyntheticPlaceholderUrl(url)) return true;
   const trimmed = url!.trim();
-  return /(archive\.org\/services\/img\/|spectrogram|waveform|__ia_thumb)/i.test(trimmed);
+  return /(archive\.org\/services\/img\/|spectrogram|waveform|__ia_thumb|default[-_]?cover|placeholder|no[-_]?image|blank\.|favicon|logo\.(png|jpg|webp|svg))/i.test(
+    trimmed
+  );
 }
 
 /**
@@ -52,7 +72,7 @@ export function extractArchiveOrgCover(mediaUrl?: string | null): string | null 
 
 /**
  * Looks up a verified HTTP-200 Scholar/Qari/Author portrait fetched from
- * Wikipedia (EN/UR/AR) or Wikimedia Commons.
+ * Wikipedia (EN/UR/AR), Wikimedia Commons, or official verified channels.
  */
 export function getVerifiedScholarPortrait(
   id?: string | null,
@@ -71,44 +91,49 @@ export function getVerifiedScholarPortrait(
 }
 
 /**
- * Resolves the best real cover image for an audio track using strict 3-step priority:
- * 1. Explicit real non-waveform cover_url (archive.org/services/img, spectrogram, waveform BANNED)
- *    or a verified real uploaded .jpg from archive.org/metadata/<id>
- * 2. Inherited Scholar/Qari real portrait URL (Wikipedia/Wikimedia Commons)
- * 3. null -> renders minimalist #1A2E22 dark emerald typographic tile
+ * Resolves ONLY a unique per-episode cover image for an audio track:
+ * 1. Explicit real non-waveform episode cover_url (rejecting waveforms, logos, repeated collection thumbs, and identical scholar avatar reuse)
+ * 2. Verified non-waveform .jpg uploaded inside archive.org/metadata/<id>
+ * 3. null -> SmartArtwork renders a unique Spotify-style editorial cover seeded by track.id
+ *    with the scholar's verified circular portrait badge (zero repeated identical thumbnails!).
  */
 export function resolveTrackCoverUrl(
   rawCoverUrl?: string | null,
   mediaUrls?: Array<string | null | undefined>,
   reciterAvatarUrl?: string | null
 ): string | null {
-  if (rawCoverUrl && !isBannedAudioThumbnailUrl(rawCoverUrl)) {
-    return rawCoverUrl.trim();
+  if (
+    rawCoverUrl &&
+    !isBannedAudioThumbnailUrl(rawCoverUrl) &&
+    !isKnownDuplicateCoverUrl(rawCoverUrl)
+  ) {
+    const trimmed = rawCoverUrl.trim();
+    // Never duplicate the scholar's channel/profile avatar as a track's cover_url
+    if (!reciterAvatarUrl || trimmed !== reciterAvatarUrl.trim()) {
+      return trimmed;
+    }
   }
 
   // Check if metadata audit found a genuine non-waveform .jpg cover for this Archive.org item
   if (Array.isArray(mediaUrls) && portraitRegistry.archiveRealAudioCovers) {
     for (const mediaUrl of mediaUrls) {
       const identifier = extractArchiveOrgIdentifier(mediaUrl);
-      if (identifier && portraitRegistry.archiveRealAudioCovers[identifier]) {
-        return portraitRegistry.archiveRealAudioCovers[identifier];
+      const found = identifier ? portraitRegistry.archiveRealAudioCovers[identifier] : null;
+      if (found && !isKnownDuplicateCoverUrl(found)) {
+        return found;
       }
     }
-  }
-
-  if (reciterAvatarUrl && !isBannedAudioThumbnailUrl(reciterAvatarUrl)) {
-    return reciterAvatarUrl.trim();
   }
 
   return null;
 }
 
 /**
- * Resolves the best real cover image for a PDF book (pdf_books ONLY):
- * 1. Explicit real cover_url (excluding synthetic /api/art/* placeholders)
- * 2. Derived archive.org/services/img/<id> scanned book cover from pdf_url / epub_or_text_url
- * 3. Author portrait URL if real
- * 4. null -> renders clean minimalist dark emerald typographic book cover
+ * Resolves ONLY a unique per-book scanned cover image for a PDF book (pdf_books ONLY):
+ * 1. Explicit real cover_url (excluding synthetic /api/art/* placeholders, known multi-book collection thumbs & generic logos)
+ * 2. Derived archive.org/services/img/<id> scanned book cover from pdf_url / epub_or_text_url (if not a shared multi-book archive item)
+ * 3. null -> SmartArtwork renders a unique per-book typographic hardcover binding seeded by book.id.
+ * NEVER copies author avatar across multiple books.
  */
 export function resolveBookCoverUrl(
   rawCoverUrl?: string | null,
@@ -116,21 +141,60 @@ export function resolveBookCoverUrl(
   epubUrl?: string | null,
   authorAvatarUrl?: string | null
 ): string | null {
-  if (rawCoverUrl && !isSyntheticPlaceholderUrl(rawCoverUrl)) {
-    return rawCoverUrl.trim();
+  if (
+    rawCoverUrl &&
+    !isSyntheticPlaceholderUrl(rawCoverUrl) &&
+    !isKnownDuplicateCoverUrl(rawCoverUrl)
+  ) {
+    const trimmed = rawCoverUrl.trim();
+    if (
+      !/(default[-_]?cover|placeholder|no[-_]?image|favicon|logo\.(png|jpg|webp|svg))/i.test(trimmed) &&
+      (!authorAvatarUrl || trimmed !== authorAvatarUrl.trim())
+    ) {
+      return trimmed;
+    }
   }
   const archiveThumb =
     extractArchiveOrgCover(pdfUrl) || extractArchiveOrgCover(epubUrl);
-  if (archiveThumb) return archiveThumb;
-  if (authorAvatarUrl && !isSyntheticPlaceholderUrl(authorAvatarUrl)) {
-    return authorAvatarUrl.trim();
+  if (archiveThumb && !isKnownDuplicateCoverUrl(archiveThumb)) {
+    return archiveThumb;
   }
   return null;
 }
 
 /**
+ * Enforces ZERO duplicate cover URLs across a list of distinct books or audio tracks.
+ * Any `cover_url` appearing on > 1 distinct item (or listed in KNOWN_DUPLICATE_COVER_URLS)
+ * is cleared to `null` so each item renders its own unique ID-seeded editorial/bookbinding
+ * cover instead of repeating the same stock image, channel banner, or collection thumbnail.
+ */
+export function enforceUniqueCovers<T extends { id: string; cover_url?: string | null }>(
+  items: T[]
+): T[] {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    const key = normalizeCoverUrlKey(item.cover_url);
+    if (!key) continue;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  let needsRewrite = false;
+  counts.forEach((c, key) => {
+    if (c > 1 || KNOWN_DUPLICATE_COVER_URLS.has(key)) needsRewrite = true;
+  });
+  if (!needsRewrite) return items;
+
+  return items.map((item) => {
+    const key = normalizeCoverUrlKey(item.cover_url);
+    if (key && ((counts.get(key) || 0) > 1 || KNOWN_DUPLICATE_COVER_URLS.has(key))) {
+      return { ...item, cover_url: null };
+    }
+    return item;
+  });
+}
+
+/**
  * Strips legacy synthetic /api/art/* and Archive.org waveform URLs from scholar/reciter/author avatars,
- * falling back to our HTTP-200 verified Wikipedia/Commons portrait registry.
+ * falling back to our HTTP-200 verified Wikipedia/Wikimedia/YouTube portrait registry.
  */
 export function sanitizeAvatarUrl(
   rawAvatarUrl?: string | null,
@@ -165,14 +229,12 @@ export function cleanTrackTitle(val?: string | null, fallback = 'Lawaih Selectio
   // Strip leading numeric file prefixes like "0010 ", "02 - ", "003.", "01-"
   cleaned = cleaned.replace(/^\d{1,4}[\s._-]+(?=\S)/, '');
 
-  // Replace raw filename hyphen chains (2+ hyphens with no spaces, or hyphens between words)
-  // while preserving authentic short Arabic/Urdu compounds like "Al-Fatiha" or "Ahl-us-Sunnah"
+  // Replace raw filename hyphen chains while preserving authentic Arabic/Urdu compounds
   const hyphenCount = (cleaned.match(/-/g) || []).length;
   const hasSpaces = /\s/.test(cleaned);
   if (hyphenCount >= 2 && (!hasSpaces || /[A-Za-z0-9]-[A-Za-z0-9]-[A-Za-z0-9]/.test(cleaned))) {
     cleaned = cleaned.replace(/-+/g, ' ');
   } else {
-    // Also clean isolated slug hyphens surrounded by 3+ letter words that aren't Arabic/Urdu prefixes (Al-, Ar-, As-, Ash-, Ad-, An-, At-, Az-, ul-, ud-, us-, e-, o-)
     cleaned = cleaned.replace(
       /([A-Za-z]{3,})-([A-Za-z]{3,})/g,
       (match, left, right) => {
@@ -201,6 +263,7 @@ export function toDisplayImageUri(uri?: string | null): string | null {
   const trimmed = uri.trim();
   if (
     trimmed.startsWith('/api/img') ||
+    trimmed.startsWith('/assets/') ||
     trimmed.startsWith('data:') ||
     trimmed.startsWith('blob:') ||
     trimmed.startsWith('file://')

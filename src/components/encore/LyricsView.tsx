@@ -6,8 +6,10 @@ import { useLawaih } from '../../context/LawaihContext';
 import { mediaEngine } from '../../services/mediaEngine';
 import {
   fetchSyncedLyrics,
+  getCachedLyricsSync,
   LyricsPayload,
   SyncedLyricLine,
+  SyncedWord,
 } from '../../services/lyricsService';
 import { Track } from '../../types/catalog';
 import { SmartArtwork } from '../SmartArtwork';
@@ -107,18 +109,83 @@ function useDominantLyricsColor(track: Track | null): string {
 }
 
 /**
- * Shared hook that loads 3-tier synced lyrics (with IndexedDB cache + 2s polling while generating)
- * and tracks audio.currentTime at 60fps via requestAnimationFrame.
+ * O(log N) binary search returning the active index where `startMs <= currentMs <= endMs`,
+ * or the most recently started item when between pauses.
+ */
+function binarySearchActiveLine(lines: SyncedLyricLine[], currentMs: number): number {
+  const n = lines.length;
+  if (n === 0) return -1;
+  let lo = 0;
+  let hi = n - 1;
+  let candidate = -1;
+
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const item = lines[mid];
+    const s = item.startMs ?? Math.round(item.start * 1000);
+    const e = item.endMs ?? Math.round(item.end * 1000);
+    if (currentMs >= s && currentMs <= e) {
+      return mid;
+    }
+    if (currentMs < s) {
+      hi = mid - 1;
+    } else {
+      candidate = mid;
+      lo = mid + 1;
+    }
+  }
+  return candidate;
+}
+
+/**
+ * O(log N) binary search for the exact spoken word (`startMs <= currentMs <= endMs`).
+ */
+function binarySearchActiveWord(words: SyncedWord[] | undefined, currentMs: number): number {
+  if (!words || words.length === 0) return -1;
+  let lo = 0;
+  let hi = words.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const w = words[mid];
+    const s = w.startMs ?? Math.round(w.start * 1000);
+    const e = w.endMs ?? Math.round(w.end * 1000);
+    if (currentMs >= s && currentMs <= e) {
+      return mid;
+    }
+    if (currentMs < s) {
+      hi = mid - 1;
+    } else {
+      lo = mid + 1;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Shared hook that reads preloaded/IndexedDB synced lyrics (< 10ms reopen)
+ * and tracks `audio.currentTime * 1000` at 60fps via `requestAnimationFrame`
+ * with O(log N) binary search for active ayah + exact spoken Arabic word.
  */
 export function useSyncedLyricsEngine(track: Track | null, active: boolean) {
-  const [payload, setPayload] = useState<LyricsPayload | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [currentTimeSec, setCurrentTimeSec] = useState<number>(0);
+  const initialCached = track ? getCachedLyricsSync(track.id) : null;
+  const [payload, setPayload] = useState<LyricsPayload | null>(initialCached);
+  const [loading, setLoading] = useState<boolean>(Boolean(track && active && !initialCached));
+  const [currentTimeMs, setCurrentTimeMs] = useState<number>(() =>
+    Math.round(mediaEngine.getPreciseCurrentTimeMs())
+  );
 
   useEffect(() => {
     if (!track || !active) return;
     let cancelled = false;
     let pollTimer: any = null;
+
+    // Instant synchronous render if background preload already cached this Surah
+    const memHit = getCachedLyricsSync(track.id);
+    if (memHit) {
+      setPayload(memHit);
+      setLoading(false);
+      return;
+    }
 
     const load = async (isPoll = false) => {
       if (!isPoll) setLoading(true);
@@ -145,17 +212,17 @@ export function useSyncedLyricsEngine(track: Track | null, active: boolean) {
     };
   }, [track?.id, active]);
 
-  // 60fps requestAnimationFrame clock reading audio.currentTime directly
+  // 60fps requestAnimationFrame loop reading `audio.currentTime * 1000` directly
   useEffect(() => {
     if (!active || Platform.OS !== 'web' || typeof window === 'undefined') return;
     let rafId = 0;
-    let lastReported = -1;
+    let lastReportedMs = -1;
     const tick = () => {
-      const nowSec = mediaEngine.getPreciseCurrentTimeSec();
-      // Update state when time moves by >= 30ms (smooth word highlight without useless renders when paused)
-      if (Math.abs(nowSec - lastReported) >= 0.03) {
-        lastReported = nowSec;
-        setCurrentTimeSec(nowSec);
+      const nowMs = Math.round(mediaEngine.getPreciseCurrentTimeMs());
+      // Update whenever time advances by >= 16ms (~60fps) for ultra-fluid word illumination
+      if (Math.abs(nowMs - lastReportedMs) >= 16) {
+        lastReportedMs = nowMs;
+        setCurrentTimeMs(nowMs);
       }
       rafId = window.requestAnimationFrame(tick);
     };
@@ -167,22 +234,23 @@ export function useSyncedLyricsEngine(track: Track | null, active: boolean) {
 
   const activeLineIndex = useMemo(() => {
     const lines = payload?.lines || [];
-    if (lines.length === 0) return -1;
-    for (let i = 0; i < lines.length; i += 1) {
-      if (currentTimeSec >= lines[i].start && currentTimeSec <= lines[i].end) {
-        return i;
-      }
-    }
-    // Between lines: keep the last passed line gently highlighted until the next starts
-    let lastIdx = -1;
-    for (let i = 0; i < lines.length; i += 1) {
-      if (currentTimeSec >= lines[i].start) lastIdx = i;
-      else break;
-    }
-    return lastIdx;
-  }, [payload?.lines, currentTimeSec]);
+    return binarySearchActiveLine(lines, currentTimeMs);
+  }, [payload?.lines, currentTimeMs]);
 
-  return { payload, loading, currentTimeSec, activeLineIndex };
+  const activeWordIndex = useMemo(() => {
+    if (activeLineIndex < 0) return -1;
+    const line = payload?.lines?.[activeLineIndex];
+    return binarySearchActiveWord(line?.words, currentTimeMs);
+  }, [payload?.lines, activeLineIndex, currentTimeMs]);
+
+  return {
+    payload,
+    loading,
+    currentTimeMs,
+    currentTimeSec: currentTimeMs / 1000,
+    activeLineIndex,
+    activeWordIndex,
+  };
 }
 
 /**
@@ -326,10 +394,14 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
   const track = playback.currentTrack;
 
   const bgColor = useDominantLyricsColor(track);
-  const { payload, loading, currentTimeSec, activeLineIndex } = useSyncedLyricsEngine(
-    track,
-    Boolean(track)
-  );
+  const {
+    payload,
+    loading,
+    currentTimeMs,
+    currentTimeSec,
+    activeLineIndex,
+    activeWordIndex,
+  } = useSyncedLyricsEngine(track, Boolean(track));
 
   const [showTranslation, setShowTranslation] = useState<boolean>(true);
   const [translationLang, setTranslationLang] = useState<'ur' | 'en'>('ur');
@@ -802,17 +874,36 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                     if (!isActive) e.currentTarget.style.color = baseColor;
                   }}
                 >
-                  {/* Word-level illumination on the active line */}
+                  {/* 60fps Word-by-Word illumination on the active ayah/line */}
                   {isActive && Array.isArray(line.words) && line.words.length > 0 ? (
                     <span>
                       {line.words.map((w, wi) => {
-                        const spoken = currentTimeSec >= w.start;
+                        const wStartMs = w.startMs ?? Math.round(w.start * 1000);
+                        const isCurrentWord = wi === activeWordIndex;
+                        const isSpoken = currentTimeMs >= wStartMs;
                         return (
                           <span
                             key={wi}
+                            onClick={(e) => {
+                              if (shareMode) return;
+                              e.stopPropagation();
+                              seekTo(wStartMs);
+                              if (!playback.isPlaying) {
+                                mediaEngine.play();
+                              }
+                            }}
                             style={{
-                              color: spoken ? '#FFFFFF' : 'rgba(255, 255, 255, 0.62)',
-                              transition: 'color 140ms ease',
+                              color: isCurrentWord
+                                ? ENCORE.accentGreen
+                                : isSpoken
+                                ? '#FFFFFF'
+                                : 'rgba(255, 255, 255, 0.65)',
+                              fontWeight: isCurrentWord ? 800 : 700,
+                              textShadow: isCurrentWord
+                                ? '0 0 18px rgba(30, 215, 96, 0.35)'
+                                : 'none',
+                              transition: 'color 90ms linear',
+                              display: 'inline',
                             }}
                           >
                             {w.word}

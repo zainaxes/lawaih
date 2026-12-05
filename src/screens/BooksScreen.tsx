@@ -434,6 +434,9 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
                       uri={book.cover_url}
                       title={book.title}
                       subtitle={book.author?.name}
+                      subject={book.category}
+                      seedId={book.id}
+                      variant="book"
                       size={52}
                       height={74}
                       borderRadius={4}
@@ -538,11 +541,14 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
                 {filteredBooks.map((book) => (
                   <EncoreCard
                     key={book.id}
+                    seedId={book.id}
+                    variant="book"
                     shape="portrait"
                     title={book.title}
                     subtitle={`${book.author?.name || 'Sunni Scholar'} · ${book.language}${
                       book.page_count ? ` · ${book.page_count}p` : ''
                     }`}
+                    subject={book.category}
                     imageUri={book.cover_url}
                     compact={!isDesktop}
                     onPress={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}

@@ -31,6 +31,7 @@ const ALLOWED_IMAGE_HOST_SUFFIXES = [
   'sunnah.com',
   'ytimg.com',
   'googleusercontent.com',
+  'ggpht.com',
   'unsplash.com',
 ];
 
@@ -40,6 +41,7 @@ const ALLOWED_MEDIA_HOST_SUFFIXES = [
   'radiojar.com',
   'everyayah.com',
   'quran.com',
+  'qurancdn.com',
   'alquran.cloud',
   'nooremadinah.net',
   'faizaneraza.org',

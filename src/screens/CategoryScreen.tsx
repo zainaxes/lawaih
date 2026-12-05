@@ -294,6 +294,7 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
                 uri={categoryArtUri}
                 title={resolved.title}
                 categoryHint={resolved.category?.slug || slug}
+                variant="category"
                 size={isDesktop ? 168 : 96}
                 borderRadius={8}
               />

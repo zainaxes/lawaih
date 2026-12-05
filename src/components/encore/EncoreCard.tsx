@@ -2,14 +2,18 @@ import React from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE, isRtlText } from '../../constants/encoreTheme';
-import { SmartArtwork } from '../SmartArtwork';
+import { ArtworkVariant, SmartArtwork } from '../SmartArtwork';
 
 export type EncoreCardShape = 'square' | 'circle' | 'portrait';
 
 interface EncoreCardProps {
   title: string;
   subtitle?: string;
+  subject?: string;
   imageUri?: string | null;
+  scholarAvatarUri?: string | null;
+  seedId?: string | null;
+  variant?: ArtworkVariant;
   categoryHint?: string | null;
   shape?: EncoreCardShape;
   isPlaying?: boolean;
@@ -23,7 +27,11 @@ interface EncoreCardProps {
 export const EncoreCard: React.FC<EncoreCardProps> = ({
   title,
   subtitle,
+  subject,
   imageUri,
+  scholarAvatarUri,
+  seedId,
+  variant,
   categoryHint,
   shape = 'square',
   isPlaying = false,
@@ -38,6 +46,13 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
   const artHeight = shape === 'portrait' ? (compact ? 186 : 225) : artWidth;
   const artRadius =
     shape === 'circle' ? artWidth / 2 : ENCORE.radiusCard;
+  const resolvedVariant: ArtworkVariant =
+    variant ||
+    (shape === 'circle'
+      ? 'scholar'
+      : shape === 'portrait'
+      ? 'book'
+      : 'track');
   const rtlTitle = isRtlText(title);
 
   if (Platform.OS === 'web') {
@@ -87,6 +102,10 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
             uri={imageUri}
             title={title}
             subtitle={subtitle}
+            subject={subject}
+            seedId={seedId}
+            scholarAvatarUri={scholarAvatarUri}
+            variant={resolvedVariant}
             categoryHint={categoryHint}
             size={artWidth}
             height={artHeight}
