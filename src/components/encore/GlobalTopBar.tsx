@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
+import { Image, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE } from '../../constants/encoreTheme';
+
+const LAWAIH_MARK_NATIVE = require('../../assets/images/lawaih-logo.png');
 
 interface GlobalTopBarProps {
   isHome: boolean;
@@ -19,23 +21,37 @@ interface GlobalTopBarProps {
   searchInputRef?: React.RefObject<HTMLInputElement | null>;
 }
 
-export const LawaihMarkSvg: React.FC<{ size?: number }> = ({ size = 32 }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 32 32"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    aria-hidden="true"
-  >
-    <circle cx="16" cy="16" r="16" fill="#1ED760" />
-    <path
-      d="M11 9.5V22.5H21.5V19.6H14.2V9.5H11Z"
-      fill="#000000"
+export const LawaihMarkSvg: React.FC<{ size?: number }> = ({ size = 36 }) => {
+  if (Platform.OS === 'web') {
+    return (
+      <img
+        src="/logo-mark.png"
+        alt="Lawaih"
+        width={size}
+        height={size}
+        draggable={false}
+        decoding="async"
+        style={{
+          width: size,
+          height: size,
+          objectFit: 'contain',
+          display: 'block',
+          userSelect: 'none',
+          pointerEvents: 'none',
+          flexShrink: 0,
+        }}
+      />
+    );
+  }
+  return (
+    <Image
+      source={LAWAIH_MARK_NATIVE}
+      style={{ width: size, height: size }}
+      resizeMode="contain"
+      accessibilityLabel="Lawaih"
     />
-    <rect x="17.5" y="10.5" width="2.8" height="6.5" rx="1.4" fill="#000000" />
-  </svg>
-);
+  );
+};
 
 export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
   isHome,
@@ -104,16 +120,18 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
             e.preventDefault();
             onGoHome();
           }}
+          className="encore-icon-hover"
           style={{
-            marginLeft: 8,
+            marginLeft: 6,
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
             textDecoration: 'none',
             flexShrink: 0,
+            transition: 'transform 160ms ease, opacity 160ms ease',
           }}
         >
-          <LawaihMarkSvg size={32} />
+          <LawaihMarkSvg size={38} />
         </a>
 
         <button

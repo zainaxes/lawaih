@@ -2,6 +2,10 @@ const { getDefaultConfig } = require('expo/metro-config');
 const { Readable } = require('stream');
 const fs = require('fs');
 const path = require('path');
+const {
+  handleDevLyricsRequest,
+  handleDevPatchDuration,
+} = require('./scripts/lyricsEngine');
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
@@ -12,6 +16,7 @@ const ALLOWED_IMAGE_HOST_SUFFIXES = [
   'r2.dev',
   'zainaxes.com',
   'wikimedia.org',
+  'wikipedia.org',
   'alahazrat.net',
   'alahazrat.info',
   'dawateislami.net',
@@ -39,6 +44,7 @@ const ALLOWED_MEDIA_HOST_SUFFIXES = [
   'nooremadinah.net',
   'faizaneraza.org',
   'sunniport.com',
+  'rehmani.net',
 ];
 
 function isPrivateOrBlockedHost(hostname) {
@@ -258,6 +264,13 @@ async function handleDevMediaProxy(req, res) {
   if (upstream.headers.get('content-range')) {
     outHeaders['Content-Range'] = upstream.headers.get('content-range');
   }
+  if (reqUrl.searchParams.get('download') === '1') {
+    const rawName = String(reqUrl.searchParams.get('filename') || 'lawaih-audio.mp3')
+      .replace(/[\r\n"\\/]+/g, '')
+      .trim()
+      .slice(0, 120) || 'lawaih-audio.mp3';
+    outHeaders['Content-Disposition'] = `attachment; filename="${rawName}"`;
+  }
 
   res.writeHead(upstream.status, outHeaders);
   if (req.method === 'HEAD' || !upstream.body) {
@@ -278,6 +291,8 @@ const PUBLIC_PWA_FILES = {
   '/manifest.json': { file: 'manifest.json', type: 'application/manifest+json; charset=utf-8' },
   '/sw.js': { file: 'sw.js', type: 'application/javascript; charset=utf-8' },
   '/llms.txt': { file: 'llms.txt', type: 'text/plain; charset=utf-8' },
+  '/logo-mark.png': { file: 'logo-mark.png', type: 'image/png' },
+  '/favicon.png': { file: 'favicon.png', type: 'image/png' },
   '/apple-touch-icon.png': { file: 'apple-touch-icon.png', type: 'image/png' },
   '/pwa-192x192.png': { file: 'pwa-192x192.png', type: 'image/png' },
   '/pwa-512x512.png': { file: 'pwa-512x512.png', type: 'image/png' },
@@ -313,6 +328,35 @@ config.server = {
       if (req.url && (req.url === '/api/media' || req.url.startsWith('/api/media?'))) {
         handleDevMediaProxy(req, res).catch(() => {
           if (!res.headersSent) sendJson(res, 500, { error: 'Media proxy error' });
+        });
+        return;
+      }
+      if (req.url && req.url.startsWith('/api/lyrics/')) {
+        const parsedReqUrl = new URL(req.url, 'http://localhost:3000');
+        const trackId = decodeURIComponent(
+          parsedReqUrl.pathname.replace(/^\/api\/lyrics\//, '').split('/')[0] || ''
+        );
+        handleDevLyricsRequest(
+          req,
+          res,
+          trackId,
+          parsedReqUrl,
+          (url) => Boolean(parseAllowlistedUrl(url, ALLOWED_MEDIA_HOST_SUFFIXES))
+        ).catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'Lyrics engine error' });
+        });
+        return;
+      }
+      if (
+        req.method === 'PATCH' &&
+        req.url &&
+        /^\/api\/tracks\/[^/?#]+\/duration(?:\?|$)/.test(req.url)
+      ) {
+        const parsedReqUrl = new URL(req.url, 'http://localhost:3000');
+        const parts = parsedReqUrl.pathname.split('/').filter(Boolean);
+        const trackId = decodeURIComponent(parts[2] || '');
+        handleDevPatchDuration(req, res, trackId).catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'Duration update error' });
         });
         return;
       }

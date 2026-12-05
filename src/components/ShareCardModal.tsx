@@ -82,11 +82,24 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
 
         ctx.fillStyle = '#D4AF37';
         ctx.font = '700 30px sans-serif';
-        ctx.fillText(attribution, w / 2, h - 180);
+        ctx.fillText(attribution, w / 2, h - 220);
 
-        ctx.fillStyle = '#1DB954';
-        ctx.font = '800 32px sans-serif';
-        ctx.fillText('LAWAIH · لوائح', w / 2, h - 105);
+        try {
+          const logoImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+            const img = new window.Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = '/logo-mark.png';
+          });
+          ctx.drawImage(logoImg, w / 2 - 44, h - 190, 88, 88);
+        } catch {
+          // Proceed cleanly if logo asset fails to decode
+        }
+
+        ctx.fillStyle = '#1ED760';
+        ctx.font = '800 30px sans-serif';
+        ctx.fillText('LAWAIH · لوائح', w / 2, h - 72);
 
         const pngUrl = canvas.toDataURL('image/png');
         const a = document.createElement('a');
@@ -284,8 +297,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   footerLogo: {
-    width: 24,
-    height: 24,
+    width: 28,
+    height: 28,
   },
   footerBrandText: {
     color: colors.brandPrimary,

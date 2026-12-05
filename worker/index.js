@@ -2,7 +2,7 @@ const SITE_ORIGIN = 'https://lawaih.zainaxes.com';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, HEAD, PATCH, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Range',
   'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges, Content-Type',
 };
@@ -22,6 +22,7 @@ const ALLOWED_IMAGE_HOST_SUFFIXES = [
   'r2.dev',
   'zainaxes.com',
   'wikimedia.org',
+  'wikipedia.org',
   'alahazrat.net',
   'alahazrat.info',
   'dawateislami.net',
@@ -60,6 +61,7 @@ const ALLOWED_MEDIA_HOST_SUFFIXES = [
   'nooremadinah.net',
   'faizaneraza.org',
   'sunniport.com',
+  'rehmani.net',
 ];
 
 const CATEGORY_SEO_META = {
@@ -357,11 +359,430 @@ async function handleMediaProxy(request) {
   if (!respHeaders.has('accept-ranges')) {
     respHeaders.set('accept-ranges', 'bytes');
   }
+  if (reqUrl.searchParams.get('download') === '1') {
+    const safeFile =
+      String(reqUrl.searchParams.get('filename') || 'lawaih-audio.mp3')
+        .replace(/[\r\n"\\/]+/g, '')
+        .trim()
+        .slice(0, 120) || 'lawaih-audio.mp3';
+    respHeaders.set('Content-Disposition', `attachment; filename="${safeFile}"`);
+  }
 
   return new Response(request.method === 'HEAD' ? null : upstream.body, {
     status: upstream.status,
     headers: respHeaders,
   });
+}
+
+// ============================================================================
+// 3-Tier Zero-Bloat Lyrics & Mushaf Edge API (`GET /api/lyrics/:trackId`)
+// ============================================================================
+const LYRICS_CACHE_30D = 'public, max-age=2592000, s-maxage=2592000';
+const RTL_LYRICS_RE = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
+const EDGE_SURAH_NAMES = [
+  'fatiha','baqarah','imran','nisa','maidah','anam','araf','anfal','tawbah','yunus',
+  'hud','yusuf','rad','ibrahim','hijr','nahl','isra','kahf','maryam','taha',
+  'anbiya','hajj','muminun','nur','furqan','shuara','naml','qasas','ankabut','rum',
+  'luqman','sajdah','ahzab','saba','fatir','yasin','saffat','sad','zumar','ghafir',
+  'fussilat','shura','zukhruf','dukhan','jathiyah','ahqaf','muhammad','fath','hujurat','qaf',
+  'dhariyat','tur','najm','qamar','rahman','waqiah','hadid','mujadilah','hashr','mumtahanah',
+  'saff','jumuah','munafiqun','taghabun','talaq','tahrim','mulk','qalam','haqqah','maarij',
+  'nuh','jinn','muzzammil','muddaththir','qiyamah','insan','mursalat','naba','naziat','abasa',
+  'takwir','infitar','mutaffifin','inshiqaq','buruj','tariq','ala','ghashiyah','fajr','balad',
+  'shams','layl','duha','sharh','tin','alaq','qadr','bayyinah','zalzalah','adiyat',
+  'qariah','takathur','asr','humazah','fil','quraysh','maun','kawthar','kafirun','nasr',
+  'masad','ikhlas','falaq','nas',
+];
+
+const EDGE_SURAH_ALIASES = {
+  fatihah: 1, fateha: 1, yaseen: 36, rehman: 55, waqia: 56, mulk: 67, kahaf: 18,
+  muzammil: 73, mudassir: 74, dahr: 76, inshirah: 94, alamnashrah: 94, kausar: 108, lahab: 111,
+};
+
+function edgeDetectSurah(title = '') {
+  const clean = String(title || '').trim();
+  if (!clean) return null;
+  const numMatch = clean.match(/(?:surah|sura|chapter|\b)\s*0?(\d{1,3})\b/i);
+  if (numMatch) {
+    const n = parseInt(numMatch[1], 10);
+    if (n >= 1 && n <= 114) return n;
+  }
+  const norm = clean
+    .toLowerCase()
+    .replace(/['`’\-_]/g, '')
+    .replace(/\b(surah|sura|surat|al|ar|as|ash|at|az|ad|an)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  for (const [alias, num] of Object.entries(EDGE_SURAH_ALIASES)) {
+    if (norm.includes(alias)) return num;
+  }
+  for (let i = 0; i < EDGE_SURAH_NAMES.length; i += 1) {
+    if (norm.includes(EDGE_SURAH_NAMES[i])) return i + 1;
+  }
+  return null;
+}
+
+function edgePickQuranReciterId(scholar = '') {
+  if (/sudais|sudaes/i.test(scholar)) return 3;
+  if (/shuraim|shuraym/i.test(scholar)) return 10;
+  if (/abdul\s*basit|abdulsamad/i.test(scholar)) return 2;
+  if (/hussary|husary/i.test(scholar)) return 6;
+  if (/minshawi/i.test(scholar)) return 9;
+  if (/ghamdi/i.test(scholar)) return 5;
+  if (/shatri/i.test(scholar)) return 4;
+  return 7;
+}
+
+function edgeParseLrc(lrcText, durationSec = 0) {
+  const rawLines = String(lrcText || '').split(/\r?\n/);
+  const entries = [];
+  const re = /^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$/;
+  for (const raw of rawLines) {
+    const m = raw.trim().match(re);
+    if (!m) continue;
+    const text = (m[4] || '').trim();
+    if (!text) continue;
+    const start = Number(
+      (parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + (m[3] ? parseInt(m[3].padEnd(3, '0'), 10) / 1000 : 0)).toFixed(2)
+    );
+    entries.push({ start, text });
+  }
+  entries.sort((a, b) => a.start - b.start);
+  return entries.map((item, idx) => {
+    const nextStart = entries[idx + 1]?.start;
+    const end =
+      nextStart && nextStart > item.start
+        ? Number(nextStart.toFixed(2))
+        : Number(Math.max(item.start + 3.5, durationSec > item.start ? durationSec : item.start + 4.5).toFixed(2));
+    const tokens = item.text.split(/\s+/).filter(Boolean);
+    const step = Math.max(0.15, (end - item.start) / Math.max(1, tokens.length));
+    return {
+      start: item.start,
+      end,
+      text: item.text,
+      words: tokens.map((w, wi) => ({
+        start: Number((item.start + wi * step).toFixed(2)),
+        end: Number((item.start + (wi + 1) * step).toFixed(2)),
+        word: w,
+      })),
+    };
+  });
+}
+
+function edgeGroupWhisperLines(verboseJson) {
+  const words = Array.isArray(verboseJson?.words) ? verboseJson.words : [];
+  if (words.length > 0) {
+    const lines = [];
+    let buf = [];
+    for (const w of words) {
+      const token = String(w.word || '').trim();
+      if (!token) continue;
+      buf.push({
+        start: Number(Number(w.start || 0).toFixed(2)),
+        end: Number(Number(w.end || w.start || 0).toFixed(2)),
+        word: token,
+      });
+      if (buf.length >= 9 || (buf.length >= 6 && /[.!?؟،]$/.test(token))) {
+        lines.push({
+          start: buf[0].start,
+          end: Math.max(buf[0].start + 0.3, buf[buf.length - 1].end),
+          text: buf.map((x) => x.word).join(' '),
+          words: buf,
+        });
+        buf = [];
+      }
+    }
+    if (buf.length > 0) {
+      lines.push({
+        start: buf[0].start,
+        end: Math.max(buf[0].start + 0.3, buf[buf.length - 1].end),
+        text: buf.map((x) => x.word).join(' '),
+        words: buf,
+      });
+    }
+    return lines;
+  }
+  return [];
+}
+
+async function edgeGzipBytes(str) {
+  const stream = new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Response(stream).arrayBuffer();
+}
+
+async function handleLyricsApi(request, env, ctx, trackId) {
+  const safeId = String(trackId || '').trim();
+  if (!safeId || safeId.length > 96 || !/^[a-zA-Z0-9_-]+$/.test(safeId)) {
+    return jsonResponse({ error: 'Invalid track ID' }, 400, 0);
+  }
+
+  const reqUrl = new URL(request.url);
+  const title = reqUrl.searchParams.get('title') || '';
+  const scholar = reqUrl.searchParams.get('scholar') || '';
+  const category = (reqUrl.searchParams.get('category') || '').toLowerCase();
+  const durationSec = Number(reqUrl.searchParams.get('duration') || 0);
+  const rawAudioUrl = reqUrl.searchParams.get('audioUrl') || '';
+
+  const lyricsJsonResponse = (data, status = 200, cacheControl = LYRICS_CACHE_30D) =>
+    new Response(JSON.stringify(data), {
+      status,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': cacheControl,
+        ...SECURITY_HEADERS,
+        ...CORS_HEADERS,
+      },
+    });
+
+  // TIER 1: Quran Tilawat -> 0 bytes in Supabase, exact millisecond timings
+  const surahNum = edgeDetectSurah(title);
+  const isQuran =
+    category.includes('quran') ||
+    category.includes('tilawat') ||
+    (surahNum !== null && !category.includes('bayan') && !category.includes('naat'));
+
+  if (isQuran && surahNum) {
+    const reciterId = edgePickQuranReciterId(scholar);
+    const [textRes, timingRes] = await Promise.all([
+      fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,ur.kanzuliman,en.sahih`).catch(() => null),
+      fetch(`https://api.quran.com/api/v4/chapter_recitations/${reciterId}/${surahNum}?segments=true`).catch(() => null),
+    ]);
+    const textData = textRes && textRes.ok ? await textRes.json() : null;
+    const timingData = timingRes && timingRes.ok ? await timingRes.json() : null;
+    const editions = Array.isArray(textData?.data) ? textData.data : [];
+    const arAyahs = editions[0]?.ayahs || [];
+    const urAyahs = editions[1]?.ayahs || [];
+    const enAyahs = editions[2]?.ayahs || [];
+
+    if (arAyahs.length > 0) {
+      const tsMap = new Map();
+      for (const ts of timingData?.audio_file?.timestamps || []) {
+        if (ts?.verse_key) tsMap.set(ts.verse_key, ts);
+      }
+      const totalChars = arAyahs.reduce((s, a) => s + Math.max(12, String(a.text || '').length), 0);
+      const fallbackDur = durationSec > 0 ? durationSec : Math.max(30, arAyahs.length * 6);
+      let cursor = 0;
+
+      const lines = arAyahs.map((ar, idx) => {
+        const num = ar.numberInSurah || idx + 1;
+        const qTs = tsMap.get(`${surahNum}:${num}`);
+        const tokens = String(ar.text || '').trim().split(/\s+/).filter(Boolean);
+        let start = 0;
+        let end = 0;
+        let words = [];
+        if (qTs && Number.isFinite(qTs.timestamp_from) && Number.isFinite(qTs.timestamp_to)) {
+          start = qTs.timestamp_from / 1000;
+          end = Math.max(start + 0.4, qTs.timestamp_to / 1000);
+          if (Array.isArray(qTs.segments)) {
+            for (const seg of qTs.segments) {
+              const wi = Number(seg[0]) - 1;
+              if (wi >= 0 && wi < tokens.length) {
+                words.push({
+                  start: Number((Number(seg[1]) / 1000).toFixed(2)),
+                  end: Number((Number(seg[2]) / 1000).toFixed(2)),
+                  word: tokens[wi],
+                });
+              }
+            }
+          }
+        } else {
+          const span = Math.max(1.8, fallbackDur * (Math.max(12, String(ar.text || '').length) / totalChars));
+          start = cursor;
+          end = cursor + span;
+          cursor = end;
+        }
+        if (words.length < Math.max(1, Math.floor(tokens.length * 0.5)) && tokens.length > 0) {
+          const step = Math.max(0.4, end - start) / tokens.length;
+          words = tokens.map((w, wi) => ({
+            start: Number((start + wi * step).toFixed(2)),
+            end: Number((start + (wi + 1) * step).toFixed(2)),
+            word: w,
+          }));
+        }
+        return {
+          ayahNumber: num,
+          start: Number(start.toFixed(2)),
+          end: Number(end.toFixed(2)),
+          text: String(ar.text || '').trim(),
+          translation: String(urAyahs[idx]?.text || '').trim() || undefined,
+          translationEn: String(enAyahs[idx]?.text || '').trim() || undefined,
+          words,
+        };
+      });
+
+      return lyricsJsonResponse({ source: 'quran_api', is_rtl: true, surahNumber: surahNum, lines });
+    }
+  }
+
+  // TIER 2: Nasheed / Naat -> 0 bytes in Supabase via LRCLIB
+  const isNasheed =
+    category.includes('naat') ||
+    category.includes('nasheed') ||
+    category.includes('hamd') ||
+    category.includes('qasidah');
+
+  if (isNasheed && title) {
+    const lrcRes = await fetch(
+      `https://lrclib.net/api/search?q=${encodeURIComponent(`${title} ${scholar}`.trim())}`
+    ).catch(() => null);
+    if (lrcRes && lrcRes.ok) {
+      const list = await lrcRes.json();
+      const match = Array.isArray(list)
+        ? list.find((r) => r?.syncedLyrics && r.syncedLyrics.trim().length > 20)
+        : null;
+      if (match) {
+        const lines = edgeParseLrc(match.syncedLyrics, durationSec);
+        if (lines.length > 0) {
+          return lyricsJsonResponse({
+            source: 'lrclib',
+            is_rtl: RTL_LYRICS_RE.test(lines.slice(0, 5).map((l) => l.text).join(' ')),
+            lines,
+          });
+        }
+      }
+    }
+  }
+
+  // TIER 3: R2 `.json.gz` object (0 bytes Supabase read!) + on-demand Groq Whisper
+  const r2Key = `lyrics/${safeId}.json.gz`;
+  if (env.LAWAIH_R2) {
+    const existing = await env.LAWAIH_R2.get(r2Key);
+    if (existing) {
+      const decompressed = existing.body.pipeThrough(new DecompressionStream('gzip'));
+      return new Response(decompressed, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': LYRICS_CACHE_30D,
+          ...SECURITY_HEADERS,
+          ...CORS_HEADERS,
+        },
+      });
+    }
+  }
+
+  if (env.GROQ_API_KEY && rawAudioUrl && parseAllowlistedUrl(rawAudioUrl, ALLOWED_MEDIA_HOST_SUFFIXES)) {
+    const job = (async () => {
+      try {
+        const audioRes = await fetch(rawAudioUrl, {
+          headers: { Range: 'bytes=0-23500000', 'User-Agent': 'LawaihWhisperIngest/1.0' },
+        });
+        if (!audioRes.ok && audioRes.status !== 206) return;
+        const audioBytes = await audioRes.arrayBuffer();
+        const form = new FormData();
+        form.append('file', new Blob([audioBytes], { type: 'audio/mpeg' }), `${safeId}.mp3`);
+        form.append('model', 'whisper-large-v3-turbo');
+        form.append('response_format', 'verbose_json');
+        form.append('timestamp_granularities[]', 'word');
+        form.append('timestamp_granularities[]', 'segment');
+
+        const groqRes = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` },
+          body: form,
+        });
+        if (!groqRes.ok) return;
+        const verbose = await groqRes.json();
+        const lines = edgeGroupWhisperLines(verbose);
+        if (lines.length === 0) return;
+
+        const isRtl = RTL_LYRICS_RE.test(lines.slice(0, 5).map((l) => l.text).join(' '));
+        const payload = { source: 'r2_whisper', is_rtl: isRtl, lines };
+        if (env.LAWAIH_R2) {
+          const gz = await edgeGzipBytes(JSON.stringify(payload));
+          await env.LAWAIH_R2.put(r2Key, gz, {
+            httpMetadata: { contentType: 'application/json', contentEncoding: 'gzip' },
+          });
+          // Store ONLY the tiny pointer (~150 bytes) in Supabase track_lyrics_index
+          const sb = getSupabaseRestConfig(env);
+          const publicR2Url = `${(env.R2_PUBLIC_URL || `${SITE_ORIGIN}/r2`).replace(/\/+$/, '')}/${r2Key}`;
+          if (env.SUPABASE_SERVICE_ROLE_KEY && UUID_REGEX.test(safeId)) {
+            await fetch(`${sb.url}/rest/v1/track_lyrics_index?on_conflict=track_id`, {
+              method: 'POST',
+              headers: {
+                apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+                Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+                'Content-Type': 'application/json',
+                Prefer: 'resolution=merge-duplicates',
+              },
+              body: JSON.stringify([{
+                track_id: safeId,
+                source: 'r2_whisper',
+                lyrics_url: publicR2Url,
+                is_rtl: isRtl,
+                status: 'ready',
+              }]),
+            }).catch(() => {});
+          }
+        }
+      } catch {
+        // ignore transient transcription failure
+      }
+    })();
+
+    if (ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(job);
+    }
+    return lyricsJsonResponse({ status: 'generating', source: 'r2_whisper', is_rtl: RTL_LYRICS_RE.test(title), lines: [] }, 202, 'no-store');
+  }
+
+  return lyricsJsonResponse(
+    { status: 'unavailable', source: 'r2_whisper', is_rtl: RTL_LYRICS_RE.test(title), lines: [] },
+    200,
+    'public, max-age=300'
+  );
+}
+
+async function handlePatchDurationApi(request, env, trackId) {
+  if (request.method !== 'PATCH') {
+    return jsonResponse({ error: 'Method not allowed' }, 405, 0);
+  }
+  if (!UUID_REGEX.test(trackId)) {
+    return jsonResponse({ error: 'Invalid track UUID' }, 400, 0);
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON body' }, 400, 0);
+  }
+  const secs = Math.round(Number(body?.duration_seconds));
+  if (!Number.isFinite(secs) || secs < 1 || secs > 86400) {
+    return jsonResponse({ error: 'duration_seconds must be between 1 and 86400' }, 400, 0);
+  }
+
+  const sb = getSupabaseRestConfig(env);
+  let persisted = false;
+  try {
+    if (env.SUPABASE_SERVICE_ROLE_KEY) {
+      const r = await fetch(`${sb.url}/rest/v1/tracks?id=eq.${encodeURIComponent(trackId)}`, {
+        method: 'PATCH',
+        headers: {
+          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+          Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ duration_sec: secs }),
+      });
+      persisted = r.ok;
+    } else {
+      const r = await fetch(`${sb.url}/rest/v1/rpc/heal_track_duration`, {
+        method: 'POST',
+        headers: {
+          apikey: sb.key,
+          Authorization: `Bearer ${sb.key}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ p_track_id: trackId, p_duration_sec: secs }),
+      });
+      persisted = r.ok;
+    }
+  } catch {
+    persisted = false;
+  }
+
+  return jsonResponse({ ok: true, track_id: trackId, duration_seconds: secs, persisted }, 200, 0);
 }
 
 function getSupabaseRestConfig(env) {
@@ -815,7 +1236,7 @@ function injectSeoIntoHtml(html, seo) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
@@ -833,6 +1254,16 @@ export default {
 
     if (pathname === '/api/media') {
       return handleMediaProxy(request);
+    }
+
+    if (pathname.startsWith('/api/lyrics/')) {
+      const trackId = decodeURIComponent(pathname.replace(/^\/api\/lyrics\//, '').split('/')[0] || '');
+      return handleLyricsApi(request, env, ctx, trackId);
+    }
+
+    if (/^\/api\/tracks\/[^/?#]+\/duration$/.test(pathname)) {
+      const trackId = decodeURIComponent(pathname.split('/')[3] || '');
+      return handlePatchDurationApi(request, env, trackId);
     }
 
     if (pathname.startsWith('/api/art/')) {

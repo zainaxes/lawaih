@@ -14,6 +14,7 @@ import {
   savePlaybackResumeState,
 } from './localUserData';
 import { computeSalahSchedule, isAdhanMinuteNow } from './salahService';
+import { setHealedDuration } from '../utils/formatDuration';
 
 type Listener = (state: PlaybackState) => void;
 
@@ -56,6 +57,7 @@ class MediaEngine {
   private adhanCheckTimer: any = null;
   private lastAdhanPausedMinute: string | null = null;
   private lastResumeSaveAt = 0;
+  private healedTrackIds = new Set<string>();
 
   constructor() {
     this.initAudioSession();
@@ -110,6 +112,58 @@ class MediaEngine {
 
   public getState(): PlaybackState {
     return this.state;
+  }
+
+  /**
+   * High-precision current playback time in seconds for requestAnimationFrame lyrics sync.
+   * Reads HTMLAudioElement/HTMLVideoElement.currentTime directly on web (zero 1s lag).
+   */
+  public getPreciseCurrentTimeSec(): number {
+    if (Platform.OS === 'web') {
+      const el = this.state.mode === 'video' ? this.webVideo : this.webAudio;
+      if (el && Number.isFinite(el.currentTime)) {
+        return el.currentTime;
+      }
+    }
+    return (this.state.positionMillis || 0) / 1000;
+  }
+
+  private healTrackDurationIfNeeded(track: Track, rawDurationSec: number) {
+    if (track.is_live_stream) return;
+    if (!Number.isFinite(rawDurationSec) || rawDurationSec <= 0 || rawDurationSec > 86400) return;
+    const realSecs = Math.round(rawDurationSec);
+    if (realSecs <= 0) return;
+
+    setHealedDuration(track.id, realSecs);
+
+    const prevSecs = Number(track.duration_sec) || 0;
+    const currentTrackUpdated =
+      this.state.currentTrack && this.state.currentTrack.id === track.id
+        ? { ...this.state.currentTrack, duration_sec: realSecs }
+        : this.state.currentTrack;
+
+    this.emit({
+      durationMillis: realSecs * 1000,
+      currentTrack: currentTrackUpdated,
+      queue: this.state.queue.map((t) =>
+        t.id === track.id ? { ...t, duration_sec: realSecs } : t
+      ),
+    });
+
+    if (
+      Platform.OS === 'web' &&
+      !this.healedTrackIds.has(track.id) &&
+      (prevSecs <= 0 || Math.abs(prevSecs - realSecs) > 2)
+    ) {
+      this.healedTrackIds.add(track.id);
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(track.id)) {
+        fetch(`/api/tracks/${encodeURIComponent(track.id)}/duration`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ duration_seconds: realSecs }),
+        }).catch(() => {});
+      }
+    }
   }
 
   private emit(partial: Partial<PlaybackState>) {
@@ -283,6 +337,7 @@ class MediaEngine {
       }
       if (this.webAudio) {
         this.webAudio.onloadedmetadata = null;
+        this.webAudio.ondurationchange = null;
         this.webAudio.onended = null;
         this.webAudio.onwaiting = null;
         this.webAudio.oncanplay = null;
@@ -534,13 +589,19 @@ class MediaEngine {
           audioEl.currentTime = startPositionMillis / 1000;
         }
         audioEl.playbackRate = track.is_live_stream ? 1 : this.state.playbackRate;
-        const realDur =
-          Number.isFinite(audioEl.duration) && audioEl.duration > 0
-            ? audioEl.duration * 1000
-            : (track.duration_sec || 0) * 1000;
-        this.emit({
-          durationMillis: track.is_live_stream ? 0 : realDur,
-        });
+        if (!track.is_live_stream && Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+          this.healTrackDurationIfNeeded(track, audioEl.duration);
+        } else {
+          this.emit({
+            durationMillis: track.is_live_stream ? 0 : (track.duration_sec || 0) * 1000,
+          });
+        }
+      };
+      audioEl.ondurationchange = () => {
+        if (seq !== this.playSeq) return;
+        if (!track.is_live_stream && Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+          this.healTrackDurationIfNeeded(track, audioEl.duration);
+        }
       };
       audioEl.onended = () => {
         if (seq !== this.playSeq) return;

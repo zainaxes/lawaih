@@ -11,6 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import {
   ENCORE,
+  formatCollectionDuration,
   getDominantAccent,
   isRtlText,
   slugifyLabel,
@@ -356,6 +357,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
               title={reciter.name}
               size={isDesktop ? 192 : 120}
               borderRadius={isDesktop ? 96 : 60}
+              isPortrait
             />
           </div>
 
@@ -404,9 +406,16 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                 color: 'rgba(255,255,255,0.85)',
                 fontSize: 14,
                 fontWeight: 500,
+                fontVariantNumeric: 'tabular-nums',
               }}
             >
-              {reciter.monthly_listeners_display || `${tracks.length} verified recordings`}
+              {(() => {
+                const totalSec = tracks.reduce((sum, t) => sum + (t.duration_sec || 0), 0);
+                if (tracks.length > 0 && totalSec > 0) {
+                  return `${formatCollectionDuration(tracks.length, totalSec)} · Verified Ahl-us-Sunnah`;
+                }
+                return reciter.monthly_listeners_display || `${tracks.length} verified recordings`;
+              })()}
             </div>
           </div>
         </div>

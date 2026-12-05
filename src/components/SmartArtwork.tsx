@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Image,
   ImageStyle,
+  Platform,
   StyleProp,
   StyleSheet,
   Text,
@@ -19,26 +20,12 @@ interface SmartArtworkProps {
   size?: number;
   height?: number;
   borderRadius?: number;
+  isPortrait?: boolean;
   style?: StyleProp<ViewStyle>;
   imageStyle?: StyleProp<ImageStyle>;
 }
 
-const PALETTES: Array<[string, string]> = [
-  ['#164A3B', '#0B211A'],
-  ['#1B3E52', '#0B1A24'],
-  ['#4A381D', '#1C140A'],
-  ['#253D34', '#0F1915'],
-  ['#372B4D', '#15101F'],
-  ['#3B2D26', '#17110E'],
-];
-
-function pickPalette(seed = ''): [string, string] {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i += 1) {
-    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-  }
-  return PALETTES[hash % PALETTES.length];
-}
+const EMERALD_GRADIENT: [string, string] = ['#1A2E22', '#0D1912'];
 
 function getInitials(title?: string, subtitle?: string): string {
   const source = (title || subtitle || 'L').trim();
@@ -56,6 +43,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
   size = 56,
   height,
   borderRadius = 6,
+  isPortrait = false,
   style,
   imageStyle,
 }) => {
@@ -69,10 +57,49 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
 
   const showFallback = !resolvedUri || failed;
   const boxHeight = height ?? size;
-  const palette = pickPalette(title || subtitle || 'lawaih');
   const compact = size < 72;
 
+  // Enforce top-center framing for scholar circles, explicit portraits, and Wikimedia portrait URLs
+  // so faces and imamahs/turbans are never clipped at the top edge
+  const useTopCrop =
+    isPortrait ||
+    borderRadius >= size / 2 ||
+    Boolean(uri && /wikimedia\.org|wikipedia\.org/i.test(uri));
+
   if (!showFallback && resolvedUri) {
+    if (Platform.OS === 'web') {
+      return (
+        <div
+          style={{
+            width: size,
+            height: boxHeight,
+            borderRadius,
+            overflow: 'hidden',
+            backgroundColor: '#181818',
+            flexShrink: 0,
+            position: 'relative',
+          }}
+        >
+          <img
+            key={resolvedUri}
+            src={resolvedUri}
+            alt={title || subtitle || 'Lawaih artwork'}
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailed(true)}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: useTopCrop ? 'top center' : 'center',
+              display: 'block',
+              borderRadius,
+            }}
+          />
+        </div>
+      );
+    }
+
     return (
       <View
         style={[
@@ -92,9 +119,12 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
     );
   }
 
+  // Final fallback: minimalist dark emerald typographic tile (#1A2E22 gradient)
   return (
     <LinearGradient
-      colors={palette}
+      colors={EMERALD_GRADIENT}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
       style={[
         styles.fallback,
         {
@@ -142,7 +172,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
 const styles = StyleSheet.create({
   wrap: {
     overflow: 'hidden',
-    backgroundColor: '#242424',
+    backgroundColor: '#181818',
   },
   fallback: {
     alignItems: 'center',
@@ -165,7 +195,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 2,
     borderRadius: 1,
-    backgroundColor: 'rgba(255,255,255,0.35)',
+    backgroundColor: '#1ED760',
     marginBottom: 8,
   },
   fallbackTitle: {

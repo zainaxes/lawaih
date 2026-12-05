@@ -135,6 +135,43 @@ export const QualityPickerSheet: React.FC = () => {
             );
           })}
 
+          {Platform.OS === 'web' && (downloadSheetTrack.audio_320k_url || downloadSheetTrack.audio_64k_url) ? (
+            <TouchableOpacity
+              style={styles.optionRow}
+              onPress={() => {
+                const mediaUrl =
+                  downloadSheetTrack.audio_320k_url || downloadSheetTrack.audio_64k_url;
+                if (!mediaUrl || typeof document === 'undefined') return;
+                const safeName =
+                  `${downloadSheetTrack.title}`
+                    .replace(/[^a-zA-Z0-9\u0600-\u06FF\s_-]+/g, '')
+                    .trim()
+                    .slice(0, 80) || 'lawaih-audio';
+                const downloadHref = `/api/media?url=${encodeURIComponent(
+                  mediaUrl
+                )}&download=1&filename=${encodeURIComponent(`${safeName}.mp3`)}`;
+                const a = document.createElement('a');
+                a.href = downloadHref;
+                a.download = `${safeName}.mp3`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                closeDownloadSheet();
+                showToast(`Downloading "${downloadSheetTrack.title}.mp3"...`);
+              }}
+              activeOpacity={0.75}
+            >
+              <View style={styles.optionIcon}>
+                <Ionicons name="download-outline" size={20} color={ENCORE.accentGreen} />
+              </View>
+              <View style={styles.optionText}>
+                <Text style={styles.optionTitle}>Save MP3 to Device</Text>
+                <Text style={styles.optionSub}>Direct MP3 file download for external players</Text>
+              </View>
+              <Ionicons name="open-outline" size={20} color={colors.greyInactive} />
+            </TouchableOpacity>
+          ) : null}
+
           {existing ? (
             <TouchableOpacity
               style={styles.removeBtn}

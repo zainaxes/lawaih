@@ -23,6 +23,7 @@ import { LeftLibrarySidebar } from './encore/LeftLibrarySidebar';
 import { RightNowPlayingPanel } from './encore/RightNowPlayingPanel';
 import { EncorePlayerBar } from './encore/EncorePlayerBar';
 import { ContextMenuModal } from './encore/ContextMenuModal';
+import { LyricsView } from './encore/LyricsView';
 
 import { QualityPickerSheet } from './QualityPickerSheet';
 import { ReportModal } from './ReportModal';
@@ -87,6 +88,7 @@ export const AppShell: React.FC = () => {
   const [rightPanelMode, setRightPanelMode] = useState<'now-playing' | 'queue'>('now-playing');
   const [fullPlayerVisible, setFullPlayerVisible] = useState<boolean>(false);
   const [mushafModalVisible, setMushafModalVisible] = useState<boolean>(false);
+  const [lyricsOpen, setLyricsOpen] = useState<boolean>(false);
   const [contextMenu, setContextMenu] = useState<{
     track: Track;
     coords?: { x: number; y: number };
@@ -107,14 +109,15 @@ export const AppShell: React.FC = () => {
     }
   }, [isWideDesktop, playback.currentTrack, rightPanelTouched]);
 
-  // Reset center stage scroll on route change
+  // Reset center stage scroll & close lyrics overlay on route change
   useEffect(() => {
+    setLyricsOpen(false);
     if (mainStageRef.current) {
       mainStageRef.current.scrollTop = 0;
     }
   }, [router.path]);
 
-  // Global desktop keyboard shortcuts (Space, ArrowLeft/Right ±10s, Shift+Arrows next/prev, M, ?, Esc)
+  // Global desktop keyboard shortcuts (Space, ArrowLeft/Right ±10s, Shift+Arrows next/prev, M, L, ?, Esc)
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -123,6 +126,7 @@ export const AppShell: React.FC = () => {
         else if (iosInstallModalOpen) setIosInstallModalOpen(false);
         else if (contextMenu) setContextMenu(null);
         else if (mushafModalVisible) setMushafModalVisible(false);
+        else if (lyricsOpen) setLyricsOpen(false);
         else if (fullPlayerVisible) setFullPlayerVisible(false);
         return;
       }
@@ -166,6 +170,9 @@ export const AppShell: React.FC = () => {
       } else if (e.key.toLowerCase() === 'm') {
         e.preventDefault();
         toggleMute();
+      } else if (e.key.toLowerCase() === 'l' && playback.currentTrack && isDesktop) {
+        e.preventDefault();
+        setLyricsOpen((v) => !v);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -175,7 +182,9 @@ export const AppShell: React.FC = () => {
     iosInstallModalOpen,
     contextMenu,
     mushafModalVisible,
+    lyricsOpen,
     fullPlayerVisible,
+    isDesktop,
     router.route.name,
     playback.currentTrack,
     playback.positionMillis,
@@ -701,7 +710,7 @@ export const AppShell: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              <LawaihMarkSvg size={30} />
+              <LawaihMarkSvg size={34} />
             </button>
 
             <div
@@ -793,12 +802,18 @@ export const AppShell: React.FC = () => {
               minHeight: 0,
               backgroundColor: ENCORE.bgBase,
               borderRadius: isDesktop ? ENCORE.radiusPanel : 0,
-              overflowY: 'auto',
+              overflowY: isDesktop && lyricsOpen && playback.currentTrack ? 'hidden' : 'auto',
               overflowX: 'hidden',
               position: 'relative',
+              display: isDesktop && lyricsOpen && playback.currentTrack ? 'flex' : 'block',
+              flexDirection: 'column',
             }}
           >
-            {renderMainRoute()}
+            {isDesktop && lyricsOpen && playback.currentTrack ? (
+              <LyricsView onClose={() => setLyricsOpen(false)} />
+            ) : (
+              renderMainRoute()
+            )}
           </main>
 
           {showRightPanel ? (
@@ -810,7 +825,13 @@ export const AppShell: React.FC = () => {
                 setRightPanelOpen(false);
               }}
               onNavigate={router.navigate}
-              onOpenMushaf={() => setMushafModalVisible(true)}
+              onOpenMushaf={() => {
+                if (isDesktop && playback.currentTrack) {
+                  setLyricsOpen(true);
+                } else {
+                  setMushafModalVisible(true);
+                }
+              }}
             />
           ) : null}
         </div>
@@ -819,8 +840,17 @@ export const AppShell: React.FC = () => {
         <EncorePlayerBar
           rightPanelOpen={showRightPanel}
           rightPanelMode={rightPanelMode}
+          lyricsOpen={isDesktop && lyricsOpen && Boolean(playback.currentTrack)}
           keyboardOpen={keyboardOpen}
           onToggleRightPanel={handleToggleRightPanel}
+          onToggleLyrics={() => {
+            if (!playback.currentTrack) return;
+            if (isDesktop) {
+              setLyricsOpen((v) => !v);
+            } else {
+              setFullPlayerVisible(true);
+            }
+          }}
           onOpenFullPlayer={() => setFullPlayerVisible(true)}
           onOpenMushaf={() => setMushafModalVisible(true)}
           onNavigate={router.navigate}
@@ -1054,6 +1084,7 @@ export const AppShell: React.FC = () => {
                   { keys: '← / →', label: 'Seek -10s / +10s (or flip book page)' },
                   { keys: 'Shift + ← / →', label: 'Previous / Next track' },
                   { keys: 'M', label: 'Mute / Unmute' },
+                  { keys: 'L', label: 'Toggle Lyrics & Synced Mushaf' },
                   { keys: '/', label: 'Focus Global Search' },
                   { keys: 'B / + / −', label: 'Bookmark & Zoom in Book Reader' },
                   { keys: '?', label: 'Show / Hide Shortcuts' },
@@ -1221,8 +1252,10 @@ export const AppShell: React.FC = () => {
       <EncorePlayerBar
         rightPanelOpen={false}
         rightPanelMode="now-playing"
+        lyricsOpen={false}
         keyboardOpen={keyboardOpen}
         onToggleRightPanel={handleToggleRightPanel}
+        onToggleLyrics={() => setFullPlayerVisible(true)}
         onOpenFullPlayer={() => setFullPlayerVisible(true)}
         onOpenMushaf={() => setMushafModalVisible(true)}
         onNavigate={router.navigate}

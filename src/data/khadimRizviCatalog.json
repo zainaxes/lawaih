@@ -1,0 +1,1383 @@
+{
+  "generatedAt": "2026-12-05T08:19:05.115Z",
+  "scholar": {
+    "id": "7d8b4e2a-9c51-4e6a-b831-4f9e20c6a112",
+    "name": "Allama Khadim Hussain Rizvi",
+    "slug": "allama-khadim-hussain-rizvi",
+    "category": "bayan",
+    "verified": true,
+    "region": "Pakistan",
+    "language": "Urdu",
+    "bio": "Renowned Pakistani Sunni scholar, orator, and teacher of classical Islamic sciences.",
+    "avatar_url": "https://upload.wikimedia.org/wikipedia/commons/d/d6/Allama_Khadim_Hussain_Rizvi.jpg",
+    "track_count": 195,
+    "monthly_listeners_display": "195 Bayans · Verified Ahl-us-Sunnah"
+  },
+  "tracks": [
+    {
+      "id": "3ef84536-829d-5c77-9cfd-12078fa85df3",
+      "title": "AlaHazrat ke Ashaar ki Tashreeh",
+      "slug": "alahazrat-ke-ashaar-ki-tashreeh-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/AlaHazrat_ke_Ashaar_ki_Tashreeh.mp3",
+      "duration_sec": 1540
+    },
+    {
+      "id": "de50fd1d-6b32-53da-b4ae-aa2283158ee0",
+      "title": "Darul Uloom Anjuman Numania 30-03-2020",
+      "slug": "darul-uloom-anjuman-numania-30-03-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Darul_Uloom_Anjuman_Numania_30-03-2020.mp3",
+      "duration_sec": 4637
+    },
+    {
+      "id": "ae0af867-ed6e-59f7-9f6e-10236b78d18d",
+      "title": "Humein Is Zindagi Ki Koi Zaroort Nahin",
+      "slug": "humein-is-zindagi-ki-koi-zaroort-nahin-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Humein_Is_Zindagi_Ki_Koi_Zaroort_Nahin.mp3",
+      "duration_sec": 308
+    },
+    {
+      "id": "be302ff5-0330-54de-a2d1-9299a2dc5e32",
+      "title": "Khutba-e-Jummah 12-06-2020",
+      "slug": "khutba-e-jummah-12-06-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_12-06-2020.mp3",
+      "duration_sec": 2072
+    },
+    {
+      "id": "19ede37f-20b0-519a-bc26-816faf7166c6",
+      "title": "Markazi Mehfil Lahore 15-01-2020",
+      "slug": "markazi-mehfil-lahore-15-01-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Markazi_Mehfil_Lahore_15-01-2020.mp3",
+      "duration_sec": 2571
+    },
+    {
+      "id": "f071e079-4dd2-50a0-9e4a-d8e7d79e481c",
+      "title": "Rehmaton ki Barsat 2018 Basirpur Shareef",
+      "slug": "rehmaton-ki-barsat-2018-basirpur-shareef-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Rehmaton_ki_Barsat_2018_Basirpur_Shareef.mp3",
+      "duration_sec": 3888
+    },
+    {
+      "id": "3ab220c7-035d-5fb5-b164-35aa28dd989a",
+      "title": "Youm-e-Pakistan 23-03-2018",
+      "slug": "youm-e-pakistan-23-03-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Youm-e-Pakistan_23-03-2018.mp3",
+      "duration_sec": 2069
+    },
+    {
+      "id": "6a9cc8a5-9b48-5f51-8c2e-653ad15b824c",
+      "title": "Byan 03 Allama khadim Hussain",
+      "slug": "byan-03-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_03_Allama_khadim_Hussain.mp3",
+      "duration_sec": 1410
+    },
+    {
+      "id": "0af6be12-b02d-5caa-8410-9a405b2b606c",
+      "title": "Fidaka Ya Rasool Allah Conference 24-04-2015",
+      "slug": "fidaka-ya-rasool-allah-conference-24-04-2015-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Fidaka_Ya_Rasool_Allah_Conference_24-04-2015.mp3",
+      "duration_sec": 4510
+    },
+    {
+      "id": "9283bd71-e66c-5914-9073-53bde14c0f22",
+      "title": "Ishq e Rasool",
+      "slug": "ishq-e-rasool-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Ishq-e-Rasool.mp3",
+      "duration_sec": 3633
+    },
+    {
+      "id": "0c5ffb92-065d-5ba9-901a-a6c217c76712",
+      "title": "Khutba-e-Jummah 24-01-2020",
+      "slug": "khutba-e-jummah-24-01-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_24-01-2020.mp3",
+      "duration_sec": 1337
+    },
+    {
+      "id": "79fd6491-8c82-552a-ba62-ffd8ff27f8ad",
+      "title": "Momin Emaan Ki Wazahat Nai Karta",
+      "slug": "momin-emaan-ki-wazahat-nai-karta-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Momin_Emaan_Ki_Wazahat_Nai_Karta.mp3",
+      "duration_sec": 303
+    },
+    {
+      "id": "cc7ab3fe-1ff9-5a2c-874e-d923ba430773",
+      "title": "Shan-e-Shabah 16-06-2019",
+      "slug": "shan-e-shabah-16-06-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Shan-e-Shabah_16-06-2019.mp3",
+      "duration_sec": 1884
+    },
+    {
+      "id": "07933d62-ea44-5edc-b30b-2997f7850499",
+      "title": "Jarranwala",
+      "slug": "jarranwala-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/15-10-2019_Jarranwala.mp3",
+      "duration_sec": 5990
+    },
+    {
+      "id": "34075cca-f5d6-5922-ae02-1253b2cc43a6",
+      "title": "Byan 14 Allama khadim Hussain",
+      "slug": "byan-14-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_14_Allama_khadim_Hussain.mp3",
+      "duration_sec": 4606
+    },
+    {
+      "id": "2babbc30-a49a-50ed-b16b-6c7811b5c808",
+      "title": "Hamari Mahabbat bhi Allah ke Wastay aur Dushman bhi Allah ke Wastay",
+      "slug": "hamari-mahabbat-bhi-allah-ke-wastay-aur-dushman-bhi-allah-ke-wastay-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Hamari_Mahabbat_bhi_Allah_ke_Wastay_aur_Dushman_bhi_Allah_ke_Wastay.mp3",
+      "duration_sec": 635
+    },
+    {
+      "id": "bb5ca1d8-e74c-52ff-a4d0-ac5c5eff5e9b",
+      "title": "Kashmir ka Hal 27-09-2019",
+      "slug": "kashmir-ka-hal-27-09-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Kashmir_ka_Hal_27-09-2019.mp3",
+      "duration_sec": 1206
+    },
+    {
+      "id": "61c5db32-f520-5009-a01e-0fe1e085ed92",
+      "title": "Kis Munh se kehte ho Hum Musalman Hain",
+      "slug": "kis-munh-se-kehte-ho-hum-musalman-hain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Kis_Munh_se_kehte_ho_Hum_Musalman_Hain.mp3",
+      "duration_sec": 1767
+    },
+    {
+      "id": "2058d4a1-724f-5f15-908d-df9d1ea01c60",
+      "title": "Data Gunj Bakhsh Ali Hajveri Ki Shan",
+      "slug": "data-gunj-bakhsh-ali-hajveri-ki-shan-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Data_Gunj_Bakhsh_Ali_Hajveri_Ki_Shan.mp3",
+      "duration_sec": 728
+    },
+    {
+      "id": "45e9d655-479b-5cbb-b3a2-ce47f2a1a2be",
+      "title": "Huzoor ka Hulya Mubarak",
+      "slug": "huzoor-ka-hulya-mubarak-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Huzoor_ka_Hulya_Mubarak.mp3",
+      "duration_sec": 2405
+    },
+    {
+      "id": "5ee1ada2-4f75-599d-8287-e32b21e4bba3",
+      "title": "Khutba-e-Jummah 13-09-2019",
+      "slug": "khutba-e-jummah-13-09-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_13-09-2019.mp3",
+      "duration_sec": 2094
+    },
+    {
+      "id": "82a66ca9-9b44-59ae-9948-5b81e4a12755",
+      "title": "Marola Shareef 05-11-2019",
+      "slug": "marola-shareef-05-11-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Marola_Shareef_05-11-2019.mp3",
+      "duration_sec": 2340
+    },
+    {
+      "id": "233747e2-2e4d-5057-9f9e-bc281917068d",
+      "title": "Sab Se Bara Molvi Khara Ho Jaye",
+      "slug": "sab-se-bara-molvi-khara-ho-jaye-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Sab_Se_Bara_Molvi_Khara_Ho_Jaye.mp3",
+      "duration_sec": 845
+    },
+    {
+      "id": "e9ccab04-2ad5-5a96-96a0-2e042649f978",
+      "title": "Zindagi Guzarney ka Haseen Andaaz",
+      "slug": "zindagi-guzarney-ka-haseen-andaaz-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Zindagi_Guzarney_ka_Haseen_Andaaz.mp3",
+      "duration_sec": 3090
+    },
+    {
+      "id": "6cfd17bb-9821-5158-935f-3ca0588b9ccb",
+      "title": "Alipur Chattha 03-07-2018",
+      "slug": "alipur-chattha-03-07-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Alipur_Chattha_03-07-2018.mp3",
+      "duration_sec": 4693
+    },
+    {
+      "id": "47dde356-ff7b-5a7f-9d15-56c4d1f8b040",
+      "title": "Fikr e Akhrat",
+      "slug": "fikr-e-akhrat-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Fikr-e-Akhrat.mp3",
+      "duration_sec": 1995
+    },
+    {
+      "id": "703fe1df-3142-5a2c-a569-0142d438fbf0",
+      "title": "Islamabad 11-02-2020",
+      "slug": "islamabad-11-02-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Islamabad_11-02-2020.mp3",
+      "duration_sec": 3676
+    },
+    {
+      "id": "5743ba16-02f5-5a27-a904-0c0e1711a9b4",
+      "title": "Khutba-e-Jummah 24-04-2020",
+      "slug": "khutba-e-jummah-24-04-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_24-04-2020.mp3",
+      "duration_sec": 1678
+    },
+    {
+      "id": "9819a8e9-6db8-54c2-a7bd-c985c7a2870b",
+      "title": "Moodi Ko Mun Toar Jawab",
+      "slug": "moodi-ko-mun-toar-jawab-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Moodi_Ko_Mun_Toar_Jawab.mp3",
+      "duration_sec": 764
+    },
+    {
+      "id": "11a9a401-18b0-5fbd-9623-33992133ce3d",
+      "title": "Sharaqpur Shareef 09-11-2018",
+      "slug": "sharaqpur-shareef-09-11-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Sharaqpur_Shareef_09-11-2018.mp3",
+      "duration_sec": 1671
+    },
+    {
+      "id": "45125092-bbca-5133-b1a8-ab35a8efbf18",
+      "title": "Byan 04 Allama khadim Hussain",
+      "slug": "byan-04-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_04_Allama_khadim_Hussain.mp3",
+      "duration_sec": 2854
+    },
+    {
+      "id": "d097e4f2-937d-59c7-83de-8ab558bd19eb",
+      "title": "Hamzia Ghousia Lawn Karachi 2017",
+      "slug": "hamzia-ghousia-lawn-karachi-2017-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Hamzia_Ghousia_Lawn_Karachi_2017.mp3",
+      "duration_sec": 4406
+    },
+    {
+      "id": "1c837963-4d8d-5c92-9a8f-6f7befec49c3",
+      "title": "Kasoor 23-10-2017",
+      "slug": "kasoor-23-10-2017-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Kasoor_23-10-2017.mp3",
+      "duration_sec": 3548
+    },
+    {
+      "id": "9f97ae39-addc-5c28-8590-db0ea1a9925b",
+      "title": "Labbaik YaRasoolAllah Conference 01-10-2016",
+      "slug": "labbaik-yarasoolallah-conference-01-10-2016-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Labbaik_YaRasoolAllah_Conference_01-10-2016.mp3",
+      "duration_sec": 1879
+    },
+    {
+      "id": "f75c02ee-59cf-5ff1-8afe-0abbeb77e8b4",
+      "title": "Khutba-e-Jummah 19-06-2020",
+      "slug": "khutba-e-jummah-19-06-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_19-06-2020.mp3",
+      "duration_sec": 0
+    },
+    {
+      "id": "56627040-906e-55aa-b2e0-8c69fbe0305a",
+      "title": "Milad-e-Mustafa 2012",
+      "slug": "milad-e-mustafa-2012-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Milad-e-Mustafa_2012.mp3",
+      "duration_sec": 2008
+    },
+    {
+      "id": "b646059d-d33f-5baf-9986-f13622c4cfe4",
+      "title": "Sayyidah Fatimah Zahra ki Shaan",
+      "slug": "sayyidah-fatimah-zahra-ki-shaan-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Sayyidah_Fatimah_Zahra_ki_Shaan.mp3",
+      "duration_sec": 2492
+    },
+    {
+      "id": "24788f90-adda-5df5-a876-321ecffd7576",
+      "title": "Rabi-ul-Awwal Markazi Juloos 01-11-2020",
+      "slug": "rabi-ul-awwal-markazi-juloos-01-11-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/12_Rabi-ul-Awwal_Markazi_Juloos_01-11-2020.mp3",
+      "duration_sec": 1611
+    },
+    {
+      "id": "dd6c784a-0c53-5977-a6a9-3e167a6bee82",
+      "title": "Byan 10 Allama khadim Hussain",
+      "slug": "byan-10-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_10_Allama_khadim_Hussain.mp3",
+      "duration_sec": 4360
+    },
+    {
+      "id": "ae2cc0fc-a85a-5762-872a-890c06bb9cdf",
+      "title": "Giraftari ke Waqiat 4-01-2017",
+      "slug": "giraftari-ke-waqiat-4-01-2017-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Giraftari_ke_Waqiat_4-01-2017.mp3",
+      "duration_sec": 4446
+    },
+    {
+      "id": "3b33f4fa-84dd-588e-b8d5-6bf60a287521",
+      "title": "Karachi 01-07-2018",
+      "slug": "karachi-01-07-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Karachi_01-07-2018.mp3",
+      "duration_sec": 1067
+    },
+    {
+      "id": "5b402d0d-9966-502f-a97f-7145bc8992ad",
+      "title": "Khutba-e-Jummah 31-05-2019",
+      "slug": "khutba-e-jummah-31-05-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_31-05-2019.mp3",
+      "duration_sec": 2297
+    },
+    {
+      "id": "b71af847-2e23-53eb-91f4-b2ee8b15101d",
+      "title": "Norway Incident",
+      "slug": "norway-incident-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Norway_Incident.mp3",
+      "duration_sec": 467
+    },
+    {
+      "id": "1d836ff2-fa76-5bd8-880f-ee3bdbc375e2",
+      "title": "TLP All Pakistan Conference Minar-e-Pakistan 02-11-2019",
+      "slug": "tlp-all-pakistan-conference-minar-e-pakistan-02-11-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/TLP_All_Pakistan_Conference_Minar-e-Pakistan_02-11-2019.mp3",
+      "duration_sec": 2185
+    },
+    {
+      "id": "e684b615-e327-5d85-a982-56c337540a05",
+      "title": "Abu Bakr Ka Pehla Number Ali Ka Chotha Number",
+      "slug": "abu-bakr-ka-pehla-number-ali-ka-chotha-number-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Abu_Bakr_Ka_Pehla_Number_Ali_Ka_Chotha_Number.mp3",
+      "duration_sec": 735
+    },
+    {
+      "id": "a942e140-2208-5faa-86a8-9d3e780e8413",
+      "title": "Changa Manga 17-07-2018",
+      "slug": "changa-manga-17-07-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Changa_Manga_17-07-2018.mp3",
+      "duration_sec": 2402
+    },
+    {
+      "id": "47980a8f-b1ae-59c8-8eb8-b3695ef8ac52",
+      "title": "Hazrat Umar Farooq Ka Insaaf",
+      "slug": "hazrat-umar-farooq-ka-insaaf-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Hazrat_Umar_Farooq_Ka_Insaaf.mp3",
+      "duration_sec": 689
+    },
+    {
+      "id": "747c25e8-c7eb-5c07-a74e-0359ab223af9",
+      "title": "Khutba-e-Jummah 06-12-2019",
+      "slug": "khutba-e-jummah-06-12-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_06-12-2019.mp3",
+      "duration_sec": 2383
+    },
+    {
+      "id": "192bfc24-933c-5a99-a021-9863a6ceb3a6",
+      "title": "Lo Tabdeeli Ke Mazay",
+      "slug": "lo-tabdeeli-ke-mazay-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Lo_Tabdeeli_Ke_Mazay.mp3",
+      "duration_sec": 648
+    },
+    {
+      "id": "9201ced2-4a64-53d4-b01c-a6d6dcfa4fd6",
+      "title": "Qiyamat Ki Nishaniyan",
+      "slug": "qiyamat-ki-nishaniyan-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Qiyamat_Ki_Nishaniyan.mp3",
+      "duration_sec": 1811
+    },
+    {
+      "id": "671eed35-80f3-5b7d-a0d6-5e9ddcc62140",
+      "title": "Woh Mawli Ali Thay",
+      "slug": "woh-mawli-ali-thay-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Woh_Mawli_Ali_Thay.mp3",
+      "duration_sec": 939
+    },
+    {
+      "id": "9b0229b2-2385-5e1b-8684-98c24597a6db",
+      "title": "Bilal Ganj Lahore 27-01-2020",
+      "slug": "bilal-ganj-lahore-27-01-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Bilal_Ganj_Lahore_27-01-2020.mp3",
+      "duration_sec": 1807
+    },
+    {
+      "id": "52dd266c-3dc8-569f-b689-d65c6446bb0a",
+      "title": "Jund Attock 23-06-2019",
+      "slug": "jund-attock-23-06-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Jund_Attock_23-06-2019.mp3",
+      "duration_sec": 3725
+    },
+    {
+      "id": "3afd3cfa-0959-575c-a6cf-46fe0cef99d1",
+      "title": "Khutba-e-Jummah 28-06-2019",
+      "slug": "khutba-e-jummah-28-06-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_28-06-2019.mp3",
+      "duration_sec": 2415
+    },
+    {
+      "id": "72a7cb00-57c3-5c07-b603-e8f6ef98dfdf",
+      "title": "Namoos-e-Risalat March 05-09-2020",
+      "slug": "namoos-e-risalat-march-05-09-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Namoos-e-Risalat_March_05-09-2020.mp3",
+      "duration_sec": 1280
+    },
+    {
+      "id": "eb1ea2b7-1426-532f-a3ba-432804cf3e0c",
+      "title": "Tajdar-e-Khatm-e-Nubuwwat Conference Bhugwal 16-04-2018",
+      "slug": "tajdar-e-khatm-e-nubuwwat-conference-bhugwal-16-04-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Tajdar-e-Khatm-e-Nubuwwat_Conference_Bhugwal_16-04-2018.mp3",
+      "duration_sec": 3783
+    },
+    {
+      "id": "30d8c016-95b5-5f30-8cf1-615a9e20e5cd",
+      "title": "Chungi Amar Sadhu",
+      "slug": "chungi-amar-sadhu-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/30-10-2019_Chungi_Amar_Sadhu.mp3",
+      "duration_sec": 2777
+    },
+    {
+      "id": "8774cdae-4328-5dc6-8411-b6b2bcbb7252",
+      "title": "Byan 19 Allama khadim Hussain",
+      "slug": "byan-19-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_19_Allama_khadim_Hussain.mp3",
+      "duration_sec": 4606
+    },
+    {
+      "id": "89a06287-ac4c-5301-807a-2b6974a76ee4",
+      "title": "Hazrat Umar-e-Farooq ke Tareekhi Jumlay",
+      "slug": "hazrat-umar-e-farooq-ke-tareekhi-jumlay-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Hazrat_Umar-e-Farooq_ke_Tareekhi_Jumlay.mp3",
+      "duration_sec": 381
+    },
+    {
+      "id": "52fcbbb6-dbad-57fb-9642-631d2f766c97",
+      "title": "Khutba-e-Jummah 03-01-2020",
+      "slug": "khutba-e-jummah-03-01-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_03-01-2020.mp3",
+      "duration_sec": 1460
+    },
+    {
+      "id": "287f764a-faa3-57d3-be33-f64634de5eb4",
+      "title": "Lahore 24-02-2018",
+      "slug": "lahore-24-02-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Lahore_24-02-2018.mp3",
+      "duration_sec": 2510
+    },
+    {
+      "id": "0d290c14-bfb1-551d-a879-7526e01d53b5",
+      "title": "Press Meet 10-07-2018",
+      "slug": "press-meet-10-07-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Press_Meet_10-07-2018.mp3",
+      "duration_sec": 2661
+    },
+    {
+      "id": "ed512a54-b4f3-5ccc-8610-08c21d7dda29",
+      "title": "Waqia e Karbala wa Zikr e Hussain",
+      "slug": "waqia-e-karbala-wa-zikr-e-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Waqia_e_Karbala_wa_Zikr_e_Hussain.mp3",
+      "duration_sec": 3732
+    },
+    {
+      "id": "6c6518c4-ffe7-5d7d-aff5-545681273203",
+      "title": "Baatein Mere Huzoor Ki 15-11-2019",
+      "slug": "baatein-mere-huzoor-ki-15-11-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Baatein_Mere_Huzoor_Ki_15-11-2019.mp3",
+      "duration_sec": 1820
+    },
+    {
+      "id": "da2e84e2-c42b-5c54-9083-ebad883f90c0",
+      "title": "Dipalpur 20-06-2020",
+      "slug": "dipalpur-20-06-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Dipalpur_20-06-2020.mp3",
+      "duration_sec": 2339
+    },
+    {
+      "id": "659f97a3-9af3-5cce-9baa-4fac76917d3e",
+      "title": "Imam-e-Azam Conference 18 Dec 2019",
+      "slug": "imam-e-azam-conference-18-dec-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Imam-e-Azam_Conference_18_Dec_2019.mp3",
+      "duration_sec": 4172
+    },
+    {
+      "id": "29cbeec0-988d-5bdd-9657-8b38b906cb70",
+      "title": "Khutba-e-Jummah 18-11-2016",
+      "slug": "khutba-e-jummah-18-11-2016-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_18-11-2016.mp3",
+      "duration_sec": 1610
+    },
+    {
+      "id": "041a3621-1f95-579b-b562-e91d58599db5",
+      "title": "Mehfil Rang-e-Raza 25-04-2016",
+      "slug": "mehfil-rang-e-raza-25-04-2016-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Mehfil_Rang-e-Raza_25-04-2016.mp3",
+      "duration_sec": 0
+    },
+    {
+      "id": "44b46c0d-b8bd-5bff-8f8b-311df9b5c6d6",
+      "title": "Salahuddin Ayyubi",
+      "slug": "salahuddin-ayyubi-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Salahuddin_Ayyubi.mp3",
+      "duration_sec": 819
+    },
+    {
+      "id": "b575df0c-f62f-5972-bbb0-6760bdfb43e6",
+      "title": "Last Public Speech",
+      "slug": "last-public-speech-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Last_Public_Speech.mp3",
+      "duration_sec": 1692
+    },
+    {
+      "id": "3d13551f-63d9-5372-99bc-d10dda13c744",
+      "title": "Yakjehti Kashmir Rally 09-08-2019",
+      "slug": "yakjehti-kashmir-rally-09-08-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Yakjehti_Kashmir_Rally_09-08-2019.mp3",
+      "duration_sec": 1381
+    },
+    {
+      "id": "0db43268-177f-53d1-b17f-5a60bf0e77de",
+      "title": "Byan 01 Allama khadim Hussain",
+      "slug": "byan-01-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_01_Allama_khadim_Hussain.mp3",
+      "duration_sec": 1060
+    },
+    {
+      "id": "49711e09-2e1e-529b-a499-59e5a944bb1b",
+      "title": "Farooqabad 12-01-2020",
+      "slug": "farooqabad-12-01-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Farooqabad_12-01-2020.mp3",
+      "duration_sec": 1910
+    },
+    {
+      "id": "5d12a0ee-179d-59fe-b473-7db4a549869b",
+      "title": "Iqbal Day 09-11-2020",
+      "slug": "iqbal-day-09-11-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Iqbal_Day_09-11-2020.mp3",
+      "duration_sec": 1052
+    },
+    {
+      "id": "448a1f40-c0dc-5e1b-b8dc-db43c2fde01a",
+      "title": "Khutba-e-Jummah 22-05-2019",
+      "slug": "khutba-e-jummah-22-05-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_22-05-2019.mp3",
+      "duration_sec": 1753
+    },
+    {
+      "id": "d3e8c105-fa88-5686-b91a-b865fa49e8fa",
+      "title": "Milad Sharif Manana Yeh Kahan Likha Howa Hai",
+      "slug": "milad-sharif-manana-yeh-kahan-likha-howa-hai-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Milad_Sharif_Manana_Yeh_Kahan_Likha_Howa_Hai.mp3",
+      "duration_sec": 407
+    },
+    {
+      "id": "373e3fbf-e6a8-5ade-a0e2-f2ed315dea2f",
+      "title": "Shahdara 22-12-2018",
+      "slug": "shahdara-22-12-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Shahdara_22-12-2018.mp3",
+      "duration_sec": 2172
+    },
+    {
+      "id": "2acb6193-a715-5768-9bf2-08a6ef749338",
+      "title": "Pakistan March",
+      "slug": "pakistan-march-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/14-08-2020_Pakistan_March.mp3",
+      "duration_sec": 737
+    },
+    {
+      "id": "e7f8b340-d5db-5691-a8a0-53f27f5cbbbe",
+      "title": "Byan 12 Allama khadim Hussain",
+      "slug": "byan-12-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_12_Allama_khadim_Hussain.mp3",
+      "duration_sec": 4694
+    },
+    {
+      "id": "4e651d7f-4d95-52a1-a794-e9d78e7c6f46",
+      "title": "Hajiwala 08-04-2018",
+      "slug": "hajiwala-08-04-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Hajiwala_08-04-2018.mp3",
+      "duration_sec": 3199
+    },
+    {
+      "id": "54137680-7f8d-5823-9efc-1aaa0d4940a3",
+      "title": "Karachi Tarbiyati Convention 30-06-2019",
+      "slug": "karachi-tarbiyati-convention-30-06-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Karachi_Tarbiyati_Convention_30-06-2019.mp3",
+      "duration_sec": 3811
+    },
+    {
+      "id": "0ee4ef67-377c-5d69-88e2-677520aaf538",
+      "title": "Khutba Eid ul Adha 12-08-2019",
+      "slug": "khutba-eid-ul-adha-12-08-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba_Eid_ul_Adha_12-08-2019.mp3",
+      "duration_sec": 1311
+    },
+    {
+      "id": "43fea59d-20c6-52b2-bfc3-54d32c53109c",
+      "title": "Oonchi Masjid 7-11-2019",
+      "slug": "oonchi-masjid-7-11-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Oonchi_Masjid_7-11-2019.mp3",
+      "duration_sec": 3455
+    },
+    {
+      "id": "dc475117-c617-5e72-9b07-6485ae834034",
+      "title": "Urs Ghazi Aamir Cheema Shaheed",
+      "slug": "urs-ghazi-aamir-cheema-shaheed-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Urs_Ghazi_Aamir_Cheema_Shaheed.mp3",
+      "duration_sec": 3086
+    },
+    {
+      "id": "de0fb4f9-e819-57e3-8ac4-f2daa5f343a0",
+      "title": "Aimma wa Ulamaa Convention 2018",
+      "slug": "aimma-wa-ulamaa-convention-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Aimma_wa_Ulamaa_Convention_2018.mp3",
+      "duration_sec": 4822
+    },
+    {
+      "id": "1917b83d-883f-5374-b4bd-1c674448bfa0",
+      "title": "Coronavirus Ka Ilaj",
+      "slug": "coronavirus-ka-ilaj-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Coronavirus_Ka_Ilaj.mp3",
+      "duration_sec": 0
+    },
+    {
+      "id": "2779f3a0-7838-505a-958b-4ac23e879965",
+      "title": "Hazrat Usman Ghani ki Shaan",
+      "slug": "hazrat-usman-ghani-ki-shaan-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Hazrat_Usman_Ghani_ki_Shaan.mp3",
+      "duration_sec": 2492
+    },
+    {
+      "id": "c35526bc-8bc7-5983-a935-22d483c026e2",
+      "title": "Khutba-e-Jummah 09-08-2019",
+      "slug": "khutba-e-jummah-09-08-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_09-08-2019.mp3",
+      "duration_sec": 2036
+    },
+    {
+      "id": "af916daa-4bb1-501d-a2e7-49125e4ab299",
+      "title": "Mandir Bananay Wale Kan Khol kar Sun lein",
+      "slug": "mandir-bananay-wale-kan-khol-kar-sun-lein-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Mandir_Bananay_Wale_Kan_Khol_kar_Sun_lein.mp3",
+      "duration_sec": 710
+    },
+    {
+      "id": "f98395c2-6eca-56b0-a6b7-6f70bfb5c474",
+      "title": "Rawalpindi 05-05-2015",
+      "slug": "rawalpindi-05-05-2015-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Rawalpindi_05-05-2015.mp3",
+      "duration_sec": 4976
+    },
+    {
+      "id": "9258b88a-61de-5b35-8832-7fd4681fbf50",
+      "title": "Youm-e-Iqbal 09-Nov-2019",
+      "slug": "youm-e-iqbal-09-nov-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Youm-e-Iqbal_09-Nov-2019.mp3",
+      "duration_sec": 1139
+    },
+    {
+      "id": "75a23959-54a7-5896-8471-abd017b1b9f6",
+      "title": "Byan 02 Allama khadim Hussain",
+      "slug": "byan-02-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_02_Allama_khadim_Hussain.mp3",
+      "duration_sec": 1856
+    },
+    {
+      "id": "fbb3b3ab-2037-577f-902d-6b84cda981fc",
+      "title": "Fazail e Ramazan-ul-Mubarak",
+      "slug": "fazail-e-ramazan-ul-mubarak-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Fazail_e_Ramazan-ul-Mubarak.mp3",
+      "duration_sec": 1625
+    },
+    {
+      "id": "4984fb4b-63ae-505b-af53-e58f383fd6f0",
+      "title": "Iqbal Se Sawal",
+      "slug": "iqbal-se-sawal-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Iqbal_Se_Sawal.mp3",
+      "duration_sec": 655
+    },
+    {
+      "id": "fe0a6984-0f82-5cfe-8de3-d053bfd0c18b",
+      "title": "Khutba-e-Jummah 23-09-2016",
+      "slug": "khutba-e-jummah-23-09-2016-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_23-09-2016.mp3",
+      "duration_sec": 2492
+    },
+    {
+      "id": "16fe87d9-385f-5b70-bb15-ec710e063be8",
+      "title": "Molvi aur Peer",
+      "slug": "molvi-aur-peer-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Molvi_aur_Peer.mp3",
+      "duration_sec": 565
+    },
+    {
+      "id": "ee8666fe-bbfc-5697-bd13-adda7510a214",
+      "title": "Shan e Hussain",
+      "slug": "shan-e-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Shan-e-Hussain.mp3",
+      "duration_sec": 3503
+    },
+    {
+      "id": "cebbfe86-7203-5579-958b-a455881cef4c",
+      "title": "Awan Sharif Gujrat",
+      "slug": "awan-sharif-gujrat-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/15-07-19_Awan_Sharif_Gujrat.mp3",
+      "duration_sec": 2441
+    },
+    {
+      "id": "664ad9b5-0365-5e39-a2b0-c0b861d1e4c3",
+      "title": "Byan 13 Allama khadim Hussain",
+      "slug": "byan-13-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_13_Allama_khadim_Hussain.mp3",
+      "duration_sec": 3207
+    },
+    {
+      "id": "271c0251-42d9-5ba7-a748-4cecadf4a843",
+      "title": "Hajiwala Bayan",
+      "slug": "hajiwala-bayan-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Hajiwala_Bayan.mp3",
+      "duration_sec": 3200
+    },
+    {
+      "id": "76f3735c-81e8-534f-bbbb-705454d06722",
+      "title": "Kashmir Day 05-02-2020",
+      "slug": "kashmir-day-05-02-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Kashmir_Day_05-02-2020.mp3",
+      "duration_sec": 1874
+    },
+    {
+      "id": "9f7c3640-8358-5527-92dd-0737d5b902ad",
+      "title": "Khutba e Eid ul Fitr 05-06-2019",
+      "slug": "khutba-e-eid-ul-fitr-05-06-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba_e_Eid_ul_Fitr_05-06-2019.mp3",
+      "duration_sec": 1237
+    },
+    {
+      "id": "fab4dafa-1e3a-5dfa-a523-b61a4816d5cd",
+      "title": "Pakistan Ke Halaat Baray Kharab Hain",
+      "slug": "pakistan-ke-halaat-baray-kharab-hain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Pakistan_Ke_Halaat_Baray_Kharab_Hain.mp3",
+      "duration_sec": 659
+    },
+    {
+      "id": "1b1199e8-4a1a-56b6-9972-8eab19f724af",
+      "title": "Urs Peer Asghar Shah Sheikhupura",
+      "slug": "urs-peer-asghar-shah-sheikhupura-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Urs_Peer_Asghar_Shah_Sheikhupura.mp3",
+      "duration_sec": 3048
+    },
+    {
+      "id": "5e7893e6-22a0-5418-9a27-712122c1f4fe",
+      "title": "Pakistan ki Taraqqi mein Rukawat Kaun 14-01-2018 Karachi",
+      "slug": "pakistan-ki-taraqqi-mein-rukawat-kaun-14-01-2018-karachi-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Pakistan_ki_Taraqqi_mein_Rukawat_Kaun_14-01-2018_Karachi.mp3",
+      "duration_sec": 4455
+    },
+    {
+      "id": "a291c357-f81b-534c-ac42-f032e40a92a5",
+      "title": "Urs Peer Ilahi Bakhsh Qadiri",
+      "slug": "urs-peer-ilahi-bakhsh-qadiri-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Urs_Peer_Ilahi_Bakhsh_Qadiri.mp3",
+      "duration_sec": 1363
+    },
+    {
+      "id": "ca93ff87-cc8e-55f2-86b7-738e8f17c877",
+      "title": "Model Town Lahore",
+      "slug": "model-town-lahore-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/16-01-2020_Model_Town_Lahore.mp3",
+      "duration_sec": 2757
+    },
+    {
+      "id": "80f6dafb-885b-56ff-8036-dd92831991f1",
+      "title": "Byan 15 Allama khadim Hussain",
+      "slug": "byan-15-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_15_Allama_khadim_Hussain.mp3",
+      "duration_sec": 4694
+    },
+    {
+      "id": "2fe07ce9-06a3-5547-aa37-f0e75922bf94",
+      "title": "Tajdar-e-Khatm-e-Nubuwwat Conference",
+      "slug": "tajdar-e-khatm-e-nubuwwat-conference-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Tajdar-e-Khatm-e-Nubuwwat_Conference.mp3",
+      "duration_sec": 1796
+    },
+    {
+      "id": "8dba8785-d2bf-5831-9b02-6e07dc377489",
+      "title": "Pindigheb",
+      "slug": "pindigheb-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/29-11-2019_Pindigheb.mp3",
+      "duration_sec": 3601
+    },
+    {
+      "id": "2a405e1f-bd78-55aa-8bc7-e769dc5cd3b2",
+      "title": "Byan 18 Allama khadim Hussain",
+      "slug": "byan-18-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_18_Allama_khadim_Hussain.mp3",
+      "duration_sec": 3090
+    },
+    {
+      "id": "c60a8daa-af56-545e-b7cd-5ea0caad5240",
+      "title": "Hazrat Abu Bakr Siddiq",
+      "slug": "hazrat-abu-bakr-siddiq-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Hazrat_Abu_Bakr_Siddiq.mp3",
+      "duration_sec": 536
+    },
+    {
+      "id": "325bb235-df5c-5659-a34e-12ac42971e92",
+      "title": "Khush Maqam Nowshera 08-11-2020",
+      "slug": "khush-maqam-nowshera-08-11-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khush_Maqam_Nowshera_08-11-2020.mp3",
+      "duration_sec": 3058
+    },
+    {
+      "id": "36dc350b-a5e6-57c9-b453-be02c861af3e",
+      "title": "Lahore 11-04-2020",
+      "slug": "lahore-11-04-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Lahore_11-04-2020.mp3",
+      "duration_sec": 1760
+    },
+    {
+      "id": "6a7f8aa4-f4a2-5b73-ba2f-6e385dd04cba",
+      "title": "Peshawar 17-11-2019",
+      "slug": "peshawar-17-11-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Peshawar_17-11-2019.mp3",
+      "duration_sec": 3290
+    },
+    {
+      "id": "2213f36e-cd56-5b55-8cbd-b55c196c5744",
+      "title": "Waqia e Karbala 2017",
+      "slug": "waqia-e-karbala-2017-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Waqia_e_Karbala_2017.mp3",
+      "duration_sec": 3127
+    },
+    {
+      "id": "727ac5d1-4993-5b94-b065-5332a49cf19d",
+      "title": "Awliya Allah Ki Shaan",
+      "slug": "awliya-allah-ki-shaan-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Awliya_Allah_Ki_Shaan.mp3",
+      "duration_sec": 1386
+    },
+    {
+      "id": "fd1273f0-1107-5e16-b344-270cea6e36e4",
+      "title": "Deen se Gaddari 16-05-2017",
+      "slug": "deen-se-gaddari-16-05-2017-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Deen_se_Gaddari_16-05-2017.mp3",
+      "duration_sec": 1611
+    },
+    {
+      "id": "e81f22ca-f2c0-58e2-992f-e47601b1f9d7",
+      "title": "Huzoor se Mahabbat",
+      "slug": "huzoor-se-mahabbat-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Huzoor_se_Mahabbat.mp3",
+      "duration_sec": 803
+    },
+    {
+      "id": "26209cc2-4310-57cb-88ea-80043c62ff74",
+      "title": "Khutba-e-Jummah 17 Aug 2018",
+      "slug": "khutba-e-jummah-17-aug-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_17_Aug_2018.mp3",
+      "duration_sec": 1926
+    },
+    {
+      "id": "83caf3ef-9c98-5cc4-82ca-239b5faa505c",
+      "title": "Mawla Ali Mushkil Kusha",
+      "slug": "mawla-ali-mushkil-kusha-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Mawla_Ali_Mushkil_Kusha.mp3",
+      "duration_sec": 2349
+    },
+    {
+      "id": "afe52d4c-18c6-578e-af22-b873911e92a2",
+      "title": "Salaam e AlaHazrat",
+      "slug": "salaam-e-alahazrat-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Salaam-e-AlaHazrat.mp3",
+      "duration_sec": 478
+    },
+    {
+      "id": "7e83b00a-5247-5b18-ac85-9a2d53678020",
+      "title": "Byan 08 Allama khadim Hussain",
+      "slug": "byan-08-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_08_Allama_khadim_Hussain.mp3",
+      "duration_sec": 1533
+    },
+    {
+      "id": "8507e63f-5175-59c6-a9c5-b999f108a838",
+      "title": "Ghazwa e Khandaq",
+      "slug": "ghazwa-e-khandaq-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Ghazwa-e-Khandaq.mp3",
+      "duration_sec": 1941
+    },
+    {
+      "id": "539e91d1-a62f-5558-82e3-7a7fbe189aa6",
+      "title": "Milad-e-Mustsafa Gakhar 08-11-2018",
+      "slug": "milad-e-mustsafa-gakhar-08-11-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Milad-e-Mustsafa_Gakhar_08-11-2018.mp3",
+      "duration_sec": 4695
+    },
+    {
+      "id": "f7ad3093-bab1-5ef1-9338-ca02a7d36087",
+      "title": "Shahdara 22-11-2018",
+      "slug": "shahdara-22-11-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Shahdara_22-11-2018.mp3",
+      "duration_sec": 4203
+    },
+    {
+      "id": "f0ad868c-5b67-580c-a12f-120c692cc715",
+      "title": "Sheikhupura",
+      "slug": "sheikhupura-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/13-07-2019_Sheikhupura.mp3",
+      "duration_sec": 2943
+    },
+    {
+      "id": "76d08007-c12e-5970-a4f5-405cc1f81733",
+      "title": "Byan 11 Allama khadim Hussain",
+      "slug": "byan-11-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_11_Allama_khadim_Hussain.mp3",
+      "duration_sec": 3186
+    },
+    {
+      "id": "6f422116-2ac8-5a3f-a4bd-94c515034f8d",
+      "title": "Gojra Shareef 26-12-2019",
+      "slug": "gojra-shareef-26-12-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Gojra_Shareef__26-12-2019.mp3",
+      "duration_sec": 3462
+    },
+    {
+      "id": "f24584f6-041a-5657-ab37-bc78137ed2fc",
+      "title": "Karachi 12-08-2018",
+      "slug": "karachi-12-08-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Karachi_12-08-2018.mp3",
+      "duration_sec": 2478
+    },
+    {
+      "id": "028a5e5c-34f9-5e83-b458-4c79ad151679",
+      "title": "Khutba Eid-ul-Fitr 25-05-2020",
+      "slug": "khutba-eid-ul-fitr-25-05-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba_Eid-ul-Fitr_25-05-2020.mp3",
+      "duration_sec": 1929
+    },
+    {
+      "id": "5d20d0ce-ddc7-59a0-87c2-c9e01710f03b",
+      "title": "Okara 13-07-2019",
+      "slug": "okara-13-07-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Okara_13-07-2019.mp3",
+      "duration_sec": 1457
+    },
+    {
+      "id": "2734a4fa-55a1-5742-81cf-83bf194041eb",
+      "title": "Ulama-e-Kiram ki kia Duty hay",
+      "slug": "ulama-e-kiram-ki-kia-duty-hay-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Ulama-e-Kiram_ki_kia_Duty_hay.mp3",
+      "duration_sec": 1434
+    },
+    {
+      "id": "df253177-9878-575c-b822-79590be7544a",
+      "title": "Agar ye Hadees Sanad ke sath pagal par parrh di jaey",
+      "slug": "agar-ye-hadees-sanad-ke-sath-pagal-par-parrh-di-jaey-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Agar_ye_Hadees_Sanad_ke_sath_pagal_par_parrh_di_jaey.mp3",
+      "duration_sec": 243
+    },
+    {
+      "id": "7b33ab4d-b069-5e83-9856-501778a59288",
+      "title": "Chunian 23-02-2020",
+      "slug": "chunian-23-02-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Chunian_23-02-2020.mp3",
+      "duration_sec": 2115
+    },
+    {
+      "id": "f1fccb9f-db89-56b9-bc19-d795bc5389ba",
+      "title": "Hazrat Umar Ka Rula Dene Wala Waqia",
+      "slug": "hazrat-umar-ka-rula-dene-wala-waqia-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Hazrat_Umar_Ka_Rula_Dene_Wala_Waqia.mp3",
+      "duration_sec": 594
+    },
+    {
+      "id": "063af817-a094-53da-baba-ee88905edb8f",
+      "title": "Khutba-e-Jummah 08-06-2018",
+      "slug": "khutba-e-jummah-08-06-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_08-06-2018.mp3",
+      "duration_sec": 2304
+    },
+    {
+      "id": "b1780cd1-04e8-53df-9a90-5e7ffbd3d482",
+      "title": "Mahabbat e Rasool Ke Dawedar",
+      "slug": "mahabbat-e-rasool-ke-dawedar-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Mahabbat_e_Rasool_Ke_Dawedar.mp3",
+      "duration_sec": 1530
+    },
+    {
+      "id": "cd92d365-c449-531d-8bf5-ad022aa8c821",
+      "title": "Qul Shareef Mawlana Muneer Ahmad Yousfi",
+      "slug": "qul-shareef-mawlana-muneer-ahmad-yousfi-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Qul_Shareef_Mawlana_Muneer_Ahmad_Yousfi.mp3",
+      "duration_sec": 1840
+    },
+    {
+      "id": "aaf522db-b14b-566e-8cfe-30c21c4bbac0",
+      "title": "Pakistan mein Tabdeeli Kese Aa Sakti hay",
+      "slug": "pakistan-mein-tabdeeli-kese-aa-sakti-hay-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Pakistan_mein_Tabdeeli_Kese_Aa_Sakti_hay.mp3",
+      "duration_sec": 1891
+    },
+    {
+      "id": "9e96aba3-6120-56c4-ac97-f3bdd414b004",
+      "title": "Urs Peer Raza Shah Qadri Shattari",
+      "slug": "urs-peer-raza-shah-qadri-shattari-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Urs_Peer_Raza_Shah_Qadri_Shattari.mp3",
+      "duration_sec": 1659
+    },
+    {
+      "id": "fb4f9b26-e253-5028-b3f3-378bb4b47685",
+      "title": "Allah ka Ihsaan-e-Azeem",
+      "slug": "allah-ka-ihsaan-e-azeem-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Allah_ka_Ihsaan-e-Azeem.mp3",
+      "duration_sec": 4603
+    },
+    {
+      "id": "0be7517f-e685-5607-8331-1e9244921751",
+      "title": "Deen e Mustafa",
+      "slug": "deen-e-mustafa-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Deen-e-Mustafa.mp3",
+      "duration_sec": 1764
+    },
+    {
+      "id": "0223d3b3-986d-5f31-9e85-0cbfc0a0798d",
+      "title": "Huzoor ke Rehmatullil Alameeni hone ka Haqeeqi Matlab",
+      "slug": "huzoor-ke-rehmatullil-alameeni-hone-ka-haqeeqi-matlab-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Huzoor_ke_Rehmatullil_Alameeni_hone_ka_Haqeeqi_Matlab.mp3",
+      "duration_sec": 1917
+    },
+    {
+      "id": "4959cef7-d80c-5b12-b793-f956c775206c",
+      "title": "Khutba-e-Jummah 13-12-2019",
+      "slug": "khutba-e-jummah-13-12-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_13-12-2019.mp3",
+      "duration_sec": 1028
+    },
+    {
+      "id": "7ad1ddfe-1f80-5e37-8cc7-0e27f05849a6",
+      "title": "Masjid-e-Darar Ka Waqiah",
+      "slug": "masjid-e-darar-ka-waqiah-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Masjid-e-Darar_Ka_Waqiah.mp3",
+      "duration_sec": 890
+    },
+    {
+      "id": "4e50ac09-e712-5396-9bbd-3a97a4ab0aab",
+      "title": "Sahabah ka Jalaal",
+      "slug": "sahabah-ka-jalaal-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Sahabah_ka_Jalaal.mp3",
+      "duration_sec": 1093
+    },
+    {
+      "id": "ddeabf48-d322-5561-996e-459061a0f815",
+      "title": "Zulm aur Jihad",
+      "slug": "zulm-aur-jihad-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Zulm_aur_Jihad.mp3",
+      "duration_sec": 445
+    },
+    {
+      "id": "428def10-4ae4-5562-ae41-568711355637",
+      "title": "Byan 05 Allama khadim Hussain",
+      "slug": "byan-05-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_05_Allama_khadim_Hussain.mp3",
+      "duration_sec": 2274
+    },
+    {
+      "id": "65708614-eddf-57ad-845d-0b79d6911a02",
+      "title": "First Speech After Release 2019",
+      "slug": "first-speech-after-release-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/First_Speech_After_Release_2019.mp3",
+      "duration_sec": 1465
+    },
+    {
+      "id": "6582708f-95f3-55df-9a66-b9c7f26c2112",
+      "title": "Islam Allah Ka Deen Hay 12-05-2020",
+      "slug": "islam-allah-ka-deen-hay-12-05-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Islam_Allah_Ka_Deen_Hay_12-05-2020.mp3",
+      "duration_sec": 3486
+    },
+    {
+      "id": "b278bb0f-52cc-5195-8cf2-2d45aa286d8a",
+      "title": "Khutba-e-Jummah 25-09-2020",
+      "slug": "khutba-e-jummah-25-09-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_25-09-2020.mp3",
+      "duration_sec": 2106
+    },
+    {
+      "id": "5028ed5a-0f27-55c5-8015-05d8039a3191",
+      "title": "Musalman Khawateen Ke Huqooq",
+      "slug": "musalman-khawateen-ke-huqooq-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Musalman_Khawateen_Ke_Huqooq.mp3",
+      "duration_sec": 421
+    },
+    {
+      "id": "1ea7aef9-a378-5b24-811d-5d4b908bc490",
+      "title": "Sharqpur Shareef 22-03-2017",
+      "slug": "sharqpur-shareef-22-03-2017-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Sharqpur_Shareef_22-03-2017.mp3",
+      "duration_sec": 4296
+    },
+    {
+      "id": "23b47296-c248-52fe-9565-2e5af991ce45",
+      "title": "Karachi Bayan",
+      "slug": "karachi-bayan-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/2017_Karachi_Bayan.mp3",
+      "duration_sec": 3011
+    },
+    {
+      "id": "2e3acae5-d6a3-57b3-863b-4496be6b65aa",
+      "title": "Byan 16 Allama khadim Hussain",
+      "slug": "byan-16-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_16_Allama_khadim_Hussain.mp3",
+      "duration_sec": 2220
+    },
+    {
+      "id": "6ac6dc6e-f1b9-52fc-971c-45de8a2480bb",
+      "title": "Haq Aur Batil",
+      "slug": "haq-aur-batil-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Haq_Aur_Batil.mp3",
+      "duration_sec": 950
+    },
+    {
+      "id": "f47ad1db-c33c-5c24-9a5f-df58a275819b",
+      "title": "Khanewal 07-12-2019",
+      "slug": "khanewal-07-12-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khanewal_07-12-2019.mp3",
+      "duration_sec": 1894
+    },
+    {
+      "id": "213ee248-ecfe-519e-a21e-70cfa4406bfd",
+      "title": "Labbaik YaRasoolAllah Conference Karachi 29-01-2017",
+      "slug": "labbaik-yarasoolallah-conference-karachi-29-01-2017-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Labbaik_YaRasoolAllah_Conference_Karachi_29-01-2017.mp3",
+      "duration_sec": 4753
+    },
+    {
+      "id": "003daa65-2401-545e-8d8e-4d3b416a0d4e",
+      "title": "Pasrur Bar Association 26-01-2020",
+      "slug": "pasrur-bar-association-26-01-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Pasrur_Bar_Association_26-01-2020.mp3",
+      "duration_sec": 1837
+    },
+    {
+      "id": "79374555-19c4-5ebd-8d2c-5c1dbe2b941b",
+      "title": "Waqia e Karbala",
+      "slug": "waqia-e-karbala-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Waqia-e-Karbala.mp3",
+      "duration_sec": 3127
+    },
+    {
+      "id": "e7c44265-810a-55e9-afc2-1fd17b6c6b1d",
+      "title": "Allah Sabr Karne Walon Ke Sath Hay",
+      "slug": "allah-sabr-karne-walon-ke-sath-hay-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Allah_Sabr_Karne_Walon_Ke_Sath_Hay.mp3",
+      "duration_sec": 4625
+    },
+    {
+      "id": "af8da08f-defb-57f1-83df-722c0ca8fd7b",
+      "title": "Deen k Sath In Hukmranon Ne Kia Kia",
+      "slug": "deen-k-sath-in-hukmranon-ne-kia-kia-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Deen_k_Sath_In_Hukmranon_Ne_Kia_Kia.mp3",
+      "duration_sec": 0
+    },
+    {
+      "id": "e66fec28-9fac-5465-8cbf-dc615313e2e2",
+      "title": "Huzoor ki Qadr Janne Waalay 11-11-2019",
+      "slug": "huzoor-ki-qadr-janne-waalay-11-11-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Huzoor_ki_Qadr_Janne_Waalay_11-11-2019.mp3",
+      "duration_sec": 1700
+    },
+    {
+      "id": "d3cf75e6-6039-5179-8474-7e0f5e0f86e7",
+      "title": "Khutba-e-Jummah 17-05-2019",
+      "slug": "khutba-e-jummah-17-05-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_17-05-2019.mp3",
+      "duration_sec": 2922
+    },
+    {
+      "id": "367c3aa6-9e67-5911-ab42-5408d248ec28",
+      "title": "Masla e Namoos e Risalat",
+      "slug": "masla-e-namoos-e-risalat-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Masla_e_Namoos_e_Risalat.mp3",
+      "duration_sec": 4384
+    },
+    {
+      "id": "9a245524-b5d4-5227-83e6-3722ea8271fa",
+      "title": "Sahabah ki Huzoor se Mahabbat",
+      "slug": "sahabah-ki-huzoor-se-mahabbat-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Sahabah_ki_Huzoor_se_Mahabbat.mp3",
+      "duration_sec": 588
+    },
+    {
+      "id": "7687cf25-8f9f-56dc-93fe-d2e398a894e5",
+      "title": "Zulm ka Nizam",
+      "slug": "zulm-ka-nizam-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Zulm_ka_Nizam.mp3",
+      "duration_sec": 1786
+    },
+    {
+      "id": "78b3924a-233e-5cbe-a81f-74d0303997a2",
+      "title": "Byan 06 Allama Khadim Hussain",
+      "slug": "byan-06-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_06_Allama_Khadim_Hussain.mp3",
+      "duration_sec": 3000
+    },
+    {
+      "id": "4ba98872-f464-557e-be9a-03ef1289c11d",
+      "title": "Ghazi Ilmuddeen Shaheed 08-11-2019",
+      "slug": "ghazi-ilmuddeen-shaheed-08-11-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Ghazi_Ilmuddeen_Shaheed_08-11-2019.mp3",
+      "duration_sec": 2159
+    },
+    {
+      "id": "2f6f4a6d-2015-56b3-9d28-6f5388fb8408",
+      "title": "Islam ke Roshan Abwaab",
+      "slug": "islam-ke-roshan-abwaab-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Islam_ke_Roshan_Abwaab.mp3",
+      "duration_sec": 1606
+    },
+    {
+      "id": "dd6ad4fe-aac8-5834-bf07-b0c41695bc2f",
+      "title": "Khutba-e-Jummah 25-11-2016",
+      "slug": "khutba-e-jummah-25-11-2016-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_25-11-2016.mp3",
+      "duration_sec": 1640
+    },
+    {
+      "id": "2650973a-c437-56a8-b2a2-aa3d4914ab27",
+      "title": "Muslman Khawateen ko Pegham",
+      "slug": "muslman-khawateen-ko-pegham-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Muslman_Khawateen_ko_Pegham.mp3",
+      "duration_sec": 350
+    },
+    {
+      "id": "c030c138-a8af-562a-92ea-36ac6347c57c",
+      "title": "Sheikhupura 29-05-2020",
+      "slug": "sheikhupura-29-05-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Sheikhupura_29-05-2020.mp3",
+      "duration_sec": 2307
+    },
+    {
+      "id": "51bfc737-370e-5aec-83cf-47be7c74aead",
+      "title": "Wah Cantt",
+      "slug": "wah-cantt-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/29-02-2020_Wah_Cantt.mp3",
+      "duration_sec": 5498
+    },
+    {
+      "id": "c2b5a734-e5a1-57a0-b920-e83867069378",
+      "title": "Byan 17 Allama khadim Hussain",
+      "slug": "byan-17-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_17_Allama_khadim_Hussain.mp3",
+      "duration_sec": 4606
+    },
+    {
+      "id": "a66013d4-deed-5285-b0af-5d816bb81dcc",
+      "title": "Hatim Tai Ki Beti aur Betay ka Waqiah",
+      "slug": "hatim-tai-ki-beti-aur-betay-ka-waqiah-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Hatim_Tai_Ki_Beti_aur_Betay_ka_Waqiah.mp3",
+      "duration_sec": 772
+    },
+    {
+      "id": "02ffe42d-6141-5927-8191-2f2fb65e879b",
+      "title": "Khawateen Workers Convention 2018",
+      "slug": "khawateen-workers-convention-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khawateen_Workers_Convention_2018.mp3",
+      "duration_sec": 2881
+    },
+    {
+      "id": "8b3920bf-f1f0-58cb-8f3d-372f26d603aa",
+      "title": "Lahore 02-02-2020",
+      "slug": "lahore-02-02-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Lahore_02-02-2020.mp3",
+      "duration_sec": 2876
+    },
+    {
+      "id": "8d743cab-668e-5cc2-beef-58b0133c67ad",
+      "title": "Peer Ali Shah",
+      "slug": "peer-ali-shah-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Peer_Ali_Shah.mp3",
+      "duration_sec": 722
+    },
+    {
+      "id": "2c934841-e93c-5e14-9c55-c7c968b7d88a",
+      "title": "Waqia Bani Mustaliq",
+      "slug": "waqia-bani-mustaliq-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Waqia_Bani_Mustaliq.mp3",
+      "duration_sec": 1364
+    },
+    {
+      "id": "0d642bf9-cc07-555c-b6ad-984b70e5f657",
+      "title": "Ashiq-e-Rasool Jurrat Mand Hota Hai 20-3-2011",
+      "slug": "ashiq-e-rasool-jurrat-mand-hota-hai-20-3-2011-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Ashiq-e-Rasool_Jurrat_Mand_Hota_Hai_20-3-2011.mp3",
+      "duration_sec": 3895
+    },
+    {
+      "id": "927fe78e-79e3-5593-96b5-868473c05899",
+      "title": "Deen Mukammal Ho Chuka 28-04-2020",
+      "slug": "deen-mukammal-ho-chuka-28-04-2020-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Deen_Mukammal_Ho_Chuka_28-04-2020.mp3",
+      "duration_sec": 3533
+    },
+    {
+      "id": "387b764c-14e3-5adb-878f-2758de3a9f80",
+      "title": "Huzoor ki Tazeem 09-11-2018",
+      "slug": "huzoor-ki-tazeem-09-11-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Huzoor_ki_Tazeem_09-11-2018.mp3",
+      "duration_sec": 1937
+    },
+    {
+      "id": "e3fecdbd-e559-5d2b-8e42-f2e38871d286",
+      "title": "Khutba-e-Jummah 17-08-2018",
+      "slug": "khutba-e-jummah-17-08-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_17-08-2018.mp3",
+      "duration_sec": 1926
+    },
+    {
+      "id": "c4767f19-2ac0-5580-aacf-77d1757996a0",
+      "title": "Mawla Ali ki Shaan",
+      "slug": "mawla-ali-ki-shaan-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Mawla_Ali_ki_Shaan.mp3",
+      "duration_sec": 2147
+    },
+    {
+      "id": "28429e66-6e09-555f-bc50-0926938f16ab",
+      "title": "Sahaba ke Apas ke Muamlaat",
+      "slug": "sahaba-ke-apas-ke-muamlaat-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Sahaba_ke_Apas_ke_Muamlaat.mp3",
+      "duration_sec": 2791
+    },
+    {
+      "id": "962492ab-620d-5b25-94ac-1053ea2559f9",
+      "title": "Byan 07 Allama khadim Hussain",
+      "slug": "byan-07-allama-khadim-hussain-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Byan_07_Allama_khadim_Hussain.mp3",
+      "duration_sec": 3115
+    },
+    {
+      "id": "e24cc66b-4189-5e79-9fd3-7332dcdf47bd",
+      "title": "Ghazi Ilmuddin Shaheed",
+      "slug": "ghazi-ilmuddin-shaheed-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Ghazi_Ilmuddin_Shaheed.mp3",
+      "duration_sec": 522
+    },
+    {
+      "id": "2b113426-ff94-5da0-b3db-8c85c6bae042",
+      "title": "Izzat-e-Rasool Conference 2013",
+      "slug": "izzat-e-rasool-conference-2013-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Izzat-e-Rasool_Conference_2013.mp3",
+      "duration_sec": 1805
+    },
+    {
+      "id": "d7c650d5-7992-5070-aac9-702391e30024",
+      "title": "Khutba-e-Jummah 26-07-2019",
+      "slug": "khutba-e-jummah-26-07-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_26-07-2019.mp3",
+      "duration_sec": 2312
+    },
+    {
+      "id": "81d283ce-f7b9-51c5-ab4d-45f68f44111a",
+      "title": "NA-124 19-10-2018",
+      "slug": "na-124-19-10-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/NA-124_19-10-2018.mp3",
+      "duration_sec": 1707
+    },
+    {
+      "id": "f277177a-80ba-5e24-b738-f73ce8e2ab14",
+      "title": "Eidgah Sharif Gujrat 25-01-2018",
+      "slug": "eidgah-sharif-gujrat-25-01-2018-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Eidgah_Sharif_Gujrat_25-01-2018.mp3",
+      "duration_sec": 6916
+    },
+    {
+      "id": "a34aa401-96ed-587b-bce2-e6d3b951f852",
+      "title": "Inhe Jana Inhe Mana",
+      "slug": "inhe-jana-inhe-mana-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Inhe_Jana_Inhe_Mana.mp3",
+      "duration_sec": 328
+    },
+    {
+      "id": "74aa4bd3-82f2-5da5-8577-04310024178c",
+      "title": "Khutba-e-Jummah 21-06-2019",
+      "slug": "khutba-e-jummah-21-06-2019-allama-khadim-hussain-rizvi",
+      "media_url": "https://www.alahazrat.info/speeches/khadim-hussain-rizvi/Khutba-e-Jummah_21-06-2019.mp3",
+      "duration_sec": 2386
+    }
+  ]
+}

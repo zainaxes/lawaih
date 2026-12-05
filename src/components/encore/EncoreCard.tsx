@@ -88,6 +88,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
             size={artWidth}
             height={artHeight}
             borderRadius={artRadius}
+            isPortrait={shape === 'circle'}
           />
           {isLive ? (
             <div
@@ -221,6 +222,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
           size={artWidth}
           height={artHeight}
           borderRadius={artRadius}
+          isPortrait={shape === 'circle'}
         />
         {onPlayPress && isPlaying ? (
           <TouchableOpacity

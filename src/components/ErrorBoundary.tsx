@@ -2,6 +2,7 @@ import React from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ENCORE } from '../constants/encoreTheme';
+import { LawaihMarkSvg } from './encore/GlobalTopBar';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -39,7 +40,11 @@ export class ErrorBoundary extends React.Component<
 
   handleResetCache = async () => {
     try {
-      await AsyncStorage.removeItem('lawaih_remote_catalog_v4');
+      await AsyncStorage.multiRemove([
+        'lawaih_remote_catalog_v6',
+        'lawaih_remote_catalog_v5',
+        'lawaih_remote_catalog_v4',
+      ]);
     } catch {
       // ignore
     }
@@ -54,6 +59,9 @@ export class ErrorBoundary extends React.Component<
     return (
       <View style={styles.root}>
         <View style={styles.card}>
+          <View style={{ marginBottom: 14 }}>
+            <LawaihMarkSvg size={48} />
+          </View>
           <Text style={styles.title}>Something interrupted playback</Text>
           <Text style={styles.body}>
             Lawaih encountered an unexpected error. Your saved playlists and offline library remain safe.

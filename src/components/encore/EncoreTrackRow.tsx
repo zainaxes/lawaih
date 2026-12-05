@@ -293,15 +293,20 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
 
           <span
             style={{
-              color: track.is_live_stream ? ENCORE.accentLive : ENCORE.textSecondary,
+              color: track.is_live_stream
+                ? ENCORE.accentLive
+                : durationText === '--:--'
+                ? ENCORE.textSubdued
+                : ENCORE.textSecondary,
               fontSize: 13,
               fontVariantNumeric: 'tabular-nums',
-              minWidth: 38,
+              minWidth: 42,
               textAlign: 'right',
               fontWeight: track.is_live_stream ? 700 : 400,
+              whiteSpace: 'nowrap',
             }}
           >
-            {durationText}
+            {track.is_live_stream ? '• LIVE' : durationText}
           </span>
 
           {onOpenMenu ? (

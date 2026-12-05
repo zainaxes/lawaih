@@ -1,3 +1,11 @@
+import {
+  formatCollectionDuration,
+  formatDuration,
+  formatPosition,
+} from '../utils/formatDuration';
+
+export { formatCollectionDuration, formatDuration, formatPosition };
+
 export const ENCORE = {
   bgBlack: '#000000',
   bgBase: '#121212',
@@ -61,16 +69,11 @@ export function isRtlText(value?: string | null): boolean {
   return /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/.test(value);
 }
 
-export function formatTrackDuration(seconds?: number | null): string {
-  if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return '--:--';
-  const total = Math.floor(seconds);
-  const hrs = Math.floor(total / 3600);
-  const mins = Math.floor((total % 3600) / 60);
-  const secs = total % 60;
-  if (hrs > 0) {
-    return `${hrs}:${mins < 10 ? '0' : ''}${mins}:${secs < 10 ? '0' : ''}${secs}`;
-  }
-  return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+export function formatTrackDuration(
+  seconds?: number | null,
+  isLive = false
+): string {
+  return formatDuration(seconds, isLive);
 }
 
 export function slugifyLabel(val: string): string {

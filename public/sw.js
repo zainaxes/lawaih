@@ -1,8 +1,10 @@
-const SHELL_CACHE = 'lawaih-shell-v2';
+const SHELL_CACHE = 'lawaih-shell-v3';
 const FONT_CACHE = 'lawaih-fonts-v1';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
+  '/logo-mark.png',
+  '/favicon.png',
   '/apple-touch-icon.png',
   '/pwa-192x192.png',
   '/pwa-512x512.png',

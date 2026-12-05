@@ -13,19 +13,15 @@ import { colors } from '../constants';
 import { useLawaih } from '../context/LawaihContext';
 import { Track } from '../types/catalog';
 import { SmartArtwork } from './SmartArtwork';
+import { formatDuration } from '../utils/formatDuration';
+
+export { formatDuration };
 
 interface TrackRowProps {
   track: Track;
   index?: number;
   queue?: Track[];
   onPress?: () => void;
-}
-
-export function formatDuration(seconds: number): string {
-  if (!seconds || seconds <= 0) return '0:00';
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s < 10 ? '0' : ''}${s}`;
 }
 
 export const TrackRow: React.FC<TrackRowProps> = ({

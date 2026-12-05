@@ -1,0 +1,1174 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Platform } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ENCORE, formatDuration, formatPosition } from '../../constants/encoreTheme';
+import { useLawaih } from '../../context/LawaihContext';
+import { mediaEngine } from '../../services/mediaEngine';
+import {
+  fetchSyncedLyrics,
+  LyricsPayload,
+  SyncedLyricLine,
+} from '../../services/lyricsService';
+import { Track } from '../../types/catalog';
+import { SmartArtwork } from '../SmartArtwork';
+
+// Curated WCAG AA mid-dark tones (guaranteed >= 7:1 contrast with #FFFFFF)
+const LYRICS_CANVAS_PALETTE = [
+  '#14532D',
+  '#114B5F',
+  '#5B1A26',
+  '#1D3557',
+  '#3B285C',
+  '#4A3319',
+  '#1B4332',
+];
+
+function pickDeterministicCanvasColor(seed: string): string {
+  let h = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return LYRICS_CANVAS_PALETTE[h % LYRICS_CANVAS_PALETTE.length];
+}
+
+/**
+ * Extracts a calm, WCAG AA darkened dominant color from cover art via an offscreen canvas.
+ * Falls back cleanly to a deterministic curated tone if image isn't CORS-readable.
+ */
+function useDominantLyricsColor(track: Track | null): string {
+  const seed = `${track?.title || 'lawaih'}-${track?.reciter?.name || ''}`;
+  const fallback = useMemo(() => pickDeterministicCanvasColor(seed), [seed]);
+  const [color, setColor] = useState<string>(fallback);
+
+  useEffect(() => {
+    setColor(fallback);
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !track) return;
+    const rawArt = track.cover_url || track.reciter?.avatar_url;
+    if (!rawArt) return;
+    const proxied =
+      rawArt.startsWith('http://') || rawArt.startsWith('https://')
+        ? `/api/img?url=${encodeURIComponent(rawArt)}`
+        : rawArt;
+
+    let cancelled = false;
+    const img = new window.Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (cancelled) return;
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 24;
+        canvas.height = 24;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, 24, 24);
+        const data = ctx.getImageData(0, 0, 24, 24).data;
+        let r = 0;
+        let g = 0;
+        let b = 0;
+        let count = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const pr = data[i];
+          const pg = data[i + 1];
+          const pb = data[i + 2];
+          // Skip near-black and near-white extremes
+          const lum = 0.299 * pr + 0.587 * pg + 0.114 * pb;
+          if (lum > 24 && lum < 235) {
+            r += pr;
+            g += pg;
+            b += pb;
+            count += 1;
+          }
+        }
+        if (count < 12) return;
+        r /= count;
+        g /= count;
+        b /= count;
+        // Darken into calm mid-dark Spotify lyrics range (luminance ~34–58) for guaranteed WCAG AA contrast with #FFFFFF
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const targetLum = 48;
+        const scale = lum > 0 ? Math.min(0.75, targetLum / lum) : 0.4;
+        const dr = Math.max(16, Math.min(115, Math.round(r * scale)));
+        const dg = Math.max(18, Math.min(115, Math.round(g * scale)));
+        const db = Math.max(20, Math.min(120, Math.round(b * scale)));
+        const hex = `#${[dr, dg, db].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+        setColor(hex);
+      } catch {
+        // Keep deterministic fallback
+      }
+    };
+    img.src = proxied;
+    return () => {
+      cancelled = true;
+    };
+  }, [track?.id, track?.cover_url, track?.reciter?.avatar_url, fallback]);
+
+  return color;
+}
+
+/**
+ * Shared hook that loads 3-tier synced lyrics (with IndexedDB cache + 2s polling while generating)
+ * and tracks audio.currentTime at 60fps via requestAnimationFrame.
+ */
+export function useSyncedLyricsEngine(track: Track | null, active: boolean) {
+  const [payload, setPayload] = useState<LyricsPayload | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [currentTimeSec, setCurrentTimeSec] = useState<number>(0);
+
+  useEffect(() => {
+    if (!track || !active) return;
+    let cancelled = false;
+    let pollTimer: any = null;
+
+    const load = async (isPoll = false) => {
+      if (!isPoll) setLoading(true);
+      try {
+        const res = await fetchSyncedLyrics(track, track.duration_sec || 0);
+        if (cancelled) return;
+        setPayload(res);
+        setLoading(false);
+        if (res.status === 'generating') {
+          pollTimer = setTimeout(() => load(true), 2000);
+        }
+      } catch {
+        if (!cancelled) {
+          setPayload({ source: 'r2_whisper', status: 'unavailable', is_rtl: false, lines: [] });
+          setLoading(false);
+        }
+      }
+    };
+
+    load(false);
+    return () => {
+      cancelled = true;
+      if (pollTimer) clearTimeout(pollTimer);
+    };
+  }, [track?.id, active]);
+
+  // 60fps requestAnimationFrame clock reading audio.currentTime directly
+  useEffect(() => {
+    if (!active || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    let rafId = 0;
+    let lastReported = -1;
+    const tick = () => {
+      const nowSec = mediaEngine.getPreciseCurrentTimeSec();
+      // Update state when time moves by >= 30ms (smooth word highlight without useless renders when paused)
+      if (Math.abs(nowSec - lastReported) >= 0.03) {
+        lastReported = nowSec;
+        setCurrentTimeSec(nowSec);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [active, track?.id]);
+
+  const activeLineIndex = useMemo(() => {
+    const lines = payload?.lines || [];
+    if (lines.length === 0) return -1;
+    for (let i = 0; i < lines.length; i += 1) {
+      if (currentTimeSec >= lines[i].start && currentTimeSec <= lines[i].end) {
+        return i;
+      }
+    }
+    // Between lines: keep the last passed line gently highlighted until the next starts
+    let lastIdx = -1;
+    for (let i = 0; i < lines.length; i += 1) {
+      if (currentTimeSec >= lines[i].start) lastIdx = i;
+      else break;
+    }
+    return lastIdx;
+  }, [payload?.lines, currentTimeSec]);
+
+  return { payload, loading, currentTimeSec, activeLineIndex };
+}
+
+/**
+ * Generates a crisp Spotify-style PNG quote card from 1–4 selected lines and downloads/shares it.
+ */
+async function exportSpotifyQuotePng(
+  track: Track,
+  selectedLines: SyncedLyricLine[],
+  bgColor: string,
+  isRtl: boolean,
+  showTranslation: boolean,
+  lang: 'ur' | 'en'
+): Promise<boolean> {
+  if (typeof document === 'undefined' || selectedLines.length === 0) return false;
+  const W = 1080;
+  const H = 1350;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return false;
+
+  // Solid calm mid-dark Spotify quote card canvas
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, bgColor);
+  grad.addColorStop(1, '#0F0F0F');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle card frame
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(48, 48, W - 96, H - 96);
+
+  // Top header: Track + Scholar
+  ctx.fillStyle = 'rgba(255,255,255,0.72)';
+  ctx.font = '600 28px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(track.reciter?.name || 'Lawaih', 96, 140);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 38px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(track.title.slice(0, 48), 96, 194);
+
+  // Quote body
+  const wrapText = (text: string, maxW: number, font: string) => {
+    ctx.font = font;
+    const words = text.split(/\s+/);
+    const out: string[] = [];
+    let current = '';
+    for (const w of words) {
+      const test = current ? `${current} ${w}` : w;
+      if (ctx.measureText(test).width > maxW && current) {
+        out.push(current);
+        current = w;
+      } else {
+        current = test;
+      }
+    }
+    if (current) out.push(current);
+    return out;
+  };
+
+  let y = 320;
+  const maxWidth = W - 192;
+  ctx.direction = isRtl ? 'rtl' : 'ltr';
+  ctx.textAlign = isRtl ? 'right' : 'left';
+  const xPos = isRtl ? W - 96 : 96;
+
+  for (const line of selectedLines.slice(0, 4)) {
+    const mainFont = isRtl
+      ? '700 46px "Noto Naskh Arabic", "Noto Nastaliq Urdu", sans-serif'
+      : '800 44px "Plus Jakarta Sans", sans-serif';
+    const wrapped = wrapText(line.text, maxWidth, mainFont);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = mainFont;
+    for (const row of wrapped) {
+      if (y > H - 220) break;
+      ctx.fillText(row, xPos, y);
+      y += isRtl ? 78 : 62;
+    }
+
+    if (showTranslation) {
+      const trans = lang === 'en' ? line.translationEn || line.translation : line.translation || line.translationEn;
+      if (trans && y < H - 190) {
+        const transFont = '500 26px "Plus Jakarta Sans", "Noto Naskh Arabic", sans-serif';
+        const transWrapped = wrapText(trans, maxWidth, transFont);
+        ctx.fillStyle = 'rgba(255,255,255,0.78)';
+        ctx.font = transFont;
+        for (const tRow of transWrapped.slice(0, 3)) {
+          if (y > H - 170) break;
+          ctx.fillText(tRow, xPos, y);
+          y += 40;
+        }
+      }
+    }
+    y += 28;
+  }
+
+  // Footer brand stamp
+  ctx.direction = 'ltr';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#1ED760';
+  ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('LAWAIH', 96, H - 96);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  ctx.font = '500 24px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('lawaih.zainaxes.com · 100% Free & Ad-Free', W - 96, H - 96);
+
+  const blob: Blob | null = await new Promise((resolve) =>
+    canvas.toBlob((b) => resolve(b), 'image/png')
+  );
+  if (!blob) return false;
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `lawaih-quote-${track.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}.png`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  return true;
+}
+
+interface LyricsViewProps {
+  compactMobileFullscreen?: boolean;
+  onClose?: () => void;
+}
+
+/**
+ * Exact 1:1 Spotify Lyrics View (Desktop Main Stage & Mobile Fullscreen)
+ */
+export const LyricsView: React.FC<LyricsViewProps> = ({
+  compactMobileFullscreen = false,
+  onClose,
+}) => {
+  const { playback, seekTo, togglePlayPause, showToast } = useLawaih();
+  const track = playback.currentTrack;
+
+  const bgColor = useDominantLyricsColor(track);
+  const { payload, loading, currentTimeSec, activeLineIndex } = useSyncedLyricsEngine(
+    track,
+    Boolean(track)
+  );
+
+  const [showTranslation, setShowTranslation] = useState<boolean>(true);
+  const [translationLang, setTranslationLang] = useState<'ur' | 'en'>('ur');
+  const [shareMode, setShareMode] = useState<boolean>(false);
+  const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
+  const [exportingQuote, setExportingQuote] = useState<boolean>(false);
+  const [manualScrollPaused, setManualScrollPaused] = useState<boolean>(false);
+
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const lineRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const manualPauseTimerRef = useRef<any>(null);
+  const isAutoScrollingRef = useRef<boolean>(false);
+  const lastScrolledIdxRef = useRef<number>(-1);
+
+  useEffect(() => {
+    setShareMode(false);
+    setSelectedIndices([]);
+    setManualScrollPaused(false);
+    lastScrolledIdxRef.current = -1;
+  }, [track?.id]);
+
+  // Smart auto-scroll active line to vertical center unless user manually scrolled
+  useEffect(() => {
+    if (
+      manualScrollPaused ||
+      shareMode ||
+      activeLineIndex < 0 ||
+      activeLineIndex === lastScrolledIdxRef.current
+    ) {
+      return;
+    }
+    const targetEl = lineRefs.current[activeLineIndex];
+    if (!targetEl) return;
+    lastScrolledIdxRef.current = activeLineIndex;
+    isAutoScrollingRef.current = true;
+    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const t = setTimeout(() => {
+      isAutoScrollingRef.current = false;
+    }, 450);
+    return () => clearTimeout(t);
+  }, [activeLineIndex, manualScrollPaused, shareMode]);
+
+  const handleManualScrollIntent = useCallback(() => {
+    if (isAutoScrollingRef.current) return;
+    setManualScrollPaused(true);
+    if (manualPauseTimerRef.current) clearTimeout(manualPauseTimerRef.current);
+    manualPauseTimerRef.current = setTimeout(() => {
+      setManualScrollPaused(false);
+    }, 4000);
+  }, []);
+
+  const handleSyncToAudio = useCallback(() => {
+    if (manualPauseTimerRef.current) clearTimeout(manualPauseTimerRef.current);
+    setManualScrollPaused(false);
+    const targetEl = lineRefs.current[activeLineIndex];
+    if (targetEl) {
+      isAutoScrollingRef.current = true;
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => {
+        isAutoScrollingRef.current = false;
+      }, 450);
+    }
+  }, [activeLineIndex]);
+
+  const handleLineClick = useCallback(
+    (line: SyncedLyricLine, idx: number) => {
+      if (shareMode) {
+        setSelectedIndices((prev) => {
+          if (prev.includes(idx)) return prev.filter((i) => i !== idx);
+          if (prev.length >= 4) {
+            showToast('Select up to 4 lines for your quote card');
+            return prev;
+          }
+          return [...prev, idx].sort((a, b) => a - b);
+        });
+        return;
+      }
+      seekTo(line.start * 1000);
+      if (!playback.isPlaying) {
+        mediaEngine.play();
+      }
+    },
+    [shareMode, seekTo, playback.isPlaying, showToast]
+  );
+
+  const handleExportQuote = async () => {
+    if (!track || !payload) return;
+    const chosen =
+      selectedIndices.length > 0
+        ? selectedIndices.map((i) => payload.lines[i]).filter(Boolean)
+        : payload.lines.slice(Math.max(0, activeLineIndex), Math.max(0, activeLineIndex) + 2);
+    if (chosen.length === 0) return;
+    setExportingQuote(true);
+    try {
+      const ok = await exportSpotifyQuotePng(
+        track,
+        chosen,
+        bgColor,
+        payload.is_rtl,
+        showTranslation,
+        translationLang
+      );
+      if (ok) {
+        showToast('Quote card PNG downloaded');
+        setShareMode(false);
+        setSelectedIndices([]);
+      }
+    } finally {
+      setExportingQuote(false);
+    }
+  };
+
+  if (Platform.OS !== 'web') return null;
+  if (!track) {
+    return (
+      <div
+        style={{
+          height: '100%',
+          backgroundColor: ENCORE.bgBase,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: ENCORE.textSecondary,
+          fontSize: 15,
+        }}
+      >
+        Play a recitation, naat, or bayan to open Synced Lyrics
+      </div>
+    );
+  }
+
+  const lines = payload?.lines || [];
+  const isRtl = Boolean(payload?.is_rtl);
+  const hasTranslation = lines.some((l) => Boolean(l.translation || l.translationEn));
+  const hasBothTranslations = lines.some((l) => Boolean(l.translation && l.translationEn));
+  const isGenerating = loading || payload?.status === 'generating';
+
+  const durationSec =
+    playback.durationMillis > 0
+      ? playback.durationMillis / 1000
+      : track.duration_sec || 0;
+  const progressRatio =
+    durationSec > 0 ? Math.max(0, Math.min(1, currentTimeSec / durationSec)) : 0;
+
+  return (
+    <div
+      style={{
+        position: compactMobileFullscreen ? 'fixed' : 'relative',
+        inset: compactMobileFullscreen ? 0 : undefined,
+        height: compactMobileFullscreen ? '100dvh' : '100%',
+        width: '100%',
+        zIndex: compactMobileFullscreen ? 950 : 1,
+        backgroundColor: bgColor,
+        transition: 'background-color 350ms ease',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        paddingTop: compactMobileFullscreen ? 'var(--sat)' : 0,
+        paddingBottom: compactMobileFullscreen ? 'var(--sab)' : 0,
+      }}
+    >
+      {/* Top Bar: Mobile Track Header OR Desktop Floating Utility Pills */}
+      <div
+        style={{
+          position: 'relative',
+          zIndex: 10,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          padding: compactMobileFullscreen ? '12px 16px' : '16px 24px 0',
+          flexShrink: 0,
+        }}
+      >
+        {compactMobileFullscreen ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+            <button
+              type="button"
+              aria-label="Close fullscreen lyrics"
+              onClick={onClose}
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                borderRadius: 9999,
+                backgroundColor: 'rgba(0,0,0,0.35)',
+                border: 'none',
+                color: '#FFFFFF',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              <Ionicons name="chevron-down" size={22} color="#FFFFFF" />
+            </button>
+            <SmartArtwork
+              uri={track.cover_url}
+              title={track.title}
+              subtitle={track.reciter?.name}
+              size={36}
+              borderRadius={4}
+            />
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div
+                dir="auto"
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: 14,
+                  fontWeight: 700,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {track.title}
+              </div>
+              <div
+                style={{
+                  color: 'rgba(255,255,255,0.75)',
+                  fontSize: 12,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {track.reciter?.name || 'Lawaih'}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <span
+              style={{
+                color: 'rgba(255,255,255,0.75)',
+                fontSize: 13,
+                fontWeight: 600,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {payload?.source === 'quran_api'
+                ? 'Synced Mushaf · Kanz-ul-Iman'
+                : payload?.source === 'lrclib'
+                ? 'Synced Lyrics'
+                : 'Synced Transcript'}
+            </span>
+          </div>
+        )}
+
+        {/* Top-Right Utility Controls (rgba(0,0,0,0.35), height 32px, pill) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          {hasTranslation ? (
+            <button
+              type="button"
+              onClick={() => setShowTranslation((v) => !v)}
+              style={{
+                height: 32,
+                padding: '0 14px',
+                borderRadius: 9999,
+                border: 'none',
+                backgroundColor: showTranslation ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.35)',
+                color: '#FFFFFF',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Translation: {showTranslation ? 'ON' : 'OFF'}
+            </button>
+          ) : null}
+
+          {hasBothTranslations && showTranslation ? (
+            <button
+              type="button"
+              onClick={() => setTranslationLang((l) => (l === 'ur' ? 'en' : 'ur'))}
+              style={{
+                height: 32,
+                padding: '0 12px',
+                borderRadius: 9999,
+                border: 'none',
+                backgroundColor: 'rgba(0,0,0,0.35)',
+                color: '#FFFFFF',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {translationLang === 'ur' ? 'اردو' : 'EN'}
+            </button>
+          ) : null}
+
+          {lines.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (shareMode) {
+                  setShareMode(false);
+                  setSelectedIndices([]);
+                } else {
+                  setShareMode(true);
+                  setSelectedIndices(activeLineIndex >= 0 ? [activeLineIndex] : [0]);
+                }
+              }}
+              style={{
+                height: 32,
+                padding: '0 14px',
+                borderRadius: 9999,
+                border: 'none',
+                backgroundColor: shareMode ? '#FFFFFF' : 'rgba(0,0,0,0.35)',
+                color: shareMode ? '#000000' : '#FFFFFF',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Ionicons
+                name="share-outline"
+                size={14}
+                color={shareMode ? '#000000' : '#FFFFFF'}
+              />
+              <span>{shareMode ? 'Cancel' : 'Share Quote'}</span>
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Scrollable Lyrics Column with Smooth Top/Bottom Fade Mask */}
+      <div
+        ref={scrollContainerRef}
+        onWheel={handleManualScrollIntent}
+        onTouchMove={handleManualScrollIntent}
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          WebkitMaskImage:
+            'linear-gradient(to bottom, transparent 0%, black 12%, black 85%, transparent 100%)',
+          maskImage:
+            'linear-gradient(to bottom, transparent 0%, black 12%, black 85%, transparent 100%)',
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 840,
+            margin: '0 auto',
+            padding: compactMobileFullscreen ? '36px 22px 140px' : '64px 48px 160px',
+          }}
+        >
+          {isGenerating ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+              <div
+                style={{
+                  color: 'rgba(255,255,255,0.78)',
+                  fontSize: 14,
+                  fontWeight: 600,
+                  marginBottom: 8,
+                }}
+              >
+                {payload?.status === 'generating'
+                  ? 'Syncing word-level timestamps...'
+                  : 'Loading synced lyrics...'}
+              </div>
+              {[72, 88, 64, 92, 58, 84, 70].map((w, idx) => (
+                <div
+                  key={idx}
+                  className="encore-skeleton"
+                  style={{
+                    height: 32,
+                    width: `${w}%`,
+                    borderRadius: 6,
+                    backgroundColor: 'rgba(255,255,255,0.16)',
+                  }}
+                />
+              ))}
+            </div>
+          ) : lines.length === 0 ? (
+            <div style={{ paddingTop: 48, textAlign: 'center' }}>
+              <div
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: 26,
+                  fontWeight: 700,
+                  letterSpacing: '-0.02em',
+                }}
+              >
+                Synced lyrics are not available for this recording yet
+              </div>
+              <div
+                style={{
+                  color: 'rgba(255,255,255,0.72)',
+                  fontSize: 15,
+                  marginTop: 12,
+                  lineHeight: 1.6,
+                }}
+              >
+                Quran Tilawat Surahs sync automatically with Kanz-ul-Iman translation, and Nasheeds sync via LRCLIB.
+              </div>
+            </div>
+          ) : (
+            lines.map((line, idx) => {
+              const isPassed = currentTimeSec > line.end;
+              const isActive =
+                (currentTimeSec >= line.start && currentTimeSec <= line.end) ||
+                idx === activeLineIndex;
+              const isSelected = selectedIndices.includes(idx);
+
+              const baseColor = isActive
+                ? '#FFFFFF'
+                : isPassed
+                ? 'rgba(255, 255, 255, 0.45)'
+                : 'rgba(255, 255, 255, 0.30)';
+
+              const translationText =
+                translationLang === 'en'
+                  ? line.translationEn || line.translation
+                  : line.translation || line.translationEn;
+
+              return (
+                <div
+                  key={`${idx}-${line.start}`}
+                  ref={(el) => {
+                    lineRefs.current[idx] = el;
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleLineClick(line, idx)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleLineClick(line, idx);
+                    }
+                  }}
+                  dir={isRtl ? 'rtl' : 'ltr'}
+                  style={{
+                    textAlign: isRtl ? 'right' : 'left',
+                    fontFamily: isRtl
+                      ? "'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif"
+                      : ENCORE.fontSans,
+                    fontSize: compactMobileFullscreen
+                      ? isRtl
+                        ? 26
+                        : 24
+                      : isRtl
+                      ? 'clamp(26px, 3.2vw, 38px)'
+                      : 'clamp(24px, 3vw, 36px)',
+                    fontWeight: 700,
+                    lineHeight: isRtl ? 2.0 : 1.5,
+                    letterSpacing: isRtl ? 0 : '-0.02em',
+                    marginBottom: 24,
+                    color: baseColor,
+                    cursor: 'pointer',
+                    transition: 'color 180ms ease, opacity 180ms ease, background-color 180ms ease',
+                    borderRadius: 8,
+                    padding: shareMode ? '8px 14px' : '2px 0',
+                    backgroundColor:
+                      shareMode && isSelected ? 'rgba(0, 0, 0, 0.32)' : 'transparent',
+                    outline:
+                      shareMode && isSelected ? '1px solid rgba(255,255,255,0.45)' : 'none',
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!isActive) e.currentTarget.style.color = '#FFFFFF';
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!isActive) e.currentTarget.style.color = baseColor;
+                  }}
+                >
+                  {/* Word-level illumination on the active line */}
+                  {isActive && Array.isArray(line.words) && line.words.length > 0 ? (
+                    <span>
+                      {line.words.map((w, wi) => {
+                        const spoken = currentTimeSec >= w.start;
+                        return (
+                          <span
+                            key={wi}
+                            style={{
+                              color: spoken ? '#FFFFFF' : 'rgba(255, 255, 255, 0.62)',
+                              transition: 'color 140ms ease',
+                            }}
+                          >
+                            {w.word}
+                            {wi < line.words!.length - 1 ? ' ' : ''}
+                          </span>
+                        );
+                      })}
+                    </span>
+                  ) : (
+                    <span>{line.text}</span>
+                  )}
+
+                  {showTranslation && translationText ? (
+                    <div
+                      dir="auto"
+                      style={{
+                        fontFamily: ENCORE.fontSans,
+                        fontSize: 16,
+                        fontWeight: 500,
+                        lineHeight: 1.6,
+                        letterSpacing: 0,
+                        color: isActive
+                          ? 'rgba(255, 255, 255, 0.85)'
+                          : 'rgba(255, 255, 255, 0.56)',
+                        marginTop: 6,
+                      }}
+                    >
+                      {translationText}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {/* Floating "Sync to audio" pill when user scrolled manually */}
+      {manualScrollPaused && !shareMode && lines.length > 0 ? (
+        <div
+          style={{
+            position: 'absolute',
+            left: '50%',
+            bottom: compactMobileFullscreen ? 112 : 28,
+            transform: 'translateX(-50%)',
+            zIndex: 20,
+          }}
+        >
+          <button
+            type="button"
+            onClick={handleSyncToAudio}
+            style={{
+              height: 36,
+              padding: '0 18px',
+              borderRadius: 9999,
+              border: 'none',
+              backgroundColor: 'rgba(0, 0, 0, 0.65)',
+              color: '#FFFFFF',
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <Ionicons name="sync-outline" size={15} color="#FFFFFF" />
+            <span>Sync to audio</span>
+          </button>
+        </div>
+      ) : null}
+
+      {/* Floating Share Quote Confirm Bar */}
+      {shareMode && lines.length > 0 ? (
+        <div
+          style={{
+            position: 'absolute',
+            left: '50%',
+            bottom: compactMobileFullscreen ? 112 : 24,
+            transform: 'translateX(-50%)',
+            zIndex: 25,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            backgroundColor: 'rgba(0,0,0,0.82)',
+            padding: '8px 16px',
+            borderRadius: 9999,
+          }}
+        >
+          <span style={{ color: '#FFFFFF', fontSize: 13, fontWeight: 600 }}>
+            {selectedIndices.length} of 4 lines selected
+          </span>
+          <button
+            type="button"
+            disabled={selectedIndices.length === 0 || exportingQuote}
+            onClick={handleExportQuote}
+            style={{
+              height: 34,
+              padding: '0 16px',
+              borderRadius: 9999,
+              border: 'none',
+              backgroundColor: ENCORE.accentGreen,
+              color: '#000000',
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: selectedIndices.length > 0 ? 'pointer' : 'default',
+              opacity: selectedIndices.length > 0 ? 1 : 0.45,
+            }}
+          >
+            {exportingQuote ? 'Exporting...' : 'Download PNG Card'}
+          </button>
+        </div>
+      ) : null}
+
+      {/* Mobile Fullscreen Compact Bottom Controls (Scrubber + Play/Pause) */}
+      {compactMobileFullscreen ? (
+        <div
+          style={{
+            padding: '10px 20px 16px',
+            backgroundColor: 'rgba(0,0,0,0.22)',
+            flexShrink: 0,
+          }}
+        >
+          <div
+            onClick={(e) => {
+              if (durationSec <= 0 || track.is_live_stream) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+              seekTo(ratio * durationSec * 1000);
+            }}
+            style={{ padding: '8px 0', cursor: 'pointer' }}
+          >
+            <div
+              style={{
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: 'rgba(255,255,255,0.28)',
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  height: '100%',
+                  width: `${Math.round(progressRatio * 1000) / 10}%`,
+                  backgroundColor: '#FFFFFF',
+                }}
+              />
+            </div>
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginTop: 4,
+            }}
+          >
+            <span
+              style={{
+                color: 'rgba(255,255,255,0.75)',
+                fontSize: 11.5,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {formatPosition(currentTimeSec)}
+            </span>
+
+            <button
+              type="button"
+              aria-label={playback.isPlaying ? 'Pause' : 'Play'}
+              onClick={togglePlayPause}
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: '50%',
+                backgroundColor: '#FFFFFF',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              {playback.isBuffering ? (
+                <ActivityIndicator size="small" color="#000000" />
+              ) : (
+                <Ionicons
+                  name={playback.isPlaying ? 'pause' : 'play'}
+                  size={22}
+                  color="#000000"
+                  style={playback.isPlaying ? undefined : { marginLeft: 2 }}
+                />
+              )}
+            </button>
+
+            <span
+              style={{
+                color: 'rgba(255,255,255,0.75)',
+                fontSize: 11.5,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {formatDuration(durationSec, Boolean(track.is_live_stream))}
+            </span>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+/**
+ * Mobile 1:1 Spotify Lyrics Preview Card (< 768px) inside Mobile Now Playing Sheet
+ */
+export const MobileLyricsPreviewCard: React.FC<{
+  track: Track;
+  onExpand: () => void;
+}> = ({ track, onExpand }) => {
+  const bgColor = useDominantLyricsColor(track);
+  const { payload, loading, currentTimeSec, activeLineIndex } = useSyncedLyricsEngine(
+    track,
+    true
+  );
+
+  if (Platform.OS !== 'web') return null;
+
+  const lines = payload?.lines || [];
+  const isRtl = Boolean(payload?.is_rtl);
+  const startIdx = Math.max(0, activeLineIndex >= 0 ? activeLineIndex - 1 : 0);
+  const previewLines = lines.slice(startIdx, startIdx + 5);
+
+  return (
+    <div
+      onClick={onExpand}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onExpand();
+        }
+      }}
+      style={{
+        borderRadius: 12,
+        padding: 16,
+        height: 280,
+        backgroundColor: bgColor,
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        overflow: 'hidden',
+        cursor: 'pointer',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginBottom: 10,
+        }}
+      >
+        <span style={{ color: '#FFFFFF', fontSize: 15, fontWeight: 700 }}>
+          Lyrics
+        </span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onExpand();
+          }}
+          style={{
+            height: 28,
+            padding: '0 12px',
+            borderRadius: 9999,
+            border: 'none',
+            backgroundColor: 'rgba(0,0,0,0.35)',
+            color: '#FFFFFF',
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          Expand ⤢
+        </button>
+      </div>
+
+      <div
+        style={{
+          flex: 1,
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+        }}
+      >
+        {loading || payload?.status === 'generating' ? (
+          [80, 92, 68, 76].map((w, i) => (
+            <div
+              key={i}
+              className="encore-skeleton"
+              style={{
+                height: 20,
+                width: `${w}%`,
+                borderRadius: 4,
+                backgroundColor: 'rgba(255,255,255,0.18)',
+              }}
+            />
+          ))
+        ) : previewLines.length === 0 ? (
+          <div
+            style={{
+              color: 'rgba(255,255,255,0.72)',
+              fontSize: 15,
+              fontWeight: 600,
+              lineHeight: 1.5,
+            }}
+          >
+            Tap to view synced Mushaf & lyrics when available for this track.
+          </div>
+        ) : (
+          previewLines.map((line, i) => {
+            const globalIdx = startIdx + i;
+            const isActive =
+              (currentTimeSec >= line.start && currentTimeSec <= line.end) ||
+              globalIdx === activeLineIndex;
+            const isPassed = currentTimeSec > line.end;
+            return (
+              <div
+                key={`${globalIdx}-${line.start}`}
+                dir={isRtl ? 'rtl' : 'ltr'}
+                style={{
+                  textAlign: isRtl ? 'right' : 'left',
+                  fontFamily: isRtl
+                    ? "'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif"
+                    : ENCORE.fontSans,
+                  fontSize: 20,
+                  fontWeight: 700,
+                  lineHeight: isRtl ? 1.8 : 1.35,
+                  color: isActive
+                    ? '#FFFFFF'
+                    : isPassed
+                    ? 'rgba(255,255,255,0.52)'
+                    : 'rgba(255,255,255,0.32)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {line.text}
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+};

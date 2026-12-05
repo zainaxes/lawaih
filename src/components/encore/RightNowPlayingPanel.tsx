@@ -46,7 +46,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
     }
     loadSyncedSurahAyahs(
       surahNum,
-      playback.durationMillis || (track.duration_sec || 300) * 1000
+      playback.durationMillis || (track.duration_sec > 0 ? track.duration_sec * 1000 : 0)
     )
       .then((list) => {
         if (active) setAyahs(list);

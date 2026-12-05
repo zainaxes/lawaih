@@ -11,18 +11,20 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import {
   ENCORE,
-  formatTrackDuration,
   getDominantAccent,
   isRtlText,
 } from '../../constants/encoreTheme';
+import { formatDuration, formatPosition } from '../../utils/formatDuration';
 import { useLawaih } from '../../context/LawaihContext';
 import { SmartArtwork } from '../SmartArtwork';
 
 interface EncorePlayerBarProps {
   rightPanelOpen: boolean;
   rightPanelMode: 'now-playing' | 'queue';
+  lyricsOpen: boolean;
   keyboardOpen: boolean;
   onToggleRightPanel: (mode: 'now-playing' | 'queue') => void;
+  onToggleLyrics: () => void;
   onOpenFullPlayer: () => void;
   onOpenMushaf: () => void;
   onNavigate: (path: string) => void;
@@ -33,10 +35,11 @@ const SPEED_STEPS = [0.75, 1, 1.25, 1.5, 2];
 export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
   rightPanelOpen,
   rightPanelMode,
+  lyricsOpen,
   keyboardOpen,
   onToggleRightPanel,
+  onToggleLyrics,
   onOpenFullPlayer,
-  onOpenMushaf,
   onNavigate,
 }) => {
   const { width } = useWindowDimensions();
@@ -691,7 +694,7 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
                 textAlign: 'right',
               }}
             >
-              {track ? formatTrackDuration(displayPositionSec) : '0:00'}
+              {track ? formatPosition(displayPositionSec) : '0:00'}
             </span>
 
             <div
@@ -738,14 +741,14 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
 
             <span
               style={{
-                color: ENCORE.textSecondary,
+                color: track && durationSec > 0 ? ENCORE.textSecondary : '#6A6A6A',
                 fontSize: 11,
                 fontVariantNumeric: 'tabular-nums',
                 minWidth: 36,
                 textAlign: 'left',
               }}
             >
-              {track && durationSec > 0 ? formatTrackDuration(durationSec) : '--:--'}
+              {track ? formatDuration(durationSec, isLive) : '--:--'}
             </span>
           </div>
         )}
@@ -783,20 +786,41 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
 
         <button
           type="button"
-          title="Synced Mushaf"
-          aria-label="Open Synced Mushaf"
-          onClick={onOpenMushaf}
+          title="Lyrics & Synced Mushaf (L)"
+          aria-label="Toggle Lyrics & Synced Mushaf"
+          aria-pressed={lyricsOpen}
+          disabled={!track}
+          onClick={onToggleLyrics}
           className="encore-icon-hover"
           style={{
             background: 'transparent',
             border: 'none',
             padding: 4,
-            cursor: 'pointer',
-            color: ENCORE.textSecondary,
+            cursor: track ? 'pointer' : 'default',
+            opacity: track ? 1 : 0.35,
+            color: lyricsOpen ? ENCORE.accentGreen : ENCORE.textSecondary,
             display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            position: 'relative',
           }}
         >
-          <Ionicons name="book-outline" size={16} color="currentColor" />
+          <Ionicons name="mic-outline" size={17} color="currentColor" />
+          {lyricsOpen ? (
+            <span
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                bottom: -3,
+                left: '50%',
+                transform: 'translateX(-50%)',
+                width: 4,
+                height: 4,
+                borderRadius: '50%',
+                backgroundColor: ENCORE.accentGreen,
+              }}
+            />
+          ) : null}
         </button>
 
         <button

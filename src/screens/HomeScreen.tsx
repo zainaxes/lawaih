@@ -79,6 +79,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const allTracks = catalog?.tracks || [];
   const allReciters = catalog?.reciters || [];
+  const featuredReciters = useMemo(() => {
+    const khr = allReciters.filter((r) => r.slug === 'allama-khadim-hussain-rizvi');
+    const withPhoto = allReciters.filter(
+      (r) => Boolean(r.avatar_url) && r.slug !== 'allama-khadim-hussain-rizvi'
+    );
+    const withoutPhoto = allReciters.filter((r) => !r.avatar_url);
+    return [...khr, ...withPhoto, ...withoutPhoto];
+  }, [allReciters]);
   const allBooks = catalog?.books || [];
   const allStreams = catalog?.liveStreams || [];
   const allCategories = catalog?.categories || [];
@@ -577,12 +585,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           ) : null}
 
           {/* 3. Carousel 2: Popular Scholars & Qaris (Circular Avatars) */}
-          {allReciters.length > 0 ? (
+          {featuredReciters.length > 0 ? (
             <HorizontalShelf
               title="Popular Scholars & Qaris"
               onShowAll={() => onNavigate('/search')}
             >
-              {allReciters.slice(0, 16).map((reciter) => {
+              {featuredReciters.slice(0, 16).map((reciter) => {
                 const recTracks = tracksByReciter.get(reciter.id) || [];
                 const isPlayingReciter =
                   playback.isPlaying &&
@@ -767,9 +775,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </HorizontalShelf>
       ) : null}
 
-      {allReciters.length > 0 ? (
+      {featuredReciters.length > 0 ? (
         <HorizontalShelf title="Popular Scholars & Qaris">
-          {allReciters.slice(0, 10).map((rec) => (
+          {featuredReciters.slice(0, 10).map((rec) => (
             <EncoreCard
               key={rec.id}
               compact

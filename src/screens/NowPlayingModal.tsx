@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -12,14 +12,14 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import {
   ENCORE,
-  formatTrackDuration,
   getDominantAccent,
   isRtlText,
 } from '../constants/encoreTheme';
+import { formatDuration, formatPosition } from '../utils/formatDuration';
 import { useLawaih } from '../context/LawaihContext';
 import { Book } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
-import { SyncedMushafSheet } from '../components/SyncedMushafSheet';
+import { LyricsView, MobileLyricsPreviewCard } from '../components/encore/LyricsView';
 
 interface NowPlayingModalProps {
   visible: boolean;
@@ -61,9 +61,17 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
   } = useLawaih();
 
   const [scrubPreviewRatio, setScrubPreviewRatio] = useState<number | null>(null);
+  const [fullscreenLyricsOpen, setFullscreenLyricsOpen] = useState<boolean>(false);
   const draggingScrubRef = useRef<boolean>(false);
 
   const track = playback.currentTrack;
+
+  useEffect(() => {
+    if (!visible) {
+      setFullscreenLyricsOpen(false);
+    }
+  }, [visible]);
+
   if (!visible || !track) return null;
 
   const accent = getDominantAccent(track.title + (track.reciter?.name || ''));
@@ -443,8 +451,10 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
-                <span>{formatTrackDuration(displayPosSec)}</span>
-                <span>{durationSec > 0 ? formatTrackDuration(durationSec) : '--:--'}</span>
+                <span>{formatPosition(displayPosSec)}</span>
+                <span style={{ color: durationSec > 0 ? 'rgba(255,255,255,0.72)' : '#6A6A6A' }}>
+                  {formatDuration(durationSec, isLive)}
+                </span>
               </div>
             </div>
           )}
@@ -666,18 +676,10 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
             </button>
           </div>
 
-          {/* Scroll Down: Synced Mushaf */}
-          <SyncedMushafSheet
+          {/* Scroll Down: 1:1 Spotify Mobile Lyrics Preview Card */}
+          <MobileLyricsPreviewCard
             track={track}
-            positionMillis={playback.positionMillis}
-            durationMillis={playback.durationMillis}
-            onSeekTo={seekTo}
-            onShareAyah={(quote) => {
-              if (navigator.clipboard) {
-                navigator.clipboard.writeText(quote).catch(() => {});
-                showToast('Ayah copied to clipboard');
-              }
-            }}
+            onExpand={() => setFullscreenLyricsOpen(true)}
           />
 
           {/* Scroll Down: Up Next (Queue) */}
@@ -872,6 +874,12 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
             </div>
           ) : null}
         </div>
+        {fullscreenLyricsOpen ? (
+          <LyricsView
+            compactMobileFullscreen
+            onClose={() => setFullscreenLyricsOpen(false)}
+          />
+        ) : null}
       </div>
     );
   }

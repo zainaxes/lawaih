@@ -88,7 +88,10 @@ export async function getSurahWithKanzUlIman(
     }
   }
 
-  const dur = Math.max(30000, totalDurationMillis || 180000);
+  const dur =
+    totalDurationMillis > 0
+      ? totalDurationMillis
+      : Math.max(15000, rawAyahs.length * 7000);
   const totalWeight = rawAyahs.reduce(
     (sum, a) => sum + Math.max(12, a.arabic.length),
     0

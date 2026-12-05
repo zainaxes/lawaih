@@ -11,6 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import {
   ENCORE,
+  formatCollectionDuration,
   formatTrackDuration,
   getDominantAccent,
   isRtlText,
@@ -459,10 +460,13 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
                 marginTop: 12,
                 color: 'rgba(255,255,255,0.8)',
                 fontSize: 14,
+                fontVariantNumeric: 'tabular-nums',
               }}
             >
               {resolved.subtitle}
-              {totalSec > 0 ? ` · ${formatTrackDuration(totalSec)}` : ''}
+              {totalSec > 0
+                ? ` · ${formatCollectionDuration(resolved.tracks.length, totalSec).split(' · ')[1] || ''}`
+                : ''}
               {mode === 'track' && startSec && startSec > 0
                 ? ` · Starts at ${formatTrackDuration(startSec)}`
                 : ''}

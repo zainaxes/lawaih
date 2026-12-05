@@ -306,8 +306,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   logo: {
-    width: 44,
-    height: 44,
+    width: 46,
+    height: 46,
   },
   title: {
     color: colors.white,

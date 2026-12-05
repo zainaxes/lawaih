@@ -639,6 +639,15 @@ def ingest_archive_docs(
                 except (ValueError, TypeError):
                     dur = 260
 
+                real_jpg = next(
+                    (
+                        f"https://archive.org/download/{urllib.parse.quote(identifier, safe='')}/{urllib.parse.quote(str(f.get('name', '')), safe='/')}"
+                        for f in files
+                        if re.search(r"\.jpe?g$", str(f.get("name", "")), re.I)
+                        and not re.search(r"(spectrogram|waveform|thumb|itemimage|__ia_thumb)", str(f.get("name", "")), re.I)
+                    ),
+                    None,
+                )
                 ext_id = f"{prefix}-{identifier}-{f_idx}"
                 batch.append({
                     "external_id": ext_id,
@@ -647,7 +656,7 @@ def ingest_archive_docs(
                     "category_id": cat_id,
                     "genre_tags": [cat_slug, "Halal", "Ahl-us-Sunnah"] + extra_tags,
                     "album_or_collection": clean_title(str(doc.get("title") or "Lawaih Collection")),
-                    "cover_url": archive_cover_url(identifier),
+                    "cover_url": real_jpg,
                     "audio_64k_url": low_url if len(mp3_files) > 1 and f_idx == 0 else stream_url,
                     "audio_320k_url": stream_url,
                     "video_480p_url": video_480 if f_idx == 0 else None,
@@ -659,6 +668,15 @@ def ingest_archive_docs(
                 })
         elif video_480:
             title = clean_title(str(doc.get("title") or mp4_files[0]["name"]))
+            real_jpg = next(
+                (
+                    f"https://archive.org/download/{urllib.parse.quote(identifier, safe='')}/{urllib.parse.quote(str(f.get('name', '')), safe='/')}"
+                    for f in files
+                    if re.search(r"\.jpe?g$", str(f.get("name", "")), re.I)
+                    and not re.search(r"(spectrogram|waveform|thumb|itemimage|__ia_thumb)", str(f.get("name", "")), re.I)
+                ),
+                None,
+            )
             ext_id = f"{prefix}-{identifier}-vid0"
             batch.append({
                 "external_id": ext_id,
@@ -667,7 +685,7 @@ def ingest_archive_docs(
                 "category_id": cat_id,
                 "genre_tags": [cat_slug, "Halal", "Video", "Ahl-us-Sunnah"] + extra_tags,
                 "album_or_collection": "Lawaih Video Reflections",
-                "cover_url": archive_cover_url(identifier),
+                "cover_url": real_jpg,
                 "audio_64k_url": video_480,
                 "audio_320k_url": video_480,
                 "video_480p_url": video_480,
