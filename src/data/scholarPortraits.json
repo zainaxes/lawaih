@@ -1,7 +1,7 @@
 {
   "generatedAt": "2026-12-05T08:06:36.561Z",
   "totalRecitersChecked": 305,
-  "totalPortraitsFound": 45,
+  "totalPortraitsFound": 47,
   "totalAuthorPortraitsFound": 1,
   "byId": {
     "3c8e0147-667c-4fc1-b5f0-3ebeaf29a9a5": "https://upload.wikimedia.org/wikipedia/commons/1/18/Abdul-Rahman_Al-Sudais_%28Cropped%2C_2011%29.jpg",
@@ -48,7 +48,9 @@
     "89cd2180-9747-4f9c-9832-9df91913c6a9": "https://upload.wikimedia.org/wikipedia/commons/e/e8/Islam_Sobhi.jpg",
     "f6fc5278-c3d6-4521-871e-626355672300": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Khalid_Saleh_Hussain_Al_Qahtani_2011_1.jpg/960px-Khalid_Saleh_Hussain_Al_Qahtani_2011_1.jpg",
     "d7500117-ef60-4868-b80d-9cc27584bf7e": "https://upload.wikimedia.org/wikipedia/commons/d/d7/Raad_Mohammad_Al_Kurdi.png",
-    "7d8b4e2a-9c51-4e6a-b831-4f9e20c6a112": "https://upload.wikimedia.org/wikipedia/commons/d/d6/Allama_Khadim_Hussain_Rizvi.jpg"
+    "7d8b4e2a-9c51-4e6a-b831-4f9e20c6a112": "https://upload.wikimedia.org/wikipedia/commons/d/d6/Allama_Khadim_Hussain_Rizvi.jpg",
+    "a71f4e10-5b2c-4d8a-9c31-10a8b2c3d403": "https://upload.wikimedia.org/wikipedia/commons/6/6f/Imran_Attari_Latest_Pic.jpg",
+    "a71f4e10-5b2c-4d8a-9c31-10a8b2c3d407": "https://upload.wikimedia.org/wikipedia/commons/1/1e/Maulana_Ilyas_Qadri_Rizivi.jpg"
   },
   "bySlug": {
     "abdulrahman-alsudaes": "https://upload.wikimedia.org/wikipedia/commons/1/18/Abdul-Rahman_Al-Sudais_%28Cropped%2C_2011%29.jpg",
@@ -95,7 +97,9 @@
     "islam-sobhi": "https://upload.wikimedia.org/wikipedia/commons/e/e8/Islam_Sobhi.jpg",
     "khaled-al-qahtani": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Khalid_Saleh_Hussain_Al_Qahtani_2011_1.jpg/960px-Khalid_Saleh_Hussain_Al_Qahtani_2011_1.jpg",
     "raad-al-kurdi": "https://upload.wikimedia.org/wikipedia/commons/d/d7/Raad_Mohammad_Al_Kurdi.png",
-    "allama-khadim-hussain-rizvi": "https://upload.wikimedia.org/wikipedia/commons/d/d6/Allama_Khadim_Hussain_Rizvi.jpg"
+    "allama-khadim-hussain-rizvi": "https://upload.wikimedia.org/wikipedia/commons/d/d6/Allama_Khadim_Hussain_Rizvi.jpg",
+    "haji-muhammad-imran-attari": "https://upload.wikimedia.org/wikipedia/commons/6/6f/Imran_Attari_Latest_Pic.jpg",
+    "muhammad-ilyas-attar-qadri": "https://upload.wikimedia.org/wikipedia/commons/1/1e/Maulana_Ilyas_Qadri_Rizivi.jpg"
   },
   "archiveRealAudioCovers": {}
 }

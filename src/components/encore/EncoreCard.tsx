@@ -10,6 +10,7 @@ interface EncoreCardProps {
   title: string;
   subtitle?: string;
   imageUri?: string | null;
+  categoryHint?: string | null;
   shape?: EncoreCardShape;
   isPlaying?: boolean;
   isLive?: boolean;
@@ -23,6 +24,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
   title,
   subtitle,
   imageUri,
+  categoryHint,
   shape = 'square',
   isPlaying = false,
   isLive = false,
@@ -85,6 +87,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
             uri={imageUri}
             title={title}
             subtitle={subtitle}
+            categoryHint={categoryHint}
             size={artWidth}
             height={artHeight}
             borderRadius={artRadius}
@@ -219,6 +222,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
           uri={imageUri}
           title={title}
           subtitle={subtitle}
+          categoryHint={categoryHint}
           size={artWidth}
           height={artHeight}
           borderRadius={artRadius}

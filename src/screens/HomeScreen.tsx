@@ -15,11 +15,17 @@ import {
   isRtlText,
   slugifyLabel,
 } from '../constants/encoreTheme';
+import {
+  getCategoryThumbnail,
+  isGarbageTrack,
+  selectDiverseByScholar,
+} from '../data/categoryThumbnails';
 import { useLawaih } from '../context/LawaihContext';
-import { Category, LiveStream, Track } from '../types/catalog';
+import { LiveStream, Reciter, Track } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
 import { EncoreCard } from '../components/encore/EncoreCard';
 import { HorizontalShelf } from '../components/encore/HorizontalShelf';
+import { RadioCircleItem, RadioMixCard } from '../components/encore/RadioMixCard';
 
 interface HomeScreenProps {
   onNavigate: (path: string) => void;
@@ -31,6 +37,7 @@ interface QuickPickItem {
   title: string;
   subtitle?: string;
   imageUri?: string | null;
+  categoryHint?: string;
   accentSeed: string;
   targetPath: string;
   playTracks?: Track[];
@@ -38,14 +45,30 @@ interface QuickPickItem {
   isLikedTile?: boolean;
 }
 
+interface RadioShelfItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  badge: 'RADIO' | 'MIX' | 'LIVE';
+  imageUri?: string | null;
+  circleItems: [RadioCircleItem, RadioCircleItem, RadioCircleItem];
+  categoryHint?: string;
+  isLive: boolean;
+  liveStream?: LiveStream;
+  reciter?: Reciter;
+  tracks?: Track[];
+  targetPath: string;
+}
+
+/**
+ * Calm 5-pill Spotify-style top bar (sub-categories live in /search Browse All).
+ */
 const PRIMARY_CHIPS = [
   { key: 'all', label: 'All', path: '/' },
   { key: 'quran', label: 'Quran', path: '/quran' },
   { key: 'bayans', label: 'Bayans', path: '/bayans' },
   { key: 'naats', label: 'Naat & Nasheed', path: '/naats' },
   { key: 'books', label: 'Sunni Kutub', path: '/books' },
-  { key: 'azkar', label: 'Azkar', path: '/azkar' },
-  { key: 'radios', label: 'Live Radios', path: '/radios' },
 ] as const;
 
 function matchesCategoryHint(track: Track, keywords: string[]): boolean {
@@ -77,8 +100,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [activePill, setActivePill] = useState<string>('all');
   const [hoveredSeed, setHoveredSeed] = useState<string>('lawaih-home');
 
-  const allTracks = catalog?.tracks || [];
-  const allReciters = catalog?.reciters || [];
+  // Filter out any garbage/test filenames ("n1", "Track 2", "Greentech", <= 3 chars) globally on Home
+  const allTracks = useMemo(
+    () => (catalog?.tracks || []).filter((t) => !isGarbageTrack(t)),
+    [catalog?.tracks]
+  );
+  const allReciters = useMemo(
+    () =>
+      (catalog?.reciters || []).filter(
+        (r) => r.name && r.name.trim().length > 3 && !/^(greentech|test|unknown|admin|demo)$/i.test(r.name.trim())
+      ),
+    [catalog?.reciters]
+  );
+  const allBooks = catalog?.books || [];
+  const allStreams = catalog?.liveStreams || [];
+
+  // Prioritize verified scholars with real portraits so circular Scholar row looks rich
   const featuredReciters = useMemo(() => {
     const khr = allReciters.filter((r) => r.slug === 'allama-khadim-hussain-rizvi');
     const withPhoto = allReciters.filter(
@@ -87,9 +124,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     const withoutPhoto = allReciters.filter((r) => !r.avatar_url);
     return [...khr, ...withPhoto, ...withoutPhoto];
   }, [allReciters]);
-  const allBooks = catalog?.books || [];
-  const allStreams = catalog?.liveStreams || [];
-  const allCategories = catalog?.categories || [];
 
   const ambientAccent = useMemo(
     () => getDominantAccent(hoveredSeed),
@@ -103,11 +137,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       .filter((t): t is Track => Boolean(t));
   }, [allTracks, likedTrackIds]);
 
+  // Deduplicated, garbage-filtered Recently Played (max 1 per scholar; hidden if < 5 items)
   const recentTracks = useMemo(() => {
     const map = new Map(allTracks.map((t) => [t.id, t]));
-    return recentTrackIds
+    const raw = recentTrackIds
       .map((id) => map.get(id))
       .filter((t): t is Track => Boolean(t));
+    return selectDiverseByScholar(
+      raw,
+      (t) => t.reciter_id || t.reciter?.slug || t.id,
+      (t) => Boolean(t.cover_url || t.reciter?.avatar_url),
+      10
+    );
   }, [allTracks, recentTrackIds]);
 
   const tracksByReciter = useMemo(() => {
@@ -121,61 +162,229 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return map;
   }, [allTracks]);
 
-  // Strict canonical category isolation for home shelves (never leak Quran into Bayans or vice versa)
+  // Strict category isolation + 1-per-scholar diversity interleaver (NEVER 2 identical faces in a row)
   const bayanAndTrending = useMemo(() => {
     const bayans = allTracks.filter(
       (t) =>
         matchesCategoryHint(t, ['bayan', 'lecture', 'dars', 'khutbah', 'sermon']) &&
         !matchesCategoryHint(t, ['quran', 'tilawat', 'surah'])
     );
-    const seen = new Set<string>();
-    const out: Track[] = [];
-    for (const t of bayans) {
-      if (seen.has(t.id)) continue;
-      seen.add(t.id);
-      out.push(t);
-      if (out.length >= 16) break;
+    const diverseBayans = selectDiverseByScholar(
+      bayans,
+      (t) => t.reciter_id || t.reciter?.slug || t.id,
+      (t) => Boolean(t.cover_url || t.reciter?.avatar_url),
+      10
+    );
+    // If fewer than 10 distinct bayan scholars are in the snapshot, fill remaining slots
+    // with distinct Naat/recitation scholars so the row always has 10 distinct faces/covers
+    if (diverseBayans.length < 10) {
+      const usedScholars = new Set(
+        diverseBayans.map((t) => t.reciter_id || t.reciter?.slug || t.id)
+      );
+      const extras = selectDiverseByScholar(
+        allTracks.filter((t) => !usedScholars.has(t.reciter_id || t.reciter?.slug || t.id)),
+        (t) => t.reciter_id || t.reciter?.slug || t.id,
+        (t) => Boolean(t.cover_url || t.reciter?.avatar_url),
+        10 - diverseBayans.length
+      );
+      return [...diverseBayans, ...extras];
     }
-    return out;
+    return diverseBayans;
   }, [allTracks]);
 
+  // Popular Series & Complete Quran (strict 1 per scholar/collection, diverse covers)
   const quranAndSeries = useMemo(() => {
-    const map = new Map<string, { title: string; slug: string; tracks: Track[]; cover?: string | null; subtitle: string }>();
+    const map = new Map<
+      string,
+      {
+        title: string;
+        slug: string;
+        scholarKey: string;
+        tracks: Track[];
+        cover?: string | null;
+        subtitle: string;
+      }
+    >();
     const quranOnly = allTracks.filter(
       (t) =>
         matchesCategoryHint(t, ['quran', 'tilawat', 'surah']) &&
         !matchesCategoryHint(t, ['bayan', 'lecture', 'naat', 'nasheed'])
     );
     for (const t of quranOnly) {
-      const col = (t.album_or_collection || t.category?.name || 'Complete Quran').trim();
+      const col = (t.album_or_collection || t.reciter?.name || t.title).trim();
       const slug = slugifyLabel(col) || t.id;
+      const scholarKey = t.reciter_id || t.reciter?.slug || slug;
       if (!map.has(slug)) {
         map.set(slug, {
           title: col,
           slug,
+          scholarKey,
           tracks: [t],
-          cover: t.cover_url || t.reciter?.avatar_url,
-          subtitle: t.reciter?.name || t.category?.name || 'Quran Tilawat',
+          cover: t.cover_url || t.reciter?.avatar_url || null,
+          subtitle: t.reciter?.name || 'Quran Tilawat',
         });
       } else {
         map.get(slug)!.tracks.push(t);
       }
-      if (map.size >= 14) break;
     }
-    return Array.from(map.values());
-  }, [allTracks]);
-
-  const chartTracks = useMemo(() => {
-    const naatAndAzkar = allTracks.filter(
-      (t) =>
-        matchesCategoryHint(t, ['naat', 'nasheed', 'hamd', 'manqabat', 'dua', 'azkar']) &&
-        !matchesCategoryHint(t, ['quran', 'tilawat', 'bayan', 'lecture'])
+    return selectDiverseByScholar(
+      Array.from(map.values()),
+      (c) => c.scholarKey,
+      (c) => Boolean(c.cover),
+      10
     );
-    return naatAndAzkar.slice(0, 14);
   }, [allTracks]);
 
-  // 8 Quick-Pick Tiles (4x2 desktop, 2x4 < 960px)
+  // 10 Colorful Spotify-Style Haramain & Scholar Radio Cards (each with 3 distinct circular portraits)
+  const radioShelfItems = useMemo<RadioShelfItem[]>(() => {
+    const items: RadioShelfItem[] = [];
+    const photoReciters = featuredReciters.filter((r) => Boolean(r.avatar_url));
+
+    // Helper: pick 2 distinct peer portraits (different from excludeUri and from each other)
+    const pickFlankingPair = (
+      seedIdx: number,
+      excludeUri?: string | null,
+      fallbackLeftHint = 'quran',
+      fallbackRightHint = 'bayans'
+    ): [RadioCircleItem, RadioCircleItem] => {
+      const pool = photoReciters.filter(
+        (r) => r.avatar_url && r.avatar_url !== excludeUri
+      );
+      if (pool.length >= 2) {
+        const leftRec = pool[(seedIdx * 2) % pool.length];
+        let rightIdx = (seedIdx * 2 + 1) % pool.length;
+        if (pool[rightIdx].avatar_url === leftRec.avatar_url && pool.length > 2) {
+          rightIdx = (rightIdx + 1) % pool.length;
+        }
+        const rightRec = pool[rightIdx];
+        return [
+          { uri: leftRec.avatar_url, title: leftRec.name, isPortrait: true },
+          { uri: rightRec.avatar_url, title: rightRec.name, isPortrait: true },
+        ];
+      }
+      return [
+        {
+          uri: getCategoryThumbnail(fallbackLeftHint),
+          title: fallbackLeftHint,
+          categoryHint: fallbackLeftHint,
+          isPortrait: false,
+        },
+        {
+          uri: getCategoryThumbnail(fallbackRightHint),
+          title: fallbackRightHint,
+          categoryHint: fallbackRightHint,
+          isPortrait: false,
+        },
+      ];
+    };
+
+    // First include all live 24/7 Haramain & Islamic Radio streams
+    allStreams.forEach((stream, idx) => {
+      const lower = `${stream.title} ${stream.subtitle || ''}`.toLowerCase();
+      const hint = lower.includes('madinah') || lower.includes('nabawi')
+        ? 'naats'
+        : lower.includes('quran')
+        ? 'quran'
+        : 'radios';
+      const centerUri = stream.cover_url || getCategoryThumbnail(hint, stream.title);
+      const [leftCircle, rightCircle] = pickFlankingPair(idx, centerUri, 'quran', 'naats');
+      items.push({
+        id: `radio-live-${stream.id}`,
+        title: stream.title,
+        subtitle: stream.subtitle || '24/7 Live Broadcast',
+        badge: 'LIVE',
+        imageUri: centerUri,
+        circleItems: [
+          { uri: centerUri, title: stream.title, categoryHint: hint, isPortrait: false },
+          leftCircle,
+          rightCircle,
+        ],
+        categoryHint: hint,
+        isLive: true,
+        liveStream: stream,
+        targetPath: '/radios',
+      });
+    });
+
+    // Fill to 10 vibrant cards with distinct Scholar Radio Mixes (3 distinct circular portraits each)
+    const usedIds = new Set<string>();
+    const usedCenterUris = new Set<string>();
+    let scholarCardIdx = 0;
+
+    for (const rec of featuredReciters) {
+      if (items.length >= 10) break;
+      if (usedIds.has(rec.id)) continue;
+      if (rec.avatar_url && usedCenterUris.has(rec.avatar_url)) continue;
+      const recTracks = tracksByReciter.get(rec.id) || [];
+      if (recTracks.length === 0 && !rec.avatar_url) continue;
+      usedIds.add(rec.id);
+      if (rec.avatar_url) usedCenterUris.add(rec.avatar_url);
+
+      const isQari =
+        recTracks.some((t) => matchesCategoryHint(t, ['quran', 'tilawat', 'surah'])) ||
+        /\bqari\b|\bsheikh\b|\balafasy\b|\bminshawi\b|\bhussary\b|\bsudais\b|\bghamdi\b/i.test(rec.name);
+      const [leftCircle, rightCircle] = pickFlankingPair(
+        scholarCardIdx + allStreams.length + 1,
+        rec.avatar_url,
+        isQari ? 'quran' : 'bayans',
+        isQari ? 'radios' : 'naats'
+      );
+      const peerNames = [leftCircle.title, rightCircle.title]
+        .filter((n): n is string => Boolean(n) && n !== rec.name)
+        .slice(0, 2);
+
+      items.push({
+        id: `radio-scholar-${rec.id}`,
+        title: `${rec.name} Radio`,
+        subtitle:
+          peerNames.length >= 2
+            ? `With ${peerNames[0]}, ${peerNames[1]} and more`
+            : isQari
+            ? `With ${rec.name} & renowned Sunni Qaris`
+            : `With ${rec.name} & Ahl-us-Sunnah scholars`,
+        badge: items.length % 2 === 0 ? 'RADIO' : 'MIX',
+        imageUri: rec.avatar_url,
+        circleItems: [
+          {
+            uri: rec.avatar_url,
+            title: rec.name,
+            categoryHint: isQari ? 'quran' : 'bayans',
+            isPortrait: true,
+          },
+          leftCircle,
+          rightCircle,
+        ],
+        categoryHint: isQari ? 'quran' : 'bayans',
+        isLive: false,
+        reciter: rec,
+        tracks: recTracks.length > 0 ? recTracks : bayanAndTrending,
+        targetPath: `/scholar/${encodeURIComponent(rec.slug)}`,
+      });
+      scholarCardIdx += 1;
+    }
+
+    return items.slice(0, 10);
+  }, [allStreams, featuredReciters, tracksByReciter, bayanAndTrending]);
+
+  // 8 Rich Quick-Pick Tiles (4x2 desktop, 2x4 < 960px — ZERO 2-letter monogram boxes!)
   const quickPicks = useMemo<QuickPickItem[]>(() => {
+    const quranTracks = allTracks.filter((t) =>
+      matchesCategoryHint(t, ['quran', 'tilawat', 'surah'])
+    );
+    const bayanTracks = allTracks.filter((t) =>
+      matchesCategoryHint(t, ['bayan', 'lecture', 'dars'])
+    );
+    const naatTracks = allTracks.filter((t) =>
+      matchesCategoryHint(t, ['naat', 'nasheed', 'hamd', 'manqabat'])
+    );
+    const azkarTracks = allTracks.filter((t) =>
+      matchesCategoryHint(t, ['azkar', 'dua', 'ramzan', 'manajaat'])
+    );
+    const featuredScholar = featuredReciters[0];
+    const featuredScholarTracks = featuredScholar
+      ? tracksByReciter.get(featuredScholar.id) || []
+      : [];
+
     const items: QuickPickItem[] = [
       {
         id: 'qp-liked',
@@ -183,63 +392,101 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         subtitle: `${likedTrackIds.length} saved`,
         accentSeed: 'liked-reflections-emerald',
         targetPath: '/library',
-        playTracks: likedTracks.length > 0 ? likedTracks : allTracks.slice(0, 10),
+        playTracks: likedTracks.length > 0 ? likedTracks : allTracks.slice(0, 12),
         isLikedTile: true,
       },
+      allStreams[0]
+        ? {
+            id: `qp-live-${allStreams[0].id}`,
+            title: allStreams[0].title,
+            imageUri: allStreams[0].cover_url || getCategoryThumbnail('radios'),
+            categoryHint: 'radios',
+            accentSeed: allStreams[0].title,
+            targetPath: '/radios',
+            playLive: allStreams[0],
+          }
+        : {
+            id: 'qp-radios',
+            title: 'Live Haramain Radio',
+            imageUri: getCategoryThumbnail('radios'),
+            categoryHint: 'radios',
+            accentSeed: 'haramain-live-radio',
+            targetPath: '/radios',
+          },
+      {
+        id: 'qp-quran',
+        title: 'Quran Tilawat',
+        imageUri: getCategoryThumbnail('quran'),
+        categoryHint: 'quran',
+        accentSeed: 'quran-tilawat-emerald',
+        targetPath: '/quran',
+        playTracks: quranTracks.slice(0, 20),
+      },
+      {
+        id: 'qp-bayans',
+        title: 'Bayans & Lectures',
+        imageUri: getCategoryThumbnail('bayans'),
+        categoryHint: 'bayans',
+        accentSeed: 'bayans-lectures-walnut',
+        targetPath: '/bayans',
+        playTracks: bayanTracks.slice(0, 20),
+      },
+      {
+        id: 'qp-naats',
+        title: 'Naat Sharif',
+        imageUri: getCategoryThumbnail('naats'),
+        categoryHint: 'naats',
+        accentSeed: 'naat-sharif-madinah',
+        targetPath: '/naats',
+        playTracks: naatTracks.slice(0, 20),
+      },
+      {
+        id: 'qp-books',
+        title: 'Sunni Kutub',
+        imageUri: getCategoryThumbnail('books'),
+        categoryHint: 'books',
+        accentSeed: 'sunni-kutub-library',
+        targetPath: '/books',
+      },
+      {
+        id: 'qp-azkar',
+        title: 'Dua & Azkar',
+        imageUri: getCategoryThumbnail('azkar'),
+        categoryHint: 'azkar',
+        accentSeed: 'dua-azkar-lantern',
+        targetPath: '/azkar',
+        playTracks: azkarTracks.length > 0 ? azkarTracks.slice(0, 20) : quranTracks.slice(0, 10),
+      },
+      featuredScholar
+        ? {
+            id: `qp-scholar-${featuredScholar.id}`,
+            title: featuredScholar.name,
+            imageUri: featuredScholar.avatar_url || getCategoryThumbnail('bayans'),
+            categoryHint: 'bayans',
+            accentSeed: featuredScholar.name,
+            targetPath: `/scholar/${encodeURIComponent(featuredScholar.slug)}`,
+            playTracks: featuredScholarTracks.slice(0, 20),
+          }
+        : {
+            id: 'qp-tafsir',
+            title: 'Tafsir & Dars',
+            imageUri: getCategoryThumbnail('tafsir-dars'),
+            categoryHint: 'tafsir-dars',
+            accentSeed: 'tafsir-dars-gold',
+            targetPath: '/tafsir-dars',
+            playTracks: bayanTracks.slice(0, 20),
+          },
     ];
 
-    if (allStreams[0]) {
-      items.push({
-        id: `qp-live-${allStreams[0].id}`,
-        title: allStreams[0].title,
-        imageUri: allStreams[0].cover_url,
-        accentSeed: allStreams[0].title,
-        targetPath: '/radios',
-        playLive: allStreams[0],
-      });
-    }
-
-    for (const t of recentTracks.slice(0, 2)) {
-      if (items.length >= 8) break;
-      items.push({
-        id: `qp-rec-${t.id}`,
-        title: t.title,
-        imageUri: t.cover_url || t.reciter?.avatar_url,
-        accentSeed: t.title,
-        targetPath: `/track/${encodeURIComponent(t.id)}`,
-        playTracks: [t, ...allTracks.filter((x) => x.category_id === t.category_id && x.id !== t.id).slice(0, 12)],
-      });
-    }
-
-    for (const series of quranAndSeries) {
-      if (items.length >= 8) break;
-      if (items.some((x) => x.title === series.title)) continue;
-      items.push({
-        id: `qp-col-${series.slug}`,
-        title: series.title,
-        imageUri: series.cover,
-        accentSeed: series.title,
-        targetPath: `/collection/${encodeURIComponent(series.slug)}`,
-        playTracks: series.tracks,
-      });
-    }
-
-    for (const cat of allCategories) {
-      if (items.length >= 8) break;
-      const catTracks = allTracks.filter((t) => t.category_id === cat.id);
-      if (catTracks.length === 0) continue;
-      items.push({
-        id: `qp-cat-${cat.id}`,
-        title: cat.name,
-        imageUri: catTracks[0]?.cover_url || cat.cover_icon_url,
-        accentSeed: cat.name,
-        targetPath: `/${encodeURIComponent(cat.slug)}`,
-        playTracks: catTracks.slice(0, 20),
-      });
-    }
-
     return items.slice(0, 8);
-  }, [likedTrackIds.length, likedTracks, allStreams, recentTracks, quranAndSeries, allCategories, allTracks]);
+  }, [
+    allTracks,
+    allStreams,
+    featuredReciters,
+    tracksByReciter,
+    likedTrackIds.length,
+    likedTracks,
+  ]);
 
   const handleTrackPlay = (track: Track, queue: Track[]) => {
     if (playback.currentTrack?.id === track.id) {
@@ -266,12 +513,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
   };
 
-  const extraCategories = useMemo<Category[]>(() => {
-    const primaryKeywords = ['quran', 'bayan', 'naat', 'nasheed', 'azkar', 'dua', 'radio'];
-    return allCategories
-      .filter((c) => !primaryKeywords.some((k) => c.slug.toLowerCase().includes(k)))
-      .slice(0, 4);
-  }, [allCategories]);
+  const handleRadioPlay = (item: RadioShelfItem) => {
+    if (item.isLive && item.liveStream) {
+      const isPlayingLive =
+        playback.isPlaying && playback.currentTrack?.id === `live-${item.liveStream.id}`;
+      if (isPlayingLive) togglePlayPause();
+      else playLiveStream(item.liveStream);
+      return;
+    }
+    if (item.tracks && item.tracks.length > 0) {
+      const first = item.tracks[0];
+      const isPlayingThis =
+        playback.isPlaying &&
+        (playback.currentTrack?.id === first.id ||
+          (item.reciter && playback.currentTrack?.reciter_id === item.reciter.id));
+      if (isPlayingThis) togglePlayPause();
+      else playTrack(first, item.tracks);
+    } else {
+      onNavigate(item.targetPath);
+    }
+  };
 
   if (Platform.OS === 'web') {
     return (
@@ -298,7 +559,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           }}
         />
 
-        {/* Desktop Sticky Category Pill Bar (56px) */}
+        {/* Desktop Calm 5-Pill Top Bar (56px) */}
         {isDesktop ? (
           <div
             className="encore-no-scrollbar"
@@ -347,56 +608,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </button>
               );
             })}
-            {extraCategories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => onNavigate(`/${encodeURIComponent(cat.slug)}`)}
-                style={{
-                  height: 32,
-                  padding: '0 14px',
-                  borderRadius: ENCORE.radiusPill,
-                  border: 'none',
-                  backgroundColor: ENCORE.bgChip,
-                  color: ENCORE.textPrimary,
-                  fontSize: 13,
-                  fontWeight: 500,
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                  cursor: 'pointer',
-                }}
-              >
-                {cat.name}
-              </button>
-            ))}
           </div>
         ) : null}
 
-        {/* Main Content Stack */}
+        {/* Main Content Stack (Spotify Alternating Visual Rhythm) */}
         <div
           style={{
             position: 'relative',
             zIndex: 1,
-            padding: isDesktop ? '16px 24px 48px' : '12px 16px 144px',
+            padding: isDesktop ? '14px 24px 48px' : '12px 16px 144px',
             display: 'flex',
             flexDirection: 'column',
             gap: isDesktop ? 32 : 24,
           }}
         >
-          {/* 1. Quick-Pick Grid (8 Tiles) */}
+          {/* 1. Quick-Pick Grid (8 Compact 52px Tiles, Hover-Only Play Buttons) */}
           {isCatalogLoading && allTracks.length === 0 ? (
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: isCompactGrid ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))',
-                gap: isDesktop ? 12 : 8,
+                gridTemplateColumns: isCompactGrid
+                  ? 'repeat(2, minmax(0, 1fr))'
+                  : 'repeat(4, minmax(0, 1fr))',
+                gap: isDesktop ? 10 : 8,
               }}
             >
               {Array.from({ length: 8 }).map((_, idx) => (
                 <div
                   key={idx}
                   className="encore-skeleton"
-                  style={{ height: isDesktop ? 56 : 52, borderRadius: 4 }}
+                  style={{ height: 52, borderRadius: 4 }}
                 />
               ))}
             </div>
@@ -408,7 +649,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   gridTemplateColumns: isCompactGrid
                     ? 'repeat(2, minmax(0, 1fr))'
                     : 'repeat(4, minmax(0, 1fr))',
-                  gap: isDesktop ? 12 : 8,
+                  gap: isDesktop ? 10 : 8,
                 }}
               >
                 {quickPicks.map((item) => {
@@ -419,7 +660,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     Boolean(firstId) &&
                     playback.currentTrack?.id === firstId &&
                     playback.isPlaying;
-                  const tileHeight = isDesktop ? 56 : 52;
+                  const tileHeight = 52;
 
                   return (
                     <div
@@ -445,7 +686,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         overflow: 'hidden',
                         cursor: 'pointer',
                         position: 'relative',
-                        paddingRight: isDesktop ? 52 : 10,
+                        paddingRight: isDesktop ? 48 : 10,
                         transition: 'background-color 180ms ease',
                       }}
                     >
@@ -468,6 +709,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                           uri={item.imageUri}
                           title={item.title}
                           subtitle={item.subtitle}
+                          categoryHint={item.categoryHint}
                           size={tileHeight}
                           borderRadius={0}
                         />
@@ -480,7 +722,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                           minWidth: 0,
                           paddingLeft: 12,
                           color: ENCORE.textPrimary,
-                          fontSize: isDesktop ? 14 : 13,
+                          fontSize: isDesktop ? 13.5 : 12.5,
                           fontWeight: 700,
                           lineHeight: isRtlText(item.title) ? 1.45 : 1.25,
                           display: '-webkit-box',
@@ -492,7 +734,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         {item.title}
                       </div>
 
-                      {isDesktop ? (
+                      {isDesktop && (item.playLive || (item.playTracks && item.playTracks.length > 0)) ? (
                         <button
                           type="button"
                           aria-label={isPlayingThis ? `Pause ${item.title}` : `Play ${item.title}`}
@@ -504,8 +746,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                           style={{
                             position: 'absolute',
                             right: 8,
-                            width: 40,
-                            height: 40,
+                            width: 36,
+                            height: 36,
                             borderRadius: '50%',
                             backgroundColor: ENCORE.accentGreen,
                             border: 'none',
@@ -519,7 +761,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         >
                           <Ionicons
                             name={isPlayingThis ? 'pause' : 'play'}
-                            size={18}
+                            size={16}
                             color="#000000"
                             style={isPlayingThis ? undefined : { marginLeft: 2 }}
                           />
@@ -532,18 +774,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </section>
           )}
 
-          {/* 1b. Recently Played Shelf (when user has listening history) */}
-          {recentTracks.length > 0 ? (
+          {/* Optional Recently Played — ONLY shown when >= 5 clean items so Home never has empty black space */}
+          {recentTracks.length >= 5 ? (
             <HorizontalShelf
               title="Recently Played"
               onShowAll={() => onNavigate('/library')}
             >
-              {recentTracks.slice(0, 14).map((track) => (
+              {recentTracks.map((track) => (
                 <EncoreCard
                   key={`recent-${track.id}`}
                   title={track.title}
                   subtitle={track.reciter?.name || track.category?.name}
                   imageUri={track.cover_url || track.reciter?.avatar_url}
+                  categoryHint={track.category?.slug || track.category?.name}
                   compact={!isDesktop}
                   isPlaying={
                     playback.currentTrack?.id === track.id && playback.isPlaying
@@ -558,7 +801,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </HorizontalShelf>
           ) : null}
 
-          {/* 2. Carousel 1: Trending Bayans & Recitations */}
+          {/* 2. Row 1: Trending Bayans & Recitations (10 Distinct Square Covers, Max 1 Per Scholar) */}
           {bayanAndTrending.length > 0 ? (
             <HorizontalShelf
               title="Trending Bayans & Recitations"
@@ -570,6 +813,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   title={track.title}
                   subtitle={track.reciter?.name || track.album_or_collection}
                   imageUri={track.cover_url || track.reciter?.avatar_url}
+                  categoryHint={track.category?.slug || 'bayans'}
                   compact={!isDesktop}
                   isPlaying={
                     playback.currentTrack?.id === track.id && playback.isPlaying
@@ -584,13 +828,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </HorizontalShelf>
           ) : null}
 
-          {/* 3. Carousel 2: Popular Scholars & Qaris (Circular Avatars) */}
+          {/* 3. Row 2: Popular Scholars & Qaris (10 CIRCULAR Portraits — Breaks Visual Monotony) */}
           {featuredReciters.length > 0 ? (
             <HorizontalShelf
               title="Popular Scholars & Qaris"
               onShowAll={() => onNavigate('/search')}
             >
-              {featuredReciters.slice(0, 16).map((reciter) => {
+              {featuredReciters.slice(0, 10).map((reciter) => {
                 const recTracks = tracksByReciter.get(reciter.id) || [];
                 const isPlayingReciter =
                   playback.isPlaying &&
@@ -618,7 +862,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </HorizontalShelf>
           ) : null}
 
-          {/* 4. Carousel 3: Popular Series & Complete Quran */}
+          {/* 4. Row 3: Popular Series & Complete Quran (10 Distinct Square Covers) */}
           {quranAndSeries.length > 0 ? (
             <HorizontalShelf
               title="Popular Series & Complete Quran"
@@ -634,6 +878,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     title={col.title}
                     subtitle={`${col.subtitle} · ${col.tracks.length} tracks`}
                     imageUri={col.cover}
+                    categoryHint="quran"
                     compact={!isDesktop}
                     isPlaying={isPlayingCol}
                     onPress={() =>
@@ -646,66 +891,46 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </HorizontalShelf>
           ) : null}
 
-          {/* 5. Carousel 4: 24/7 Haramain & Islamic Radios */}
-          {allStreams.length > 0 ? (
+          {/* 5. Row 4: 24/7 Haramain & Scholar Radios (10 Colorful Spotify-Style Radio Cards) */}
+          {radioShelfItems.length > 0 ? (
             <HorizontalShelf
-              title="24/7 Haramain & Islamic Radios"
+              title="24/7 Haramain & Scholar Radios"
               onShowAll={() => onNavigate('/radios')}
             >
-              {allStreams.map((stream) => {
-                const isPlayingLive =
-                  playback.isPlaying &&
-                  playback.currentTrack?.id === `live-${stream.id}`;
+              {radioShelfItems.map((item, idx) => {
+                const isPlayingThis = item.isLive && item.liveStream
+                  ? playback.isPlaying &&
+                    playback.currentTrack?.id === `live-${item.liveStream.id}`
+                  : Boolean(
+                      item.reciter &&
+                        playback.isPlaying &&
+                        playback.currentTrack?.reciter_id === item.reciter.id
+                    );
+
                 return (
-                  <EncoreCard
-                    key={stream.id}
-                    title={stream.title}
-                    subtitle={stream.subtitle || '24/7 Live Audio Stream'}
-                    imageUri={stream.cover_url}
-                    isLive
+                  <RadioMixCard
+                    key={item.id}
+                    title={item.title}
+                    subtitle={item.subtitle}
+                    badge={item.badge}
+                    colorIndex={idx}
+                    imageUri={item.imageUri}
+                    circleItems={item.circleItems}
+                    categoryHint={item.categoryHint}
+                    isLive={item.isLive}
+                    isPlaying={isPlayingThis}
                     compact={!isDesktop}
-                    isPlaying={isPlayingLive}
-                    onPress={() => playLiveStream(stream)}
-                    onPlayPress={() => {
-                      if (isPlayingLive) {
-                        togglePlayPause();
-                      } else {
-                        playLiveStream(stream);
-                      }
-                    }}
+                    onPress={() =>
+                      item.isLive ? handleRadioPlay(item) : onNavigate(item.targetPath)
+                    }
+                    onPlayPress={() => handleRadioPlay(item)}
                   />
                 );
               })}
             </HorizontalShelf>
           ) : null}
 
-          {/* 6. Carousel 5: Featured Charts */}
-          {chartTracks.length > 0 ? (
-            <HorizontalShelf
-              title="Featured Charts"
-              onShowAll={() => onNavigate('/naats')}
-            >
-              {chartTracks.map((track) => (
-                <EncoreCard
-                  key={track.id}
-                  title={track.title}
-                  subtitle={track.reciter?.name || track.category?.name}
-                  imageUri={track.cover_url || track.reciter?.avatar_url}
-                  compact={!isDesktop}
-                  isPlaying={
-                    playback.currentTrack?.id === track.id && playback.isPlaying
-                  }
-                  onPress={() => onNavigate(`/track/${encodeURIComponent(track.id)}`)}
-                  onPlayPress={() => handleTrackPlay(track, chartTracks)}
-                  onContextMenu={(e) =>
-                    onOpenMenu(track, { x: e.clientX, y: e.clientY })
-                  }
-                />
-              ))}
-            </HorizontalShelf>
-          ) : null}
-
-          {/* 7. Carousel 6: Sunni Kutub · Classical Books (2:3 Portrait Covers) */}
+          {/* 6. Row 5: Sunni Kutub · Classical Books (2:3 Portrait Covers) */}
           {allBooks.length > 0 ? (
             <HorizontalShelf
               title="Sunni Kutub · Classical Books"
@@ -718,6 +943,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   title={book.title}
                   subtitle={`${book.author?.name || 'Sunni Scholar'} · ${book.language}`}
                   imageUri={book.cover_url}
+                  categoryHint="books"
                   compact={!isDesktop}
                   onPress={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}
                 />
@@ -745,6 +971,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <SmartArtwork
               uri={item.imageUri}
               title={item.title}
+              categoryHint={item.categoryHint}
               size={52}
               borderRadius={0}
             />
@@ -760,13 +987,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           title="Trending Bayans & Recitations"
           onShowAll={() => onNavigate('/bayans')}
         >
-          {bayanAndTrending.slice(0, 10).map((t) => (
+          {bayanAndTrending.map((t) => (
             <EncoreCard
               key={t.id}
               compact
               title={t.title}
               subtitle={t.reciter?.name}
-              imageUri={t.cover_url}
+              imageUri={t.cover_url || t.reciter?.avatar_url}
+              categoryHint={t.category?.slug || 'bayans'}
               isPlaying={playback.currentTrack?.id === t.id && playback.isPlaying}
               onPress={() => handleTrackPlay(t, bayanAndTrending)}
               onPlayPress={() => handleTrackPlay(t, bayanAndTrending)}
@@ -804,6 +1032,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               title={book.title}
               subtitle={book.author?.name || book.language}
               imageUri={book.cover_url}
+              categoryHint="books"
               onPress={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}
             />
           ))}

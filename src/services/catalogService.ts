@@ -7,7 +7,9 @@ import {
   sanitizeAvatarUrl,
 } from './artworkResolver';
 import { resolveVerifiedDurationSec } from '../utils/formatDuration';
+import { getCategoryThumbnail, isGarbageTrack } from '../data/categoryThumbnails';
 import khadimRizviCatalogData from '../data/khadimRizviCatalog.json';
+import zainaxesArchiveBayansData from '../data/zainaxesArchiveBayans.json';
 import {
   Author,
   Book,
@@ -21,7 +23,7 @@ import {
   Track,
 } from '../types/catalog';
 
-const CACHE_KEY = 'lawaih_remote_catalog_v6';
+const CACHE_KEY = 'lawaih_remote_catalog_v8';
 
 type LocalScholarBundle = {
   scholar: {
@@ -42,11 +44,38 @@ type LocalScholarBundle = {
   }>;
 };
 
-const KHR_DATA = khadimRizviCatalogData as LocalScholarBundle;
+type ArchiveBayanBundleData = {
+  scholars: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    altSlugs?: string[];
+    bio: string;
+    avatar_url: string | null;
+    track_count: number;
+    monthly_listeners_display: string;
+  }>;
+  tracks: Array<{
+    id: string;
+    title: string;
+    slug: string;
+    scholar_id: string;
+    scholar_name: string;
+    scholar_slug: string;
+    media_url: string;
+    duration_sec: number;
+  }>;
+};
 
-function buildKhadimRizviBundle(categories: Category[]): {
-  reciter: Reciter;
+const KHR_DATA = khadimRizviCatalogData as LocalScholarBundle;
+const ARCHIVE_BAYANS_DATA = zainaxesArchiveBayansData as ArchiveBayanBundleData;
+
+function buildLocalBayanBundles(categories: Category[]): {
+  reciters: Reciter[];
   tracks: Track[];
+  tracksByReciterId: Map<string, Track[]>;
+  reciterBySlugOrId: Map<string, Reciter>;
+  slugByTrackId: Map<string, string>;
 } {
   const bayanCat =
     categories.find((c) => c.slug === 'bayans' || c.slug === 'bayan') || {
@@ -58,7 +87,28 @@ function buildKhadimRizviBundle(categories: Category[]): {
       is_active: true,
     };
 
-  const reciter: Reciter = {
+  const recitersMap = new Map<string, Reciter>();
+  const reciterBySlugOrId = new Map<string, Reciter>();
+  const tracksByReciterId = new Map<string, Track[]>();
+  const slugByTrackId = new Map<string, string>();
+  const seenMediaUrls = new Set<string>();
+  const allTracks: Track[] = [];
+
+  const registerReciter = (r: Reciter, altSlugs: string[] = []) => {
+    recitersMap.set(r.id, r);
+    reciterBySlugOrId.set(r.id, r);
+    reciterBySlugOrId.set(r.slug.toLowerCase(), r);
+    for (const alt of altSlugs) {
+      reciterBySlugOrId.set(alt.toLowerCase(), r);
+    }
+  };
+
+  // 1. Allama Khadim Hussain Rizvi (rehmani.net + Archive.org bayans combined cleanly)
+  const khrArchiveCount = (ARCHIVE_BAYANS_DATA.tracks || []).filter(
+    (t) => t.scholar_id === KHR_DATA.scholar.id
+  ).length;
+  const khrTotalCount = (KHR_DATA.tracks || []).length + khrArchiveCount;
+  const khrReciter: Reciter = {
     id: KHR_DATA.scholar.id,
     name: KHR_DATA.scholar.name,
     slug: KHR_DATA.scholar.slug,
@@ -71,34 +121,105 @@ function buildKhadimRizviBundle(categories: Category[]): {
     banner_url: null,
     verified_badge: true,
     is_verified_sunni: true,
-    monthly_listeners_display:
-      KHR_DATA.scholar.monthly_listeners_display ||
-      `${KHR_DATA.tracks.length} Bayans · Verified Ahl-us-Sunnah`,
+    monthly_listeners_display: `${khrTotalCount} Bayans · Verified Ahl-us-Sunnah`,
+  };
+  registerReciter(khrReciter);
+
+  // 2. Register all active scholars from audiobayansbyzainaxes Archive.org collection
+  for (const s of ARCHIVE_BAYANS_DATA.scholars || []) {
+    if (s.track_count <= 0) continue;
+    if (recitersMap.has(s.id)) continue;
+    const rec: Reciter = {
+      id: s.id,
+      name: s.name,
+      slug: s.slug,
+      bio: s.bio,
+      avatar_url: sanitizeAvatarUrl(s.avatar_url, s.id, s.slug),
+      banner_url: null,
+      verified_badge: true,
+      is_verified_sunni: true,
+      monthly_listeners_display:
+        s.monthly_listeners_display || `${s.track_count} Bayans · Verified Ahl-us-Sunnah`,
+    };
+    registerReciter(rec, s.altSlugs || []);
+  }
+
+  const pushTrack = (t: Track, slug?: string) => {
+    const key = (t.audio_320k_url || t.audio_64k_url || t.id).toLowerCase();
+    if (seenMediaUrls.has(key)) return;
+    seenMediaUrls.add(key);
+    allTracks.push(t);
+    if (slug) slugByTrackId.set(t.id, slug);
+    const list = tracksByReciterId.get(t.reciter_id);
+    if (list) list.push(t);
+    else tracksByReciterId.set(t.reciter_id, [t]);
   };
 
-  const tracks: Track[] = (KHR_DATA.tracks || []).map((item) => ({
-    id: item.id,
-    title: cleanTrackTitle(item.title, 'Bayan'),
-    reciter_id: reciter.id,
-    category_id: bayanCat.id,
-    genre_tags: ['Bayan', 'Urdu', 'Pakistan', 'Ahl-us-Sunnah'],
-    album_or_collection: 'Allama Khadim Hussain Rizvi Bayans',
-    cover_url: reciter.avatar_url || null,
-    audio_64k_url: item.media_url,
-    audio_320k_url: item.media_url,
-    video_480p_url: null,
-    video_720p_url: null,
-    duration_sec: resolveVerifiedDurationSec(item.id, item.duration_sec),
-    lyrics_or_translation: null,
-    is_featured: false,
-    is_verified_sunni: true,
-    is_verified_partner: true,
-    related_book_id: null,
-    reciter,
-    category: bayanCat,
-  }));
+  // Add Archive.org audiobayansbyzainaxes tracks first (176 verified bayans across 6 scholars)
+  for (const item of ARCHIVE_BAYANS_DATA.tracks || []) {
+    const reciter = recitersMap.get(item.scholar_id);
+    if (!reciter) continue;
+    pushTrack(
+      {
+        id: item.id,
+        title: cleanTrackTitle(item.title, 'Bayan'),
+        reciter_id: reciter.id,
+        category_id: bayanCat.id,
+        genre_tags: ['Bayan', 'Urdu', 'Ahl-us-Sunnah'],
+        album_or_collection: `${reciter.name} Bayans`,
+        cover_url: reciter.avatar_url || null,
+        audio_64k_url: item.media_url,
+        audio_320k_url: item.media_url,
+        video_480p_url: null,
+        video_720p_url: null,
+        duration_sec: resolveVerifiedDurationSec(item.id, item.duration_sec),
+        lyrics_or_translation: null,
+        is_featured: false,
+        is_verified_sunni: true,
+        is_verified_partner: true,
+        related_book_id: null,
+        reciter,
+        category: bayanCat,
+      },
+      item.slug
+    );
+  }
 
-  return { reciter, tracks };
+  // Add rehmani.net Allama Khadim Hussain Rizvi bayans
+  for (const item of KHR_DATA.tracks || []) {
+    pushTrack(
+      {
+        id: item.id,
+        title: cleanTrackTitle(item.title, 'Bayan'),
+        reciter_id: khrReciter.id,
+        category_id: bayanCat.id,
+        genre_tags: ['Bayan', 'Urdu', 'Pakistan', 'Ahl-us-Sunnah'],
+        album_or_collection: 'Allama Khadim Hussain Rizvi Bayans',
+        cover_url: khrReciter.avatar_url || null,
+        audio_64k_url: item.media_url,
+        audio_320k_url: item.media_url,
+        video_480p_url: null,
+        video_720p_url: null,
+        duration_sec: resolveVerifiedDurationSec(item.id, item.duration_sec),
+        lyrics_or_translation: null,
+        is_featured: false,
+        is_verified_sunni: true,
+        is_verified_partner: true,
+        related_book_id: null,
+        reciter: khrReciter,
+        category: bayanCat,
+      },
+      item.slug
+    );
+  }
+
+  return {
+    reciters: Array.from(recitersMap.values()),
+    tracks: allTracks,
+    tracksByReciterId,
+    reciterBySlugOrId,
+    slugByTrackId,
+  };
 }
 
 export interface CatalogSnapshot {
@@ -356,6 +477,7 @@ export async function fetchRemoteCatalog(): Promise<CatalogSnapshot> {
 
   const categories: Category[] = (catRes.data || []).map((c: any) => ({
     ...c,
+    cover_icon_url: getCategoryThumbnail(c.slug, c.name),
     gradient_colors: Array.isArray(c.gradient_colors)
       ? c.gradient_colors
       : ['#1DB954', '#121212'],
@@ -368,24 +490,26 @@ export async function fetchRemoteCatalog(): Promise<CatalogSnapshot> {
     banner_url: sanitizeAvatarUrl(r.banner_url),
   }));
 
-  const khrBundle = buildKhadimRizviBundle(categories);
-  const hasKhrReciter = rawReciters.some(
-    (r) =>
-      r.slug.toLowerCase() === khrBundle.reciter.slug ||
-      r.id === khrBundle.reciter.id
-  );
-  const reciters: Reciter[] = hasKhrReciter
-    ? rawReciters.map((r) =>
-        r.slug.toLowerCase() === khrBundle.reciter.slug || r.id === khrBundle.reciter.id
-          ? {
-              ...r,
-              avatar_url: r.avatar_url || khrBundle.reciter.avatar_url,
-              bio: r.bio || khrBundle.reciter.bio,
-              monthly_listeners_display: khrBundle.reciter.monthly_listeners_display,
-            }
-          : r
-      )
-    : [khrBundle.reciter, ...rawReciters];
+  const localBundle = buildLocalBayanBundles(categories);
+  const localById = new Map(localBundle.reciters.map((r) => [r.id, r]));
+  const mergedReciterIds = new Set<string>();
+
+  const updatedRemoteReciters: Reciter[] = rawReciters.map((r) => {
+    const localMatch =
+      localById.get(r.id) || localBundle.reciterBySlugOrId.get(r.slug.toLowerCase());
+    if (!localMatch) return r;
+    mergedReciterIds.add(localMatch.id);
+    return {
+      ...r,
+      name: localMatch.name,
+      avatar_url: r.avatar_url || localMatch.avatar_url,
+      bio: r.bio || localMatch.bio,
+      monthly_listeners_display: localMatch.monthly_listeners_display,
+    };
+  });
+
+  const newLocalReciters = localBundle.reciters.filter((r) => !mergedReciterIds.has(r.id));
+  const reciters: Reciter[] = [...newLocalReciters, ...updatedRemoteReciters];
 
   const authors: Author[] = (authorsRes.data || []).map((a: any) => ({
     ...a,
@@ -398,24 +522,33 @@ export async function fetchRemoteCatalog(): Promise<CatalogSnapshot> {
 
   const remoteTracks: Track[] = (trackRes.data || [])
     .map((t: any) => sanitizeTrack(t, recitersById, categoriesById))
-    .filter((t) => passesModerationRules(t, moderationRules));
+    .filter((t) => passesModerationRules(t, moderationRules) && !isGarbageTrack(t));
 
   const seenTrackUrls = new Set(
     remoteTracks.map((t) => (t.audio_320k_url || t.audio_64k_url || t.id).toLowerCase())
   );
-  const extraKhrTracks = khrBundle.tracks.filter(
+  const extraLocalTracks = localBundle.tracks.filter(
     (t) => !seenTrackUrls.has((t.audio_320k_url || t.id).toLowerCase())
   );
-  const tracks: Track[] = [...remoteTracks, ...extraKhrTracks];
+  const tracks: Track[] = [...remoteTracks, ...extraLocalTracks];
 
   const books: Book[] = (booksRes.data || []).map((b: any) =>
     sanitizeBook(b, authorsById)
   );
 
-  const liveStreams: LiveStream[] = (liveRes.data || []).map((s: any) => ({
-    ...s,
-    cover_url: sanitizeAvatarUrl(s.cover_url),
-  }));
+  const liveStreams: LiveStream[] = (liveRes.data || []).map((s: any) => {
+    const clean = sanitizeAvatarUrl(s.cover_url);
+    const lower = `${s.title || ''} ${s.subtitle || ''}`.toLowerCase();
+    const fallbackHint = lower.includes('madinah') || lower.includes('nabawi')
+      ? 'naats'
+      : lower.includes('quran')
+      ? 'quran'
+      : 'radios';
+    return {
+      ...s,
+      cover_url: clean || getCategoryThumbnail(fallbackHint, s.title),
+    };
+  });
   const homeSections: HomeSection[] = secRes.data || [];
   const appConfig: RemoteAppConfig | null = cfgRes.data || null;
 
@@ -483,14 +616,15 @@ export async function searchTracksPaginated(params: {
     (params.snapshot?.reciters || []).map((r) => [r.id, r])
   );
   const cleanQuery = (params.query || '').trim();
-  const khrBundle = buildKhadimRizviBundle(params.snapshot?.categories || []);
+  const localBundle = buildLocalBayanBundles(params.snapshot?.categories || []);
 
-  // Direct fast-path for Allama Khadim Hussain Rizvi dedicated scholar page (all 195 bayans)
-  if (params.reciterId && params.reciterId === khrBundle.reciter.id) {
+  // Direct fast-path for dedicated synced bayan scholar pages (e.g. KHR, Saqib Raza, Ajmal Raza, Imran Attari, Suleman Misbahi, Ilyas Qadri)
+  if (params.reciterId && localBundle.tracksByReciterId.has(params.reciterId)) {
+    const scholarTracks = localBundle.tracksByReciterId.get(params.reciterId) || [];
     const qLower = cleanQuery.toLowerCase();
     const filtered = qLower
-      ? khrBundle.tracks.filter((t) => t.title.toLowerCase().includes(qLower))
-      : khrBundle.tracks;
+      ? scholarTracks.filter((t) => t.title.toLowerCase().includes(qLower))
+      : scholarTracks;
     const slice = filtered.slice(offset, offset + limit);
     return {
       tracks: slice,
@@ -498,31 +632,31 @@ export async function searchTracksPaginated(params: {
     };
   }
 
-  const getLocalKhrMatches = (): Track[] => {
-    if (params.reciterId && params.reciterId !== khrBundle.reciter.id) return [];
+  const getLocalBayanMatches = (): Track[] => {
+    if (params.reciterId && !localBundle.tracksByReciterId.has(params.reciterId)) return [];
     const catSlug = (params.categorySlug || '').toLowerCase();
     if (catSlug && catSlug !== 'all' && catSlug !== 'bayans' && catSlug !== 'bayan') {
       return [];
     }
     if (!cleanQuery) {
-      return catSlug === 'bayans' || catSlug === 'bayan' ? khrBundle.tracks.slice(0, 12) : [];
+      return catSlug === 'bayans' || catSlug === 'bayan' ? localBundle.tracks.slice(0, 36) : [];
     }
     const qLower = cleanQuery.toLowerCase();
-    return khrBundle.tracks.filter(
+    return localBundle.tracks.filter(
       (t) =>
         t.title.toLowerCase().includes(qLower) ||
-        khrBundle.reciter.name.toLowerCase().includes(qLower) ||
-        'khadim hussain rizvi'.includes(qLower)
+        (t.reciter?.name || '').toLowerCase().includes(qLower) ||
+        (t.reciter?.slug || '').toLowerCase().includes(qLower)
     );
   };
 
   const mergeKhrIfOffsetZero = (base: Track[]): Track[] => {
     if (offset > 0) return base;
-    const extra = getLocalKhrMatches();
+    const extra = getLocalBayanMatches();
     if (extra.length === 0) return base;
     const seen = new Set(base.map((t) => (t.audio_320k_url || t.id).toLowerCase()));
     const fresh = extra.filter((t) => !seen.has((t.audio_320k_url || t.id).toLowerCase()));
-    return [...fresh.slice(0, 20), ...base];
+    return [...fresh.slice(0, 36), ...base];
   };
 
   // Tier 1: Fast PostgreSQL RPC
@@ -711,12 +845,12 @@ export async function fetchReciterBySlug(
   const clean = slugOrId.trim();
   if (!clean) return null;
 
-  const khrBundle = buildKhadimRizviBundle(snapshot?.categories || []);
-  if (
-    clean.toLowerCase() === khrBundle.reciter.slug ||
-    clean === khrBundle.reciter.id
-  ) {
-    return khrBundle.reciter;
+  const localBundle = buildLocalBayanBundles(snapshot?.categories || []);
+  const localReciter =
+    localBundle.reciterBySlugOrId.get(clean) ||
+    localBundle.reciterBySlugOrId.get(clean.toLowerCase());
+  if (localReciter) {
+    return localReciter;
   }
 
   try {
@@ -753,11 +887,11 @@ export async function fetchTrackByIdOrSlug(
   const clean = idOrSlug.trim();
   if (!clean) return null;
 
-  const khrBundle = buildKhadimRizviBundle(snapshot?.categories || []);
-  const khrMatch = khrBundle.tracks.find(
-    (t) => t.id === clean || KHR_DATA.tracks.some((k) => k.id === t.id && k.slug === clean)
+  const localBundle = buildLocalBayanBundles(snapshot?.categories || []);
+  const localMatch = localBundle.tracks.find(
+    (t) => t.id === clean || localBundle.slugByTrackId.get(t.id) === clean
   );
-  if (khrMatch) return khrMatch;
+  if (localMatch) return localMatch;
 
   const categoriesById = new Map((snapshot?.categories || []).map((c) => [c.id, c]));
   const recitersById = new Map((snapshot?.reciters || []).map((r) => [r.id, r]));

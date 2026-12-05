@@ -16,9 +16,11 @@ import {
 } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { searchTracksPaginated } from '../services/catalogService';
+import { getCategoryThumbnail } from '../data/categoryThumbnails';
 import { Category, Track } from '../types/catalog';
-import { EncoreCard } from '../components/encore/EncoreCard';
+import { SmartArtwork } from '../components/SmartArtwork';
 import { EncoreTrackRow } from '../components/encore/EncoreTrackRow';
+import { RadioMixCard } from '../components/encore/RadioMixCard';
 
 interface CategoryScreenProps {
   slug: string;
@@ -241,6 +243,10 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
 
   const streams = catalog?.liveStreams || [];
   const accent = getDominantAccent(resolved.title);
+  const categoryArtUri = getCategoryThumbnail(
+    resolved.category?.slug || slug,
+    resolved.title
+  );
 
   const isPlayingFromList =
     playback.isPlaying &&
@@ -262,47 +268,74 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
   if (Platform.OS === 'web') {
     return (
       <div style={{ minHeight: '100%', backgroundColor: ENCORE.bgBase }}>
-        {/* Hero Header */}
+        {/* Hero Header with Matched High-Res Stock Category Artwork */}
         <div
           style={{
-            padding: isDesktop ? '48px 24px 28px' : '24px 16px 20px',
-            background: `linear-gradient(180deg, rgba(${accent.rgb}, 0.42) 0%, #121212 100%)`,
+            padding: isDesktop ? '40px 24px 28px' : '22px 16px 20px',
+            background: `linear-gradient(180deg, rgba(${accent.rgb}, 0.44) 0%, #121212 100%)`,
           }}
         >
           <div
             style={{
-              color: ENCORE.textSecondary,
-              fontSize: 12,
-              fontWeight: 700,
-              letterSpacing: 0.8,
-              textTransform: 'uppercase',
-              marginBottom: 8,
+              display: 'flex',
+              alignItems: isDesktop ? 'flex-end' : 'center',
+              gap: isDesktop ? 24 : 16,
             }}
           >
-            Category
+            <div
+              style={{
+                borderRadius: 8,
+                overflow: 'hidden',
+                boxShadow: '0 14px 36px rgba(0, 0, 0, 0.55)',
+                flexShrink: 0,
+              }}
+            >
+              <SmartArtwork
+                uri={categoryArtUri}
+                title={resolved.title}
+                categoryHint={resolved.category?.slug || slug}
+                size={isDesktop ? 168 : 96}
+                borderRadius={8}
+              />
+            </div>
+
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div
+                style={{
+                  color: ENCORE.textSecondary,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  letterSpacing: 0.8,
+                  textTransform: 'uppercase',
+                  marginBottom: 6,
+                }}
+              >
+                Category
+              </div>
+              <h1
+                style={{
+                  margin: 0,
+                  color: ENCORE.textPrimary,
+                  fontSize: isDesktop ? 'clamp(30px, 4.2vw, 56px)' : 26,
+                  fontWeight: 800,
+                  letterSpacing: -1,
+                  lineHeight: 1.08,
+                }}
+              >
+                {resolved.title}
+              </h1>
+              <p
+                style={{
+                  margin: '8px 0 0',
+                  color: ENCORE.textSecondary,
+                  fontSize: 14,
+                  maxWidth: 640,
+                }}
+              >
+                {resolved.subtitle}
+              </p>
+            </div>
           </div>
-          <h1
-            style={{
-              margin: 0,
-              color: ENCORE.textPrimary,
-              fontSize: isDesktop ? 'clamp(32px, 4.5vw, 60px)' : 30,
-              fontWeight: 800,
-              letterSpacing: -1,
-              lineHeight: 1.08,
-            }}
-          >
-            {resolved.title}
-          </h1>
-          <p
-            style={{
-              margin: '10px 0 0',
-              color: ENCORE.textSecondary,
-              fontSize: 14,
-              maxWidth: 640,
-            }}
-          >
-            {resolved.subtitle}
-          </p>
 
           <div
             style={{
@@ -416,16 +449,38 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
                 gap: 12,
               }}
             >
-              {streams.map((stream) => {
+              {streams.map((stream, idx) => {
                 const isLivePlaying =
                   playback.isPlaying &&
                   playback.currentTrack?.id === `live-${stream.id}`;
+                const lower = `${stream.title} ${stream.subtitle || ''}`.toLowerCase();
+                const hint = lower.includes('madinah') || lower.includes('nabawi')
+                  ? 'naats'
+                  : lower.includes('quran')
+                  ? 'quran'
+                  : 'radios';
+                const centerUri = stream.cover_url || getCategoryThumbnail(hint, stream.title);
+                const photoReciters = (catalog?.reciters || []).filter((r) => Boolean(r.avatar_url));
+                const leftRec = photoReciters.length > 0 ? photoReciters[(idx * 2) % photoReciters.length] : null;
+                const rightRec = photoReciters.length > 1 ? photoReciters[(idx * 2 + 1) % photoReciters.length] : null;
                 return (
-                  <EncoreCard
+                  <RadioMixCard
                     key={stream.id}
                     title={stream.title}
                     subtitle={stream.subtitle || '24/7 Live Stream'}
-                    imageUri={stream.cover_url}
+                    badge="LIVE"
+                    colorIndex={idx}
+                    imageUri={centerUri}
+                    circleItems={[
+                      { uri: centerUri, title: stream.title, categoryHint: hint, isPortrait: false },
+                      leftRec
+                        ? { uri: leftRec.avatar_url, title: leftRec.name, isPortrait: true }
+                        : { uri: getCategoryThumbnail('quran'), title: 'Quran', categoryHint: 'quran', isPortrait: false },
+                      rightRec
+                        ? { uri: rightRec.avatar_url, title: rightRec.name, isPortrait: true }
+                        : { uri: getCategoryThumbnail('naats'), title: 'Madinah', categoryHint: 'naats', isPortrait: false },
+                    ]}
+                    categoryHint={hint}
                     isLive
                     compact={!isDesktop}
                     isPlaying={isLivePlaying}

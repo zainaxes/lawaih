@@ -5,18 +5,19 @@ import {
   Platform,
   StyleProp,
   StyleSheet,
-  Text,
   View,
   ViewStyle,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors } from '../constants';
 import { toDisplayImageUri } from '../services/artworkResolver';
+import { getCategoryThumbnail } from '../data/categoryThumbnails';
 
 interface SmartArtworkProps {
   uri?: string | null;
   title?: string;
   subtitle?: string;
+  categoryHint?: string | null;
   size?: number;
   height?: number;
   borderRadius?: number;
@@ -25,21 +26,40 @@ interface SmartArtworkProps {
   imageStyle?: StyleProp<ImageStyle>;
 }
 
-const EMERALD_GRADIENT: [string, string] = ['#1A2E22', '#0D1912'];
+const GRADIENT_THEMES: Array<[string, string]> = [
+  ['#1E5A3E', '#0D291C'],
+  ['#1B4965', '#0B2233'],
+  ['#5A3E1E', '#24160A'],
+  ['#3B2654', '#180E26'],
+  ['#1E4E4A', '#0B2422'],
+  ['#5C2232', '#260C14'],
+];
 
-function getInitials(title?: string, subtitle?: string): string {
-  const source = (title || subtitle || 'L').trim();
-  const words = source.split(/\s+/).filter(Boolean);
-  if (words.length >= 2) {
-    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+function hashSeed(input: string): number {
+  let h = 0;
+  for (let i = 0; i < input.length; i++) {
+    h = (h * 31 + input.charCodeAt(i)) | 0;
   }
-  return source.slice(0, 2).toUpperCase();
+  return Math.abs(h);
+}
+
+function getFallbackIconName(
+  isCircle: boolean,
+  hint: string
+): React.ComponentProps<typeof Ionicons>['name'] {
+  if (isCircle) return 'person-outline';
+  if (/quran|surah|tilawat|book|kutub|fiqh|tafsir/i.test(hint)) return 'book-outline';
+  if (/radio|live|haram|makkah|madinah/i.test(hint)) return 'radio-outline';
+  if (/naat|nasheed|hamd|salam|manqabat/i.test(hint)) return 'musical-notes-outline';
+  if (/dua|azkar|ramzan|tasbih/i.test(hint)) return 'moon-outline';
+  return 'mic-outline';
 }
 
 export const SmartArtwork: React.FC<SmartArtworkProps> = ({
   uri,
   title,
   subtitle,
+  categoryHint,
   size = 56,
   height,
   borderRadius = 6,
@@ -47,26 +67,35 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
   style,
   imageStyle,
 }) => {
-  const resolvedUri = toDisplayImageUri(uri);
+  const isCircle = isPortrait || borderRadius >= size / 2;
+  const primaryUri = toDisplayImageUri(uri);
+
+  // For non-circular audio/category/series cards lacking a photo, use the exact matched
+  // high-resolution local stock category photograph instead of plain 2-letter monogram boxes
+  // or text-repeat fallbacks. Circular scholar portraits stay clean without faking faces.
+  const matchedStockUri =
+    !primaryUri && !isCircle && Platform.OS === 'web'
+      ? getCategoryThumbnail(categoryHint || title, `${title || ''} ${subtitle || ''}`)
+      : null;
+
+  const effectiveUri = primaryUri || matchedStockUri;
   const [failed, setFailed] = useState(false);
 
-  // Reset image error state whenever the target URI changes (e.g. PlayerBar track switch)
+  // Reset image error state whenever the target URI changes
   useEffect(() => {
     setFailed(false);
-  }, [resolvedUri]);
+  }, [effectiveUri]);
 
-  const showFallback = !resolvedUri || failed;
+  const showFallback = !effectiveUri || failed;
   const boxHeight = height ?? size;
-  const compact = size < 72;
 
   // Enforce top-center framing for scholar circles, explicit portraits, and Wikimedia portrait URLs
   // so faces and imamahs/turbans are never clipped at the top edge
   const useTopCrop =
-    isPortrait ||
-    borderRadius >= size / 2 ||
+    isCircle ||
     Boolean(uri && /wikimedia\.org|wikipedia\.org/i.test(uri));
 
-  if (!showFallback && resolvedUri) {
+  if (!showFallback && effectiveUri) {
     if (Platform.OS === 'web') {
       return (
         <div
@@ -81,11 +110,12 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
           }}
         >
           <img
-            key={resolvedUri}
-            src={resolvedUri}
+            key={effectiveUri}
+            src={effectiveUri}
             alt={title || subtitle || 'Lawaih artwork'}
             loading="lazy"
             decoding="async"
+            referrerPolicy="no-referrer"
             onError={() => setFailed(true)}
             style={{
               width: '100%',
@@ -109,8 +139,8 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
         ]}
       >
         <Image
-          key={resolvedUri}
-          source={{ uri: resolvedUri }}
+          key={effectiveUri}
+          source={{ uri: effectiveUri }}
           style={[{ width: '100%', height: '100%', borderRadius }, imageStyle]}
           resizeMode="cover"
           onError={() => setFailed(true)}
@@ -119,10 +149,16 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
     );
   }
 
-  // Final fallback: minimalist dark emerald typographic tile (#1A2E22 gradient)
+  // Clean icon-on-gradient fallback (used only for pre-photography classical scholar circles
+  // or native offline fallback — NEVER repeats card title text or renders plain 2-letter boxes)
+  const seed = `${title || ''}${subtitle || ''}${categoryHint || ''}`;
+  const gradientColors = GRADIENT_THEMES[hashSeed(seed) % GRADIENT_THEMES.length];
+  const iconName = getFallbackIconName(isCircle, seed);
+  const iconSize = Math.max(20, Math.min(44, Math.round(size * 0.36)));
+
   return (
     <LinearGradient
-      colors={EMERALD_GRADIENT}
+      colors={gradientColors}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={[
@@ -131,40 +167,11 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
           width: size,
           height: boxHeight,
           borderRadius,
-          padding: compact ? 4 : 12,
         },
         style,
       ]}
     >
-      {compact ? (
-        <Text
-          style={[
-            styles.initials,
-            { fontSize: Math.max(12, Math.round(size * 0.34)) },
-          ]}
-          numberOfLines={1}
-        >
-          {getInitials(title, subtitle)}
-        </Text>
-      ) : (
-        <View style={styles.typoWrap}>
-          <View style={styles.accentRule} />
-          <Text
-            style={[
-              styles.fallbackTitle,
-              size >= 140 && styles.fallbackTitleLg,
-            ]}
-            numberOfLines={3}
-          >
-            {title || subtitle || 'Lawaih'}
-          </Text>
-          {subtitle ? (
-            <Text style={styles.fallbackSub} numberOfLines={2}>
-              {subtitle}
-            </Text>
-          ) : null}
-        </View>
-      )}
+      <Ionicons name={iconName} size={iconSize} color="rgba(255,255,255,0.82)" />
     </LinearGradient>
   );
 };
@@ -180,41 +187,5 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
-  },
-  initials: {
-    color: colors.white,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  typoWrap: {
-    width: '100%',
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-  },
-  accentRule: {
-    width: 24,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: '#1ED760',
-    marginBottom: 8,
-  },
-  fallbackTitle: {
-    color: colors.white,
-    fontSize: 12.5,
-    lineHeight: 16,
-    fontWeight: '700',
-    textAlign: 'left',
-  },
-  fallbackTitleLg: {
-    fontSize: 14,
-    lineHeight: 19,
-  },
-  fallbackSub: {
-    color: 'rgba(255,255,255,0.72)',
-    fontSize: 10.5,
-    lineHeight: 14,
-    fontWeight: '500',
-    textAlign: 'left',
-    marginTop: 4,
   },
 });

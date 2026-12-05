@@ -158,20 +158,26 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
 /* Desktop hover-only rules (guarded by hover: hover so mobile taps never stick) */
 .encore-card-fab {
   opacity: 0;
+  pointer-events: none;
   transform: translateY(8px);
-  transition: opacity 200ms cubic-bezier(0.3, 0, 1, 1), transform 200ms cubic-bezier(0.3, 0, 1, 1), background-color 150ms ease;
+  transition: opacity 150ms ease, transform 180ms cubic-bezier(0.3, 0, 1, 1), background-color 150ms ease;
 }
 .encore-card-fab.is-playing {
   opacity: 1;
+  pointer-events: auto;
   transform: translateY(0);
 }
-.encore-qp-fab {
+.encore-qp-fab,
+.encore-quick-fab {
   opacity: 0;
+  pointer-events: none;
   transform: scale(0.92);
-  transition: opacity 180ms ease, transform 180ms ease;
+  transition: opacity 150ms ease, transform 150ms ease, background-color 150ms ease;
 }
-.encore-qp-fab.is-playing {
+.encore-qp-fab.is-playing,
+.encore-quick-fab.is-playing {
   opacity: 1;
+  pointer-events: auto;
   transform: scale(1);
 }
 .encore-row-play-hover {
@@ -211,24 +217,44 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
   transition: opacity 120ms ease;
 }
 
+.encore-card:focus-within .encore-card-fab {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.encore-quick-tile:focus-within .encore-quick-fab,
+.encore-qp-tile:focus-within .encore-qp-fab {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
 @media (hover: hover) {
   .encore-card:hover {
     background-color: #1F1F1F !important;
   }
   .encore-card:hover .encore-card-fab {
     opacity: 1;
+    pointer-events: auto;
     transform: translateY(0);
   }
   .encore-card-fab:hover {
     background-color: #3BE477 !important;
     transform: translateY(0) scale(1.05);
   }
-  .encore-qp-tile:hover {
+  .encore-qp-tile:hover,
+  .encore-quick-tile:hover {
     background-color: rgba(255, 255, 255, 0.16) !important;
   }
-  .encore-qp-tile:hover .encore-qp-fab {
+  .encore-qp-tile:hover .encore-qp-fab,
+  .encore-quick-tile:hover .encore-quick-fab {
     opacity: 1;
+    pointer-events: auto;
     transform: scale(1);
+  }
+  .encore-quick-fab:hover {
+    background-color: #3BE477 !important;
+    transform: scale(1.05);
   }
   .encore-track-row:hover {
     background-color: rgba(255, 255, 255, 0.08) !important;

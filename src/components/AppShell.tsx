@@ -49,7 +49,6 @@ const MOBILE_TOP_CHIPS = [
   { key: 'bayans', label: 'Bayans', path: '/bayans' },
   { key: 'naats', label: 'Naats', path: '/naats' },
   { key: 'books', label: 'Kutub', path: '/books' },
-  { key: 'radios', label: 'Radios', path: '/radios' },
 ];
 
 export const AppShell: React.FC = () => {

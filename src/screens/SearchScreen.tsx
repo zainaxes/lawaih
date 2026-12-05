@@ -17,6 +17,7 @@ import {
 } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { searchBooksPaginated, searchTracksPaginated } from '../services/catalogService';
+import { getCategoryThumbnail } from '../data/categoryThumbnails';
 import { Book, Reciter, Track } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
 import { EncoreCard } from '../components/encore/EncoreCard';
@@ -250,25 +251,38 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
 
   const browseTiles = useMemo(() => {
     const cats = catalog?.categories || [];
-    const allTracks = catalog?.tracks || [];
     if (cats.length > 0) {
-      return cats.map((cat, idx) => {
-        const sample = allTracks.find((t) => t.category_id === cat.id);
-        return {
-          key: cat.id,
-          name: cat.name,
-          path: `/${encodeURIComponent(cat.slug)}`,
-          color: BROWSE_TILE_COLORS[idx % BROWSE_TILE_COLORS.length],
-          art: sample?.cover_url || cat.cover_icon_url || null,
-        };
-      });
+      // Prepend Books, Radios, and Offline if not already listed among audio categories
+      const existingSlugs = new Set(cats.map((c) => c.slug.toLowerCase()));
+      const extraFixed = FALLBACK_BROWSE_TILES.filter(
+        (f) => ['books', 'radios', 'offline'].includes(f.slug) && !existingSlugs.has(f.slug)
+      ).map((t, idx) => ({
+        key: t.slug,
+        slug: t.slug,
+        name: t.name,
+        path: `/${t.slug}`,
+        color: BROWSE_TILE_COLORS[(cats.length + idx) % BROWSE_TILE_COLORS.length],
+        art: getCategoryThumbnail(t.slug, t.name),
+      }));
+
+      const mapped = cats.map((cat, idx) => ({
+        key: cat.id,
+        slug: cat.slug,
+        name: cat.name,
+        path: `/${encodeURIComponent(cat.slug)}`,
+        color: BROWSE_TILE_COLORS[idx % BROWSE_TILE_COLORS.length],
+        art: getCategoryThumbnail(cat.slug, cat.name),
+      }));
+
+      return [...mapped, ...extraFixed];
     }
     return FALLBACK_BROWSE_TILES.map((t, idx) => ({
       key: t.slug,
+      slug: t.slug,
       name: t.name,
       path: `/${t.slug}`,
       color: BROWSE_TILE_COLORS[idx % BROWSE_TILE_COLORS.length],
-      art: null,
+      art: getCategoryThumbnail(t.slug, t.name),
     }));
   }, [catalog]);
 
@@ -521,7 +535,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                   onClick={() => onNavigate(tile.path)}
                   style={{
                     position: 'relative',
-                    height: 112,
+                    height: isDesktop ? 124 : 108,
                     borderRadius: 8,
                     backgroundColor: tile.color,
                     border: 'none',
@@ -531,16 +545,29 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                     textAlign: 'left',
                     display: 'flex',
                     alignItems: 'flex-start',
+                    boxShadow: '0 4px 14px rgba(0, 0, 0, 0.28)',
                   }}
                 >
+                  {/* Subtle tonal gradient sheen for high contrast */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      background:
+                        'linear-gradient(135deg, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0.04) 55%, rgba(0, 0, 0, 0.28) 100%)',
+                      pointerEvents: 'none',
+                    }}
+                  />
                   <span
                     style={{
                       color: '#FFFFFF',
-                      fontSize: isDesktop ? 18 : 15,
+                      fontSize: isDesktop ? 17.5 : 14.5,
                       fontWeight: 800,
-                      lineHeight: 1.2,
-                      maxWidth: '72%',
+                      lineHeight: 1.22,
+                      maxWidth: '64%',
                       zIndex: 2,
+                      textShadow: '0 1px 6px rgba(0,0,0,0.35)',
                     }}
                   >
                     {tile.name}
@@ -551,19 +578,21 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                         position: 'absolute',
                         right: -10,
                         bottom: -8,
-                        width: 72,
-                        height: 72,
-                        transform: 'rotate(25deg)',
-                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.35)',
-                        borderRadius: 4,
+                        width: isDesktop ? 84 : 72,
+                        height: isDesktop ? 84 : 72,
+                        transform: 'rotate(22deg)',
+                        boxShadow: '0 6px 18px rgba(0, 0, 0, 0.45)',
+                        borderRadius: 6,
                         overflow: 'hidden',
+                        zIndex: 1,
                       }}
                     >
                       <SmartArtwork
                         uri={tile.art}
                         title={tile.name}
-                        size={72}
-                        borderRadius={4}
+                        categoryHint={tile.slug}
+                        size={isDesktop ? 84 : 72}
+                        borderRadius={6}
                       />
                     </div>
                   ) : null}

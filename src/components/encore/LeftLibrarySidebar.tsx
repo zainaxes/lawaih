@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE } from '../../constants/encoreTheme';
@@ -33,8 +33,24 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
   const [miniSearchOpen, setMiniSearchOpen] = useState(false);
   const [miniQuery, setMiniQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<'recents' | 'alpha'>('recents');
+  const chipRailRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollChipsRight, setCanScrollChipsRight] = useState(false);
+  const [canScrollChipsLeft, setCanScrollChipsLeft] = useState(false);
 
   const totalOffline = downloads.length + offlineBooks.length;
+
+  const updateChipScrollState = () => {
+    const el = chipRailRef.current;
+    if (!el) return;
+    setCanScrollChipsLeft(el.scrollLeft > 4);
+    setCanScrollChipsRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || collapsed) return;
+    const id = requestAnimationFrame(updateChipScrollState);
+    return () => cancelAnimationFrame(id);
+  }, [collapsed, totalOffline]);
 
   const tracksById = useMemo(() => {
     const map = new Map<string, Track>();
@@ -147,50 +163,143 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
         ) : null}
       </div>
 
-      {/* Filter Chips */}
+      {/* Filter Chips (compact 12px pills with fade mask + scroll chevrons — never clipped mid-letter) */}
       {!collapsed ? (
         <div
-          className="encore-no-scrollbar"
           style={{
-            padding: '0 16px 10px',
-            display: 'flex',
-            gap: 8,
-            overflowX: 'auto',
+            position: 'relative',
+            padding: '0 12px 10px',
             flexShrink: 0,
           }}
         >
-          {(
-            [
-              { key: 'playlists', label: 'Playlists' },
-              { key: 'scholars', label: 'Scholars' },
-              { key: 'books', label: 'Books' },
-              { key: 'offline', label: `Offline (${totalOffline})` },
-            ] as Array<{ key: SidebarFilter; label: string }>
-          ).map((chip) => {
-            const active = filter === chip.key;
-            return (
+          <div
+            ref={chipRailRef}
+            onScroll={updateChipScrollState}
+            className="encore-no-scrollbar"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              overflowX: 'auto',
+              paddingRight: canScrollChipsRight ? 26 : 0,
+              paddingLeft: canScrollChipsLeft ? 26 : 0,
+              scrollBehavior: 'smooth',
+            }}
+          >
+            {(
+              [
+                { key: 'playlists', label: 'Playlists' },
+                { key: 'scholars', label: 'Scholars' },
+                { key: 'books', label: 'Books' },
+                {
+                  key: 'offline',
+                  label: totalOffline > 0 ? `Offline (${totalOffline})` : 'Offline',
+                },
+              ] as Array<{ key: SidebarFilter; label: string }>
+            ).map((chip) => {
+              const active = filter === chip.key;
+              return (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={() => setFilter(active ? 'all' : chip.key)}
+                  style={{
+                    height: 28,
+                    padding: '0 10px',
+                    borderRadius: ENCORE.radiusPill,
+                    border: 'none',
+                    backgroundColor: active ? ENCORE.textPrimary : ENCORE.bgChip,
+                    color: active ? ENCORE.bgBlack : ENCORE.textPrimary,
+                    fontSize: 12,
+                    fontWeight: 500,
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {canScrollChipsLeft ? (
+            <div
+              style={{
+                position: 'absolute',
+                left: 12,
+                top: 0,
+                bottom: 10,
+                width: 34,
+                background: 'linear-gradient(90deg, #121212 62%, transparent 100%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'flex-start',
+                pointerEvents: 'none',
+              }}
+            >
               <button
-                key={chip.key}
                 type="button"
-                onClick={() => setFilter(active ? 'all' : chip.key)}
+                aria-label="Scroll filters left"
+                onClick={() => chipRailRef.current?.scrollBy({ left: -120, behavior: 'smooth' })}
                 style={{
-                  height: 30,
-                  padding: '0 12px',
-                  borderRadius: ENCORE.radiusPill,
+                  width: 24,
+                  height: 24,
+                  borderRadius: '50%',
                   border: 'none',
-                  backgroundColor: active ? ENCORE.textPrimary : ENCORE.bgChip,
-                  color: active ? ENCORE.bgBlack : ENCORE.textPrimary,
-                  fontSize: 13,
-                  fontWeight: 500,
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
+                  backgroundColor: '#282828',
+                  color: '#FFFFFF',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                   cursor: 'pointer',
+                  pointerEvents: 'auto',
+                  padding: 0,
                 }}
               >
-                {chip.label}
+                <Ionicons name="chevron-back" size={14} color="#FFFFFF" />
               </button>
-            );
-          })}
+            </div>
+          ) : null}
+
+          {canScrollChipsRight ? (
+            <div
+              style={{
+                position: 'absolute',
+                right: 12,
+                top: 0,
+                bottom: 10,
+                width: 34,
+                background: 'linear-gradient(270deg, #121212 62%, transparent 100%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                pointerEvents: 'none',
+              }}
+            >
+              <button
+                type="button"
+                aria-label="Scroll filters right"
+                onClick={() => chipRailRef.current?.scrollBy({ left: 120, behavior: 'smooth' })}
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: '50%',
+                  border: 'none',
+                  backgroundColor: '#282828',
+                  color: '#FFFFFF',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  pointerEvents: 'auto',
+                  padding: 0,
+                }}
+              >
+                <Ionicons name="chevron-forward" size={14} color="#FFFFFF" />
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
