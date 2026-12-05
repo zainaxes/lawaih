@@ -22,6 +22,7 @@ const ALLOWED_MEDIA_HOST_SUFFIXES = [
   'islamic.network',
   'naataudio.com',
   'marfat.com',
+  'online-home.ca',
   'razaacademy.com',
   'al-islam.org',
   'islamweb.net',

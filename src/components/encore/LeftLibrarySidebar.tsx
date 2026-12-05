@@ -163,7 +163,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
         ) : null}
       </div>
 
-      {/* Filter Chips (compact 12px pills with fade mask + scroll chevrons — never clipped mid-letter) */}
+      {/* Filter Chips (all 4 chips fit cleanly without mid-letter clipping) */}
       {!collapsed ? (
         <div
           style={{
@@ -179,11 +179,8 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 6,
-              overflowX: 'auto',
-              paddingRight: canScrollChipsRight ? 26 : 0,
-              paddingLeft: canScrollChipsLeft ? 26 : 0,
-              scrollBehavior: 'smooth',
+              flexWrap: 'wrap',
+              gap: 5,
             }}
           >
             {(
@@ -204,13 +201,13 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                   type="button"
                   onClick={() => setFilter(active ? 'all' : chip.key)}
                   style={{
-                    height: 28,
-                    padding: '0 10px',
+                    height: 27,
+                    padding: '0 9px',
                     borderRadius: ENCORE.radiusPill,
                     border: 'none',
                     backgroundColor: active ? ENCORE.textPrimary : ENCORE.bgChip,
                     color: active ? ENCORE.bgBlack : ENCORE.textPrimary,
-                    fontSize: 12,
+                    fontSize: 11.5,
                     fontWeight: 500,
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
@@ -222,84 +219,6 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
               );
             })}
           </div>
-
-          {canScrollChipsLeft ? (
-            <div
-              style={{
-                position: 'absolute',
-                left: 12,
-                top: 0,
-                bottom: 10,
-                width: 34,
-                background: 'linear-gradient(90deg, #121212 62%, transparent 100%)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'flex-start',
-                pointerEvents: 'none',
-              }}
-            >
-              <button
-                type="button"
-                aria-label="Scroll filters left"
-                onClick={() => chipRailRef.current?.scrollBy({ left: -120, behavior: 'smooth' })}
-                style={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: '50%',
-                  border: 'none',
-                  backgroundColor: '#282828',
-                  color: '#FFFFFF',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  pointerEvents: 'auto',
-                  padding: 0,
-                }}
-              >
-                <Ionicons name="chevron-back" size={14} color="#FFFFFF" />
-              </button>
-            </div>
-          ) : null}
-
-          {canScrollChipsRight ? (
-            <div
-              style={{
-                position: 'absolute',
-                right: 12,
-                top: 0,
-                bottom: 10,
-                width: 34,
-                background: 'linear-gradient(270deg, #121212 62%, transparent 100%)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'flex-end',
-                pointerEvents: 'none',
-              }}
-            >
-              <button
-                type="button"
-                aria-label="Scroll filters right"
-                onClick={() => chipRailRef.current?.scrollBy({ left: 120, behavior: 'smooth' })}
-                style={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: '50%',
-                  border: 'none',
-                  backgroundColor: '#282828',
-                  color: '#FFFFFF',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  pointerEvents: 'auto',
-                  padding: 0,
-                }}
-              >
-                <Ionicons name="chevron-forward" size={14} color="#FFFFFF" />
-              </button>
-            </div>
-          ) : null}
         </div>
       ) : null}
 
@@ -704,6 +623,59 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
             }
           />
         </div>
+
+        {/* Compact Legal & About Footer */}
+        {!collapsed ? (
+          <div
+            style={{
+              marginTop: 14,
+              padding: '12px 12px 10px',
+              borderTop: `1px solid ${ENCORE.borderSubtle}`,
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '6px 12px',
+            }}
+          >
+            {[
+              { label: 'About', path: '/about' },
+              { label: 'Privacy', path: '/privacy' },
+              { label: 'Terms', path: '/terms' },
+              { label: 'Copyright', path: '/dmca' },
+              { label: 'Contact', path: '/contact' },
+            ].map((item) => (
+              <button
+                key={item.path}
+                type="button"
+                onClick={() => onNavigate(item.path)}
+                className="encore-link-hover"
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 0,
+                  color:
+                    currentPath === item.path
+                      ? ENCORE.textPrimary
+                      : ENCORE.textSecondary,
+                  fontSize: 11.5,
+                  fontWeight: currentPath === item.path ? 700 : 500,
+                  cursor: 'pointer',
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+            <div
+              style={{
+                width: '100%',
+                marginTop: 4,
+                color: ENCORE.textSecondary,
+                fontSize: 11,
+              }}
+            >
+              ZainAxes · Zain Ul Abidin
+            </div>
+          </div>
+        ) : null}
       </div>
     </aside>
   );

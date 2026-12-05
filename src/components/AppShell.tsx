@@ -44,6 +44,7 @@ import { NowPlayingModal } from '../screens/NowPlayingModal';
 import { SalahScreen } from '../screens/companion/SalahScreen';
 import { TasbihScreen } from '../screens/companion/TasbihScreen';
 import { HijriScreen } from '../screens/companion/HijriScreen';
+import { LegalPageScreen } from '../screens/LegalPageScreen';
 
 const MOBILE_TOP_CHIPS = [
   { key: 'all', label: 'All', path: '/' },
@@ -348,6 +349,31 @@ export const AppShell: React.FC = () => {
         hijri: 'Hijri Calendar · Lawaih',
       };
       title = toolTitles[route.tool];
+    } else if (route.name === 'legal') {
+      const legalMeta = {
+        about: {
+          title: 'About Lawaih · ZainAxes',
+          desc: 'Lawaih by ZainAxes (Zain Ul Abidin) — free, ad-free Ahl-us-Sunnah Islamic audio and books.',
+        },
+        privacy: {
+          title: 'Privacy Policy · Lawaih',
+          desc: 'How Lawaih handles user data: no accounts, local device storage, zero ads.',
+        },
+        terms: {
+          title: 'Terms & Conditions · Lawaih',
+          desc: 'Terms of use for Lawaih. All licenses belong to respective owners; no third-party media is hosted.',
+        },
+        dmca: {
+          title: 'Copyright, Licensing & Removal · Lawaih',
+          desc: 'Rights-holder copyright notices and content removal requests via report@zainaxes.com.',
+        },
+        contact: {
+          title: 'Contact · Lawaih',
+          desc: 'Contact ZainAxes at contact@zainaxes.com or report content to report@zainaxes.com.',
+        },
+      }[route.page];
+      title = legalMeta.title;
+      desc = legalMeta.desc;
     }
 
     if (playback.isPlaying && playback.currentTrack) {
@@ -549,6 +575,13 @@ export const AppShell: React.FC = () => {
             onBack={() => router.navigate('/library')}
             onNavigate={router.navigate}
             onOpenMenu={handleOpenMenu}
+          />
+        );
+      case 'legal':
+        return (
+          <LegalPageScreen
+            page={route.page}
+            onNavigate={router.navigate}
           />
         );
       default:
@@ -1022,7 +1055,7 @@ export const AppShell: React.FC = () => {
         />
         <QualityPickerSheet />
         <ReportModal />
-        <SettingsModal />
+        <SettingsModal onNavigate={router.navigate} />
         <NowPlayingModal
           visible={fullPlayerVisible}
           onClose={() => setFullPlayerVisible(false)}
@@ -1309,7 +1342,7 @@ export const AppShell: React.FC = () => {
       />
       <QualityPickerSheet />
       <ReportModal />
-      <SettingsModal />
+      <SettingsModal onNavigate={router.navigate} />
       <NowPlayingModal
         visible={fullPlayerVisible}
         onClose={() => setFullPlayerVisible(false)}

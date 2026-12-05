@@ -34,6 +34,7 @@ const ALLOWED_IMAGE_HOST_SUFFIXES = [
   'islamic.network',
   'naataudio.com',
   'marfat.com',
+  'online-home.ca',
   'razaacademy.com',
   'al-islam.org',
   'islamweb.net',
@@ -1223,6 +1224,50 @@ async function resolveRouteSeo(pathname, env) {
       ],
     },
   };
+
+  const LEGAL_SEO_META = {
+    '/about': {
+      title: 'About Lawaih — ZainAxes',
+      description: 'Lawaih by ZainAxes (Zain Ul Abidin) — free, ad-free Ahl-us-Sunnah Islamic audio and classical books.',
+    },
+    '/privacy': {
+      title: 'Privacy Policy — Lawaih',
+      description: 'Privacy Policy for Lawaih: no account required, local device storage, zero ads.',
+    },
+    '/privacy-policy': {
+      title: 'Privacy Policy — Lawaih',
+      description: 'Privacy Policy for Lawaih: no account required, local device storage, zero ads.',
+    },
+    '/terms': {
+      title: 'Terms & Conditions — Lawaih',
+      description: 'Terms & Conditions for Lawaih. All licenses belong to respective owners; no third-party media is hosted.',
+    },
+    '/terms-and-conditions': {
+      title: 'Terms & Conditions — Lawaih',
+      description: 'Terms & Conditions for Lawaih. All licenses belong to respective owners; no third-party media is hosted.',
+    },
+    '/dmca': {
+      title: 'Copyright, Licensing & Removal — Lawaih',
+      description: 'Copyright notices and content removal requests for Lawaih via report@zainaxes.com.',
+    },
+    '/copyright': {
+      title: 'Copyright, Licensing & Removal — Lawaih',
+      description: 'Copyright notices and content removal requests for Lawaih via report@zainaxes.com.',
+    },
+    '/contact': {
+      title: 'Contact — Lawaih (ZainAxes)',
+      description: 'Contact ZainAxes at contact@zainaxes.com or report content to report@zainaxes.com.',
+    },
+  };
+
+  if (LEGAL_SEO_META[cleanPath]) {
+    return {
+      ...defaultMeta,
+      status: 200,
+      title: LEGAL_SEO_META[cleanPath].title,
+      description: LEGAL_SEO_META[cleanPath].description,
+    };
+  }
 
   if (cleanPath === '/' || cleanPath === '/library' || cleanPath === '/offline' || cleanPath === '/search') {
     return {

@@ -13,6 +13,7 @@ export type ParsedRoute =
   | { name: 'library' }
   | { name: 'offline' }
   | { name: 'tool'; tool: 'salah' | 'tasbih' | 'hijri' }
+  | { name: 'legal'; page: 'about' | 'privacy' | 'terms' | 'dmca' | 'contact' }
   | { name: 'category'; slug: string };
 
 export function parseAppPath(rawPath: string): ParsedRoute {
@@ -51,6 +52,17 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   if (normalized === '/tools/salah') return { name: 'tool', tool: 'salah' };
   if (normalized === '/tools/tasbih') return { name: 'tool', tool: 'tasbih' };
   if (normalized === '/tools/hijri') return { name: 'tool', tool: 'hijri' };
+  if (normalized === '/about') return { name: 'legal', page: 'about' };
+  if (normalized === '/privacy' || normalized === '/privacy-policy') {
+    return { name: 'legal', page: 'privacy' };
+  }
+  if (normalized === '/terms' || normalized === '/terms-and-conditions') {
+    return { name: 'legal', page: 'terms' };
+  }
+  if (normalized === '/dmca' || normalized === '/copyright' || normalized === '/license') {
+    return { name: 'legal', page: 'dmca' };
+  }
+  if (normalized === '/contact') return { name: 'legal', page: 'contact' };
   if (normalized.startsWith('/category/')) {
     return { name: 'category', slug: decodeURIComponent(normalized.slice(10)) };
   }

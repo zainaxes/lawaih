@@ -19,7 +19,11 @@ import { useLawaih } from '../context/LawaihContext';
 
 const LAWAIH_LOGO = require('../assets/images/lawaih-logo.png');
 
-export const SettingsModal: React.FC = () => {
+interface SettingsModalProps {
+  onNavigate?: (path: string) => void;
+}
+
+export const SettingsModal: React.FC<SettingsModalProps> = ({ onNavigate }) => {
   const {
     settingsOpen,
     closeSettings,
@@ -285,11 +289,37 @@ export const SettingsModal: React.FC = () => {
               </View>
             </TouchableOpacity>
 
-            {catalog?.appConfig?.contact_email ? (
-              <Text style={styles.footerText}>
-                Governance Contact: {catalog.appConfig.contact_email}
-              </Text>
-            ) : null}
+            <Text style={styles.sectionLabel}>ABOUT & LEGAL</Text>
+            {(
+              [
+                { label: 'About Lawaih', sub: 'ZainAxes · Zain Ul Abidin', path: '/about', icon: 'information-circle-outline' as const },
+                { label: 'Privacy Policy', sub: 'No account · Local device storage', path: '/privacy', icon: 'shield-checkmark-outline' as const },
+                { label: 'Terms & Conditions', sub: 'Free Islamic knowledge · No media hosting', path: '/terms', icon: 'document-text-outline' as const },
+                { label: 'Copyright & Removal (DMCA)', sub: 'report@zainaxes.com', path: '/dmca', icon: 'alert-circle-outline' as const },
+                { label: 'Contact', sub: 'contact@zainaxes.com · zainaxes.com', path: '/contact', icon: 'mail-outline' as const },
+              ] as const
+            ).map((item) => (
+              <TouchableOpacity
+                key={item.path}
+                style={styles.actionRow}
+                onPress={() => {
+                  closeSettings();
+                  if (onNavigate) onNavigate(item.path);
+                }}
+              >
+                <Ionicons name={item.icon} size={20} color={colors.greyLight} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.actionTitle}>{item.label}</Text>
+                  <Text style={styles.actionSub}>{item.sub}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.greyInactive} />
+              </TouchableOpacity>
+            ))}
+
+            <Text style={styles.footerText}>
+              ZainAxes (zainaxes.com) · Zain Ul Abidin{'\n'}
+              contact@zainaxes.com · report@zainaxes.com
+            </Text>
           </ScrollView>
         </Pressable>
       </Pressable>

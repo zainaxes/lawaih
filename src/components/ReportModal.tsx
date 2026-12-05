@@ -54,6 +54,12 @@ export const ReportModal: React.FC = () => {
       await submitContentReport({
         trackId: reportModalTrack?.id || null,
         trackTitle: reportModalTrack?.title || 'General / Rights Request',
+        itemUrl:
+          reportModalTrack?.audio_320k_url ||
+          reportModalTrack?.audio_64k_url ||
+          reportModalTrack?.video_720p_url ||
+          reportModalTrack?.video_480p_url ||
+          null,
         reason,
         details: details.trim(),
         reporterEmail: email.trim(),
@@ -102,10 +108,9 @@ export const ReportModal: React.FC = () => {
                 size={40}
                 color={colors.brandPrimary}
               />
-              <Text style={styles.successTitle}>Report Received</Text>
+              <Text style={styles.successTitle}>Report Sent</Text>
               <Text style={styles.successText}>
-                JazakAllahu Khayran. Our moderation team can quarantine or remove
-                flagged items immediately via remote governance rules.
+                Your report has been sent to report@zainaxes.com and will be reviewed promptly.
               </Text>
               <TouchableOpacity style={styles.doneBtn} onPress={handleClose}>
                 <Text style={styles.doneBtnText}>Close</Text>
@@ -165,6 +170,10 @@ export const ReportModal: React.FC = () => {
                   <Text style={styles.submitText}>Submit Report</Text>
                 )}
               </TouchableOpacity>
+
+              <Text style={styles.directEmailNote}>
+                Direct email: report@zainaxes.com
+              </Text>
             </>
           )}
         </Pressable>
@@ -293,5 +302,11 @@ const styles = StyleSheet.create({
   doneBtnText: {
     color: '#000',
     fontWeight: '700',
+  },
+  directEmailNote: {
+    color: colors.greyInactive,
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 10,
   },
 });

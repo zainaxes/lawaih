@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabaseClient';
+import { sendReportViaFormSubmit } from './formSubmitService';
 import {
   cleanTrackTitle,
   enforceUniqueCovers,
@@ -12,6 +13,7 @@ import { getCategoryThumbnail, isGarbageTrack } from '../data/categoryThumbnails
 import khadimRizviCatalogData from '../data/khadimRizviCatalog.json';
 import zainaxesArchiveBayansData from '../data/zainaxesArchiveBayans.json';
 import dedupRulesData from '../data/dedupRules.json';
+import bookMetadataFixesData from '../data/bookMetadataFixes.json';
 import {
   Author,
   Book,
@@ -25,7 +27,45 @@ import {
   Track,
 } from '../types/catalog';
 
-const CACHE_KEY = 'lawaih_remote_catalog_v10';
+const CACHE_KEY = 'lawaih_remote_catalog_v11';
+
+type BookMetadataFixEntry = {
+  title: string;
+  authorName?: string;
+  language?: string;
+  pdfUrl?: string;
+  coverUrl?: string;
+  publisher?: string;
+};
+
+const BOOK_METADATA_FIXES = bookMetadataFixesData as {
+  excludedBookIds?: string[];
+  byId?: Record<string, BookMetadataFixEntry>;
+};
+const EXCLUDED_BOOK_IDS = new Set<string>(BOOK_METADATA_FIXES.excludedBookIds || []);
+const BOOK_FIX_BY_ID: Record<string, BookMetadataFixEntry> = BOOK_METADATA_FIXES.byId || {};
+
+function cleanBookTitle(val?: string | null, fallback = 'Sunni Manuscript'): string {
+  if (!val) return fallback;
+  let s = String(val)
+    .replace(/^\[PDF\]\s*/i, '')
+    .replace(/\.pdf$/i, '')
+    .replace(/\(\s*ت_\s*/g, '(ت: ')
+    .replace(/ويليه_\s*/g, 'ويليه: ')
+    .replace(/([ا-ي])_\s+/g, '$1: ')
+    .replace(/_+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Turn hyphen-slug English titles like "fatawa-razawiyya-jild-1-part-1" into readable Title Case
+  if (/^[a-z0-9]+(?:-[a-z0-9]+){2,}$/.test(s)) {
+    s = s
+      .split('-')
+      .map((w) => (w.length > 0 ? w[0].toUpperCase() + w.slice(1) : w))
+      .join(' ');
+  }
+  return s || fallback;
+}
 
 const DEDUP_RULES = dedupRulesData as {
   reciterIdRedirect?: Record<string, string>;
@@ -142,19 +182,21 @@ function deduplicateTracksList(
 
 function deduplicateBooksList(books: Book[]): Book[] {
   const seenPdf = new Set<string>();
-  const seenMeta = new Set<string>();
+  const seenTitle = new Set<string>();
   const deduped: Book[] = [];
 
   for (const b of books) {
+    if (EXCLUDED_BOOK_IDS.has(b.id)) continue;
+    if (/^Marfat Book [0-9a-f]{6,}/i.test(b.title || '')) continue;
+    if (/\.aspx(\?|$)/i.test(b.pdf_url || '')) continue;
     const cleanTitle = normalizeDedupTitle(b.title);
     if (cleanTitle.length <= 2 || !b.pdf_url) continue;
     const pdfKey = normalizeMediaUrlKey(b.pdf_url);
     if (pdfKey && seenPdf.has(pdfKey)) continue;
-    const metaKey = `${cleanTitle}::${b.author_id}::${(b.language || 'urdu').toLowerCase()}`;
-    if (seenMeta.has(metaKey)) continue;
+    if (seenTitle.has(cleanTitle)) continue;
 
     if (pdfKey) seenPdf.add(pdfKey);
-    seenMeta.add(metaKey);
+    seenTitle.add(cleanTitle);
     deduped.push(b);
   }
 
@@ -489,13 +531,18 @@ function sanitizeTrack(
 }
 
 function sanitizeBook(raw: any, authorsById: Map<string, Author>): Book {
+  const fix = raw?.id ? BOOK_FIX_BY_ID[raw.id] : undefined;
+  const effectivePdfUrl = fix?.pdfUrl || raw.pdf_url;
+  const effectiveTitle = cleanBookTitle(fix?.title || raw.title, 'Sunni Manuscript');
+  const effectiveLanguage = fix?.language || raw.language || 'Urdu';
+
   const authorRaw =
     raw.author ||
     authorsById.get(raw.author_id) ||
-    (raw.author_name
+    (raw.author_name || fix?.authorName
       ? {
           id: raw.author_id,
-          name: raw.author_name,
+          name: fix?.authorName || raw.author_name,
           slug: raw.author_slug || '',
           era: (raw.author_era === 'Modern' ? 'Modern' : 'Classical') as 'Classical' | 'Modern',
           avatar_url: sanitizeAvatarUrl(raw.author_avatar_url, raw.author_id, raw.author_slug),
@@ -506,13 +553,14 @@ function sanitizeBook(raw: any, authorsById: Map<string, Author>): Book {
   const author = authorRaw
     ? {
         ...authorRaw,
+        name: fix?.authorName || authorRaw.name,
         avatar_url: sanitizeAvatarUrl(authorRaw.avatar_url, authorRaw.id, authorRaw.slug),
       }
     : null;
 
   const resolvedCover = resolveBookCoverUrl(
-    raw.cover_url,
-    raw.pdf_url,
+    fix?.coverUrl || raw.cover_url,
+    effectivePdfUrl,
     raw.epub_or_text_url,
     author?.avatar_url,
     raw.id
@@ -520,16 +568,16 @@ function sanitizeBook(raw: any, authorsById: Map<string, Author>): Book {
 
   return {
     id: raw.id,
-    title: cleanLabel(raw.title, 'Sunni Manuscript'),
+    title: effectiveTitle,
     author_id: raw.author_id,
-    language: raw.language || 'Urdu',
+    language: effectiveLanguage,
     category: raw.category || 'Aqidah & Kalam',
     cover_url: resolvedCover,
-    pdf_url: raw.pdf_url,
+    pdf_url: effectivePdfUrl,
     epub_or_text_url: raw.epub_or_text_url || null,
     page_count: Number(raw.page_count) || 100,
     file_size_mb: Number(raw.file_size_mb) || 4.0,
-    description: cleanLabel(raw.description, ''),
+    description: cleanLabel(raw.description || fix?.publisher, ''),
     is_featured: Boolean(raw.is_featured),
     is_verified_sunni: Boolean(raw.is_verified_sunni ?? true),
     is_verified_partner: Boolean(raw.is_verified_partner ?? false),
@@ -1177,6 +1225,7 @@ export function searchCatalogLocal(
 export async function submitContentReport(payload: {
   trackId?: string | null;
   trackTitle?: string | null;
+  itemUrl?: string | null;
   reason: string;
   details?: string;
   reporterEmail?: string;
@@ -1190,13 +1239,27 @@ export async function submitContentReport(payload: {
     ? payload.reporterEmail.trim().slice(0, 160)
     : null;
 
-  const { error } = await supabase.from('content_reports').insert({
-    track_id: safeTrackId,
-    track_title: safeTitle,
+  // Primary delivery via FormSubmit to report@zainaxes.com
+  await sendReportViaFormSubmit({
+    trackId: payload.trackId || null,
+    trackTitle: safeTitle,
+    itemUrl: payload.itemUrl || null,
     reason: safeReason,
-    details: safeDetails,
-    reporter_email: safeEmail,
+    details: safeDetails || undefined,
+    reporterEmail: safeEmail || undefined,
   });
-  if (error) throw error;
+
+  // Best-effort secondary record in Supabase (non-blocking if unavailable)
+  try {
+    await supabase.from('content_reports').insert({
+      track_id: safeTrackId,
+      track_title: safeTitle,
+      reason: safeReason,
+      details: safeDetails,
+      reporter_email: safeEmail,
+    });
+  } catch {
+    // Email already delivered via FormSubmit
+  }
 }
 

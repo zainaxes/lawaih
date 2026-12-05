@@ -1,8 +1,9 @@
-const SHELL_CACHE = 'lawaih-shell-v3';
-const FONT_CACHE = 'lawaih-fonts-v1';
+const SHELL_CACHE = 'lawaih-shell-v5';
+const FONT_CACHE = 'lawaih-fonts-v2';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
+  '/fonts/Ionicons.ttf',
   '/logo-mark.png',
   '/favicon.png',
   '/apple-touch-icon.png',
@@ -99,7 +100,8 @@ self.addEventListener('fetch', (event) => {
         const cached = await cache.match(request);
         const networkPromise = fetch(request)
           .then((fresh) => {
-            if (fresh && fresh.ok) {
+            const ct = (fresh.headers.get('content-type') || '').toLowerCase();
+            if (fresh && fresh.ok && !ct.includes('text/html')) {
               cache.put(request, fresh.clone()).catch(() => {});
             }
             return fresh;

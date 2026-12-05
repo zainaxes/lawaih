@@ -1,0 +1,1801 @@
+{
+  "generatedAt": "2026-12-05T14:20:47.356Z",
+  "resolvedMarfatCount": 220,
+  "verifiedMarfatCovers": 220,
+  "excludedCount": 27,
+  "hosts": [
+    "s595909773.online-home.ca",
+    "s745899874.online-home.ca"
+  ],
+  "excludedBookIds": [
+    "0095fc29-22f1-464c-ae55-bb0fa4ee6e48",
+    "04f692b9-204e-429c-a0a2-2601ad66b68e",
+    "09d5dc10-c6e0-4c61-a434-3f03954614de",
+    "0ac0b039-169a-452d-b375-71c6acce65b9",
+    "116d66c2-07f6-4899-ac6e-aa5d2e728f8c",
+    "176ce42d-a764-480b-8ef9-34cf67e3d035",
+    "1a7d8465-c945-4730-9a23-b46962267cd6",
+    "2aa7e5cc-38fe-41d2-a1a4-9589a92f6fd8",
+    "3c32d36b-f309-409a-b753-0cf33400eaab",
+    "3c58092e-6de0-4972-bc87-569188bfea1e",
+    "41a685f4-dde6-4e18-803d-52be757f7c46",
+    "42767b1c-deb0-4e7b-8694-e93a235b5d75",
+    "60fabe1a-3dda-4a71-b075-0d53bfbbc599",
+    "690525f7-93d0-45ef-8426-502f12ea9b12",
+    "7a1d3660-e50e-4d6a-ba9f-a0d36d0dc28a",
+    "837d22ba-2368-41f0-a074-4cc26cabc4ab",
+    "994a1524-86a7-4b21-92b3-e2ce0c615141",
+    "a3de9c68-0f58-4598-bc3f-d8f1c441a85b",
+    "a4dcfe4b-0809-4f2c-89ec-ed56719fab74",
+    "af6f64f2-96cc-486f-b4bc-32dbe887453c",
+    "b9c5ad3f-d138-41da-ab82-b49d3d7494d6",
+    "c0b3841e-3ac8-48c0-b236-b1a0d3d65923",
+    "d4da4f0a-0a1b-4795-8309-9be7b1c6d907",
+    "d8b78e9f-0ff4-4ca1-adc1-ea1f93b77121",
+    "e739fd9e-6878-4b52-896c-6f0f2b42e92a",
+    "e82e1cd9-bb48-4406-aa4b-e07e2e9e530c",
+    "ed699bb8-bbce-42d5-9027-22f87df3432d"
+  ],
+  "byId": {
+    "00223f09-8fe2-449b-8203-0b9d12c68f76": {
+      "title": "Tafseer Zia ul Quran - Volume 4",
+      "authorName": "Peer Muhammad Karam Shah Al Azhari محمد کرم شاہ الازہری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Zia-ul-Quran-4/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Zia-ul-Quran-4/cover.jpg",
+      "publisher": "Zia-ul-Quran Publications"
+    },
+    "0b8728fc-3d3a-4abc-a5bb-e43aca422f50": {
+      "title": "Roza Ke Asrar-o-Rumooz",
+      "authorName": "Dr.Mufti Muhammad Ashraf Asif Jalali ڈاکٹرمفتی محمداشرف آصف جلالی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Rozha%20Ke%20Israar-o-Ramooz/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Rozha%20Ke%20Israar-o-Ramooz/cover.jpg",
+      "publisher": "Serat-ul-Mustakeem Publications"
+    },
+    "05437422-8e90-488d-ba7e-c236af35d482": {
+      "title": "Subha Dawam-e-Zindagi",
+      "authorName": "Al Hafiz Molana Gulam Hasan Qadri الحافظ مولانا غلام حسن قادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Subha%20Dowam-e-Zindgi/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Subha%20Dowam-e-Zindgi/cover.jpg",
+      "publisher": "Akbar Book Salers Lahore"
+    },
+    "0572b5b2-dc48-4d6d-8013-b33b27f50d9a": {
+      "title": "Khushboo-e-Soharwardia",
+      "authorName": "Professor Azhar اظہر منیر سہروردی، محمد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Khushboo-e-Soharwardia%20U-145598/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Khushboo-e-Soharwardia%20U-145598/cover.jpg",
+      "publisher": "Ahsan Publishers"
+    },
+    "09ffc709-beb5-431f-92fc-559969e1da37": {
+      "title": "Ahtesab-e-Qadianiat 8",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Ahtesab-e-Qadianiat%208%20U-94116/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Ahtesab-e-Qadianiat%208%20U-94116/cover.jpg",
+      "publisher": "Aalmi Majlis Khatam-e-Nabuwat"
+    },
+    "0b353e25-26c3-487b-8fca-987f48640787": {
+      "title": "Neamat-ul-Wadood Fi sharah Sunan Abi Dawud 3",
+      "authorName": "Amam Abou Daoud Bin Ashat Sajtani امام ابو داود بن اشعت سجتانی Allama Mufti abdul Mustufa Muhammad Mujahid Al Qadri علامہ مفتی عبدالمصطفیٰ محمد مجاہد القادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Nemat-Ul-Wadood%20Fi%20shara%20Sunan%20Abi%20Daud%203/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Nemat-Ul-Wadood%20Fi%20shara%20Sunan%20Abi%20Daud%203/cover.jpg",
+      "publisher": "Akbar book salers"
+    },
+    "03e3aed5-9b34-4704-990b-33f73637795a": {
+      "title": "Qadiyanio Ke Mukammal Bycot",
+      "authorName": "Shahid Hameed شاہد حمید Rasheed Ahmed Arshad رشید احمد ارشد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Qadiyanio%20Ke%20Mukammal%20Bycot%20PU-8158/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Qadiyanio%20Ke%20Mukammal%20Bycot%20PU-8158/cover.jpg",
+      "publisher": "Lahore Markaz-e-Sirajia"
+    },
+    "020946e0-1afa-450d-9f85-cea1033ee584": {
+      "title": "Millat Islamia kay Manfi Kardar",
+      "authorName": "Mirza Muhammd Akram مرزا محمد اکرم",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Millat%20Islamia/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Millat%20Islamia/cover.jpg",
+      "publisher": "Gohar Publications"
+    },
+    "02c19d54-12b2-4034-9725-ca966c13f530": {
+      "title": "Mahana Awaz Ahl-e-Sunnat Feb 2011",
+      "authorName": "Peer Muhammad Afzal qadri پیر محمد افضل قادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/mahana%20Awaz%20Ahl-e-Sunnat%20Fre%202011/WQ.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/mahana%20Awaz%20Ahl-e-Sunnat%20Fre%202011/cover.jpg",
+      "publisher": "Mararian Sharif"
+    },
+    "003d3008-9507-4dcb-b902-c8167b4e5251": {
+      "title": "Ahtesab-e-Qadianiat 4",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Ahtesab-e-Qadianiat%204%20U-94116/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Ahtesab-e-Qadianiat%204%20U-94116/cover.jpg",
+      "publisher": "Aalmi Majlis Khatam-e-Nabuwat"
+    },
+    "071d8faf-d529-45ed-8a21-d7f35e0da844": {
+      "title": "Sikandar-e-Azam",
+      "authorName": "Gulam Rasool Mahr غلام رسول مہر Harold Lamb ہیرلڈ لیم",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Sikndr-e-Azam/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Sikndr-e-Azam/cover.jpg",
+      "publisher": "Gohar Publications"
+    },
+    "0c564905-eec6-4d58-8ba3-cc2299d07d12": {
+      "title": "Mahana Awaaz Ahl-e-Sunnat Dec 2007",
+      "authorName": "Peer Muhammad Afzal qadri پیر محمد افضل قادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/mahana%20Awaz%20Ahl-e-Sunnat%20Dec%202007/WQ.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/mahana%20Awaz%20Ahl-e-Sunnat%20Dec%202007/cover.jpg",
+      "publisher": "Awaz Ahl-e-Sunnat"
+    },
+    "058bc6fe-c268-4bdf-b461-24e4f050b085": {
+      "title": "Haft Rozha Akhbar Mujdad Alif Sani 7 may 2011",
+      "authorName": "Jmeel Ahmed جمیل احمد",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Haft%20Rozha%20Akhbar%20Mujdad%20Alif%20Sani%207%20may%202011/WQ.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Haft%20Rozha%20Akhbar%20Mujdad%20Alif%20Sani%207%20may%202011/cover.jpg",
+      "publisher": "Akhbar Mujdad Alif Sani"
+    },
+    "0dc64f7a-7636-4e79-9ef3-0bf65d4cea4b": {
+      "title": "Usool-e-Meeras",
+      "authorName": "Mazhar Fareed مظہر فرید شاہ",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Usool-e-Meeras%20U-37121/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Usool-e-Meeras%20U-37121/cover.jpg",
+      "publisher": "Lahore Maktaba Nizamia"
+    },
+    "0d13853c-15c7-4efa-af38-3a766c6ddaaa": {
+      "title": "Tohfa tul Hozy BiSharah Jamya Al Trimzi - Vol 7",
+      "authorName": "Imam Muhammed Abdur Rehman Bin Abd ul Raheem Al Mubarakfury امام محمد عبدالرحمٰن بن عبد الرحیم المبارکفوری Asaam al Sababti عصام الصبابطی",
+      "language": "Arabic",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Jamya%20Al%20Tirmizi%207/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Jamya%20Al%20Tirmizi%207/cover.jpg",
+      "publisher": "Dar Alhadees"
+    },
+    "0e1c845f-c1fe-403b-a932-2325a72a6170": {
+      "title": "Muhdiceen Ezam Aur Un Ke Kitaboun Ka Taraf",
+      "authorName": "Molana Saleem Allah Khan مولانا سلیم اللہ خان",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Muhdiceen%20Ezam%20Aur%20Un%20Ke%20Kitaboun%20Ka%20Taraf/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Muhdiceen%20Ezam%20Aur%20Un%20Ke%20Kitaboun%20Ka%20Taraf/cover.jpg",
+      "publisher": "Maktaba Farooqia"
+    },
+    "0e3fe234-19c2-4ef1-84c9-8c993c3afd79": {
+      "title": "Seerat Hazrat Imam Buseeri",
+      "authorName": "Muhammad Haseeb AlQadri محمد حسیب القادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Seerat%20Hazrat%20Imam%20Buseeri/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Seerat%20Hazrat%20Imam%20Buseeri/cover.jpg",
+      "publisher": "Akbar Book Salers Lahore"
+    },
+    "0f0d684a-e6d0-42b7-a1b5-3657ef3b1ce4": {
+      "title": "Ahtesab-e-Qadianiat 6",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Ahtesab-e-Qadianiat%206%20U-94116/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Ahtesab-e-Qadianiat%206%20U-94116/cover.jpg",
+      "publisher": "Aalmi Majlis Khatam-e-Nabuwat"
+    },
+    "0f527ef8-9228-4950-9717-d72f27709361": {
+      "title": "Ahtesab-e-Qadianiat 9",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Ahtesab-e-Qadianiat%209%20U-94116/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Ahtesab-e-Qadianiat%209%20U-94116/cover.jpg",
+      "publisher": "Aalmi Majlis Khatam-e-Nabuwat"
+    },
+    "12e44224-b04f-418c-b3e1-b43b42439d8a": {
+      "title": "Zeenat ul Islam",
+      "authorName": "Malik Dilbar Naeem محمد دلپذیر نعیم",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Zeenat%20ul%20Islam%20U-15166/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Zeenat%20ul%20Islam%20U-15166/cover.jpg",
+      "publisher": "unknown"
+    },
+    "181e02ca-a6b5-4c88-aa13-62ebf36dead5": {
+      "title": "Zikr-e-Rasool SAW",
+      "authorName": "Yameen یامین خان نواب سر محمد,",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Zikr-e-Rasool%20SAW%20U-160044/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Zikr-e-Rasool%20SAW%20U-160044/cover.jpg",
+      "publisher": "Lahore Author"
+    },
+    "11ce4a39-581d-4de7-8d5a-0d3546733561": {
+      "title": "Azmat-e Sayyid ul-Kaunain",
+      "authorName": "Abu Ahmad Muhammad Maqsood Madni ابو احمد محمد مقصود مدنی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Uzmat-e-Seed%20Ul%20Kowneen/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Uzmat-e-Seed%20Ul%20Kowneen/cover.jpg",
+      "publisher": "Chisti Kutab Khana"
+    },
+    "14ae0452-edbb-4493-a367-d9dcda9572ac": {
+      "title": "Muhazraat-e-Seerat",
+      "authorName": "Doctor Mahmood Ahmad Ghazi ڈاکٹر محمود احمد غازی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Muhazrat-e-Seert/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Muhazrat-e-Seert/cover.jpg",
+      "publisher": "Al Faisal Nasharan"
+    },
+    "1567de81-0afc-4576-8808-4c162a04dcc7": {
+      "title": "Zakat Sood Se Nijat",
+      "authorName": "Mazahir Hasan مظاہر حسن",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Zakat%20Sood%20Se%20Nijat%20U-70394/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Zakat%20Sood%20Se%20Nijat%20U-70394/cover.jpg",
+      "publisher": "unknown"
+    },
+    "0f60ed6c-1ce9-4c68-8a9c-faba56d73778": {
+      "title": "Masnad Imam Shafi",
+      "authorName": "Imam Sanjar Bin Abdullah Naseri امام سنجربن عبداللہ ناصری Hafiz Faiz Allah Naser Zaid Majdham حافظ فیض اللہ ناصر زید مجدھم Abu Abdullah Muhammed bin Adrees Imam Shafee ابو عبداللہ محمد بن ادریس امام اشافعی",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Mosanad%20Imam%20Shafi/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Mosanad%20Imam%20Shafi/cover.jpg",
+      "publisher": "Idara Islamiat"
+    },
+    "135d91f5-3568-4b21-a602-bb98c95caddc": {
+      "title": "Tafsir Qurtubi 3",
+      "authorName": "Hazrat Peer Muhammad Karam Shah Alzahri حضرت پیرمحمد کرم شاہ الازہری Imam Abu Abdullah Muhammad Bin Ahmad Bin Abubakar امام ابوعبداللہ محمد بن احمد بن ابو بکر",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%203/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%203/cover.jpg",
+      "publisher": "Zia Al Quran Publications"
+    },
+    "154e4189-b889-408c-8def-5fd0b4991e8a": {
+      "title": "Asud-ul-Ghaba Fi Marfat-u-Sahaba 5",
+      "authorName": "Abi Hasan ابی الحسن علی الجزری ابن اثیر,عبدالشکور",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Asud-ul-Ghaba%20Fi%20Marfat-u-Sahaba%205%20U-94782/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Asud-ul-Ghaba%20Fi%20Marfat-u-Sahaba%205%20U-94782/cover.jpg",
+      "publisher": "Maktaba Nabwia Lahore"
+    },
+    "18c5c18f-127a-485a-9037-f2c4d5d6aa82": {
+      "title": "Seerat Hazrat Pir Syed Waris Shah",
+      "authorName": "Muhammad Haseeb AlQadri محمد حسیب القادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Seerat%20Hazrat%20Peer%20Syed%20Waras%20Shah/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Seerat%20Hazrat%20Peer%20Syed%20Waras%20Shah/cover.jpg",
+      "publisher": "Akbar Book Salers Lahore"
+    },
+    "1935dfbd-c26b-4c87-b05b-b1128a9abe0b": {
+      "title": "Umda tul Bayan 6",
+      "authorName": "Zia ur Rehman اسحاق خان، ابو طاہر محمد, ضیاء الرحمن ناصر، حکیم",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Umda%20tul%20Bayan%206%20U-161581/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Umda%20tul%20Bayan%206%20U-161581/cover.jpg",
+      "publisher": "MAdani Publications"
+    },
+    "1a266ae9-292f-4125-b425-1117a8a06360": {
+      "title": "Tafsir Qurtubi 7",
+      "authorName": "Hazrat Peer Muhammad Karam Shah Alzahri حضرت پیرمحمد کرم شاہ الازہری Imam Abu Abdullah Muhammad Bin Ahmad Bin Abubakar امام ابوعبداللہ محمد بن احمد بن ابو بکر",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%207/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%207/cover.jpg",
+      "publisher": "Zia Al Quran Publications"
+    },
+    "1a1f1d18-ce24-471d-be0e-206eb694d4fb": {
+      "title": "Jadeed Fiqhi Mubahis 3",
+      "authorName": "Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی، قاضی Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی, خالد سیف اللہ رحمانی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%203%20U-160851/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%203%20U-160851/cover.jpg",
+      "publisher": "Darul Ashait"
+    },
+    "1a9dee03-da4e-4acb-9839-126525b87bed": {
+      "title": "Sahi Al Bukhari",
+      "authorName": "Imam Abi Abdullah Muhammed bin Ismail Al bukhari امام ابی عبداللہ محمد بن اسماعیل البخاری",
+      "language": "Arabic",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Sahi%20Al%20Bukhari/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Sahi%20Al%20Bukhari/cover.jpg",
+      "publisher": "Darussalam"
+    },
+    "1b032abe-84f0-4d33-8508-fdd5bfda3af8": {
+      "title": "Hukoomat Rasool Allah SAW Ki",
+      "authorName": "Mufti Muhammad Hasham Khan مفتی محمد ہاشم خان",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Hukoomat%20Rasool%20Allah%20SAW%20Ki%20U-145584/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Hukoomat%20Rasool%20Allah%20SAW%20Ki%20U-145584/cover.jpg",
+      "publisher": "Maktaba Imam Ahlesunnat"
+    },
+    "20973c6c-a119-4e00-82e8-9f91486255d6": {
+      "title": "Tafsir Qurtubi 2",
+      "authorName": "Hazrat Peer Muhammad Karam Shah Alzahri حضرت پیرمحمد کرم شاہ الازہری Imam Abu Abdullah Muhammad Bin Ahmad Bin Abubakar امام ابوعبداللہ محمد بن احمد بن ابو بکر",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%202/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%202/cover.jpg",
+      "publisher": "Zia Al Quran Publications"
+    },
+    "1fec112e-eb81-4ea0-8ea8-ddf11d8c9931": {
+      "title": "Umdatul Maqamat 4",
+      "authorName": "Saleem Naqashbandi فضل اللہ، محمد, سلیم نقشبندی، محمد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Umdatul%20Maqamat%204%20U-160215/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Umdatul%20Maqamat%204%20U-160215/cover.jpg",
+      "publisher": "Tableeg Sufia"
+    },
+    "2ac224d3-174f-4f3b-97f4-b9416a5b3ac7": {
+      "title": "Ahtesab-e-Qadianiat 7",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Ahtesab-e-Qadianiat%207%20U-94116/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Ahtesab-e-Qadianiat%207%20U-94116/cover.jpg",
+      "publisher": "Aalmi Majlis Khatam-e-Nabuwat"
+    },
+    "2a89050d-0a33-4509-a12e-de47b9cb5352": {
+      "title": "Umdatul Maqamat 2",
+      "authorName": "Saleem Naqashbandi فضل اللہ، محمد, سلیم نقشبندی، محمد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Umdatul%20Maqamat%202%20U-160215/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Umdatul%20Maqamat%202%20U-160215/cover.jpg",
+      "publisher": "Tableeg Sufia"
+    },
+    "23aea4d0-7bfd-405d-8ad7-616a7dfcee96": {
+      "title": "Toaruf-e-Qurani",
+      "authorName": "Abdul Rehman ایم عبدالرحمن خاں",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Toaruf-e-Qurani%20U-19147/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Toaruf-e-Qurani%20U-19147/cover.jpg",
+      "publisher": "unknown"
+    },
+    "2ccb482c-7e61-43c6-9ee5-a86266957800": {
+      "title": "Tashreeh Ayat-e-Qurani",
+      "authorName": "Ghulam Sarwar غلام سرور",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tashreeh%20Ayat-e-Qurani%20U-9682/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tashreeh%20Ayat-e-Qurani%20U-9682/cover.jpg",
+      "publisher": "unknown"
+    },
+    "26482dbd-4ad6-4037-ba5a-6af4ef95ad1e": {
+      "title": "Tareekh-e-Islam 1-3",
+      "authorName": "Molana Akbar Shah Najeeb Abadi مولانااکبرشاہ نجیب آبادی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh-e-Islam%201-3/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh-e-Islam%201-3/cover.jpg",
+      "publisher": "Abdullah Acedmi"
+    },
+    "2e183e9b-8d92-4701-a255-d873379ba0ce": {
+      "title": "Nigarshat Dr. Muhammad Hameed Ullah 2",
+      "authorName": "Muhammad Alam Mukhtar Haaq محمد عالم مختارحق",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Nigarshat%20Dr.%20Muhammad%20Hameed%20Ullah%202/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Nigarshat%20Dr.%20Muhammad%20Hameed%20Ullah%202/cover.jpg",
+      "publisher": "Beacon Books"
+    },
+    "2e30ec87-7393-4c5a-bfaf-ea9e7b15da57": {
+      "title": "Shan-e-Habib-e-Kibria",
+      "authorName": "Allama Abdul Rasool Arshad علامہ عبدالرسول ارشد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Shan-e-Habib-e-Kibria/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Shan-e-Habib-e-Kibria/cover.jpg",
+      "publisher": "Zia Al Quran Publications"
+    },
+    "326131df-d06a-467e-93e7-dbaeddc504f1": {
+      "title": "Sharah Qadoori 1",
+      "authorName": "Imam Ahmad Bin Abi Bakar Muhammad Bagdadi امام احمد بن ابوبکرمحمد بغدادی Allama Muhammad Liaqat Ali Rizwi علامہ محمد لیاقت علی رضوی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Shrah%20Qadoori%201/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Shrah%20Qadoori%201/cover.jpg",
+      "publisher": "Shabir Brothers"
+    },
+    "32e1fb4b-9f00-4ffc-a610-df6caf6554f1": {
+      "title": "Sharah Sahifah Hammam ibn Munabbih",
+      "authorName": "Imam Hammam bin Munbah امام همام بن منبه Allama Muhammad Liaqat Ali Rizwi علامہ محمد لیاقت علی رضوی",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Shra%20Shaefa/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Shra%20Shaefa/cover.jpg",
+      "publisher": "Shabir Brothers"
+    },
+    "33af520c-f621-4d43-97c6-685a61912a34": {
+      "title": "Jadeed Fiqhi Mubahis 27",
+      "authorName": "Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی، قاضی Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی, خالد سیف اللہ رحمانی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%2027%20U-160851/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%2027%20U-160851/cover.jpg",
+      "publisher": "Darul Ashait"
+    },
+    "33a6de4a-0f7c-480f-ae34-b283d1774a26": {
+      "title": "Neamat-ul-Wadood Fi sharah Sunan Abi Dawud 5",
+      "authorName": "Amam Abou Daoud Bin Ashat Sajtani امام ابو داود بن اشعت سجتانی Allama Mufti abdul Mustufa Muhammad Mujahid Al Qadri علامہ مفتی عبدالمصطفیٰ محمد مجاہد القادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Nemat-Ul-Wadood%20Fi%20shara%20Sunan%20Abi%20Daud%205/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Nemat-Ul-Wadood%20Fi%20shara%20Sunan%20Abi%20Daud%205/cover.jpg",
+      "publisher": "Akbar book salers"
+    },
+    "369e1b37-2129-4342-a2a6-617a19085058": {
+      "title": "Maqasid-e-Shariat",
+      "authorName": "Najat Allah نجات اللہ صدیقی، محمد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Maqasid-e-Shariat%20U-145607/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Maqasid-e-Shariat%20U-145607/cover.jpg",
+      "publisher": "Idara Tahqeeqat Islami"
+    },
+    "3d28999c-c99b-46c8-9f2c-95b091229f0b": {
+      "title": "Jadeed Fiqhi Mubahis 26",
+      "authorName": "Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی، قاضی Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی, خالد سیف اللہ رحمانی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%2026%20U-160851/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%2026%20U-160851/cover.jpg",
+      "publisher": "Darul Ashait"
+    },
+    "39f9675a-3b01-4afa-940d-dded7849a9eb": {
+      "title": "Ahtesab-e-Qadianiat 3",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Ahtesab-e-Qadianiat%203%20U-94116/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Ahtesab-e-Qadianiat%203%20U-94116/cover.jpg",
+      "publisher": "Aalmi Majlis Khatam-e-Nabuwat"
+    },
+    "3bf33025-8f7b-4d5f-8a80-68649d1e7613": {
+      "title": "Umdatul Maqamat 3",
+      "authorName": "Saleem Naqashbandi فضل اللہ، محمد, سلیم نقشبندی، محمد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Umdatul%20Maqamat%203%20U-160215/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Umdatul%20Maqamat%203%20U-160215/cover.jpg",
+      "publisher": "Tableeg Sufia"
+    },
+    "353a4530-8c3a-4204-b8e3-07af87869d35": {
+      "title": "Kitab ul Tawaasul",
+      "authorName": "Shakih-al-Islam Dr.Muhammad Tahrul Qadri شیخ الاسلام ڈاکٹر محمد طاھر القادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Kitab%20ul%20Twsal/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Kitab%20ul%20Twsal/cover.jpg",
+      "publisher": "Minhaj-Al-Quran Publications"
+    },
+    "40614460-93e9-4975-8018-52ba69db8422": {
+      "title": "Jame ul Asool 4",
+      "authorName": "Imam abi Sadat Mubarak bin Muhammed امام ابی السعادات مبارک بن محمد Sheikh Abdul Majeed Saleem الشیخ عبدالمجید سلیم",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Jameya%20ul%20%20Asool%204/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Jameya%20ul%20%20Asool%204/cover.jpg",
+      "publisher": "Dar Hayya Al-Turas Al-arbi"
+    },
+    "3befb98d-bcd1-4af0-9ef8-ecf5ebdc4611": {
+      "title": "Mahana Minhaj-ul-Quran July 2011",
+      "authorName": "Shaikh-ul-salam Doctor Muhammad Taahir-ul-Qadri شیح الااسلام ڈاکٹر محمد طاہرالقادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Mahana%20Menhaj-%20ul-Quran%20july%202011/WQ.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Mahana%20Menhaj-%20ul-Quran%20july%202011/cover.jpg",
+      "publisher": "Menhaj- ul-Quran"
+    },
+    "368492a5-c99d-49a5-bbf8-ca2b6aceb32d": {
+      "title": "Pyary Nabi Kay Pyary Muahidy",
+      "authorName": "Masoor Ahmad Butt منصور احمد بٹ",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Payaary%20Naabi%20(SAW)%20Kay%20Payaary%20Muahady/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Payaary%20Naabi%20(SAW)%20Kay%20Payaary%20Muahady/cover.jpg",
+      "publisher": "Zawia Publishers"
+    },
+    "44b76640-3c63-4608-be79-5ea21be6e77a": {
+      "title": "Majmua Rasail-e-Imam Ghazali 1",
+      "authorName": "Imam Muhammad Ghazali امام محمد غزالیؒ",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Majmua%20Rasail-e-Imam%20Gazali%201/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Majmua%20Rasail-e-Imam%20Gazali%201/cover.jpg",
+      "publisher": "Darul Ashait"
+    },
+    "3d19280d-8dea-471f-b506-23776e1c968d": {
+      "title": "Urdu Sharah Marah al-Arwaah",
+      "authorName": "Shakh Ahmad Bin Ali Bin Masood شیخ احمد بن علی بن مسعود Molana Abu Hamza Mohammad Shareef مولانا ابو حمزہ محمد شریف",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Urdu%20Shara%20Marah%20Al%20Arwaah/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Urdu%20Shara%20Marah%20Al%20Arwaah/cover.jpg",
+      "publisher": "Maktaba Rahmania"
+    },
+    "3c569492-b772-4b3a-a114-8d5524726f55": {
+      "title": "Tareekh Ki Murad",
+      "authorName": "Sahbzada Sayyad Khurshid Ahmad Gelani صاحبزادہ سید خورشید احمد گیلانی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ki%20Murad/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ki%20Murad/cover.jpg",
+      "publisher": "Kitab Mehal"
+    },
+    "407d93b1-58c9-4e21-b73c-0a311f839271": {
+      "title": "Wahi Ilahi",
+      "authorName": "Muhammad Saeed Ahmed Asad سعید احمد اسعد، محمد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Wahi%20Ilahi%20U-18363/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Wahi%20Ilahi%20U-18363/cover.jpg",
+      "publisher": "unknown"
+    },
+    "471fb1b8-3f5c-4dad-afee-7221249b6f7f": {
+      "title": "Jame ul Asool 6",
+      "authorName": "Imam abi Sadat Mubarak bin Muhammed امام ابی السعادات مبارک بن محمد Sheikh Abdul Majeed Saleem الشیخ عبدالمجید سلیم",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Jameya%20ul%20%20Asool%206/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Jameya%20ul%20%20Asool%206/cover.jpg",
+      "publisher": "Dar Hayya Al-Turas Al-arbi"
+    },
+    "49143f44-7e0a-401b-8667-64cf034747b0": {
+      "title": "Umdatul Maqamat 5",
+      "authorName": "Saleem Naqashbandi فضل اللہ، محمد, سلیم نقشبندی، محمد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Umdatul%20Maqamat%205%20U-160215/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Umdatul%20Maqamat%205%20U-160215/cover.jpg",
+      "publisher": "Tableeg Sufia"
+    },
+    "49f7854d-e317-482d-810e-beecc1838a12": {
+      "title": "Fiqah-ul-Aqliat",
+      "authorName": "Jamal ud Deen Hajib عطیہ محمد، جمال الدین Muhammad Mateen Khalid Masood Mufti خالد، محمد متین Shahid Hameed شاہد حمید Rasheed Ahmed Arshad رشید احمد ارشد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Fiqah-ul-Aqliat%20PU-8160/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Fiqah-ul-Aqliat%20PU-8160/cover.jpg",
+      "publisher": "Dahli Aifa Publications"
+    },
+    "4e9396af-3e10-4248-8986-6cd73be89ae5": {
+      "title": "Seerat Hazrat Abbas Alamdar",
+      "authorName": "Muhammad Haseeb AlQadri محمد حسیب القادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Seert%20Hazrat%20Abbas%20Alamdar%20(R.A)/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Seert%20Hazrat%20Abbas%20Alamdar%20(R.A)/cover.jpg",
+      "publisher": "Akbar book salers"
+    },
+    "4d944d43-88b9-4be6-ace0-69cb6f2d7960": {
+      "title": "Tareekh-e-Karbala",
+      "authorName": "Qari Muhmmad Ameen Alqadri قاری محمد امین القادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh-e-Karbla/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh-e-Karbla/cover.jpg",
+      "publisher": "Maktaba Nabwia"
+    },
+    "4f4247bf-fe1a-4f88-9bd4-cdf73a080683": {
+      "title": "Tafseer Zia ul Quran - Volume 2",
+      "authorName": "Peer Muhammad Karam Shah Al Azhari محمد کرم شاہ الازہری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Zia-ul-Quran-2/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Zia-ul-Quran-2/cover.jpg",
+      "publisher": "Zia-ul-Quran Publications"
+    },
+    "4f83afd5-fa81-4cb1-8065-bae7e8cb82da": {
+      "title": "Sharah Sunan Ibn-e-Majah 1",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Shara%20Sanan%20Ibn-e-Maja%201/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Shara%20Sanan%20Ibn-e-Maja%201/cover.jpg",
+      "publisher": "Shabeer brothers"
+    },
+    "530db8ee-8474-4eaa-bb4c-82e1342a8e75": {
+      "title": "Tafsir Qurtubi 9",
+      "authorName": "Hazrat Peer Muhammad Karam Shah Alzahri حضرت پیرمحمد کرم شاہ الازہری Imam Abu Abdullah Muhammad Bin Ahmad Bin Abubakar امام ابوعبداللہ محمد بن احمد بن ابو بکر",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%209/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%209/cover.jpg",
+      "publisher": "Zia Al Quran Publications"
+    },
+    "57c1f680-9e4f-4fdb-8034-5bfe28f78dc7": {
+      "title": "Tafseer Ibn-e-Abbas 2",
+      "authorName": "Hazrat Abdullah bin Abas حضرت عبداللہ ابن عباس Ala Hazrat Amam Ahmad Raza Qadri اعلٰی حضرت امام ٓحمد رضا قادرری Molana Shah Muhammad Abdul Muqtder Qadri مولانا شاہ محمد المقتدر قادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Abn-e-Abbas%202/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Abn-e-Abbas%202/cover.jpg",
+      "publisher": "Farid book stal"
+    },
+    "5028a613-35c5-4f9c-93dd-1b52912de2a3": {
+      "title": "Tafseer Mazhar-ul-Quran 1",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Mazhr-ul-Quran%201/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Mazhr-ul-Quran%201/cover.jpg",
+      "publisher": "Zia Al Quran Publications"
+    },
+    "5806dcd6-0d7d-4cc1-879e-877b5f93e46a": {
+      "title": "Takmeel ul Emaan",
+      "authorName": "Shakh Abdulhaq Muhadas Dehlwi شیخ عبد الحق محدث دہلوی Ala Hazrat Amam Ahmad Raza Qadri اعلٰی حضرت امام ٓحمد رضا قادرری Peerzada Alama Iqbal Ahmad Farooqi پیرزادہ علامہ اقبال احمد فاروقی",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Takmeel%20Al%20Emaan/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Takmeel%20Al%20Emaan/cover.jpg",
+      "publisher": "Maktaba Nabwia"
+    },
+    "589e2048-a895-48ac-a5c0-0317b03d503c": {
+      "title": "Jadeed Fiqhi Mubahis 24",
+      "authorName": "Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی، قاضی Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی, خالد سیف اللہ رحمانی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%2024%20U-160851/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%2024%20U-160851/cover.jpg",
+      "publisher": "Darul Ashait"
+    },
+    "599e4c98-7ed2-47be-b893-9b914a63996b": {
+      "title": "Tafsir Qurtubi 5",
+      "authorName": "Hazrat Peer Muhammad Karam Shah Alzahri حضرت پیرمحمد کرم شاہ الازہری Imam Abu Abdullah Muhammad Bin Ahmad Bin Abubakar امام ابوعبداللہ محمد بن احمد بن ابو بکر",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%205/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%205/cover.jpg",
+      "publisher": "Zia Al Quran Publications"
+    },
+    "5c95f70d-479b-4290-81ac-19b064c59a4b": {
+      "title": "Tohfa tul Hozy BiSharah Jamya Al Trimzi - Vol 3",
+      "authorName": "Imam Muhammed Abdur Rehman Bin Abd ul Raheem Al Mubarakfury امام محمد عبدالرحمٰن بن عبد الرحیم المبارکفوری Asaam al Sababti عصام الصبابطی",
+      "language": "Arabic",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Jamya%20Al%20Tirmizi%203/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Jamya%20Al%20Tirmizi%203/cover.jpg",
+      "publisher": "Dar Alhadees"
+    },
+    "5dd9fb4e-bdde-47a5-84da-de2c141af5f8": {
+      "title": "Tareekh Ibn-e-Khuldoon 6",
+      "authorName": "Moulana Abdurahman Dehlvi مولانا عبدالرحمن دھلوی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Khaldoon%206/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Khaldoon%206/cover.jpg",
+      "publisher": "Al Faisal Nasharan"
+    },
+    "54c3af71-c7f9-4713-a632-6a0a07bc07ab": {
+      "title": "Qadyaniat Aik Fitna",
+      "authorName": "Shahid Hameed شاہد حمید",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Qadyaniat%20Aik%20Fitna%20PU-8157/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Qadyaniat%20Aik%20Fitna%20PU-8157/cover.jpg",
+      "publisher": "Jahlem Book corner"
+    },
+    "5f1c62e6-2f2a-49ac-9c0e-ede8331556cd": {
+      "title": "Qadeem Tarikh",
+      "authorName": "Zia ul deen Akmal ضیاءالدین اکمل",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Qadeem%20Tarikh/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Qadeem%20Tarikh/cover.jpg",
+      "publisher": "City Book Point"
+    },
+    "5ff71c0e-bebc-4e54-86a1-43f20a124e3e": {
+      "title": "Seerat Hazrat Imam Shafai",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Seerat%20Hazrat%20Imam%20Shafai/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Seerat%20Hazrat%20Imam%20Shafai/cover.jpg",
+      "publisher": "Aans Publications"
+    },
+    "60bf553d-711a-4617-b23c-d1b263722e1e": {
+      "title": "Mazahib Ka Taqabuli Mutalia",
+      "authorName": "Prof.Liaqat Ali Azeem پروفیسر لیاقت علی عظیم",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Mzahab%20Ka%20Taqabli%20Mutalia/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Mzahab%20Ka%20Taqabli%20Mutalia/cover.jpg",
+      "publisher": "Farooq Sons"
+    },
+    "626aec3a-0f2a-4dd0-a5ff-325c2d57d38c": {
+      "title": "Deen Islam Main Masjid Ki Ahmiat",
+      "authorName": "Abdul Karim عبدالکریم، میاں",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Deen%20Islam%20Main%20Masjid%20Ki%20Ahmiat%20U-145601/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Deen%20Islam%20Main%20Masjid%20Ki%20Ahmiat%20U-145601/cover.jpg",
+      "publisher": "Sot ul Islam"
+    },
+    "65f58acb-dea4-4811-a31a-84f8bc0ac876": {
+      "title": "Mahana Awaz Ahl-e-Sunnat Feb 2006",
+      "authorName": "Peer Muhammad Afzal qadri پیر محمد افضل قادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/mahana%20Awaz%20Ahl-e-Sunnat%20Fre%202006/WQ.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/mahana%20Awaz%20Ahl-e-Sunnat%20Fre%202006/cover.jpg",
+      "publisher": "Mararian Sharif"
+    },
+    "62641ee2-4a75-4c56-94e1-45e7f8d62387": {
+      "title": "Ziya-e Azwaaj-e Mutahharaat",
+      "authorName": "Molana Mohammad Afzal Qadri مولانا محمد افضل قادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Zia-e-Azwaje%20Mutahrat%20Almaroof%20Be%20Mominun%20Ki%20Muqadas%20Maien/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Zia-e-Azwaje%20Mutahrat%20Almaroof%20Be%20Mominun%20Ki%20Muqadas%20Maien/cover.jpg",
+      "publisher": "Maktaba Barkat Almadina"
+    },
+    "678b4e6b-4aca-4e4a-9eaa-65bf2ef6c530": {
+      "title": "Tafseer Zia ul Quran - Volume 5",
+      "authorName": "Peer Muhammad Karam Shah Al Azhari محمد کرم شاہ الازہری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Zia-ul-Quran-5/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Zia-ul-Quran-5/cover.jpg",
+      "publisher": "Zia-ul-Quran Publications"
+    },
+    "6c56d5bb-65ef-4932-9998-b5ae55d7d1ac": {
+      "title": "Sharah Sunan Ibn-e-Majah 2",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Shara%20Sanan%20Ibn-e-Maja%202/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Shara%20Sanan%20Ibn-e-Maja%202/cover.jpg",
+      "publisher": "Shabeer brothers"
+    },
+    "6bd40dd1-9258-4ce6-96f1-46d93a275300": {
+      "title": "Tafsir Qurtubi 10",
+      "authorName": "Imam Abu Abdullah Muhammad Bin Ahmad Bin Abubakar امام ابوعبداللہ محمد بن احمد بن ابو بکر Hazrat Peer Muhammad Karam Shah Alzahri حضرت پیرمحمد کرم شاہ الازہری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%2010/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%2010/cover.jpg",
+      "publisher": "Zia Al Quran Publications"
+    },
+    "6ca53247-db5f-4778-a674-9132056f2c2a": {
+      "title": "Tafseer Zia ul Quran - Volume 3",
+      "authorName": "Peer Muhammad Karam Shah Al Azhari محمد کرم شاہ الازہری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Zia-ul-Quran-3/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Zia-ul-Quran-3/cover.jpg",
+      "publisher": "Zia-ul-Quran Publications"
+    },
+    "6f0a6ad5-d122-4889-bf18-676914e44911": {
+      "title": "Qadiyaniat Kufur Ke Suboot Hazir Hain4",
+      "authorName": "Muhammad Mateen Khalid Masood Mufti خالد، محمد متین Shahid Hameed شاہد حمید Rasheed Ahmed Arshad رشید احمد ارشد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Qadiyaniat%20Kufur%20Ke%20Suboot%20Hazir%20Hain4%20PU-8159/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Qadiyaniat%20Kufur%20Ke%20Suboot%20Hazir%20Hain4%20PU-8159/cover.jpg",
+      "publisher": "Lahore Ilam o Irfan Publications"
+    },
+    "70ef61d6-a791-44b5-ae9e-11b75ab15a76": {
+      "title": "Surah Fatiha",
+      "authorName": "Altaf Ahmed Azami الطاف احمد اعظمی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Surah%20Fatiha%20U-145627/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Surah%20Fatiha%20U-145627/cover.jpg",
+      "publisher": "Green Books"
+    },
+    "72001b83-6bfa-4f3c-b6ff-168e5ff63935": {
+      "title": "Jadeed Fiqhi Mubahis 28",
+      "authorName": "Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی، قاضی Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی, خالد سیف اللہ رحمانی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%2028%20U-160851/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%2028%20U-160851/cover.jpg",
+      "publisher": "Darul Ashait"
+    },
+    "72ae9e99-b68c-48dd-be48-6a1236f87063": {
+      "title": "Jame ul Asool 8",
+      "authorName": "Imam abi Sadat Mubarak bin Muhammed امام ابی السعادات مبارک بن محمد Sheikh Abdul Majeed Saleem الشیخ عبدالمجید سلیم",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Jameya%20ul%20%20Asool%208/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Jameya%20ul%20%20Asool%208/cover.jpg",
+      "publisher": "Dar Hayya Al-Turas Al-arbi"
+    },
+    "73d0ca9b-486d-455f-8b22-54f959c0f89f": {
+      "title": "Seerat Syed ul Bashar SAW",
+      "authorName": "Prof.Ch Gulam Rasool غلام رسول،چودھری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Seerat%20Syed%20ul%20Bashar%20SAW%20U-89560/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Seerat%20Syed%20ul%20Bashar%20SAW%20U-89560/cover.jpg",
+      "publisher": "Lahore Kitab Khana Danishwran"
+    },
+    "757be9e8-e145-404f-b263-9d96b8bb6d6a": {
+      "title": "Uloom ul Quran",
+      "authorName": "Prof.Gulam Ahmad Hareri پروفیسر غلام احمد حریری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Uloom%20ul%20Quran%20U-68331/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Uloom%20ul%20Quran%20U-68331/cover.jpg",
+      "publisher": "unknown"
+    },
+    "76844cf0-479c-4882-8a04-cfb72c76b97c": {
+      "title": "Tarikh-e-Islam",
+      "authorName": "Bari Aleeg باری علیگ Sayad Ameer Ali سیدامیرعلی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh-e-%20Islam/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh-e-%20Islam/cover.jpg",
+      "publisher": "Tahleqat"
+    },
+    "76e6c7eb-abf4-4021-b563-b5e77aef8e1e": {
+      "title": "Tafsir Qurtubi 8",
+      "authorName": "Hazrat Peer Muhammad Karam Shah Alzahri حضرت پیرمحمد کرم شاہ الازہری Imam Abu Abdullah Muhammad Bin Ahmad Bin Abubakar امام ابوعبداللہ محمد بن احمد بن ابو بکر",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%208/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%208/cover.jpg",
+      "publisher": "Zia Al Quran Publications"
+    },
+    "77b5ae1d-654a-4c10-b79a-e387f0badecb": {
+      "title": "Sharah Sunan Ibn-e-Majah 6",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Shara%20Sanan%20Ibn-e-Maja%206/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Shara%20Sanan%20Ibn-e-Maja%206/cover.jpg",
+      "publisher": "Shabeer brothers"
+    },
+    "77de55a3-5f6e-4f53-b6df-efe987a0b8de": {
+      "title": "Tareekh Ibn-e-Khuldoon 2",
+      "authorName": "Moulana Abdurahman Dehlvi مولانا عبدالرحمن دھلوی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Khaldoon%202/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Khaldoon%202/cover.jpg",
+      "publisher": "Al Faisal Nasharan"
+    },
+    "785f2906-6770-4743-a094-0aa5a942cccc": {
+      "title": "Majmua Rasail-e-Imam Ghazali 2",
+      "authorName": "Imam Muhammad Ghazali امام محمد غزالیؒ",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Majmua%20Rasail-e-Imam%20Gazali%202/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Majmua%20Rasail-e-Imam%20Gazali%202/cover.jpg",
+      "publisher": "Darul Ashait"
+    },
+    "7e6a8972-82ed-46ca-a087-15777e9484f7": {
+      "title": "Sunan Nisai4",
+      "authorName": "Imam Abdul Rahman Ahmad Bin Shoaib Nasaai امام عبدالرحمٰن بن شعیب نسائی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Sunan%20Nisai4%20P-3333/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Sunan%20Nisai4%20P-3333/cover.jpg",
+      "publisher": "Matbat-al-sania"
+    },
+    "80718f3e-dc88-427f-8875-44b74fd3558f": {
+      "title": "Jadeed Fiqhi Mubahis 23",
+      "authorName": "Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی، قاضی Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی, خالد سیف اللہ رحمانی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%2023%20U-160851/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%2023%20U-160851/cover.jpg",
+      "publisher": "Darul Ashait"
+    },
+    "8302cbeb-fdbe-4ff7-ae0f-518c59f5da6c": {
+      "title": "Pakistan Ka Stalen Graad",
+      "authorName": "Muhammed Saeed محمد سعید",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Pakistan%20Ka%20Stalen%20Grad/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Pakistan%20Ka%20Stalen%20Grad/cover.jpg",
+      "publisher": "Maqbool Acedmi"
+    },
+    "82226d9e-9090-4af9-81b9-fb2d0704e1b8": {
+      "title": "Mahana Awaz Ahl-e-Sunnat Dec 2010",
+      "authorName": "Peer Muhammad Afzal qadri پیر محمد افضل قادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/mahana%20Awaz%20Ahl-e-Sunnat%20Dec%202010/WQ.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/mahana%20Awaz%20Ahl-e-Sunnat%20Dec%202010/cover.jpg",
+      "publisher": "Mararian Sharif"
+    },
+    "8418fa34-9356-4c97-93dd-48a71d14ffca": {
+      "title": "Wo Kitaben Apny Aaba Ki",
+      "authorName": "Noor Rehman نور الرحمن ہزاروی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Wo%20Kitaben%20Apny%20Aaba%20Ki%20U-160035/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Wo%20Kitaben%20Apny%20Aaba%20Ki%20U-160035/cover.jpg",
+      "publisher": "Karachi Maktaba Umer-e-Farooq"
+    },
+    "8607fc48-0745-47d3-869c-233697ae98fc": {
+      "title": "Umm-ul-Kitaab",
+      "authorName": "Molana Abu Alkalam Azad مولاناابوالکلام آزاد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Um-ul-Kitaab/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Um-ul-Kitaab/cover.jpg",
+      "publisher": "Maktaba Jamal-e-karam"
+    },
+    "86a283f0-866c-4ae4-b32e-512214f7a7d1": {
+      "title": "Tareekh-e-Madina",
+      "authorName": "Hazrat Shaikh Abdul Haq Muhaddas Dahlwi حضرت شیخ عبدالحق محدث دہلوی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tarekh-e-Madina/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tarekh-e-Madina/cover.jpg",
+      "publisher": "Shabir Brothers"
+    },
+    "87b42a45-5d58-4412-bb32-dcd8bb4a71e5": {
+      "title": "Min Doonillah Kon Hain?",
+      "authorName": "Molana Muhammad Saddique Multni حضرت مولانا محمد صدیق ملتانی",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Men%20Doneallha%20Kon%20Hain/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Men%20Doneallha%20Kon%20Hain/cover.jpg",
+      "publisher": "Nooria Razwia Pablications"
+    },
+    "885b8dbf-084e-426a-b616-c28b5034380d": {
+      "title": "Umdatul Maqamat",
+      "authorName": "Saleem Naqashbandi فضل اللہ، محمد, سلیم نقشبندی، محمد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Umdatul%20Maqamat%20U-160215/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Umdatul%20Maqamat%20U-160215/cover.jpg",
+      "publisher": "Tableeg Sufia"
+    },
+    "88767870-b8f1-43a8-9034-6f3d4d5d8f1b": {
+      "title": "Asud-ul-Ghaba Fi Marfat-u-Sahaba 3",
+      "authorName": "Abi Hasan ابی الحسن علی الجزری ابن اثیر,عبدالشکور",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Asud-ul-Ghaba%20Fi%20Marfat-u-Sahaba%203%20U-94782/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Asud-ul-Ghaba%20Fi%20Marfat-u-Sahaba%203%20U-94782/cover.jpg",
+      "publisher": "Maktaba Nabwia Lahore"
+    },
+    "89193ea8-c232-4ae7-a6e8-6fccebfbf3a8": {
+      "title": "Jame ul Asool 5",
+      "authorName": "Imam abi Sadat Mubarak bin Muhammed امام ابی السعادات مبارک بن محمد Sheikh Abdul Majeed Saleem الشیخ عبدالمجید سلیم",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Jameya%20ul%20%20Asool%205/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Jameya%20ul%20%20Asool%205/cover.jpg",
+      "publisher": "Dar Hayya Al-Turas Al-arbi"
+    },
+    "89517cfe-90c5-4f5b-813a-8531b1dc78a6": {
+      "title": "Quran Aur Tameer-e-Seerat",
+      "authorName": "Dr.Meer Wali-ul-Deen ڈاکٹرمیرولی الدین",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Quran%20Aur%20Tameer-e-Seerat/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Quran%20Aur%20Tameer-e-Seerat/cover.jpg",
+      "publisher": "Progressive Books"
+    },
+    "89e9d271-433f-40ee-9d1a-86e00c296fe7": {
+      "title": "Tareekh Ibn-e-Khuldoon 5",
+      "authorName": "Moulana Abdurahman Dehlvi مولانا عبدالرحمن دھلوی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Khaldoon%205/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Khaldoon%205/cover.jpg",
+      "publisher": "Al Faisal Nasharan"
+    },
+    "8a645fb6-25f2-4605-b5bc-3973ae002cb4": {
+      "title": "Jame ul Asool 3",
+      "authorName": "Imam abi Sadat Mubarak bin Muhammed امام ابی السعادات مبارک بن محمد Sheikh Abdul Majeed Saleem الشیخ عبدالمجید سلیم",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Jameya%20ul%20%20Asool%203/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Jameya%20ul%20%20Asool%203/cover.jpg",
+      "publisher": "Dar Hayya Al-Turas Al-arbi"
+    },
+    "89f869aa-cc88-4c0f-a318-e0f10f944ef5": {
+      "title": "Tareekh Ibn-e-Kasir 7-8",
+      "authorName": "Prof.Kokab Shadani پروفیسر کوکب شادانی Allama Hafiz Abu Alfida Amaad-ul-Deen علامہ حافظ ابوالفداعمادالدین",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Kasir%207-8/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Kasir%207-8/cover.jpg",
+      "publisher": "Nafees Acadmy"
+    },
+    "8b0fa7f5-915b-465b-9f57-14214f9e5d4c": {
+      "title": "Maot Ka Safar",
+      "authorName": "Mufti Khaleel Ahmad Barkati مفتی خلیل احمد برکاتی",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Moot%20Ka%20Safar/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Moot%20Ka%20Safar/cover.jpg",
+      "publisher": "Progressive Books"
+    },
+    "8a6a917b-7c3c-4b95-925b-f60aa9272c9f": {
+      "title": "Seerat Hazrat Imam Malik",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Seerat%20Hazrat%20Imam%20Malik/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Seerat%20Hazrat%20Imam%20Malik/cover.jpg",
+      "publisher": "Aans Publications"
+    },
+    "8d6a591e-85ed-411f-963b-734954095063": {
+      "title": "Neamat-ul-Wadood Fi sharah Sunan Abi Dawud 4",
+      "authorName": "Amam Abou Daoud Bin Ashat Sajtani امام ابو داود بن اشعت سجتانی Allama Mufti abdul Mustufa Muhammad Mujahid Al Qadri علامہ مفتی عبدالمصطفیٰ محمد مجاہد القادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Nemat-Ul-Wadood%20Fi%20shara%20Sunan%20Abi%20Daud%204/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Nemat-Ul-Wadood%20Fi%20shara%20Sunan%20Abi%20Daud%204/cover.jpg",
+      "publisher": "Akbar book salers"
+    },
+    "8b1699db-cb8f-4dfd-9e37-8c1d583e9880": {
+      "title": "Maghrabi Istemar",
+      "authorName": "Tahir Ali طاہر علی الہاشمی، محمد Sadia Rauf سعدیہ روف",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Maghribi%20Istemar%20U-162448/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Maghribi%20Istemar%20U-162448/cover.jpg",
+      "publisher": "Kitab Mehal"
+    },
+    "8c90726b-b179-46d1-93dc-5f5a606a52a5": {
+      "title": "Tareekh Ibn-e-Kasir 5-6",
+      "authorName": "Prof.Kokab Shadani پروفیسر کوکب شادانی Allama Hafiz Abu Alfida Amaad-ul-Deen علامہ حافظ ابوالفداعمادالدین",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Kasir%205-6/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Kasir%205-6/cover.jpg",
+      "publisher": "Nafees Acadmy"
+    },
+    "8f175986-8177-4e3a-b087-a16edbf0ab43": {
+      "title": "Muhammad SAW Ghair Muslimo Ki Nazar Main",
+      "authorName": "Abdul Karim عبدالکریم، میاں",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Muhammad%20SAW%20Ghair%20Muslimo%20Ki%20Nazar%20Main%20U-145600/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Muhammad%20SAW%20Ghair%20Muslimo%20Ki%20Nazar%20Main%20U-145600/cover.jpg",
+      "publisher": "Sot ul Islam"
+    },
+    "91044af3-1159-4407-bb1d-19341a23c3b3": {
+      "title": "Islam Esaiyat Aur SyedNa Esa",
+      "authorName": "Molana Khalid Mehmood مولانا خالد محمود",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Islaam%20Esaiyat%20Aur%20Syed%20Na%20Esa/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Islaam%20Esaiyat%20Aur%20Syed%20Na%20Esa/cover.jpg",
+      "publisher": "Idara Islamiat"
+    },
+    "90932814-afa2-4003-ab03-cbf66cb4dcab": {
+      "title": "Sharah Noor ul-Idah",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Sharah%20Noor%20Ul%20Ayzah/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Sharah%20Noor%20Ul%20Ayzah/cover.jpg",
+      "publisher": "Shabir Brothers"
+    },
+    "9124fb34-bf60-43ce-9fd6-e311f711fa06": {
+      "title": "Nigarshat Dr. Muhammad Hameed Ullah",
+      "authorName": "Muhammad Alam Mukhtar Haaq محمد عالم مختارحق",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Nigarshat%20Dr.%20Muhammad%20Hameed%20Ullah/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Nigarshat%20Dr.%20Muhammad%20Hameed%20Ullah/cover.jpg",
+      "publisher": "Beacon Books"
+    },
+    "9212bc0c-30e2-4a97-8635-c11c400d1c10": {
+      "title": "Tafsir Qurtubi 1",
+      "authorName": "Hazrat Peer Muhammad Karam Shah Alzahri حضرت پیرمحمد کرم شاہ الازہری Imam Abu Abdullah Muhammad Bin Ahmad Bin Abubakar امام ابوعبداللہ محمد بن احمد بن ابو بکر",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%201/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%201/cover.jpg",
+      "publisher": "Zia Al Quran Publications"
+    },
+    "9293d0a1-1f52-4ded-b0c0-9bd81026fa14": {
+      "title": "Beyan Ul Fowaid",
+      "authorName": "Molana mojeeb Ullah sahib مولانامجیب اللہ صاحب",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Beyan%20Ul%20Fowaid/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Beyan%20Ul%20Fowaid/cover.jpg",
+      "publisher": "Maktaba Rahmania"
+    },
+    "93766b27-2fc1-4862-9de4-b975004e6a5b": {
+      "title": "Tareekh Ibn-e-Kasir 13-14",
+      "authorName": "Prof.Kokab Shadani پروفیسر کوکب شادانی Allama Hafiz Abu Alfida Amaad-ul-Deen علامہ حافظ ابوالفداعمادالدین",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Kasir%2013-14/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Kasir%2013-14/cover.jpg",
+      "publisher": "Nafees Acadmy"
+    },
+    "943cd04d-4a58-4213-882d-7301b433e10c": {
+      "title": "Majmua Rasail-e-Imam Ghazali 3",
+      "authorName": "Imam Muhammad Ghazali امام محمد غزالیؒ",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Majmua%20Rasail-e-Imam%20Gazali%203/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Majmua%20Rasail-e-Imam%20Gazali%203/cover.jpg",
+      "publisher": "Darul Ashait"
+    },
+    "9564bcb6-50e1-4a50-a104-c173c6f0e449": {
+      "title": "Ishaq e Elahi",
+      "authorName": "Molana Zulafqar Ahmad Naqashbandi مولانا ذوالفقار احمد نقشبندی",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Ishaq%20e%20Elahi/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Ishaq%20e%20Elahi/cover.jpg",
+      "publisher": "Maktaba Al Faqeer"
+    },
+    "95e32191-61fd-4635-a5d6-1bb027be475f": {
+      "title": "Neamat-ul-Wadood Fi sharah Sunan Abi Dawud 2",
+      "authorName": "Amam Abou Daoud Bin Ashat Sajtani امام ابو داود بن اشعت سجتانی Allama Mufti abdul Mustufa Muhammad Mujahid Al Qadri علامہ مفتی عبدالمصطفیٰ محمد مجاہد القادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Nemat-Ul-Wadood%20Fi%20shara%20Sunan%20Abi%20Daud%202/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Nemat-Ul-Wadood%20Fi%20shara%20Sunan%20Abi%20Daud%202/cover.jpg",
+      "publisher": "Akbar book salers"
+    },
+    "96767d89-5644-44a8-a588-d12f9d878cb4": {
+      "title": "Uswa-e-Kamal",
+      "authorName": "Dr.Abdulrauf Zafar ڈاکٹرعبدالروف ظفر",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Uswa-e-Kamal%20(SAW)/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Uswa-e-Kamal%20(SAW)/cover.jpg",
+      "publisher": "Nashriaat"
+    },
+    "9747ab8e-4c1d-41f9-a6fb-22beac4eb12d": {
+      "title": "Tareekh-e-Hazara",
+      "authorName": "Khan Sahab خان سحاب",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh-e-Hazara/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh-e-Hazara/cover.jpg",
+      "publisher": "MktbaJajmal"
+    },
+    "99e44679-7538-46ad-b6fe-3e5e3541f893": {
+      "title": "Asud-ul-Ghaba Fi Marfat-u-Sahaba 6",
+      "authorName": "Abi Hasan ابی الحسن علی الجزری ابن اثیر,عبدالشکور",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Asud-ul-Ghaba%20Fi%20Marfat-u-Sahaba%206%20U-94782/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Asud-ul-Ghaba%20Fi%20Marfat-u-Sahaba%206%20U-94782/cover.jpg",
+      "publisher": "Maktaba Nabwia Lahore"
+    },
+    "9ad9b8a5-47e1-4dfa-914f-b003f1419ff9": {
+      "title": "Tareekh Ibn-e-Kasir 9-10",
+      "authorName": "Prof.Kokab Shadani پروفیسر کوکب شادانی Allama Hafiz Abu Alfida Amaad-ul-Deen علامہ حافظ ابوالفداعمادالدین",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Kasir%209-10/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Kasir%209-10/cover.jpg",
+      "publisher": "Nafees Acadmy"
+    },
+    "9a72e6a5-1560-463d-916e-30357c215591": {
+      "title": "Tazkira 3",
+      "authorName": "Hazrat Inayat Khan محمد عنایت اللہ خان",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tazkira%203%20U-126789/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tazkira%203%20U-126789/cover.jpg",
+      "publisher": "No publisher"
+    },
+    "9d4ddbb3-2354-4b34-b3e6-c2b84865b75b": {
+      "title": "Tafsir Qurtubi 4",
+      "authorName": "Hazrat Peer Muhammad Karam Shah Alzahri حضرت پیرمحمد کرم شاہ الازہری Imam Abu Abdullah Muhammad Bin Ahmad Bin Abubakar امام ابوعبداللہ محمد بن احمد بن ابو بکر",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%204/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%204/cover.jpg",
+      "publisher": "Zia Al Quran Publications"
+    },
+    "9c157ad5-d513-4bb6-9efb-b0487d59d224": {
+      "title": "Jadeed Fiqhi Mubahis 4",
+      "authorName": "Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی، قاضی Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی, خالد سیف اللہ رحمانی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%204%20U-160851/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%204%20U-160851/cover.jpg",
+      "publisher": "Darul Ashait"
+    },
+    "9f5ab5f0-7acd-424b-b671-0cf03c3b2797": {
+      "title": "Tareekh Ibn-e-Khuldoon 3",
+      "authorName": "Moulana Abdurahman Dehlvi مولانا عبدالرحمن دھلوی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Khaldoon%203/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Khaldoon%203/cover.jpg",
+      "publisher": "Al Faisal Nasharan"
+    },
+    "a11a25e0-eb2b-4f6f-a2a2-8e5111b205a7": {
+      "title": "Seerat-e-Ameer Moavia",
+      "authorName": "Professor Azhar Mahmood اظہر محمود، پروفیسر",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Seerat-e-Ameer%20Moavia%20U-96977/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Seerat-e-Ameer%20Moavia%20U-96977/cover.jpg",
+      "publisher": "Nashriaat"
+    },
+    "a17e6725-10a9-42f5-ae15-c18b055053e5": {
+      "title": "Umda tul Bayan",
+      "authorName": "Zia ur Rehman اسحاق خان، ابو طاہر محمد, ضیاء الرحمن ناصر، حکیم",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Umda%20tul%20Bayan%20U-161581/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Umda%20tul%20Bayan%20U-161581/cover.jpg",
+      "publisher": "MAdani Publications"
+    },
+    "a1a8def7-b788-43fa-b4ed-d49422675c04": {
+      "title": "Tareekh Ibn-e-Khuldoon 1",
+      "authorName": "Moulana Abdurahman Dehlvi مولانا عبدالرحمن دھلوی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Khaldoon%201/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Khaldoon%201/cover.jpg",
+      "publisher": "Al Faisal Nasharan"
+    },
+    "a29e86bd-dd09-435d-9a57-910ead359919": {
+      "title": "Sharah Sunan Ibn-e-Majah 3",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Shara%20Sanan%20Ibn-e-Maja%203/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Shara%20Sanan%20Ibn-e-Maja%203/cover.jpg",
+      "publisher": "Shabeer brothers"
+    },
+    "a2d49655-890a-4fe0-b659-6edb3f681c1c": {
+      "title": "Hazina Tul Israr",
+      "authorName": "Syed Muhammed Heqi al Nazli السید محمد حیقی النازلی",
+      "language": "Arabic",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Hazina%20Tul%20Israr/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Hazina%20Tul%20Israr/cover.jpg",
+      "publisher": "Dar-ul-Fiker"
+    },
+    "a3bc5629-4f39-44f6-9712-de76c9144d85": {
+      "title": "Tafseer Mazhar-ul-Quran 2",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Mazhr-ul-Quran%202/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Mazhr-ul-Quran%202/cover.jpg",
+      "publisher": "Zia Al Quran Publications"
+    },
+    "a3dc1668-e84c-4653-b4f1-968f243014a6": {
+      "title": "Seerat Ghazi Ilmuddin Shahid",
+      "authorName": "Muhammad Haseeb AlQadri محمد حسیب القادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Seert%20Gazi%20Elm-ul-Deen%20Shahid/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Seert%20Gazi%20Elm-ul-Deen%20Shahid/cover.jpg",
+      "publisher": "Akbar book salers"
+    },
+    "a780a4f8-e17b-48d8-b816-e47b02a93905": {
+      "title": "Rasail Ramzan Ul Mubark",
+      "authorName": "Muhammad Naeem Ullah Khan Qadri محمد نعیم اللہ خاں قادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Rasail%20Ramzan%20Ul%20Mubark/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Rasail%20Ramzan%20Ul%20Mubark/cover.jpg",
+      "publisher": "Maktaba Ahle Sunnat"
+    },
+    "a7f07e21-8140-4357-9ada-83ba5ac3ba06": {
+      "title": "Do Qsaied Burda shareef",
+      "authorName": "Professor Ahmed Hussain Ahmed Quraishi پروفیسر احمد حسین احمد قریشی",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Do%20Qsaida%20Borda%20shareef/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Do%20Qsaida%20Borda%20shareef/cover.jpg",
+      "publisher": "No publisher"
+    },
+    "ab2ab149-5717-49ea-83be-9d7380961d89": {
+      "title": "Seerat Khair ul-Wara Ke Anwar O Tajalliyat",
+      "authorName": "Allama Muhammad Ullah Baksh Tonswi علامہ محمد اللہ بخش تونسوی Dr.Siraj Bin Umar ڈاکٹرسراج بن عمر",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Seert%20Kheer%20Ul%20Wara%20K%20Anwar%20O%20Tajliat/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Seert%20Kheer%20Ul%20Wara%20K%20Anwar%20O%20Tajliat/cover.jpg",
+      "publisher": "Nizamia Kitab Ghar"
+    },
+    "a949a933-fbd1-45b4-94c6-ca3e704cadd0": {
+      "title": "Sada-e-Rehmat Ilahi",
+      "authorName": "Rabia Sani رابعہ ثانی,حضرت خواجہ شاہ محمد افضل المعروف افضل سرکار",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Sarapa%20Rehmat%20U-80025/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Sarapa%20Rehmat%20U-80025/cover.jpg",
+      "publisher": "Karachi Halqa Chishtia Sabria"
+    },
+    "ac765ce7-80b6-4d4e-bc98-254d61b01630": {
+      "title": "Asud-ul-Ghaba Fi Marfat-u-Sahaba 7",
+      "authorName": "Abi Hasan ابی الحسن علی الجزری ابن اثیر,عبدالشکور",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Asud-ul-Ghaba%20Fi%20Marfat-u-Sahaba%207%20U-94782/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Asud-ul-Ghaba%20Fi%20Marfat-u-Sahaba%207%20U-94782/cover.jpg",
+      "publisher": "Maktaba Nabwia Lahore"
+    },
+    "ada67329-d8d8-4d42-b845-1a2b1366de74": {
+      "title": "Umda tul Bayan 5",
+      "authorName": "Zia ur Rehman اسحاق خان، ابو طاہر محمد, ضیاء الرحمن ناصر، حکیم",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Umda%20tul%20Bayan%205%20U-161581/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Umda%20tul%20Bayan%205%20U-161581/cover.jpg",
+      "publisher": "MAdani Publications"
+    },
+    "ae2f1c01-f880-4463-ae7f-c95db23d8203": {
+      "title": "Sunan Nisai3",
+      "authorName": "Imam Abdul Rahman Ahmad Bin Shoaib Nasaai امام عبدالرحمٰن بن شعیب نسائی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Sunan%20Nisai3%20P-3333/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Sunan%20Nisai3%20P-3333/cover.jpg",
+      "publisher": "Matbat-al-sania"
+    },
+    "aeaea60d-1ab7-4151-bd19-d4e66f931e8a": {
+      "title": "Alfaizan-al-Azeem Fi Tafseer Auzubillah Minashaitaan-irrajeem",
+      "authorName": "Mufti Ghulam Sarwar Qadri غلام سرور قادری، مفتی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Alfaizan-al-Azeem%20Fi%20Tafseer%20Auzubillah%20Minashaitaan-irrajeem%20PU-3023/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Alfaizan-al-Azeem%20Fi%20Tafseer%20Auzubillah%20Minashaitaan-irrajeem%20PU-3023/cover.jpg",
+      "publisher": "Markazi Idara Misbah-ul-Quran Lahore"
+    },
+    "afbf4d79-d052-4753-b386-fa5774f1b26f": {
+      "title": "Seerat Habib-e-Do Alam",
+      "authorName": "Abubakr Jabar Aljazairi ابوبکرجابرالجزائری Allama Mukhtar Ahmad Roomi علامہ مختار احمد رومی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Seerat%20Habib-e-Do%20Alam%20(SAW)/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Seerat%20Habib-e-Do%20Alam%20(SAW)/cover.jpg",
+      "publisher": "Zia Al Quran Publications"
+    },
+    "b039b427-c67b-418f-aa87-c692431ac087": {
+      "title": "Fazail Nalaen Huzoor SAW",
+      "authorName": "Muhammad Abass Rizwi احمد المقری تلمسانی، امام, محمد خان قادری، مفتی, عباس رضوی، محمد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Fazail%20Nalaen%20Huzoor%20SAW%20U-161261/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Fazail%20Nalaen%20Huzoor%20SAW%20U-161261/cover.jpg",
+      "publisher": "Almi Dawat-e-Islamia"
+    },
+    "b03ad837-c121-4b2d-8d75-b85401e9dd1f": {
+      "title": "Tohfa tul Hozy BiSharah Jamya Al Trimzi - Vol 2",
+      "authorName": "Imam Muhammed Abdur Rehman Bin Abd ul Raheem Al Mubarakfury امام محمد عبدالرحمٰن بن عبد الرحیم المبارکفوری Asaam al Sababti عصام الصبابطی",
+      "language": "Arabic",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Jamya%20Al%20Tirmizi%202/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Jamya%20Al%20Tirmizi%202/cover.jpg",
+      "publisher": "Dar Alhadees"
+    },
+    "b0bb5972-cab4-450f-906f-d717e765686c": {
+      "title": "Hoja Tul Allah Al Balgata 1",
+      "authorName": "Huja-tul-Islam Al Shah Wali Allah حجۃالاسلام الشاہ ولی اللہ",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Hoja%20Tul%20Allah%20Al%20Balgata%201/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Hoja%20Tul%20Allah%20Al%20Balgata%201/cover.jpg",
+      "publisher": "Dar ul Ahya-ul-Uloom"
+    },
+    "b1dea8f5-2bda-40a7-a24f-8299946e7c60": {
+      "title": "Rasail-e-Meelad",
+      "authorName": "Salah-ul-Deen Saeedi صلاح الدین سعیدی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Rasail-e-Meelad%20U-145591/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Rasail-e-Meelad%20U-145591/cover.jpg",
+      "publisher": "Rahmani Foundation"
+    },
+    "b2221196-24f5-4a71-88a6-e03a05ec87ec": {
+      "title": "Wahdatul Wajood",
+      "authorName": "Mukhtar مختار خان غزنوی، محمد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Wahdatul%20Wajood%20U-160796/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Wahdatul%20Wajood%20U-160796/cover.jpg",
+      "publisher": "Mian Khel"
+    },
+    "b2b7dc93-115f-40c0-9cb3-830930835b5b": {
+      "title": "Kitab-ul-Rooh",
+      "authorName": "Alama Hafiz Ibn-e-Qeem علامہ حافظ ابن قیم Molana Muhammad Sharif Naqshbandi مولانا محمد شریف نقشبندی",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Kitab%20Al%20Rooh/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Kitab%20Al%20Rooh/cover.jpg",
+      "publisher": "Shabir Brothers"
+    },
+    "b2ebb7ae-45d2-47eb-b0b3-4d1a4080dcd1": {
+      "title": "Sunan Ibn-e-Majah 2",
+      "authorName": "Imam Ibn-e-Majah امام ابن ماجہ Prof.Abd-ul-Khaliq Najmi پروفیسرعبدالخالق نجمی",
+      "language": "English",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Sunan%20Ibn-e-Majah%202/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Sunan%20Ibn-e-Majah%202/cover.jpg",
+      "publisher": "Farid book stal"
+    },
+    "b7db8706-aee8-4932-8918-dbcd00fc2033": {
+      "title": "Tohfa tul Hozy BiSharah Jamya Al Trimzi - Vol 6",
+      "authorName": "Imam Muhammed Abdur Rehman Bin Abd ul Raheem Al Mubarakfury امام محمد عبدالرحمٰن بن عبد الرحیم المبارکفوری Asaam al Sababti عصام الصبابطی",
+      "language": "Arabic",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Jamya%20Al%20Tirmizi%206/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Jamya%20Al%20Tirmizi%206/cover.jpg",
+      "publisher": "Dar Alhadees"
+    },
+    "b89a1972-337c-4b1b-a1ac-07ebb3363fed": {
+      "title": "Sharah Aqayad Nafsy",
+      "authorName": "Imam Najam deed Abu Hafs Umer bin Muhammed Nafsi امام نجم الدین ابوحفص عمربن محمد نفسی Abu Asam Ghulam Hussein Matureedi ابو عاصم غلام حسین ماتریدی",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Sharah%20Aqayad%20Nafsy/WQ.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Sharah%20Aqayad%20Nafsy/cover.jpg",
+      "publisher": "Ahl-e-Al Sunna Publication"
+    },
+    "b98374b4-b806-4232-af06-d0e2878eabd0": {
+      "title": "Waqia Karbla",
+      "authorName": "Hafiz Muhammad Zafar Iqbal Chisti حافظ محمد ظفر اقبال چشتی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Waqia%20Karbla%20U-162342/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Waqia%20Karbla%20U-162342/cover.jpg",
+      "publisher": "Shakar Publicashans"
+    },
+    "b8602f38-106f-4d49-b020-f1f31c1e3075": {
+      "title": "Tafseer Zia ul Quran - Volume 1",
+      "authorName": "Peer Muhammad Karam Shah Al Azhari محمد کرم شاہ الازہری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Zia-ul-Quran-1/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Zia-ul-Quran-1/cover.jpg",
+      "publisher": "Zia-ul-Quran Publications"
+    },
+    "b90c91c4-67c3-44f8-9c0a-7234c44e21fb": {
+      "title": "Ahtesab-e-Qadianiat 5",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Ahtesab-e-Qadianiat%205%20U-94116/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Ahtesab-e-Qadianiat%205%20U-94116/cover.jpg",
+      "publisher": "Aalmi Majlis Khatam-e-Nabuwat"
+    },
+    "baaa7ad8-1aea-4dc8-acf8-16d2a250b8b1": {
+      "title": "Mahana Awaz Ahl-e-Sunnat Jan 2010",
+      "authorName": "Peer Muhammad Afzal qadri پیر محمد افضل قادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/mahana%20Awaz%20Ahl-e-Sunnat%20Jan%202010/WQ.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/mahana%20Awaz%20Ahl-e-Sunnat%20Jan%202010/cover.jpg",
+      "publisher": "Mararian Sharif"
+    },
+    "bdebddcc-4066-4137-bd01-686412f6a2f4": {
+      "title": "Tajweed Quran Arabic",
+      "authorName": "Dar Al Marifah دار المعرفة",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/TajweedQuranArb/Tajweed-Quran-Last-5-Juz-114638.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/TajweedQuranArb/cover.jpg",
+      "publisher": "Dar Al Marifah"
+    },
+    "bebdd860-2a2a-428e-86e8-4af26d45796d": {
+      "title": "Sharah Sahih Muslim 7",
+      "authorName": "Alama Mufti Ghulam Rasool علامہ مفتی غُلام رسول",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Shara%20Sahhe%20Muslim%207/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Shara%20Sahhe%20Muslim%207/cover.jpg",
+      "publisher": "Fareed book Stal"
+    },
+    "bf73ece7-3e51-4434-8641-287867528fc5": {
+      "title": "Asud-ul-Ghaba Fi Marfat-u-Sahaba 9",
+      "authorName": "Abi Hasan ابی الحسن علی الجزری ابن اثیر,عبدالشکور",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Asud-ul-Ghaba%20Fi%20Marfat-u-Sahaba%209%20U-94782/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Asud-ul-Ghaba%20Fi%20Marfat-u-Sahaba%209%20U-94782/cover.jpg",
+      "publisher": "Maktaba Nabwia Lahore"
+    },
+    "bfbdc7b9-1cca-4ab6-8791-f6f407287484": {
+      "title": "Sharah Sunan Ibn-e-Majah 4",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Shara%20Sanan%20Ibn-e-Maja%204/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Shara%20Sanan%20Ibn-e-Maja%204/cover.jpg",
+      "publisher": "Shabeer brothers"
+    },
+    "c089d656-03d7-4ec7-ac61-b841ec5da8b0": {
+      "title": "Jame ul Asool 2",
+      "authorName": "Imam abi Sadat Mubarak bin Muhammed امام ابی السعادات مبارک بن محمد Sheikh Abdul Majeed Saleem الشیخ عبدالمجید سلیم",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Jameya%20ul%20%20Asool%202/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Jameya%20ul%20%20Asool%202/cover.jpg",
+      "publisher": "Dar Hayya Al-Turas Al-arbi"
+    },
+    "c28b0141-78a5-4c6a-b00e-91eca6fb782d": {
+      "title": "Tareekh Ibn-e-Khuldoon 4",
+      "authorName": "Moulana Abdurahman Dehlvi مولانا عبدالرحمن دھلوی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Khaldoon%204/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Khaldoon%204/cover.jpg",
+      "publisher": "Al Faisal Nasharan"
+    },
+    "c29f6a98-2f79-4866-88c9-d3c0b6dd3b26": {
+      "title": "Nuzhat-ul-Muttaqeen 1",
+      "authorName": "Muhammad Ameen Lutfi محمد امین لطفی Dr.Mustufa Saeed Alkhin ڈاکٹر مصطفیٰ سیعد الخن Muhaudeen Mastoo محی الدین مستو Dr.Mustufa-al-Bugaa ڈاکٹر مصطفیٰ البغا",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Nuzhat-ul-Mutqeen%201/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Nuzhat-ul-Mutqeen%201/cover.jpg",
+      "publisher": "Maktabat-ul-Elam"
+    },
+    "c2c0c81f-5cad-4d2b-94da-5b679a700ea8": {
+      "title": "Hadees Sharb e Bol Nabvi",
+      "authorName": "Molana Muhammad Ashraf Qadri مولانا محمد اشرف قادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Hadees%20Sharb%20Bol%20Nabvi%20PBUH/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Hadees%20Sharb%20Bol%20Nabvi%20PBUH/cover.jpg",
+      "publisher": "Maktaba Qadria Almia"
+    },
+    "c41bdbb2-1232-4a7a-af98-0bb31d8447f8": {
+      "title": "Sunan Nisai2",
+      "authorName": "Imam Abdul Rahman Ahmad Bin Shoaib Nasaai امام عبدالرحمٰن بن شعیب نسائی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Sunan%20Nisai2%20P-3333/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Sunan%20Nisai2%20P-3333/cover.jpg",
+      "publisher": "Matbat-al-sania"
+    },
+    "c50bd916-d3b4-463f-a6b2-eafac58d7c3a": {
+      "title": "Tareekh Ibn-e-Kasir 15",
+      "authorName": "Prof.Kokab Shadani پروفیسر کوکب شادانی Allama Hafiz Abu Alfida Amaad-ul-Deen علامہ حافظ ابوالفداعمادالدین",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Kasir%2015/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Kasir%2015/cover.jpg",
+      "publisher": "Nafees Acadmy"
+    },
+    "c8b804b7-5683-4fbc-9d28-e9f76e56c656": {
+      "title": "Ahtesab-e-Qadianiat",
+      "authorName": "Marfat Digital Library",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Ahtesab-e-Qadianiat%20U-94116/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Ahtesab-e-Qadianiat%20U-94116/cover.jpg",
+      "publisher": "Aalmi Majlis Khatam-e-Nabuwat"
+    },
+    "c9bcc1f0-2206-4475-ab69-4b03a028cfeb": {
+      "title": "Jame ul Asool 1",
+      "authorName": "Imam abi Sadat Mubarak bin Muhammed امام ابی السعادات مبارک بن محمد Sheikh Abdul Majeed Saleem الشیخ عبدالمجید سلیم",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Jameya%20ul%20%20Asool%201/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Jameya%20ul%20%20Asool%201/cover.jpg",
+      "publisher": "Dar Hayya Al-Turas Al-arbi"
+    },
+    "c8e20b08-e77b-4d82-87d9-b39f5445780d": {
+      "title": "Sirat-ul-Saliheen 1",
+      "authorName": "Sayyad Ameer Khan Niazi سید امیر خان نیازی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Serat-ul-Salheen%201/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Serat-ul-Salheen%201/cover.jpg",
+      "publisher": "Alarfeen Publications"
+    },
+    "c8fe3571-bdca-4b9b-a96f-bf4730b085b9": {
+      "title": "Sharah Qadoori 2",
+      "authorName": "Imam Ahmad Bin Abi Bakar Muhammad Bagdadi امام احمد بن ابوبکرمحمد بغدادی Allama Muhammad Liaqat Ali Rizwi علامہ محمد لیاقت علی رضوی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Shrah%20Qadoori%202/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Shrah%20Qadoori%202/cover.jpg",
+      "publisher": "Shabir Brothers"
+    },
+    "ccec6206-3377-4df5-8aa2-2b7267d002a3": {
+      "title": "Qadiyaniat Kufur Ke Suboot Hazir Hain3",
+      "authorName": "Muhammad Mateen Khalid Masood Mufti خالد، محمد متین Shahid Hameed شاہد حمید Rasheed Ahmed Arshad رشید احمد ارشد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Qadiyaniat%20Kufur%20Ke%20Suboot%20Hazir%20Hain3%20PU-8159/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Qadiyaniat%20Kufur%20Ke%20Suboot%20Hazir%20Hain3%20PU-8159/cover.jpg",
+      "publisher": "Lahore Ilam o Irfan Publications"
+    },
+    "ce433027-eb10-45cd-8ee3-3d52a32d96d9": {
+      "title": "Asud-ul-Ghaba Fi Marfat-u-Sahaba 8",
+      "authorName": "Abi Hasan ابی الحسن علی الجزری ابن اثیر,عبدالشکور",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Asud-ul-Ghaba%20Fi%20Marfat-u-Sahaba%208%20U-94782/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Asud-ul-Ghaba%20Fi%20Marfat-u-Sahaba%208%20U-94782/cover.jpg",
+      "publisher": "Maktaba Nabwia Lahore"
+    },
+    "cf1ca677-8812-41ad-85f9-6b5931391dd5": {
+      "title": "Tozihat Sharah Urdu Mirqat",
+      "authorName": "Iftkhar Ahmad Simti Puri افتحار احمد سمتی پوری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tozihat%20Shara%20Urdu%20Mirqat/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tozihat%20Shara%20Urdu%20Mirqat/cover.jpg",
+      "publisher": "Maktaba Rahmania"
+    },
+    "cf71fad0-2761-4779-9f55-7f0c5ad9189b": {
+      "title": "Piyary Nabi Ke Piyary Fesalay",
+      "authorName": "Masoor Ahmad Butt منصور احمد بٹ",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Piyary%20Nabi%20(SAW)%20Ke%20Piyary%20Fesalay/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Piyary%20Nabi%20(SAW)%20Ke%20Piyary%20Fesalay/cover.jpg",
+      "publisher": "Zawia Publishers"
+    },
+    "d070d578-6d06-4abd-a94a-4b6afbf12f99": {
+      "title": "Muhabbat-e- Rasool Ahle Bait aor Is Ky Taqazy 2",
+      "authorName": "Mufti Muhammad Waseem Akram Alqadri مفتی محمد وسیم اکرم القادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Muhabbat-e-%20Rasool%20Ahle%20Bait%20aor%20Is%20Ky%20Taqazy%202%20U-145643/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Muhabbat-e-%20Rasool%20Ahle%20Bait%20aor%20Is%20Ky%20Taqazy%202%20U-145643/cover.jpg",
+      "publisher": "Lahore Mushtaq Book Corner"
+    },
+    "d81dd2ef-3ba6-4399-b0d6-645af60c28fe": {
+      "title": "Quran Yahud Aur Ham",
+      "authorName": "Prof.Mohammad Habib-ullah Chisti پروفیسرمحمد حبیب اللہ چشتی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Quran%20Yahud%20Aur%20Ham/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Quran%20Yahud%20Aur%20Ham/cover.jpg",
+      "publisher": "Zia Al Quran Publications"
+    },
+    "d99f4cdd-6a7f-4bc6-8135-87fa51a0ae3f": {
+      "title": "Tarteeb Nuzool Quran Majeed",
+      "authorName": "Muhammad Ajmal Khan محمد اجمل خان",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tarteeb%20Nuzool%20Quran%20Majeed%20U-10362/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tarteeb%20Nuzool%20Quran%20Majeed%20U-10362/cover.jpg",
+      "publisher": "unknown"
+    },
+    "da05d59d-5e55-4266-9d67-ea749d9dc0eb": {
+      "title": "Mahana Awaz Ahl-e-Sunnat Jun 2007",
+      "authorName": "Peer Muhammad Afzal qadri پیر محمد افضل قادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/mahana%20Awaz%20Ahl-e-Sunnat%20Jun%202007/WQ.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/mahana%20Awaz%20Ahl-e-Sunnat%20Jun%202007/cover.jpg",
+      "publisher": "Mararian Sharif"
+    },
+    "dfaeff5b-548d-4704-978d-ef908997e50b": {
+      "title": "Sharah Sahih Muslim 6",
+      "authorName": "Alama Mufti Ghulam Rasool علامہ مفتی غُلام رسول",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Shara%20Sahhe%20Muslim%206/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Shara%20Sahhe%20Muslim%206/cover.jpg",
+      "publisher": "Fareed book Stal"
+    },
+    "dc4beb42-0ff1-45aa-991d-44bfc320cd5e": {
+      "title": "Jadeed Fiqhi Mubahis 5",
+      "authorName": "Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی، قاضی Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی, خالد سیف اللہ رحمانی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%205%20U-160851/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%205%20U-160851/cover.jpg",
+      "publisher": "Darul Ashait"
+    },
+    "e03d6fc1-5bfa-44a7-b00f-e492b924e88b": {
+      "title": "Qadiyaniat Kufur Ke Suboot Hazir Hain",
+      "authorName": "Muhammad Mateen Khalid Masood Mufti خالد، محمد متین Shahid Hameed شاہد حمید Rasheed Ahmed Arshad رشید احمد ارشد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Qadiyaniat%20Kufur%20Ke%20Suboot%20Hazir%20Hain%20PU-8159/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Qadiyaniat%20Kufur%20Ke%20Suboot%20Hazir%20Hain%20PU-8159/cover.jpg",
+      "publisher": "Lahore Ilam o Irfan Publications"
+    },
+    "e0b1068d-0333-4c06-b617-93f51fec768f": {
+      "title": "Asud-ul-Ghaba Fi Marfat-u-Sahaba 4",
+      "authorName": "Abi Hasan ابی الحسن علی الجزری ابن اثیر,عبدالشکور",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Asud-ul-Ghaba%20Fi%20Marfat-u-Sahaba%204%20U-94782/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Asud-ul-Ghaba%20Fi%20Marfat-u-Sahaba%204%20U-94782/cover.jpg",
+      "publisher": "Maktaba Nabwia Lahore"
+    },
+    "e68f5f4f-8c7f-49b2-a454-8afe3f16127c": {
+      "title": "Taleem Ul Islaam",
+      "authorName": "Mufti Kafait Allah Dehlvi مفتی محمد کفایت اللہ دہلوی",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Taleem%20Ul%20Islaam/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Taleem%20Ul%20Islaam/cover.jpg",
+      "publisher": "Maktaba Rahmania"
+    },
+    "e3b1eeb7-06cb-4f4b-806b-869034dc906c": {
+      "title": "Quran-e-Kareem Ka Mozooati Mutalea",
+      "authorName": "Molana Abubakr Saddiq مولاناابوبکرصدیق",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Quran-e-Kareem%20Ka%20Mozuati%20Mutalea/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Quran-e-Kareem%20Ka%20Mozuati%20Mutalea/cover.jpg",
+      "publisher": "Muktba Rahmania"
+    },
+    "e5b3abd9-2837-4042-b99f-b722802f07e0": {
+      "title": "Tafseer Madarik-ul-Tanzeel 3",
+      "authorName": "Allama Molana Muhammad Wahid Bakhsh Gosowi علامہ مولانا محمد واحد بخش غوثوی Allama Abu-al-Barkat Abdullah Bin Ahmad Bin Mehmood Alnasfi علامہ ابوالبرکات عبداللہ بن احمد بن محمود النسفی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Madark-ul-Tanzeel%203/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Madark-ul-Tanzeel%203/cover.jpg",
+      "publisher": "Fareed book Stal"
+    },
+    "e420061a-aa5e-4564-af1a-212def2a29ef": {
+      "title": "Shaan-e-Khatoon-e-Jannat",
+      "authorName": "Shoba e Bianat Dawate Islami شعبہ بیانات دعوت اسلامی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Shaan-e-Khatoon-e-Jaant/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Shaan-e-Khatoon-e-Jaant/cover.jpg",
+      "publisher": "Maktaba tul Madeena"
+    },
+    "e704e29c-3c21-4a65-a80a-1d47b4d2db47": {
+      "title": "Tareekh Ibn-e-Kasir 11",
+      "authorName": "Prof.Kokab Shadani پروفیسر کوکب شادانی Allama Hafiz Abu Alfida Amaad-ul-Deen علامہ حافظ ابوالفداعمادالدین",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Kasir%2011/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Kasir%2011/cover.jpg",
+      "publisher": "Nafees Acadmy"
+    },
+    "e782faf8-73be-4111-a537-2b352c3e61e6": {
+      "title": "Tareekh Adab-e-Hadees",
+      "authorName": "Muhammad Ali Asghar Chishti محمد علی اصغر چشتی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Adab-e-Hadees%20U-145595/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Adab-e-Hadees%20U-145595/cover.jpg",
+      "publisher": "Poorab Acadmi"
+    },
+    "e9452d74-6ac5-4d5a-99ce-334ad36795e1": {
+      "title": "Neamat-ul-Wadood Fi sharah Sunan Abi Dawud 1",
+      "authorName": "Amam Abou Daoud Bin Ashat Sajtani امام ابو داود بن اشعت سجتانی Allama Mufti abdul Mustufa Muhammad Mujahid Al Qadri علامہ مفتی عبدالمصطفیٰ محمد مجاہد القادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Nemat-Ul-Wadood%20Fi%20shara%20Sunan%20Abi%20Daud%201/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Nemat-Ul-Wadood%20Fi%20shara%20Sunan%20Abi%20Daud%201/cover.jpg",
+      "publisher": "Akbar book salers"
+    },
+    "e9ea6916-3410-4b9a-a0cf-ad7d51ca92cc": {
+      "title": "Tafseer Madarik-ul-Tanzeel 2",
+      "authorName": "Allama Molana Muhammad Wahid Bakhsh Gosowi علامہ مولانا محمد واحد بخش غوثوی Allama Abu-al-Barkat Abdullah Bin Ahmad Bin Mehmood Alnasfi علامہ ابوالبرکات عبداللہ بن احمد بن محمود النسفی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Madark-ul-Tanzeel%202/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Madark-ul-Tanzeel%202/cover.jpg",
+      "publisher": "Fareed book Stal"
+    },
+    "ea3defcc-db18-46f4-a119-529d229bc097": {
+      "title": "Meraj u Nabi SAW",
+      "authorName": "Mufti Muhammad Waseem Akram Alqadri اسماعیل المزنی الحنبلی, محمد وسیم اکرم القادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Meraj%20u%20Nabi%20SAW%20U-145624/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Meraj%20u%20Nabi%20SAW%20U-145624/cover.jpg",
+      "publisher": "Mushtaq Book Corner Lahore"
+    },
+    "ee11ca54-50ce-43fa-94ab-a658cbb8e6e8": {
+      "title": "Khutbat-e-Noorani Number",
+      "authorName": "Mlak Mehbob-ul-rasool qadri ملک محبوب الرسول قادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Khutbat-e-Noorani%20Number/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Khutbat-e-Noorani%20Number/cover.jpg",
+      "publisher": "Internationl Gosia Form"
+    },
+    "edea3cad-9131-4ab1-b04a-1682b7f465a5": {
+      "title": "Sunan Nisai5",
+      "authorName": "Imam Abdul Rahman Ahmad Bin Shoaib Nasaai امام عبدالرحمٰن بن شعیب نسائی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Sunan%20Nisai5%20P-3333/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Sunan%20Nisai5%20P-3333/cover.jpg",
+      "publisher": "Matbat-al-sania"
+    },
+    "ef2de837-db9d-4a65-8a3f-b4ffce955711": {
+      "title": "Wazih ul Bayan",
+      "authorName": "M ibraheem محمد ابراہیم میر سیالکوٹی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Wazih%20ul%20Bayan%20U-17875/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Wazih%20ul%20Bayan%20U-17875/cover.jpg",
+      "publisher": "unknown"
+    },
+    "ef40d927-f5f3-4b35-a863-11715f6d2a75": {
+      "title": "Qayamat Aur Hayaat Baad Almoot",
+      "authorName": "Sultan Basheer Mehmood سلطان بشیر محمود Ameer Afzal Khan امیر افضل خان",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Qayamat%20Aur%20Baad%20Almot%20Hayat/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Qayamat%20Aur%20Baad%20Almot%20Hayat/cover.jpg",
+      "publisher": "Dar-ul-Hikmat International"
+    },
+    "efd4dd3f-573b-467a-83ce-86fa6b57186b": {
+      "title": "Mahana Awaz Ahl-e-Sunnat Jun 2011",
+      "authorName": "Peer Muhammad Afzal qadri پیر محمد افضل قادری",
+      "language": "Urdu",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/mahana%20Awaz%20Ahl-e-Sunnat%20Jun%202011/WQ.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/mahana%20Awaz%20Ahl-e-Sunnat%20Jun%202011/cover.jpg",
+      "publisher": "Awaz Ahl-e-Sunnat"
+    },
+    "f35506cb-c085-4e09-abcb-3ecb8d716d6c": {
+      "title": "Jawahir-ul-Bihar",
+      "authorName": "Hazrat Alama Muhammad Yousaf Bin Ismaeel Nahani حضرت علامہ محمد یوسف بن اسمٰعیل نبہانی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Jawahir-ul-Bihar%20U-20028/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Jawahir-ul-Bihar%20U-20028/cover.jpg",
+      "publisher": "unknown"
+    },
+    "f4878787-98ce-44c3-9b20-093f5eb83e30": {
+      "title": "Quran-e-Kareem Ky Ibratnak Waqiyat",
+      "authorName": "Abdullah Madni عبداللہ مدنی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Quran-e-Kareem%20Ky%20Abratnak%20Waqiyat/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Quran-e-Kareem%20Ky%20Abratnak%20Waqiyat/cover.jpg",
+      "publisher": "Mushtaq Book Corner"
+    },
+    "f43a6264-141b-460d-b812-32b8af67b505": {
+      "title": "Nuzhat-ul-Muttaqeen 2",
+      "authorName": "Muhammad Ameen Lutfi محمد امین لطفی Dr.Mustufa Saeed Alkhin ڈاکٹر مصطفیٰ سیعد الخن Muhaudeen Mastoo محی الدین مستو Dr.Mustufa-al-Bugaa ڈاکٹر مصطفیٰ البغا",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Nuzhat-ul-Mutqeen%202/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Nuzhat-ul-Mutqeen%202/cover.jpg",
+      "publisher": "Maktabat-ul-Elam"
+    },
+    "f0073537-9b41-4abb-9e01-5fdaab60f7aa": {
+      "title": "Ziarat-u-Nabwia",
+      "authorName": "Muhammad Bin Alvi Malki محمد بن علوی المالکی الحسنی، السید",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Ziarat-u-Nabwia%20PU-3643/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Ziarat-u-Nabwia%20PU-3643/cover.jpg",
+      "publisher": "unknown"
+    },
+    "f510b25c-e78b-409d-910c-6b84ab009679": {
+      "title": "Sunan Ibn-e-Majah 1",
+      "authorName": "Imam Ibn-e-Majah امام ابن ماجہ Prof.Abd-ul-Khaliq Najmi پروفیسرعبدالخالق نجمی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Sunan%20Ibn-e-Majah%201/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Sunan%20Ibn-e-Majah%201/cover.jpg",
+      "publisher": "Farid book stal"
+    },
+    "f514f228-8faf-45db-a350-5cef87de6ba1": {
+      "title": "Usooli Laghvi Qawaid",
+      "authorName": "Molana AbdUllah sahib مولاناعبداللہ ندوی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Usooli%20Laghvi%20Qawaid%20U-160062/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Usooli%20Laghvi%20Qawaid%20U-160062/cover.jpg",
+      "publisher": "Shaikh Zaid Canter"
+    },
+    "f541e10c-dbf2-4eac-b529-8ef3c6254c76": {
+      "title": "Qadiyaniat Kufur Ke Suboot Hazir Hain2",
+      "authorName": "Muhammad Mateen Khalid Masood Mufti خالد، محمد متین Shahid Hameed شاہد حمید Rasheed Ahmed Arshad رشید احمد ارشد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Qadiyaniat%20Kufur%20Ke%20Suboot%20Hazir%20Hain2%20PU-8159/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Qadiyaniat%20Kufur%20Ke%20Suboot%20Hazir%20Hain2%20PU-8159/cover.jpg",
+      "publisher": "Lahore Ilam o Irfan Publications"
+    },
+    "f62109d6-65ad-4e7c-bc5d-a54cacf8dbd1": {
+      "title": "Tafsir Qurtubi 6",
+      "authorName": "Imam Abu Abdullah Muhammad Bin Ahmad Bin Abubakar امام ابوعبداللہ محمد بن احمد بن ابو بکر Hazrat Peer Muhammad Karam Shah Alzahri حضرت پیرمحمد کرم شاہ الازہری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%206/WQ.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tafseer%20Qurtabbi%206/cover.jpg",
+      "publisher": "Zia Al Quran Publications"
+    },
+    "f63020ff-8963-4f71-b3d8-73f424ee5499": {
+      "title": "Tohfa tul Hozy BiSharah Jamya Al Trimzi - Vol 4",
+      "authorName": "Imam Muhammed Abdur Rehman Bin Abd ul Raheem Al Mubarakfury امام محمد عبدالرحمٰن بن عبد الرحیم المبارکفوری Asaam al Sababti عصام الصبابطی",
+      "language": "Arabic",
+      "pdfUrl": "http://s595909773.online-home.ca/KB/Jamya%20Al%20Tirmizi%204/WQB.pdf",
+      "coverUrl": "http://s595909773.online-home.ca/KB/Jamya%20Al%20Tirmizi%204/cover.jpg",
+      "publisher": "Dar Alhadees"
+    },
+    "f7a5cd7e-cd45-4872-972c-606eabffa48b": {
+      "title": "Zikraa",
+      "authorName": "Molana Abd-al-Hai مولینا خواجہ محمد عبدالحی فاروقی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Zikraa%20U-9113/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Zikraa%20U-9113/cover.jpg",
+      "publisher": "unknown"
+    },
+    "f8080b0f-d2d2-4268-96fc-a5aba04ecf68": {
+      "title": "Ziarat u Nabi SAW",
+      "authorName": "Imdadullah Anwar امداداللہ انور، مولانا",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Ziarat%20u%20Nabi%20SAW%20U-162387/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Ziarat%20u%20Nabi%20SAW%20U-162387/cover.jpg",
+      "publisher": "Dar al Muarif"
+    },
+    "f954a66f-7570-42e5-918d-03060faeeeb2": {
+      "title": "Jadeed Fiqhi Mubahis 21",
+      "authorName": "Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی، قاضی Qazi Mujahid-il-Islam مجاہد الاسلام قاسمی, خالد سیف اللہ رحمانی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%2021%20U-160851/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Jadeed%20Fiqhi%20Mubahis%2021%20U-160851/cover.jpg",
+      "publisher": "Darul Ashait"
+    },
+    "f9b92266-6a69-4439-8523-b050f0c383f6": {
+      "title": "Tareekh Ibn-e-Kasir 1-2",
+      "authorName": "Prof.Kokab Shadani پروفیسر کوکب شادانی Allama Hafiz Abu Alfida Amaad-ul-Deen علامہ حافظ ابوالفداعمادالدین",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Kasir%201-2/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Kasir%201-2/cover.jpg",
+      "publisher": "Nafees Acadmy"
+    },
+    "fa79fc79-174a-4788-a68a-21b9c26bd722": {
+      "title": "Uloom ul Hadees",
+      "authorName": "Aziz-ul-Deen Khezra عزیز الدین خضری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Uloom%20ul%20Hadees%20U-18638/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Uloom%20ul%20Hadees%20U-18638/cover.jpg",
+      "publisher": "unknown"
+    },
+    "fadd25e5-8652-422f-8742-2485bfb9ffe8": {
+      "title": "Fazail Syedna Siddique Akbar",
+      "authorName": "Hazrat Sahbzada Mian Jamil Ahmad Sharqpuri حضرت صاحبزادہ میاں جمیل احمد شرقپوری",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Fazail%20Syedna%20Siddique%20Akbar%20PU-3927/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Fazail%20Syedna%20Siddique%20Akbar%20PU-3927/cover.jpg",
+      "publisher": "Darul Muballigheen Sharaqpur"
+    },
+    "fc87fa28-a7cd-4074-8820-f916c9911b2a": {
+      "title": "Wahda La Shareek",
+      "authorName": "Saleem Saqi سلیم ساقی، محمد",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Wahda%20La%20Shareek%20U-160065/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Wahda%20La%20Shareek%20U-160065/cover.jpg",
+      "publisher": "Dar Alnawadr"
+    },
+    "fe2c5433-8cc8-4143-a07c-be804bb0b0d9": {
+      "title": "Meelad Ki Taqreeren",
+      "authorName": "Hafiz Amanat Ali Saidi حافظ امانت علی سعیدی",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Meelad%20Ki%20Taqreeren%20U-145593/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Meelad%20Ki%20Taqreeren%20U-145593/cover.jpg",
+      "publisher": "Hamad Ahmad Javed Farooqi Publications"
+    },
+    "ff9af0cc-3b14-4490-aeb5-3fcd7efbb72d": {
+      "title": "Tareekh Ibn-e-Kasir 3-4",
+      "authorName": "Prof.Kokab Shadani پروفیسر کوکب شادانی Allama Hafiz Abu Alfida Amaad-ul-Deen علامہ حافظ ابوالفداعمادالدین",
+      "language": "Urdu",
+      "pdfUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Kasir%203-4/WQB.pdf",
+      "coverUrl": "http://s745899874.online-home.ca/KB/Tareekh%20Ibn-e-Kasir%203-4/cover.jpg",
+      "publisher": "Nafees Acadmy"
+    }
+  }
+}

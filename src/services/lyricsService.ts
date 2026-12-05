@@ -300,9 +300,194 @@ function normalizePayload(data: LyricsPayload): LyricsPayload {
   };
 }
 
+const LIVE_LYRICS_ORIGIN = 'https://lawaih.zainaxes.com';
+
+function pickClientQuranReciterId(scholar = '', title = ''): number | null {
+  const hay = String(scholar || '').trim();
+  if (!hay) return null;
+  const full = `${hay} ${title || ''}`;
+  if (/afasy|alafasi|mishar[iy]/i.test(hay)) return 7;
+  if (/sudais|sudaes/i.test(hay)) return 3;
+  if (/shuraim|shuraym/i.test(hay)) return 10;
+  if (/abdul\s*bas[ie]t|abdulsamad/i.test(hay)) return /mujawwad/i.test(full) ? 1 : 2;
+  if (/hussary|husary/i.test(hay)) return /muallim/i.test(full) ? 12 : 6;
+  if (/minshawi/i.test(hay)) return /mujawwad/i.test(full) ? 8 : 9;
+  if (/shatri/i.test(hay)) return 4;
+  if (/rifai|hani/i.test(hay)) return 5;
+  if (/tablawi/i.test(hay)) return 11;
+  return null;
+}
+
+async function fetchQuranLyricsDirectly(
+  track: Track,
+  durationSec = 0
+): Promise<LyricsPayload | null> {
+  if (!isQuranTilawatTrack(track)) return null;
+  const surahNum = detectTrackSurahNumber(track);
+  if (!surahNum) return null;
+
+  const reciterId = pickClientQuranReciterId(track.reciter?.name || '', track.title || '');
+  const [versesRes, transRes, timingRes] = await Promise.all([
+    fetch(
+      `https://api.quran.com/api/v4/verses/by_chapter/${surahNum}?words=true&word_fields=text_uthmani&per_page=300`
+    ).catch(() => null),
+    fetch(
+      `https://api.alquran.cloud/v1/surah/${surahNum}/editions/ur.kanzuliman,en.ahmedraza`
+    ).catch(() => null),
+    reciterId !== null
+      ? fetch(
+          `https://api.quran.com/api/v4/chapter_recitations/${reciterId}/${surahNum}?segments=true`
+        ).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+
+  const versesData = versesRes && versesRes.ok ? await versesRes.json().catch(() => null) : null;
+  const transData = transRes && transRes.ok ? await transRes.json().catch(() => null) : null;
+  const timingData = timingRes && timingRes.ok ? await timingRes.json().catch(() => null) : null;
+
+  const verses: any[] = Array.isArray(versesData?.verses) ? versesData.verses : [];
+  if (verses.length === 0) return null;
+
+  const transEditions = Array.isArray(transData?.data) ? transData.data : [];
+  const urAyahs = transEditions[0]?.ayahs || [];
+  const enAyahs = transEditions[1]?.ayahs || [];
+
+  const matchedAudioUrl =
+    typeof timingData?.audio_file?.audio_url === 'string' &&
+    timingData.audio_file.audio_url.startsWith('http')
+      ? timingData.audio_file.audio_url
+      : null;
+
+  const tsMap = new Map<string, any>();
+  for (const ts of timingData?.audio_file?.timestamps || []) {
+    if (ts?.verse_key) tsMap.set(ts.verse_key, ts);
+  }
+
+  const totalWords = verses.reduce((s, v) => {
+    const wc = Array.isArray(v.words)
+      ? v.words.filter((w: any) => w.char_type_name === 'word').length
+      : 4;
+    return s + Math.max(1, wc);
+  }, 0);
+  const fallbackDurMs =
+    durationSec > 0 ? Math.round(durationSec * 1000) : Math.max(30000, verses.length * 6000);
+  let cursorMs = 0;
+  let exactWordCount = 0;
+
+  const lines: SyncedLyricLine[] = verses.map((verse, idx) => {
+    const num = Number(verse.verse_number) || idx + 1;
+    const qTs = tsMap.get(verse.verse_key || `${surahNum}:${num}`);
+    const qWords: any[] = Array.isArray(verse.words)
+      ? verse.words.filter((w: any) => w && w.char_type_name === 'word' && w.text_uthmani)
+      : [];
+    const wordByPos = new Map<number, string>();
+    for (const w of qWords) wordByPos.set(Number(w.position), String(w.text_uthmani).trim());
+    const fullArabic = qWords.map((w) => String(w.text_uthmani).trim()).join(' ');
+
+    let startMs = 0;
+    let endMs = 0;
+    let words: SyncedWord[] = [];
+
+    if (qTs && Number.isFinite(qTs.timestamp_from) && Number.isFinite(qTs.timestamp_to)) {
+      startMs = Math.max(0, Math.round(Number(qTs.timestamp_from)));
+      endMs = Math.max(startMs + 250, Math.round(Number(qTs.timestamp_to)));
+      if (Array.isArray(qTs.segments) && qTs.segments.length > 0) {
+        const segByPos = new Map<number, { startMs: number; endMs: number; word: string }>();
+        for (const seg of qTs.segments) {
+          if (!Array.isArray(seg) || seg.length < 3) continue;
+          const pos = Number(seg[0]);
+          const ws = Math.round(Number(seg[1]));
+          const we = Math.round(Number(seg[2]));
+          if (!wordByPos.has(pos) || !Number.isFinite(ws) || !Number.isFinite(we)) continue;
+          const prev = segByPos.get(pos);
+          if (prev) {
+            prev.startMs = Math.min(prev.startMs, ws);
+            prev.endMs = Math.max(prev.endMs, we);
+          } else {
+            segByPos.set(pos, {
+              startMs: ws,
+              endMs: Math.max(ws + 60, we),
+              word: wordByPos.get(pos)!,
+            });
+          }
+        }
+        words = qWords.map((qw, wi) => {
+          const hit = segByPos.get(Number(qw.position));
+          if (hit) {
+            exactWordCount += 1;
+            return {
+              startMs: hit.startMs,
+              endMs: hit.endMs,
+              start: Number((hit.startMs / 1000).toFixed(3)),
+              end: Number((hit.endMs / 1000).toFixed(3)),
+              word: hit.word,
+            };
+          }
+          const stepMs = Math.max(250, endMs - startMs) / Math.max(1, qWords.length);
+          const es = Math.round(startMs + wi * stepMs);
+          const ee = Math.max(es + 60, Math.round(startMs + (wi + 1) * stepMs));
+          return {
+            startMs: es,
+            endMs: ee,
+            start: Number((es / 1000).toFixed(3)),
+            end: Number((ee / 1000).toFixed(3)),
+            word: String(qw.text_uthmani).trim(),
+          };
+        });
+      }
+    } else {
+      const spanMs = Math.max(
+        1500,
+        Math.round(fallbackDurMs * (Math.max(1, qWords.length) / Math.max(1, totalWords)))
+      );
+      startMs = cursorMs;
+      endMs = cursorMs + spanMs;
+      cursorMs = endMs;
+    }
+
+    if (words.length === 0 && qWords.length > 0) {
+      const stepMs = Math.max(300, endMs - startMs) / qWords.length;
+      words = qWords.map((qw, wi) => {
+        const ws = Math.round(startMs + wi * stepMs);
+        const we = Math.max(ws + 60, Math.round(startMs + (wi + 1) * stepMs));
+        return {
+          startMs: ws,
+          endMs: we,
+          start: Number((ws / 1000).toFixed(3)),
+          end: Number((we / 1000).toFixed(3)),
+          word: String(qw.text_uthmani).trim(),
+        };
+      });
+    }
+
+    return {
+      ayahNumber: num,
+      startMs,
+      endMs,
+      start: Number((startMs / 1000).toFixed(3)),
+      end: Number((endMs / 1000).toFixed(3)),
+      text: fullArabic,
+      translation: String(urAyahs[idx]?.text || '').trim() || undefined,
+      translationEn: String(enAyahs[idx]?.text || '').trim() || undefined,
+      words,
+    };
+  });
+
+  return {
+    source: 'quran_api',
+    status: 'ready',
+    is_rtl: true,
+    surahNumber: surahNum,
+    quranComReciterId: reciterId,
+    matchedAudioUrl,
+    wordSyncExact: exactWordCount > 0,
+    lines,
+  };
+}
+
 /**
  * Fetches word/line-synced lyrics from `GET /api/lyrics/:trackId` with
- * in-flight deduplication and 30-day IndexedDB caching (< 10ms reopen, 0 bytes Supabase).
+ * in-flight deduplication, direct Quran.com v4 fallback, and 30-day IndexedDB caching.
  */
 export async function fetchSyncedLyrics(
   track: Track,
@@ -343,15 +528,35 @@ export async function fetchSyncedLyrics(
       const audioUrl = track.audio_320k_url || track.audio_64k_url || '';
       if (audioUrl) params.set('audioUrl', audioUrl);
 
-      const apiUrl = `/api/lyrics/${encodeURIComponent(track.id)}?${params.toString()}`;
-      const res = await fetch(apiUrl, { headers: { Accept: 'application/json' } });
-      const data = (await res.json()) as LyricsPayload;
+      const apiBase = Platform.OS === 'web' ? '' : LIVE_LYRICS_ORIGIN;
+      const apiUrl = `${apiBase}/api/lyrics/${encodeURIComponent(track.id)}?${params.toString()}`;
+      let data: LyricsPayload | null = null;
+      try {
+        const res = await fetch(apiUrl, { headers: { Accept: 'application/json' } });
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (res.ok && ct.includes('application/json')) {
+          data = (await res.json()) as LyricsPayload;
+        }
+      } catch {
+        data = null;
+      }
 
       if (data && Array.isArray(data.lines) && data.lines.length > 0) {
         const normalized = normalizePayload(data);
         MEMORY_CACHE.set(key, normalized);
         writeToIdb(key, normalized).catch(() => {});
         return normalized;
+      }
+
+      // 5. Direct Quran.com v4 + AlQuran.cloud client fallback (works even if edge function is unreachable)
+      if (isQuranTilawatTrack(track)) {
+        const direct = await fetchQuranLyricsDirectly(track, durationSec).catch(() => null);
+        if (direct && direct.lines.length > 0) {
+          const normalized = normalizePayload(direct);
+          MEMORY_CACHE.set(key, normalized);
+          writeToIdb(key, normalized).catch(() => {});
+          return normalized;
+        }
       }
 
       return {

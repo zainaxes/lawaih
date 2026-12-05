@@ -36,9 +36,7 @@ jobs:
         run: npm install --legacy-peer-deps
 
       - name: Export Web & Generate Silent Android OTA Update Manifest
-        run: |
-          npx expo export --platform web
-          node scripts/generate-ota-update.js
+        run: SYNC_ANDROID_OTA=1 npm run build
 
       - name: Upload Synced Web + OTA Dist Artifact
         uses: actions/upload-artifact@v4
