@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Linking from 'expo-linking';
 import {
   Book,
@@ -47,6 +48,42 @@ import { decodeSharedPlaylist } from '../services/playlistShare';
 interface SharedPlaylistView {
   name: string;
   trackIds: string[];
+}
+
+export interface OnboardingState {
+  completed: boolean;
+  scholarIds: string[];
+  languages: string[];
+  updatedAt?: number;
+}
+
+export interface PersonalizedFeedData {
+  scholarIds: string[];
+  languages: string[];
+  pickedForYouTracks: Track[];
+  pickedForYouBooks: Book[];
+}
+
+const ONBOARDING_STORAGE_KEY = 'lawaih_onboarding_v1';
+
+function readInitialOnboarding(): OnboardingState {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(ONBOARDING_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          completed: Boolean(parsed?.completed),
+          scholarIds: Array.isArray(parsed?.scholarIds) ? parsed.scholarIds : [],
+          languages: Array.isArray(parsed?.languages) ? parsed.languages : [],
+          updatedAt: parsed?.updatedAt,
+        };
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return { completed: false, scholarIds: [], languages: [] };
 }
 
 interface LawaihContextValue {
@@ -122,6 +159,13 @@ interface LawaihContextValue {
   openSettings: () => void;
   closeSettings: () => void;
 
+  onboarding: OnboardingState;
+  onboardingOpen: boolean;
+  openOnboarding: () => void;
+  completeOnboarding: (picks: { scholarIds: string[]; languages: string[] }) => Promise<void>;
+  skipOnboarding: () => void;
+  personalizedFeed: PersonalizedFeedData | null;
+
   toastMessage: string | null;
   showToast: (msg: string) => void;
 }
@@ -163,6 +207,10 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [reportModalTrack, setReportModalTrack] = useState<Track | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [onboarding, setOnboarding] = useState<OnboardingState>(() => readInitialOnboarding());
+  // Onboarding auto-opens ONE TIME after installation on native mobile (Android/iOS) ONLY — NEVER on web app.
+  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(false);
+  const [personalizedFeed, setPersonalizedFeed] = useState<PersonalizedFeedData | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<any>(null);
   const restoredResumeRef = useRef(false);
@@ -186,6 +234,44 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [playback.error, showToast]);
 
+  // One-time post-install onboarding check & followed-scholars hydration on native mobile ONLY
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let active = true;
+    (async () => {
+      try {
+        const [rawOnboarding, rawFollowed] = await Promise.all([
+          AsyncStorage.getItem(ONBOARDING_STORAGE_KEY),
+          AsyncStorage.getItem('lawaih_followed_scholars'),
+        ]);
+        if (!active) return;
+        if (rawFollowed) {
+          const parsedFollowed = JSON.parse(rawFollowed);
+          if (Array.isArray(parsedFollowed)) setFollowedScholarIds(parsedFollowed);
+        }
+        if (rawOnboarding) {
+          const parsed = JSON.parse(rawOnboarding);
+          if (parsed && typeof parsed === 'object') {
+            setOnboarding({
+              completed: Boolean(parsed.completed),
+              scholarIds: Array.isArray(parsed.scholarIds) ? parsed.scholarIds : [],
+              languages: Array.isArray(parsed.languages) ? parsed.languages : [],
+              updatedAt: Number(parsed.updatedAt) || 0,
+            });
+            if (!parsed.completed) setOnboardingOpen(true);
+            return;
+          }
+        }
+        setOnboardingOpen(true);
+      } catch {
+        if (active) setOnboardingOpen(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const toggleFollowScholar = useCallback(
     (scholarId: string) => {
       setFollowedScholarIds((prev) => {
@@ -199,6 +285,8 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
           } catch {
             // ignore
           }
+        } else {
+          AsyncStorage.setItem('lawaih_followed_scholars', JSON.stringify(next)).catch(() => {});
         }
         showToast(exists ? 'Removed from Your Library' : 'Following scholar');
         return next;
@@ -206,6 +294,108 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
     },
     [showToast]
   );
+
+  const fetchPersonalizedFeed = useCallback(
+    async (scholarIds: string[], languages: string[]): Promise<PersonalizedFeedData | null> => {
+      if (scholarIds.length === 0 && languages.length === 0) return null;
+      try {
+        const params = new URLSearchParams();
+        if (scholarIds.length > 0) params.set('scholarIds', scholarIds.join(','));
+        if (languages.length > 0) params.set('languages', languages.join(','));
+        const apiBase = Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
+        const res = await fetch(`${apiBase}/api/feed/personalized?${params.toString()}`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        const normalized: PersonalizedFeedData = {
+          scholarIds: Array.isArray(data.scholarIds) ? data.scholarIds : scholarIds,
+          languages: Array.isArray(data.languages) ? data.languages : languages,
+          pickedForYouTracks: Array.isArray(data.pickedForYouTracks) ? data.pickedForYouTracks : [],
+          pickedForYouBooks: Array.isArray(data.pickedForYouBooks) ? data.pickedForYouBooks : [],
+        };
+        setPersonalizedFeed(normalized);
+        return normalized;
+      } catch {
+        return null;
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (onboarding.completed && (onboarding.scholarIds.length > 0 || onboarding.languages.length > 0)) {
+      fetchPersonalizedFeed(onboarding.scholarIds, onboarding.languages);
+    }
+  }, [onboarding.completed, onboarding.scholarIds, onboarding.languages, fetchPersonalizedFeed]);
+
+  const completeOnboarding = useCallback(
+    async (picks: { scholarIds: string[]; languages: string[] }) => {
+      const uniqueScholars = Array.from(new Set(picks.scholarIds.filter(Boolean)));
+      const uniqueLangs = Array.from(new Set(picks.languages.filter(Boolean)));
+      const nextState: OnboardingState = {
+        completed: true,
+        scholarIds: uniqueScholars,
+        languages: uniqueLangs,
+        updatedAt: Date.now(),
+      };
+      setOnboarding(nextState);
+
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(ONBOARDING_STORAGE_KEY, JSON.stringify(nextState));
+        } catch {
+          // ignore
+        }
+      } else {
+        AsyncStorage.setItem(ONBOARDING_STORAGE_KEY, JSON.stringify(nextState)).catch(() => {});
+      }
+
+      // Auto-follow every selected scholar into Your Library immediately
+      if (uniqueScholars.length > 0) {
+        setFollowedScholarIds((prev) => {
+          const merged = Array.from(new Set([...uniqueScholars, ...prev]));
+          if (Platform.OS === 'web' && typeof window !== 'undefined') {
+            try {
+              window.localStorage.setItem('lawaih_followed_scholars', JSON.stringify(merged));
+            } catch {
+              // ignore
+            }
+          } else {
+            AsyncStorage.setItem('lawaih_followed_scholars', JSON.stringify(merged)).catch(() => {});
+          }
+          return merged;
+        });
+      }
+
+      // Prefetch personalized feed before closing into Home
+      await Promise.race([
+        fetchPersonalizedFeed(uniqueScholars, uniqueLangs),
+        new Promise((resolve) => setTimeout(resolve, 900)),
+      ]);
+
+      setOnboardingOpen(false);
+    },
+    [fetchPersonalizedFeed]
+  );
+
+  const skipOnboarding = useCallback(() => {
+    const nextState: OnboardingState = {
+      completed: true,
+      scholarIds: onboarding.scholarIds,
+      languages: onboarding.languages,
+      updatedAt: Date.now(),
+    };
+    setOnboarding(nextState);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(ONBOARDING_STORAGE_KEY, JSON.stringify(nextState));
+      } catch {
+        // ignore
+      }
+    } else {
+      AsyncStorage.setItem(ONBOARDING_STORAGE_KEY, JSON.stringify(nextState)).catch(() => {});
+    }
+    setOnboardingOpen(false);
+  }, [onboarding.scholarIds, onboarding.languages]);
 
   const refreshCatalog = useCallback(async () => {
     setIsCatalogLoading(true);
@@ -545,6 +735,13 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         settingsOpen,
         openSettings: () => setSettingsOpen(true),
         closeSettings: () => setSettingsOpen(false),
+
+        onboarding,
+        onboardingOpen,
+        openOnboarding: () => setOnboardingOpen(true),
+        completeOnboarding,
+        skipOnboarding,
+        personalizedFeed,
 
         toastMessage,
         showToast,

@@ -32,6 +32,7 @@ export const SettingsModal: React.FC = () => {
     playlists,
     downloads,
     offlineBooks,
+    openOnboarding,
     showToast,
   } = useLawaih();
 
@@ -216,6 +217,26 @@ export const SettingsModal: React.FC = () => {
             {statusMsg ? <Text style={styles.statusText}>{statusMsg}</Text> : null}
 
             <Text style={styles.sectionLabel}>UPDATES & GOVERNANCE</Text>
+            <TouchableOpacity
+              style={styles.actionRow}
+              onPress={() => {
+                closeSettings();
+                openOnboarding();
+              }}
+            >
+              <Ionicons
+                name="sparkles-outline"
+                size={20}
+                color={ENCORE.accentGreen}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.actionTitle}>Personalize Your Feed</Text>
+                <Text style={styles.actionSub}>
+                  Choose favorite scholars and preferred languages
+                </Text>
+              </View>
+            </TouchableOpacity>
+
             <TouchableOpacity style={styles.actionRow} onPress={handleRefreshCatalog}>
               <Ionicons
                 name="sync-outline"

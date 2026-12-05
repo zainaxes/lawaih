@@ -95,6 +95,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     togglePlayPause,
     likedTrackIds,
     recentTrackIds,
+    onboarding,
+    personalizedFeed,
   } = useLawaih();
 
   const [activePill, setActivePill] = useState<string>('all');
@@ -115,15 +117,79 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const allBooks = catalog?.books || [];
   const allStreams = catalog?.liveStreams || [];
 
-  // Prioritize verified scholars with real portraits so circular Scholar row looks rich
+  // Prioritize user's chosen onboarding scholars & verified scholars with real portraits
   const featuredReciters = useMemo(() => {
-    const khr = allReciters.filter((r) => r.slug === 'allama-khadim-hussain-rizvi');
-    const withPhoto = allReciters.filter(
-      (r) => Boolean(r.avatar_url) && r.slug !== 'allama-khadim-hussain-rizvi'
+    const chosenSet = new Set(onboarding.scholarIds || []);
+    const chosen = allReciters.filter((r) => chosenSet.has(r.id));
+    const khr = allReciters.filter(
+      (r) => r.slug === 'allama-khadim-hussain-rizvi' && !chosenSet.has(r.id)
     );
-    const withoutPhoto = allReciters.filter((r) => !r.avatar_url);
-    return [...khr, ...withPhoto, ...withoutPhoto];
-  }, [allReciters]);
+    const withPhoto = allReciters.filter(
+      (r) =>
+        Boolean(r.avatar_url) &&
+        !chosenSet.has(r.id) &&
+        r.slug !== 'allama-khadim-hussain-rizvi'
+    );
+    const withoutPhoto = allReciters.filter(
+      (r) => !r.avatar_url && !chosenSet.has(r.id)
+    );
+    return [...chosen, ...khr, ...withPhoto, ...withoutPhoto];
+  }, [allReciters, onboarding.scholarIds]);
+
+  // "Picked For You" shelf powered by /api/feed/personalized + local chosen scholar tracks
+  const pickedForYouTracks = useMemo<Track[]>(() => {
+    const chosenScholars = new Set(onboarding.scholarIds || []);
+    const chosenLangs = new Set((onboarding.languages || []).map((l) => l.toLowerCase()));
+    if (
+      chosenScholars.size === 0 &&
+      chosenLangs.size === 0 &&
+      !(personalizedFeed?.pickedForYouTracks?.length)
+    ) {
+      return [];
+    }
+    const apiTracks = (personalizedFeed?.pickedForYouTracks || []).filter(
+      (t) => !isGarbageTrack(t)
+    );
+    const localMatched = allTracks.filter((t) => {
+      if (chosenScholars.has(t.reciter_id)) return true;
+      if (chosenLangs.size > 0 && Array.isArray(t.genre_tags)) {
+        return t.genre_tags.some((g) => chosenLangs.has(g.toLowerCase()));
+      }
+      return false;
+    });
+    const combined: Track[] = [];
+    const seen = new Set<string>();
+    for (const t of [...apiTracks, ...localMatched]) {
+      if (seen.has(t.id)) continue;
+      seen.add(t.id);
+      combined.push(t);
+    }
+    return selectDiverseByScholar(
+      combined,
+      (t) => t.reciter_id || t.reciter?.slug || t.id,
+      (t) => Boolean(t.cover_url || t.reciter?.avatar_url),
+      10
+    );
+  }, [allTracks, onboarding.scholarIds, onboarding.languages, personalizedFeed]);
+
+  // Prioritize books matching user's chosen languages
+  const personalizedBooks = useMemo(() => {
+    const apiBooks = personalizedFeed?.pickedForYouBooks || [];
+    const chosenLangs = new Set((onboarding.languages || []).map((l) => l.toLowerCase()));
+    const combined = [...apiBooks, ...allBooks];
+    const seen = new Set<string>();
+    const deduped = combined.filter((b) => {
+      if (seen.has(b.id)) return false;
+      seen.add(b.id);
+      return true;
+    });
+    if (chosenLangs.size === 0) return deduped;
+    return [...deduped].sort((a, b) => {
+      const aMatch = chosenLangs.has((a.language || '').toLowerCase()) ? 1 : 0;
+      const bMatch = chosenLangs.has((b.language || '').toLowerCase()) ? 1 : 0;
+      return bMatch - aMatch;
+    });
+  }, [allBooks, onboarding.languages, personalizedFeed]);
 
   const ambientAccent = useMemo(
     () => getDominantAccent(hoveredSeed),
@@ -385,7 +451,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       ? tracksByReciter.get(featuredScholar.id) || []
       : [];
 
-    const items: QuickPickItem[] = [
+    const chosenScholarSet = new Set(onboarding.scholarIds || []);
+    const chosenScholarTiles: QuickPickItem[] = featuredReciters
+      .filter((r) => chosenScholarSet.has(r.id))
+      .slice(0, 3)
+      .map((rec) => ({
+        id: `qp-picked-${rec.id}`,
+        title: rec.name,
+        imageUri: rec.avatar_url || getCategoryThumbnail('bayans'),
+        categoryHint: 'bayans',
+        accentSeed: rec.name,
+        targetPath: `/scholar/${encodeURIComponent(rec.slug)}`,
+        playTracks: (tracksByReciter.get(rec.id) || pickedForYouTracks).slice(0, 20),
+      }));
+
+    const baseItems: QuickPickItem[] = [
       {
         id: 'qp-liked',
         title: 'Liked Reflections',
@@ -395,6 +475,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         playTracks: likedTracks.length > 0 ? likedTracks : allTracks.slice(0, 12),
         isLikedTile: true,
       },
+      ...chosenScholarTiles,
       allStreams[0]
         ? {
             id: `qp-live-${allStreams[0].id}`,
@@ -478,7 +559,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           },
     ];
 
-    return items.slice(0, 8);
+    return baseItems.slice(0, 8);
   }, [
     allTracks,
     allStreams,
@@ -486,6 +567,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     tracksByReciter,
     likedTrackIds.length,
     likedTracks,
+    onboarding.scholarIds,
+    pickedForYouTracks,
   ]);
 
   const handleTrackPlay = (track: Track, queue: Track[]) => {
@@ -775,6 +858,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </section>
           )}
 
+          {/* Personalized "Picked For You" shelf (populated immediately from onboarding picks) */}
+          {pickedForYouTracks.length > 0 ? (
+            <HorizontalShelf
+              title="Picked For You"
+              onShowAll={() => onNavigate('/library')}
+            >
+              {pickedForYouTracks.map((track) => (
+                <EncoreCard
+                  key={`picked-${track.id}`}
+                  seedId={track.id}
+                  variant="track"
+                  title={track.title}
+                  subtitle={track.reciter?.name || track.category?.name}
+                  imageUri={track.cover_url}
+                  scholarAvatarUri={track.reciter?.avatar_url}
+                  categoryHint={track.category?.slug || track.category?.name}
+                  compact={!isDesktop}
+                  isPlaying={
+                    playback.currentTrack?.id === track.id && playback.isPlaying
+                  }
+                  onPress={() => onNavigate(`/track/${encodeURIComponent(track.id)}`)}
+                  onPlayPress={() => handleTrackPlay(track, pickedForYouTracks)}
+                  onContextMenu={(e) =>
+                    onOpenMenu(track, { x: e.clientX, y: e.clientY })
+                  }
+                />
+              ))}
+            </HorizontalShelf>
+          ) : null}
+
           {/* Optional Recently Played — ONLY shown when >= 5 clean items so Home never has empty black space */}
           {recentTracks.length >= 5 ? (
             <HorizontalShelf
@@ -941,12 +1054,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           ) : null}
 
           {/* 6. Row 5: Sunni Kutub · Classical Books (2:3 Portrait Covers) */}
-          {allBooks.length > 0 ? (
+          {personalizedBooks.length > 0 ? (
             <HorizontalShelf
               title="Sunni Kutub · Classical Books"
               onShowAll={() => onNavigate('/books')}
             >
-              {allBooks.slice(0, 16).map((book) => (
+              {personalizedBooks.slice(0, 16).map((book) => (
                 <EncoreCard
                   key={book.id}
                   seedId={book.id}

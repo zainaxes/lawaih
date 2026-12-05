@@ -6,12 +6,21 @@ const {
   handleDevLyricsRequest,
   handleDevPatchDuration,
 } = require('./scripts/lyricsEngine');
+const {
+  handleDevOnboardingScholars,
+  handleDevOnboardingLanguages,
+  handleDevPersonalizedFeed,
+} = require('./scripts/onboardingEngine');
+const { handleDevBookCover } = require('./scripts/bookCoverProxy');
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 
 const ALLOWED_IMAGE_HOST_SUFFIXES = [
   'archive.org',
+  'huggingface.co',
+  'hf.co',
+  'xethub.hf.co',
   'supabase.co',
   'r2.dev',
   'zainaxes.com',
@@ -33,6 +42,9 @@ const ALLOWED_IMAGE_HOST_SUFFIXES = [
   'googleusercontent.com',
   'ggpht.com',
   'unsplash.com',
+  'rehmani.net',
+  'ghazali.org',
+  'banglakitab.com',
 ];
 
 const ALLOWED_MEDIA_HOST_SUFFIXES = [
@@ -289,41 +301,82 @@ async function handleDevMediaProxy(req, res) {
 
 const config = getDefaultConfig(__dirname);
 
-const PUBLIC_PWA_FILES = {
-  '/manifest.json': { file: 'manifest.json', type: 'application/manifest+json; charset=utf-8' },
-  '/sw.js': { file: 'sw.js', type: 'application/javascript; charset=utf-8' },
-  '/llms.txt': { file: 'llms.txt', type: 'text/plain; charset=utf-8' },
-  '/logo-mark.png': { file: 'logo-mark.png', type: 'image/png' },
-  '/favicon.png': { file: 'favicon.png', type: 'image/png' },
-  '/apple-touch-icon.png': { file: 'apple-touch-icon.png', type: 'image/png' },
-  '/pwa-192x192.png': { file: 'pwa-192x192.png', type: 'image/png' },
-  '/pwa-512x512.png': { file: 'pwa-512x512.png', type: 'image/png' },
-  '/pwa-maskable-512x512.png': { file: 'pwa-maskable-512x512.png', type: 'image/png' },
+const PUBLIC_DIR = path.resolve(__dirname, 'public');
+
+const STATIC_MIME_TYPES = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
 };
+
+function tryServePublicFile(cleanPath, res) {
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(cleanPath || '');
+  } catch {
+    return false;
+  }
+  if (!decodedPath || decodedPath === '/' || decodedPath.includes('\0')) {
+    return false;
+  }
+  const rel = decodedPath.replace(/^\/+/, '');
+  const resolved = path.resolve(PUBLIC_DIR, rel);
+  if (!resolved.startsWith(PUBLIC_DIR + path.sep)) {
+    return false;
+  }
+  try {
+    const stat = fs.statSync(resolved);
+    if (!stat.isFile()) return false;
+    const ext = path.extname(resolved).toLowerCase();
+    const contentType =
+      cleanPath === '/manifest.json'
+        ? 'application/manifest+json; charset=utf-8'
+        : STATIC_MIME_TYPES[ext] || 'application/octet-stream';
+    const data = fs.readFileSync(resolved);
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Content-Length': String(data.length),
+      'Cache-Control':
+        cleanPath === '/sw.js' ? 'no-cache' : 'public, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.end(data);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 config.server = {
   ...config.server,
   enhanceMiddleware: (metroMiddleware) => {
     return (req, res, next) => {
       const cleanPath = (req.url || '').split('?')[0];
-      if (Object.prototype.hasOwnProperty.call(PUBLIC_PWA_FILES, cleanPath)) {
-        const meta = PUBLIC_PWA_FILES[cleanPath];
-        const filePath = path.join(__dirname, 'public', meta.file);
-        if (fs.existsSync(filePath)) {
-          const data = fs.readFileSync(filePath);
-          res.writeHead(200, {
-            'Content-Type': meta.type,
-            'Content-Length': String(data.length),
-            'Cache-Control': cleanPath === '/sw.js' ? 'no-cache' : 'public, max-age=86400',
-            'X-Content-Type-Options': 'nosniff',
-          });
-          res.end(data);
-          return;
-        }
+      if (
+        (req.method === 'GET' || req.method === 'HEAD') &&
+        tryServePublicFile(cleanPath, res)
+      ) {
+        return;
       }
       if (req.url && (req.url === '/api/img' || req.url.startsWith('/api/img?'))) {
         handleDevImageProxy(req, res).catch(() => {
           if (!res.headersSent) sendJson(res, 500, { error: 'Image proxy error' });
+        });
+        return;
+      }
+      if (req.url && (req.url === '/api/book-cover' || req.url.startsWith('/api/book-cover?'))) {
+        handleDevBookCover(req, res).catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'Book cover proxy error' });
         });
         return;
       }
@@ -359,6 +412,24 @@ config.server = {
         const trackId = decodeURIComponent(parts[2] || '');
         handleDevPatchDuration(req, res, trackId).catch(() => {
           if (!res.headersSent) sendJson(res, 500, { error: 'Duration update error' });
+        });
+        return;
+      }
+      if (req.url && (req.url === '/api/onboarding/scholars' || req.url.startsWith('/api/onboarding/scholars?'))) {
+        handleDevOnboardingScholars(req, res).catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'Onboarding scholars error' });
+        });
+        return;
+      }
+      if (req.url && (req.url === '/api/onboarding/languages' || req.url.startsWith('/api/onboarding/languages?'))) {
+        handleDevOnboardingLanguages(req, res).catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'Onboarding languages error' });
+        });
+        return;
+      }
+      if (req.url && (req.url === '/api/feed/personalized' || req.url.startsWith('/api/feed/personalized?'))) {
+        handleDevPersonalizedFeed(req, res).catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'Personalized feed error' });
         });
         return;
       }

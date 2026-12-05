@@ -131,13 +131,34 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
   const effectiveUri = primaryUri || (isTrackCard ? scholarPhotoUri : null) || matchedStockUri;
   const usingScholarPhoto = !primaryUri && isTrackCard && Boolean(scholarPhotoUri);
 
+  const [retryDirect, setRetryDirect] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    setRetryDirect(false);
     setFailed(false);
   }, [effectiveUri]);
 
-  const showFallback = !effectiveUri || failed;
+  const directHttpsFallback = (() => {
+    if (!effectiveUri || !effectiveUri.startsWith('/api/img?url=')) return null;
+    try {
+      const raw = decodeURIComponent(effectiveUri.slice('/api/img?url='.length));
+      return /^https:\/\//i.test(raw) ? raw : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const activeSrc = retryDirect && directHttpsFallback ? directHttpsFallback : effectiveUri;
+  const showFallback = !activeSrc || failed;
+
+  const handleImageError = () => {
+    if (!retryDirect && directHttpsFallback) {
+      setRetryDirect(true);
+    } else {
+      setFailed(true);
+    }
+  };
 
   // Enforce top-center framing for scholar circles, portraits, Wikipedia/Wikimedia, and YouTube avatars
   // so faces and imamahs/turbans are never clipped at the top edge.
@@ -151,7 +172,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
         )
     );
 
-  if (!showFallback && effectiveUri) {
+  if (!showFallback && activeSrc) {
     if (Platform.OS === 'web') {
       return (
         <div
@@ -166,13 +187,13 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
           }}
         >
           <img
-            key={effectiveUri}
-            src={effectiveUri}
+            key={activeSrc}
+            src={activeSrc}
             alt={title || subtitle || 'Lawaih artwork'}
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
-            onError={() => setFailed(true)}
+            onError={handleImageError}
             style={{
               width: '100%',
               height: '100%',
@@ -195,8 +216,8 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
         ]}
       >
         <Image
-          key={effectiveUri}
-          source={{ uri: effectiveUri }}
+          key={activeSrc}
+          source={{ uri: activeSrc }}
           style={[{ width: '100%', height: '100%', borderRadius }, imageStyle]}
           resizeMode="cover"
           onError={() => setFailed(true)}

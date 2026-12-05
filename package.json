@@ -14,7 +14,9 @@
   "scripts": {
     "dev": "expo start --port 3000 --host lan",
     "start": "expo start --port 3000 --host lan",
-    "build": "expo export --platform web",
+    "build": "node scripts/build-web-and-ota.js",
+    "build:ota": "node scripts/generate-ota-update.js",
+    "build:synced": "SYNC_ANDROID_OTA=1 node scripts/build-web-and-ota.js",
     "lint": "tsc --noEmit",
     "android": "expo run:android",
     "ios": "expo run:ios",

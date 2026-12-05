@@ -20,7 +20,11 @@
       "image": "src/assets/splash.png",
       "resizeMode": "contain"
     },
+    "runtimeVersion": "1.0.0",
     "updates": {
+      "enabled": true,
+      "url": "https://lawaih.zainaxes.com/api/ota/manifest",
+      "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
     },
     "assetBundlePatterns": [

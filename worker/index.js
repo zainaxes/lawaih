@@ -18,6 +18,9 @@ const MAX_REDIRECTS = 5;
 
 const ALLOWED_IMAGE_HOST_SUFFIXES = [
   'archive.org',
+  'huggingface.co',
+  'hf.co',
+  'xethub.hf.co',
   'supabase.co',
   'r2.dev',
   'zainaxes.com',
@@ -39,6 +42,9 @@ const ALLOWED_IMAGE_HOST_SUFFIXES = [
   'googleusercontent.com',
   'ggpht.com',
   'unsplash.com',
+  'rehmani.net',
+  'ghazali.org',
+  'banglakitab.com',
 ];
 
 const ALLOWED_MEDIA_HOST_SUFFIXES = [
@@ -885,6 +891,107 @@ async function querySupabaseRest(env, tableAndQuery) {
   }
 }
 
+const ONBOARDING_LANG_META = {
+  urdu: { code: 'Urdu', name: 'Urdu', nativeLabel: 'اردو', display: 'Urdu / اردو', color: '#14452F', order: 1 },
+  arabic: { code: 'Arabic', name: 'Arabic', nativeLabel: 'العربية', display: 'Arabic / العربية', color: '#1A2B4C', order: 2 },
+  english: { code: 'English', name: 'English', nativeLabel: 'English', display: 'English', color: '#222222', order: 3 },
+  punjabi: { code: 'Punjabi', name: 'Punjabi', nativeLabel: 'پنجابی', display: 'Punjabi / پنجابی', color: '#4A1C24', order: 4 },
+  persian: { code: 'Persian', name: 'Farsi', nativeLabel: 'فارسی', display: 'Farsi / فارسی', color: '#113B42', order: 5 },
+  farsi: { code: 'Persian', name: 'Farsi', nativeLabel: 'فارسی', display: 'Farsi / فارسی', color: '#113B42', order: 5 },
+  hindi: { code: 'Hindi', name: 'Hindi', nativeLabel: 'हिन्दी', display: 'Hindi / हिन्दी', color: '#252830', order: 6 },
+  bengali: { code: 'Bengali', name: 'Bengali', nativeLabel: 'বাংলা', display: 'Bengali / বাংলা', color: '#1C3B2D', order: 7 },
+  turkish: { code: 'Turkish', name: 'Turkish', nativeLabel: 'Türkçe', display: 'Turkish / Türkçe', color: '#3B2332', order: 8 },
+};
+
+async function handleOnboardingScholarsApi(request, env) {
+  const reqUrl = new URL(request.url);
+  const q = (reqUrl.searchParams.get('q') || '').trim().toLowerCase();
+  const limit = Math.max(1, Math.min(parseInt(reqUrl.searchParams.get('limit') || '40', 10) || 40, 100));
+
+  const reciters =
+    (await querySupabaseRest(
+      env,
+      'public_verified_reciters?select=id,name,slug,bio,avatar_url,verified_badge,monthly_listeners_display&limit=400'
+    )) || [];
+
+  const filtered = reciters
+    .filter((r) => r && r.name && r.name.trim().length > 3)
+    .filter((r) => !q || r.name.toLowerCase().includes(q) || (r.slug || '').toLowerCase().includes(q))
+    .sort((a, b) => Number(Boolean(b.avatar_url)) - Number(Boolean(a.avatar_url)))
+    .slice(0, limit);
+
+  return jsonResponse({ scholars: filtered, total: filtered.length }, 200, 300);
+}
+
+async function handleOnboardingLanguagesApi(env) {
+  const [books, tracks] = await Promise.all([
+    querySupabaseRest(env, 'books?select=language&is_quarantined=eq.false&limit=3000'),
+    querySupabaseRest(env, 'tracks?select=genre_tags&is_quarantined=eq.false&limit=1500'),
+  ]);
+  const counts = new Map();
+  const bump = (v, n = 1) => {
+    const meta = ONBOARDING_LANG_META[String(v || '').trim().toLowerCase()];
+    if (meta) counts.set(meta.code, (counts.get(meta.code) || 0) + n);
+  };
+  for (const b of books || []) bump(b.language, 1);
+  for (const t of tracks || []) {
+    if (Array.isArray(t.genre_tags)) t.genre_tags.forEach((tag) => bump(tag, 1));
+  }
+  bump('arabic', 114);
+  bump('urdu', 100);
+
+  const items = [];
+  const seen = new Set();
+  for (const meta of Object.values(ONBOARDING_LANG_META)) {
+    if (seen.has(meta.code)) continue;
+    seen.add(meta.code);
+    const count = counts.get(meta.code) || 0;
+    if (count > 0) items.push({ ...meta, count });
+  }
+  items.sort((a, b) => a.order - b.order);
+  return jsonResponse({ languages: items }, 200, 600);
+}
+
+async function handlePersonalizedFeedApi(request, env) {
+  const reqUrl = new URL(request.url);
+  const scholarIds = (reqUrl.searchParams.get('scholarIds') || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 30);
+  const languages = (reqUrl.searchParams.get('languages') || '')
+    .split(',')
+    .map((s) => s.trim().replace(/[^a-zA-Z]/g, ''))
+    .filter(Boolean)
+    .slice(0, 10);
+
+  const uuidIds = scholarIds.filter((id) => UUID_REGEX.test(id));
+  const trackQuery =
+    uuidIds.length > 0
+      ? `public_verified_tracks?select=*&reciter_id=in.(${encodeURIComponent(uuidIds.join(','))})&order=is_featured.desc,created_at.desc&limit=40`
+      : 'public_verified_tracks?select=*&order=is_featured.desc,created_at.desc&limit=24';
+  const bookQuery =
+    languages.length > 0
+      ? `public_verified_books?select=*&language=in.(${languages.join(',')})&order=is_featured.desc,created_at.desc&limit=24`
+      : 'public_verified_books?select=*&order=is_featured.desc,created_at.desc&limit=16';
+
+  const [tracks, books] = await Promise.all([
+    querySupabaseRest(env, trackQuery),
+    querySupabaseRest(env, bookQuery),
+  ]);
+
+  return jsonResponse(
+    {
+      scholarIds,
+      languages,
+      pickedForYouTracks: Array.isArray(tracks) ? tracks : [],
+      pickedForYouBooks: Array.isArray(books) ? books : [],
+    },
+    200,
+    120
+  );
+}
+
 function buildSitemapXml(urls) {
   const items = urls
     .map(
@@ -1305,6 +1412,180 @@ function injectSeoIntoHtml(html, seo) {
   return out.replace(/<\/head>/i, `    ${extraHead}\n  </head>`);
 }
 
+function normalizeBookStem(s) {
+  return String(s || '')
+    .replace(/\.pdf$/i, '')
+    .replace(/_text$/i, '')
+    .replace(/_jp2\.zip$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function baseNameOnly(p) {
+  const s = String(p || '');
+  const idx = s.lastIndexOf('/');
+  return idx >= 0 ? s.slice(idx + 1) : s;
+}
+
+async function handleBookCoverApi(request, ctx) {
+  const reqUrl = new URL(request.url);
+  const pdfUrl = (reqUrl.searchParams.get('pdf') || '').trim();
+  if (!pdfUrl || pdfUrl.length > 2048 || !/^https?:\/\//i.test(pdfUrl)) {
+    return jsonResponse({ error: 'Invalid pdf parameter' }, 400, 0);
+  }
+
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  const cacheKey = new Request(reqUrl.toString(), { method: 'GET' });
+  if (cache) {
+    const hit = await cache.match(cacheKey);
+    if (hit) return hit;
+  }
+
+  let coverUrl = null;
+  const hfMatch = pdfUrl.match(
+    /^https?:\/\/huggingface\.co\/datasets\/ieasybooks-org\/waqfeya-library\/resolve\/main\/(.+)\/[^/]+$/i
+  );
+  if (hfMatch) {
+    const treeRes = await fetch(
+      `https://huggingface.co/api/datasets/ieasybooks-org/waqfeya-library/tree/main/${hfMatch[1]}`,
+      { headers: { 'User-Agent': 'LawaihBookCover/1.0 (+https://lawaih.zainaxes.com)' } }
+    );
+    if (treeRes.ok) {
+      const items = await treeRes.json();
+      const img = Array.isArray(items)
+        ? items.find((x) => x && typeof x.path === 'string' && /\.(jpg|jpeg|png|webp)$/i.test(x.path))
+        : null;
+      if (img) {
+        const encodedPath = img.path.split('/').map(encodeURIComponent).join('/');
+        coverUrl = `https://huggingface.co/datasets/ieasybooks-org/waqfeya-library/resolve/main/${encodedPath}`;
+      }
+    }
+  } else {
+    const archMatch = pdfUrl.match(
+      /^https?:\/\/(?:www\.)?archive\.org\/(?:download|details)\/([^/?#]+)(?:\/(.+))?$/i
+    );
+    if (archMatch) {
+      const item = archMatch[1];
+      let decodedFile = archMatch[2] || '';
+      try {
+        decodedFile = decodeURIComponent(decodedFile);
+      } catch {}
+      const metaRes = await fetch(`https://archive.org/metadata/${encodeURIComponent(item)}`);
+      if (metaRes.ok) {
+        const meta = await metaRes.json();
+        const server = meta.d1 || meta.server || meta.d2;
+        const dir = meta.dir;
+        const files = Array.isArray(meta.files) ? meta.files : [];
+        const pdfCount = files.filter((f) => f && /\.pdf$/i.test(f.name)).length;
+        if (pdfCount <= 1) {
+          coverUrl = `https://archive.org/services/img/${encodeURIComponent(item)}`;
+        } else if (server && dir && decodedFile) {
+          const targetKey = normalizeBookStem(decodedFile);
+          const targetBase = normalizeBookStem(baseNameOnly(decodedFile));
+          for (const f of files) {
+            if (!f || !f.name || !/_jp2\.zip$/i.test(f.name)) continue;
+            const stem = f.name.replace(/_jp2\.zip$/i, '');
+            if (normalizeBookStem(stem) === targetKey || normalizeBookStem(baseNameOnly(stem)) === targetBase) {
+              const leaf = baseNameOnly(stem);
+              const prefix = stem.includes('/') ? stem.slice(0, stem.lastIndexOf('/') + 1) : '';
+              const innerFile = `${prefix}${leaf}_jp2/${leaf}_0000.jp2`;
+              coverUrl = `https://${server}/BookReader/BookReaderImages.php?zip=${encodeURIComponent(
+                `${dir}/${f.name}`
+              )}&file=${encodeURIComponent(innerFile)}&id=${encodeURIComponent(item)}&scale=4&rotate=0`;
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (!coverUrl) {
+    return jsonResponse({ error: 'No hosted cover found' }, 404, 3600);
+  }
+
+  const imgRes = await fetch(coverUrl, {
+    redirect: 'follow',
+    headers: {
+      'User-Agent': 'LawaihBookCover/1.0 (+https://lawaih.zainaxes.com)',
+      Accept: 'image/avif,image/webp,image/jpeg,image/png,*/*;q=0.8',
+    },
+  });
+  if (!imgRes.ok) return jsonResponse({ error: 'Book cover unavailable' }, 404, 600);
+  const ct = (imgRes.headers.get('content-type') || 'image/jpeg').toLowerCase();
+  if (!ct.startsWith('image/') || ct.includes('svg')) {
+    return jsonResponse({ error: 'Invalid cover format' }, 415, 600);
+  }
+  const bytes = await imgRes.arrayBuffer();
+  const response = new Response(bytes, {
+    status: 200,
+    headers: {
+      'Content-Type': ct.split(';')[0].trim(),
+      'Content-Length': String(bytes.byteLength),
+      'Cache-Control': 'public, max-age=2592000, immutable',
+      ...SECURITY_HEADERS,
+      ...CORS_HEADERS,
+    },
+  });
+  if (cache && ctx && ctx.waitUntil) {
+    ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  }
+  return response;
+}
+
+async function handleOtaManifestApi(request, env) {
+  const reqUrl = new URL(request.url);
+  const platform = (request.headers.get('expo-platform') || reqUrl.searchParams.get('platform') || 'android').toLowerCase();
+  const runtimeVersion = request.headers.get('expo-runtime-version') || reqUrl.searchParams.get('runtime-version') || '1.0.0';
+  const currentUpdateId = request.headers.get('expo-current-update-id') || '';
+
+  const assetRes = await env.ASSETS.fetch(new Request(`${reqUrl.origin}/ota/${platform}-manifest.json`));
+  if (!assetRes || !assetRes.ok) {
+    return new Response(null, {
+      status: 204,
+      headers: { 'expo-protocol-version': '1', 'expo-sfv-version': '0', 'cache-control': 'no-store', ...CORS_HEADERS },
+    });
+  }
+  const manifest = await assetRes.json();
+  if (!manifest || !manifest.id || manifest.runtimeVersion !== runtimeVersion) {
+    return new Response(null, {
+      status: 204,
+      headers: { 'expo-protocol-version': '1', 'expo-sfv-version': '0', 'cache-control': 'no-store', ...CORS_HEADERS },
+    });
+  }
+  const absolutize = (u) => (typeof u === 'string' && u.startsWith('/') ? `${reqUrl.origin}${u}` : u);
+  const resolved = {
+    ...manifest,
+    launchAsset: manifest.launchAsset ? { ...manifest.launchAsset, url: absolutize(manifest.launchAsset.url) } : manifest.launchAsset,
+    assets: Array.isArray(manifest.assets) ? manifest.assets.map((a) => ({ ...a, url: absolutize(a.url) })) : [],
+  };
+  const accept = (request.headers.get('accept') || '').toLowerCase();
+  const boundary = 'lawaih-ota-boundary';
+  if (currentUpdateId && currentUpdateId === resolved.id) {
+    if (accept.includes('multipart/mixed')) {
+      const body = `--${boundary}\r\nContent-Disposition: form-data; name="directive"\r\nContent-Type: application/json; charset=utf-8\r\n\r\n{"type":"noUpdateAvailable"}\r\n--${boundary}--\r\n`;
+      return new Response(body, {
+        status: 200,
+        headers: { 'Content-Type': `multipart/mixed; boundary=${boundary}`, 'expo-protocol-version': '1', 'expo-sfv-version': '0', 'cache-control': 'no-store', ...CORS_HEADERS },
+      });
+    }
+    return new Response(null, { status: 204, headers: { 'expo-protocol-version': '1', 'expo-sfv-version': '0', 'cache-control': 'no-store', ...CORS_HEADERS } });
+  }
+  const manifestJson = JSON.stringify(resolved);
+  if (accept.includes('multipart/mixed')) {
+    const body = `--${boundary}\r\nContent-Disposition: form-data; name="manifest"\r\nContent-Type: application/json; charset=utf-8\r\n\r\n${manifestJson}\r\n--${boundary}--\r\n`;
+    return new Response(body, {
+      status: 200,
+      headers: { 'Content-Type': `multipart/mixed; boundary=${boundary}`, 'expo-protocol-version': '1', 'expo-sfv-version': '0', 'cache-control': 'no-store', ...CORS_HEADERS },
+    });
+  }
+  return new Response(manifestJson, {
+    status: 200,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'expo-protocol-version': '1', 'expo-sfv-version': '0', 'cache-control': 'no-store', ...CORS_HEADERS },
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') {
@@ -1334,6 +1615,26 @@ export default {
     if (/^\/api\/tracks\/[^/?#]+\/duration$/.test(pathname)) {
       const trackId = decodeURIComponent(pathname.split('/')[3] || '');
       return handlePatchDurationApi(request, env, trackId);
+    }
+
+    if (pathname === '/api/onboarding/scholars') {
+      return handleOnboardingScholarsApi(request, env);
+    }
+
+    if (pathname === '/api/onboarding/languages') {
+      return handleOnboardingLanguagesApi(env);
+    }
+
+    if (pathname === '/api/feed/personalized') {
+      return handlePersonalizedFeedApi(request, env);
+    }
+
+    if (pathname === '/api/book-cover') {
+      return handleBookCoverApi(request, ctx);
+    }
+
+    if (pathname === '/api/ota/manifest') {
+      return handleOtaManifestApi(request, env);
     }
 
     if (pathname.startsWith('/api/art/')) {

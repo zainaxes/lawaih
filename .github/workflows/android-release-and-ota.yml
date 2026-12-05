@@ -1,0 +1,142 @@
+name: Lawaih Synced Web OTA & Signed Android APK Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      build_apk:
+        description: 'Build and release a new signed Android APK'
+        required: false
+        default: 'true'
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  # ============================================================================
+  # JOB 1: Synced Web + Silent Android OTA Bundle (Runs on EVERY push to main)
+  # ============================================================================
+  synced-web-and-ota:
+    name: Build Synced Web & Silent Android OTA Update
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Export Web & Generate Silent Android OTA Update Manifest
+        run: |
+          npx expo export --platform web
+          node scripts/generate-ota-update.js
+
+      - name: Upload Synced Web + OTA Dist Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lawaih-web-and-ota-dist
+          path: dist/
+          retention-days: 14
+
+      - name: Deploy to Cloudflare Pages (if CLOUDFLARE_API_TOKEN is set)
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx wrangler pages deploy dist --project-name=lawaih --branch=main
+
+  # ============================================================================
+  # JOB 2: Build & Sign Production Android Release APK + Publish GitHub Release
+  # ============================================================================
+  android-signed-apk:
+    name: Build Signed Android Release APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Prepare Release Keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          LAWAIH_KEYSTORE_PASSWORD: ${{ secrets.LAWAIH_KEYSTORE_PASSWORD }}
+          LAWAIH_KEY_ALIAS: ${{ secrets.LAWAIH_KEY_ALIAS }}
+          LAWAIH_KEY_PASSWORD: ${{ secrets.LAWAIH_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/lawaih-release.keystore
+            echo "Restored persistent release keystore from GitHub Secrets."
+          elif [ ! -f android/app/lawaih-release.keystore ]; then
+            keytool -genkeypair -v -storetype PKCS12 \
+              -keystore android/app/lawaih-release.keystore \
+              -alias "${LAWAIH_KEY_ALIAS:-lawaih-key}" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "${LAWAIH_KEYSTORE_PASSWORD:-LawaihZainAxes2026}" \
+              -keypass "${LAWAIH_KEY_PASSWORD:-LawaihZainAxes2026}" \
+              -dname "CN=Lawaih, OU=ZainAxes, O=Lawaih, L=Lahore, S=Punjab, C=PK"
+            echo "Generated release keystore for signed APK build."
+          fi
+
+      - name: Build Signed Android Release APK
+        env:
+          LAWAIH_KEYSTORE_PASSWORD: ${{ secrets.LAWAIH_KEYSTORE_PASSWORD }}
+          LAWAIH_KEY_ALIAS: ${{ secrets.LAWAIH_KEY_ALIAS }}
+          LAWAIH_KEY_PASSWORD: ${{ secrets.LAWAIH_KEY_PASSWORD }}
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Verify Signed APK
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          ls -lh "$APK_PATH"
+          cp "$APK_PATH" lawaih-signed-release.apk
+
+      - name: Upload Signed APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lawaih-signed-release-apk
+          path: lawaih-signed-release.apk
+          retention-days: 90
+
+      - name: Publish Signed APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Lawaih v1.0.${{ github.run_number }} (Signed Android APK + Auto-OTA)
+          body: |
+            ## Lawaih Signed Android Release APK
+            - **Package ID:** `com.zainaxes.lawaih`
+            - **Silent Auto-Updates Enabled:** Connected to `https://lawaih.zainaxes.com/api/ota/manifest`
+            - **One-Time Mobile Onboarding:** Displays once after initial install (never on Web).
+            - Future JS/UI/catalog updates pushed to `main` automatically update inside the installed app silently with zero prompts and zero APK reinstall.
+          files: lawaih-signed-release.apk
+          make_latest: true

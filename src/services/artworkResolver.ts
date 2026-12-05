@@ -1,12 +1,17 @@
 import { Platform } from 'react-native';
 import scholarPortraitsData from '../data/scholarPortraits.json';
 import dedupRulesData from '../data/dedupRules.json';
+import bookCoversData from '../data/bookCovers.json';
+
+const LIVE_ORIGIN = 'https://lawaih.zainaxes.com';
 
 const portraitRegistry = scholarPortraitsData as {
   byId?: Record<string, string>;
   bySlug?: Record<string, string>;
   archiveRealAudioCovers?: Record<string, string>;
 };
+
+const bookCoverRegistry = (bookCoversData as { byId?: Record<string, string> }).byId || {};
 
 const KNOWN_DUPLICATE_COVER_URLS = new Set<string>(
   ((dedupRulesData as { duplicateCoverUrls?: string[] }).duplicateCoverUrls || []).map((u) =>
@@ -139,8 +144,15 @@ export function resolveBookCoverUrl(
   rawCoverUrl?: string | null,
   pdfUrl?: string | null,
   epubUrl?: string | null,
-  authorAvatarUrl?: string | null
+  authorAvatarUrl?: string | null,
+  bookId?: string | null
 ): string | null {
+  // 1. Pre-verified direct hosted cover (Archive.org per-volume BookReader / service cover or HuggingFace wq*.jpg)
+  if (bookId && bookCoverRegistry[bookId]) {
+    return bookCoverRegistry[bookId];
+  }
+
+  // 2. Explicit real cover_url from DB
   if (
     rawCoverUrl &&
     !isSyntheticPlaceholderUrl(rawCoverUrl) &&
@@ -154,11 +166,27 @@ export function resolveBookCoverUrl(
       return trimmed;
     }
   }
+
+  // 3. Dynamic edge resolver for HuggingFace waqfeya-library (9,965+ books with co-located wq*.jpg)
+  //    and multi-PDF Archive.org items (per-PDF BookReaderImages.php page 0 cover)
+  const cleanPdf = (pdfUrl || '').trim();
+  if (
+    cleanPdf &&
+    /huggingface\.co\/datasets\/ieasybooks-org\/waqfeya-library\/resolve\/main\//i.test(cleanPdf)
+  ) {
+    return `/api/book-cover?pdf=${encodeURIComponent(cleanPdf)}`;
+  }
+
   const archiveThumb =
-    extractArchiveOrgCover(pdfUrl) || extractArchiveOrgCover(epubUrl);
+    extractArchiveOrgCover(cleanPdf) || extractArchiveOrgCover(epubUrl);
   if (archiveThumb && !isKnownDuplicateCoverUrl(archiveThumb)) {
     return archiveThumb;
   }
+
+  if (cleanPdf && /archive\.org\/download\/[^/]+\/.+\.pdf$/i.test(cleanPdf)) {
+    return `/api/book-cover?pdf=${encodeURIComponent(cleanPdf)}`;
+  }
+
   return null;
 }
 
@@ -262,13 +290,19 @@ export function toDisplayImageUri(uri?: string | null): string | null {
   if (!uri || isSyntheticPlaceholderUrl(uri)) return null;
   const trimmed = uri.trim();
   if (
-    trimmed.startsWith('/api/img') ||
-    trimmed.startsWith('/assets/') ||
     trimmed.startsWith('data:') ||
     trimmed.startsWith('blob:') ||
     trimmed.startsWith('file://')
   ) {
     return trimmed;
+  }
+  if (
+    trimmed.startsWith('/api/img') ||
+    trimmed.startsWith('/api/book-cover') ||
+    trimmed.startsWith('/categories/') ||
+    trimmed.startsWith('/assets/')
+  ) {
+    return Platform.OS === 'web' ? trimmed : `${LIVE_ORIGIN}${trimmed}`;
   }
   if (Platform.OS === 'web' && /^https?:\/\//i.test(trimmed)) {
     return `/api/img?url=${encodeURIComponent(trimmed)}`;

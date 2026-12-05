@@ -304,9 +304,130 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
   }
 }
 
+/* ============================================================================
+   LAWAIH 4-SCREEN SPOTIFY-GRADE ONBOARDING ANIMATIONS (60FPS GPU COMPOSITOR)
+   ============================================================================ */
+@keyframes lawaihMarqueeUp {
+  0% { transform: translate3d(0, 0%, 0); }
+  100% { transform: translate3d(0, -50%, 0); }
+}
+@keyframes lawaihMarqueeDown {
+  0% { transform: translate3d(0, -50%, 0); }
+  100% { transform: translate3d(0, 0%, 0); }
+}
+@keyframes lawaihKenBurns {
+  0% { transform: scale(1.0) translate3d(0, 0, 0); }
+  100% { transform: scale(1.06) translate3d(-1.5%, -1%, 0); }
+}
+@keyframes lawaihStepEnterForward {
+  0% { transform: translate3d(32px, 0, 0); opacity: 0; }
+  100% { transform: translate3d(0, 0, 0); opacity: 1; }
+}
+@keyframes lawaihStepEnterBack {
+  0% { transform: translate3d(-24px, 0, 0); opacity: 0; }
+  100% { transform: translate3d(0, 0, 0); opacity: 1; }
+}
+@keyframes lawaihStepExitForward {
+  0% { transform: translate3d(0, 0, 0); opacity: 1; }
+  100% { transform: translate3d(-24px, 0, 0); opacity: 0; }
+}
+@keyframes lawaihGridStaggerIn {
+  0% { transform: translate3d(0, 14px, 0) scale(0.96); opacity: 0; }
+  100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+}
+@keyframes lawaihCheckPop {
+  0% { transform: scale(0); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes lawaihFanCardIn {
+  0% { transform: translate3d(0, 32px, 0) scale(0.86) rotate(0deg); opacity: 0; }
+  100% { transform: translate3d(var(--fan-x, 0px), var(--fan-y, 0px), 0) scale(var(--fan-scale, 1)) rotate(var(--fan-rot, 0deg)); opacity: 1; }
+}
+
+.lawaih-marquee-col-1 {
+  will-change: transform;
+  animation: lawaihMarqueeUp 28s linear infinite;
+}
+.lawaih-marquee-col-2 {
+  will-change: transform;
+  animation: lawaihMarqueeDown 32s linear infinite;
+}
+.lawaih-marquee-col-3 {
+  will-change: transform;
+  animation: lawaihMarqueeUp 26s linear infinite;
+}
+.lawaih-ken-burns {
+  will-change: transform;
+  animation: lawaihKenBurns 14s ease-in-out alternate infinite;
+}
+.lawaih-step-enter-fwd {
+  will-change: transform, opacity;
+  animation: lawaihStepEnterForward 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.lawaih-step-enter-back {
+  will-change: transform, opacity;
+  animation: lawaihStepEnterBack 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.lawaih-step-exit-fwd {
+  will-change: transform, opacity;
+  animation: lawaihStepExitForward 220ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+.lawaih-cta-btn {
+  transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1), opacity 180ms ease, background-color 150ms ease;
+}
+.lawaih-cta-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.lawaih-scholar-tile {
+  animation: lawaihGridStaggerIn 260ms cubic-bezier(0, 0, 0.2, 1) both;
+}
+.lawaih-scholar-avatar-btn {
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 180ms ease;
+}
+.lawaih-scholar-avatar-btn:active {
+  transform: scale(0.93);
+  transition: transform 100ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.lawaih-lang-card {
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 160ms ease, box-shadow 180ms ease;
+}
+.lawaih-lang-card:active {
+  transform: scale(0.96);
+  transition: transform 100ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.lawaih-check-pop {
+  animation: lawaihCheckPop 200ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.lawaih-fan-card {
+  will-change: transform, opacity;
+  animation: lawaihFanCardIn 280ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .encore-eq-bar-1, .encore-eq-bar-2, .encore-eq-bar-3, .encore-skeleton, .encore-live-dot {
+  .encore-eq-bar-1,
+  .encore-eq-bar-2,
+  .encore-eq-bar-3,
+  .encore-skeleton,
+  .encore-live-dot,
+  .lawaih-marquee-col-1,
+  .lawaih-marquee-col-2,
+  .lawaih-marquee-col-3,
+  .lawaih-ken-burns {
     animation: none !important;
+  }
+  .lawaih-step-enter-fwd,
+  .lawaih-step-enter-back,
+  .lawaih-step-exit-fwd,
+  .lawaih-scholar-tile,
+  .lawaih-check-pop,
+  .lawaih-fan-card {
+    animation-duration: 140ms !important;
+    animation-timing-function: ease !important;
+  }
+  .lawaih-cta-btn:active,
+  .lawaih-scholar-avatar-btn:active,
+  .lawaih-lang-card:active {
+    transform: none !important;
   }
 }
 `;

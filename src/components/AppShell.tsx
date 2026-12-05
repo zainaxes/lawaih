@@ -15,6 +15,7 @@ import { injectEncoreStyles } from '../styles/injectEncoreStyles';
 import { useWebRouter } from '../hooks/useWebRouter';
 import { useKeyboardOpen } from '../hooks/useKeyboardOpen';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { useSilentAutoUpdate } from '../hooks/useSilentAutoUpdate';
 import { Book, Track } from '../types/catalog';
 import { fetchBookByIdOrSlug } from '../services/catalogService';
 
@@ -29,6 +30,7 @@ import { QualityPickerSheet } from './QualityPickerSheet';
 import { ReportModal } from './ReportModal';
 import { SettingsModal } from './SettingsModal';
 import { SyncedMushafSheet } from './SyncedMushafSheet';
+import { OnboardingFlow } from './onboarding/OnboardingFlow';
 
 import { HomeScreen } from '../screens/HomeScreen';
 import { CategoryScreen } from '../screens/CategoryScreen';
@@ -75,11 +77,13 @@ export const AppShell: React.FC = () => {
     dismissSharedPlaylist,
     createPlaylist,
     openSettings,
+    onboardingOpen,
     toastMessage,
     showToast,
   } = useLawaih();
 
   const pwa = usePWAInstall();
+  useSilentAutoUpdate(playback.isPlaying);
   const [iosInstallModalOpen, setIosInstallModalOpen] = useState<boolean>(false);
   const [shortcutsModalVisible, setShortcutsModalVisible] = useState<boolean>(false);
   const [rightPanelOpen, setRightPanelOpen] = useState<boolean>(false);
@@ -1024,6 +1028,7 @@ export const AppShell: React.FC = () => {
           onClose={() => setFullPlayerVisible(false)}
           onNavigate={router.navigate}
         />
+        {onboardingOpen ? <OnboardingFlow onNavigate={router.navigate} /> : null}
 
         {/* Desktop Keyboard Shortcuts Overlay (?) */}
         {shortcutsModalVisible ? (
@@ -1310,6 +1315,7 @@ export const AppShell: React.FC = () => {
         onClose={() => setFullPlayerVisible(false)}
         onNavigate={router.navigate}
       />
+      {onboardingOpen ? <OnboardingFlow onNavigate={router.navigate} /> : null}
     </SafeAreaView>
   );
 };

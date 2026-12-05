@@ -25,7 +25,7 @@ import {
   Track,
 } from '../types/catalog';
 
-const CACHE_KEY = 'lawaih_remote_catalog_v9';
+const CACHE_KEY = 'lawaih_remote_catalog_v10';
 
 const DEDUP_RULES = dedupRulesData as {
   reciterIdRedirect?: Record<string, string>;
@@ -514,7 +514,8 @@ function sanitizeBook(raw: any, authorsById: Map<string, Author>): Book {
     raw.cover_url,
     raw.pdf_url,
     raw.epub_or_text_url,
-    author?.avatar_url
+    author?.avatar_url,
+    raw.id
   );
 
   return {

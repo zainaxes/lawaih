@@ -105,10 +105,10 @@ android {
             keyPassword 'android'
         }
         release {
-            storeFile file('lawaih-release.keystore')
-            storePassword 'LawaihZainAxes2026'
-            keyAlias 'lawaih-key'
-            keyPassword 'LawaihZainAxes2026'
+            storeFile file(System.getenv("LAWAIH_KEYSTORE_PATH") ?: 'lawaih-release.keystore')
+            storePassword System.getenv("LAWAIH_KEYSTORE_PASSWORD") ?: 'LawaihZainAxes2026'
+            keyAlias System.getenv("LAWAIH_KEY_ALIAS") ?: 'lawaih-key'
+            keyPassword System.getenv("LAWAIH_KEY_PASSWORD") ?: 'LawaihZainAxes2026'
         }
     }
     buildTypes {
