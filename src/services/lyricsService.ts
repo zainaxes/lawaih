@@ -32,7 +32,7 @@ export interface LyricsPayload {
   lines: SyncedLyricLine[];
 }
 
-const IDB_NAME = 'lawaih_lyrics_cache_v2';
+const IDB_NAME = 'lawaih_lyrics_cache_v3';
 const IDB_STORE = 'tracks';
 const MEMORY_CACHE = new Map<string, LyricsPayload>();
 const IN_FLIGHT = new Map<string, Promise<LyricsPayload>>();

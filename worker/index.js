@@ -699,27 +699,8 @@ async function handleLyricsApi(request, env, ctx, trackId) {
     category.includes('hamd') ||
     category.includes('qasidah');
 
-  if (isNasheed && title) {
-    const lrcRes = await fetch(
-      `https://lrclib.net/api/search?q=${encodeURIComponent(`${title} ${scholar}`.trim())}`
-    ).catch(() => null);
-    if (lrcRes && lrcRes.ok) {
-      const list = await lrcRes.json();
-      const match = Array.isArray(list)
-        ? list.find((r) => r?.syncedLyrics && r.syncedLyrics.trim().length > 20)
-        : null;
-      if (match) {
-        const lines = edgeParseLrc(match.syncedLyrics, durationSec);
-        if (lines.length > 0) {
-          return lyricsJsonResponse({
-            source: 'lrclib',
-            is_rtl: RTL_LYRICS_RE.test(lines.slice(0, 5).map((l) => l.text).join(' ')),
-            lines,
-          });
-        }
-      }
-    }
-  }
+  // Disabled lrclib.net fallback: non-Quran tracks use verified r2_whisper transcripts only.
+  void isNasheed;
 
   // TIER 3: R2 `.json.gz` object (0 bytes Supabase read!) + on-demand Groq Whisper
   const r2Key = `lyrics/${safeId}.json.gz`;

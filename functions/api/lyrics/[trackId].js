@@ -347,38 +347,8 @@ export async function onRequestGet(context) {
     category.includes('hamd') ||
     category.includes('qasidah');
 
-  if (isNasheed && title) {
-    const lrcRes = await fetch(
-      `https://lrclib.net/api/search?q=${encodeURIComponent(`${title} ${scholar}`.trim())}`,
-      { headers: { 'User-Agent': 'LawaihLyrics/1.0 (+https://lawaih.zainaxes.com)' } }
-    ).catch(() => null);
-    if (lrcRes && lrcRes.ok) {
-      const list = await lrcRes.json().catch(() => null);
-      const match = Array.isArray(list)
-        ? list.find((r) => r?.syncedLyrics && r.syncedLyrics.trim().length > 20)
-        : null;
-      if (match) {
-        const lines = parseLrc(match.syncedLyrics, durationSec);
-        if (lines.length > 0) {
-          const resp = jsonReply({
-            source: 'lrclib',
-            status: 'ready',
-            is_rtl: RTL_LYRICS_RE.test(
-              lines
-                .slice(0, 5)
-                .map((l) => l.text)
-                .join(' ')
-            ),
-            lines,
-          });
-          if (cache && context.waitUntil) {
-            context.waitUntil(cache.put(cacheKey, resp.clone()));
-          }
-          return resp;
-        }
-      }
-    }
-  }
+  // Disabled lrclib.net fallback: non-Quran tracks use verified r2_whisper transcripts only.
+  void isNasheed;
 
   // TIER 3: R2 precomputed lyrics (if attached)
   if (env?.LAWAIH_R2) {
