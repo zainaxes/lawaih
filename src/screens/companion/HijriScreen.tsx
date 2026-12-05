@@ -9,21 +9,30 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../constants';
+import { ENCORE } from '../../constants/encoreTheme';
 import { useLawaih } from '../../context/LawaihContext';
-import { TrackRow } from '../../components/TrackRow';
+import { EncoreTrackRow } from '../../components/encore/EncoreTrackRow';
 import {
   getHijriMonthGrid,
   HijriCalendarCell,
 } from '../../services/hijriEvents';
 import { getSalahSettings, saveSalahSettings } from '../../services/localUserData';
 
+import { Track } from '../../types/catalog';
+
 interface HijriScreenProps {
   onBack: () => void;
+  onNavigate?: (path: string) => void;
+  onOpenMenu?: (track: Track, coords?: { x: number; y: number }) => void;
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export const HijriScreen: React.FC<HijriScreenProps> = ({ onBack }) => {
+export const HijriScreen: React.FC<HijriScreenProps> = ({
+  onBack,
+  onNavigate,
+  onOpenMenu,
+}) => {
   const { catalog } = useLawaih();
   const [offsetDays, setOffsetDays] = useState<-1 | 0 | 1>(0);
   const [selectedCell, setSelectedCell] = useState<HijriCalendarCell | null>(null);
@@ -160,11 +169,22 @@ export const HijriScreen: React.FC<HijriScreenProps> = ({ onBack }) => {
               <Text style={styles.occTitle}>{activeOccasion.title}</Text>
               <Text style={styles.occSub}>{activeOccasion.subtitle}</Text>
               {occasionTracks.map((t, idx) => (
-                <TrackRow
+                <EncoreTrackRow
                   key={t.id}
                   track={t}
                   index={idx}
                   queue={occasionTracks}
+                  onScholarPress={
+                    onNavigate
+                      ? (s) => onNavigate(`/scholar/${encodeURIComponent(s)}`)
+                      : undefined
+                  }
+                  onTrackLinkPress={
+                    onNavigate
+                      ? (tr) => onNavigate(`/track/${encodeURIComponent(tr.id)}`)
+                      : undefined
+                  }
+                  onOpenMenu={onOpenMenu}
                 />
               ))}
             </>
@@ -183,7 +203,7 @@ export const HijriScreen: React.FC<HijriScreenProps> = ({ onBack }) => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.blackBg,
+    backgroundColor: ENCORE.bgBase,
   },
   content: {
     paddingBottom: 130,

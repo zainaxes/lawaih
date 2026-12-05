@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -11,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants';
+import { ENCORE } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { submitContentReport } from '../services/catalogService';
 
@@ -29,6 +31,19 @@ export const ReportModal: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!reportModalOpen || Platform.OS !== 'web') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSubmitted(false);
+        setErrorMsg(null);
+        closeReportModal();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [reportModalOpen, closeReportModal]);
 
   if (!reportModalOpen) return null;
 
@@ -166,12 +181,14 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   card: {
-    backgroundColor: '#1E1E1E',
-    borderRadius: 14,
+    backgroundColor: ENCORE.bgCardSolid,
+    borderRadius: 12,
     padding: 20,
     maxWidth: 480,
     width: '100%',
     alignSelf: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   headerRow: {
     flexDirection: 'row',

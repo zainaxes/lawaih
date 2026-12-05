@@ -58,6 +58,29 @@ export async function getOfflineBook(bookId: string): Promise<OfflineBookRecord 
   return found;
 }
 
+async function fetchPdfWithProxyFallback(pdfUrl: string): Promise<Response> {
+  const isHttpsPage =
+    typeof window !== 'undefined' && window.location?.protocol === 'https:';
+  const proxyUrl = `/api/media?url=${encodeURIComponent(pdfUrl)}`;
+
+  if (isHttpsPage && pdfUrl.startsWith('http://')) {
+    const proxied = await fetch(proxyUrl);
+    if (!proxied.ok) throw new Error(`Book download failed (${proxied.status})`);
+    return proxied;
+  }
+
+  try {
+    const direct = await fetch(pdfUrl);
+    if (direct.ok) return direct;
+  } catch {
+    // Retry via same-origin proxy when upstream blocks CORS
+  }
+
+  const proxied = await fetch(proxyUrl);
+  if (!proxied.ok) throw new Error(`Book download failed (${proxied.status})`);
+  return proxied;
+}
+
 export async function downloadBookOffline(
   book: Book,
   onProgress?: (pct: number) => void
@@ -65,8 +88,7 @@ export async function downloadBookOffline(
   if (!book.pdf_url) throw new Error('PDF stream unavailable.');
 
   if (Platform.OS === 'web') {
-    const resp = await fetch(book.pdf_url);
-    if (!resp.ok) throw new Error(`Book download failed (${resp.status})`);
+    const resp = await fetchPdfWithProxyFallback(book.pdf_url);
     const total = Number(resp.headers.get('content-length') || 0);
     const reader = resp.body?.getReader();
     const chunks: Uint8Array[] = [];

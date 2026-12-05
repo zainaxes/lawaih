@@ -186,6 +186,33 @@ async function saveOfflineRecord(record: OfflineTrackRecord): Promise<void> {
   await AsyncStorage.setItem(INDEX_KEY, JSON.stringify(filtered));
 }
 
+async function fetchWithMediaProxyFallback(remoteUrl: string): Promise<Response> {
+  const isHttpsPage =
+    typeof window !== 'undefined' && window.location?.protocol === 'https:';
+  const proxyUrl = `/api/media?url=${encodeURIComponent(remoteUrl)}`;
+
+  if (isHttpsPage && remoteUrl.startsWith('http://')) {
+    const proxied = await fetch(proxyUrl);
+    if (!proxied.ok) {
+      throw new Error(`Download failed (${proxied.status})`);
+    }
+    return proxied;
+  }
+
+  try {
+    const direct = await fetch(remoteUrl);
+    if (direct.ok) return direct;
+  } catch {
+    // Fall through to same-origin media proxy for CORS-restricted hosts
+  }
+
+  const proxied = await fetch(proxyUrl);
+  if (!proxied.ok) {
+    throw new Error(`Download failed (${proxied.status})`);
+  }
+  return proxied;
+}
+
 export async function downloadTrack(
   track: Track,
   quality: DownloadQuality,
@@ -199,10 +226,7 @@ export async function downloadTrack(
   const isVideo = quality === 'video_480p' || quality === 'video_720p';
 
   if (Platform.OS === 'web') {
-    const response = await fetch(remoteUrl);
-    if (!response.ok) {
-      throw new Error(`Download failed (${response.status})`);
-    }
+    const response = await fetchWithMediaProxyFallback(remoteUrl);
     const contentLength = Number(response.headers.get('content-length') || 0);
     const reader = response.body?.getReader();
     const chunks: Uint8Array[] = [];

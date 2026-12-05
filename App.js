@@ -4,6 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { func } from './src/constants';
 import { LawaihProvider } from './src/context/LawaihContext';
 import { AppShell } from './src/components/AppShell';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 
 export default function App() {
   const [isLoading, setIsLoading] = React.useState(true);
@@ -33,9 +34,11 @@ export default function App() {
   }
 
   return (
-    <LawaihProvider>
-      <StatusBar barStyle="light-content" backgroundColor="#121212" />
-      <AppShell />
-    </LawaihProvider>
+    <ErrorBoundary>
+      <LawaihProvider>
+        <StatusBar barStyle="light-content" backgroundColor="#000000" />
+        <AppShell />
+      </LawaihProvider>
+    </ErrorBoundary>
   );
 }

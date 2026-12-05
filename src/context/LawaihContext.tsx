@@ -58,7 +58,7 @@ interface LawaihContextValue {
   refreshCatalog: () => Promise<void>;
 
   playback: PlaybackState;
-  playTrack: (track: Track, queue?: Track[]) => Promise<void>;
+  playTrack: (track: Track, queue?: Track[], startPositionMillis?: number) => Promise<void>;
   playLiveStream: (stream: LiveStream) => Promise<void>;
   togglePlayPause: () => Promise<void>;
   seekTo: (ms: number) => Promise<void>;
@@ -66,6 +66,8 @@ interface LawaihContextValue {
   playPrevious: () => Promise<void>;
   switchPlaybackMode: (mode: PlaybackMode) => Promise<void>;
   setPlaybackRate: (rate: number) => Promise<void>;
+  setVolume: (volume: number) => void;
+  toggleMute: () => void;
   setSleepTimer: (opt: number | 'end_of_track' | null) => void;
   setLoopPointA: () => void;
   setLoopPointB: () => void;
@@ -73,6 +75,9 @@ interface LawaihContextValue {
   toggleShuffle: () => void;
   cycleRepeatMode: () => void;
   addToQueue: (track: Track) => void;
+  removeFromQueue: (index: number) => void;
+  clearUpcomingQueue: () => void;
+  playFromQueueIndex: (index: number) => Promise<void>;
 
   downloads: OfflineTrackRecord[];
   downloadProgress: Record<string, number>;
@@ -88,8 +93,12 @@ interface LawaihContextValue {
   recentTrackIds: string[];
   toggleLike: (trackId: string) => Promise<void>;
 
+  followedScholarIds: string[];
+  toggleFollowScholar: (scholarId: string) => void;
+
   playlists: CustomPlaylist[];
   createPlaylist: (name: string, initialTrackId?: string, initialTrackIds?: string[]) => Promise<CustomPlaylist>;
+  renamePlaylist: (playlistId: string, newName: string) => Promise<void>;
   addTrackToPlaylist: (playlistId: string, trackId: string) => Promise<void>;
   removeTrackFromPlaylist: (playlistId: string, trackId: string) => Promise<void>;
   deletePlaylist: (playlistId: string) => Promise<void>;
@@ -112,6 +121,9 @@ interface LawaihContextValue {
   settingsOpen: boolean;
   openSettings: () => void;
   closeSettings: () => void;
+
+  toastMessage: string | null;
+  showToast: (msg: string) => void;
 }
 
 const LawaihContext = createContext<LawaihContextValue | null>(null);
@@ -133,6 +145,17 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const [likedTrackIds, setLikedTrackIds] = useState<string[]>([]);
   const [recentTrackIds, setRecentTrackIds] = useState<string[]>([]);
+  const [followedScholarIds, setFollowedScholarIds] = useState<string[]>(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem('lawaih_followed_scholars');
+        if (raw) return JSON.parse(raw);
+      } catch {
+        // ignore
+      }
+    }
+    return [];
+  });
   const [playlists, setPlaylists] = useState<CustomPlaylist[]>([]);
   const [sharedPlaylist, setSharedPlaylist] = useState<SharedPlaylistView | null>(null);
   const [downloadSheetTrack, setDownloadSheetTrack] = useState<Track | null>(null);
@@ -140,7 +163,49 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [reportModalTrack, setReportModalTrack] = useState<Track | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<any>(null);
   const restoredResumeRef = useRef(false);
+  const lastPlaybackErrorRef = useRef<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage(null);
+    }, 3000);
+  }, []);
+
+  useEffect(() => {
+    const err = playback.error || null;
+    if (err && err !== lastPlaybackErrorRef.current) {
+      lastPlaybackErrorRef.current = err;
+      showToast(err);
+    } else if (!err) {
+      lastPlaybackErrorRef.current = null;
+    }
+  }, [playback.error, showToast]);
+
+  const toggleFollowScholar = useCallback(
+    (scholarId: string) => {
+      setFollowedScholarIds((prev) => {
+        const exists = prev.includes(scholarId);
+        const next = exists
+          ? prev.filter((id) => id !== scholarId)
+          : [scholarId, ...prev];
+        if (Platform.OS === 'web' && typeof window !== 'undefined') {
+          try {
+            window.localStorage.setItem('lawaih_followed_scholars', JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+        }
+        showToast(exists ? 'Removed from Your Library' : 'Following scholar');
+        return next;
+      });
+    },
+    [showToast]
+  );
 
   const refreshCatalog = useCallback(async () => {
     setIsCatalogLoading(true);
@@ -283,14 +348,18 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
     [refreshDownloads]
   );
 
-  const toggleLike = useCallback(async (trackId: string) => {
-    setLikedTrackIds((prev) => {
-      const exists = prev.includes(trackId);
-      const next = exists ? prev.filter((id) => id !== trackId) : [trackId, ...prev];
-      saveLikedTrackIds(next).catch(() => {});
-      return next;
-    });
-  }, []);
+  const toggleLike = useCallback(
+    async (trackId: string) => {
+      setLikedTrackIds((prev) => {
+        const exists = prev.includes(trackId);
+        const next = exists ? prev.filter((id) => id !== trackId) : [trackId, ...prev];
+        saveLikedTrackIds(next).catch(() => {});
+        showToast(exists ? 'Removed from Liked Reflections' : 'Added to Liked Reflections');
+        return next;
+      });
+    },
+    [showToast]
+  );
 
   const createPlaylist = useCallback(
     async (name: string, initialTrackId?: string, initialTrackIds?: string[]) => {
@@ -310,23 +379,42 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         saveCustomPlaylists(next).catch(() => {});
         return next;
       });
+      showToast(`Created "${pl.name}"`);
       return pl;
     },
-    []
+    [showToast]
+  );
+
+  const renamePlaylist = useCallback(
+    async (playlistId: string, newName: string) => {
+      const trimmed = newName.trim();
+      if (!trimmed) return;
+      setPlaylists((prev) => {
+        const next = prev.map((p) =>
+          p.id === playlistId ? { ...p, name: trimmed } : p
+        );
+        saveCustomPlaylists(next).catch(() => {});
+        return next;
+      });
+      showToast(`Renamed playlist to "${trimmed}"`);
+    },
+    [showToast]
   );
 
   const addTrackToPlaylist = useCallback(
     async (playlistId: string, trackId: string) => {
       setPlaylists((prev) => {
+        const target = prev.find((p) => p.id === playlistId);
         const next = prev.map((p) => {
           if (p.id !== playlistId || p.trackIds.includes(trackId)) return p;
           return { ...p, trackIds: [...p.trackIds, trackId] };
         });
         saveCustomPlaylists(next).catch(() => {});
+        if (target) showToast(`Added to "${target.name}"`);
         return next;
       });
     },
-    []
+    [showToast]
   );
 
   const removeTrackFromPlaylist = useCallback(
@@ -340,17 +428,22 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         saveCustomPlaylists(next).catch(() => {});
         return next;
       });
+      showToast('Removed from playlist');
     },
-    []
+    [showToast]
   );
 
-  const deletePlaylist = useCallback(async (playlistId: string) => {
-    setPlaylists((prev) => {
-      const next = prev.filter((p) => p.id !== playlistId);
-      saveCustomPlaylists(next).catch(() => {});
-      return next;
-    });
-  }, []);
+  const deletePlaylist = useCallback(
+    async (playlistId: string) => {
+      setPlaylists((prev) => {
+        const next = prev.filter((p) => p.id !== playlistId);
+        saveCustomPlaylists(next).catch(() => {});
+        return next;
+      });
+      showToast('Deleted playlist');
+    },
+    [showToast]
+  );
 
   const exportBackupJson = useCallback(async () => {
     const payload = await exportLibraryBackup();
@@ -374,7 +467,10 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         refreshCatalog,
 
         playback,
-        playTrack: (t, q) => mediaEngine.playTrack(t, q),
+        playTrack: async (t, q, startPositionMillis = 0) => {
+          setRecentTrackIds((prev) => [t.id, ...prev.filter((id) => id !== t.id)].slice(0, 40));
+          await mediaEngine.playTrack(t, q, startPositionMillis);
+        },
         playLiveStream: (s) => mediaEngine.playLiveStream(s),
         togglePlayPause: () => mediaEngine.togglePlayPause(),
         seekTo: (ms) => mediaEngine.seekTo(ms),
@@ -382,13 +478,24 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         playPrevious: () => mediaEngine.playPrevious(),
         switchPlaybackMode: (m) => mediaEngine.switchMode(m),
         setPlaybackRate: (r) => mediaEngine.setPlaybackRate(r),
+        setVolume: (v) => mediaEngine.setVolume(v),
+        toggleMute: () => mediaEngine.toggleMute(),
         setSleepTimer: (opt) => mediaEngine.setSleepTimer(opt),
         setLoopPointA: () => mediaEngine.setLoopPointA(),
         setLoopPointB: () => mediaEngine.setLoopPointB(),
         clearABLoop: () => mediaEngine.clearABLoop(),
         toggleShuffle: () => mediaEngine.toggleShuffle(),
         cycleRepeatMode: () => mediaEngine.cycleRepeatMode(),
-        addToQueue: (t) => mediaEngine.addToQueue(t),
+        addToQueue: (t) => {
+          mediaEngine.addToQueue(t);
+          showToast('Added to queue');
+        },
+        removeFromQueue: (idx) => mediaEngine.removeFromQueue(idx),
+        clearUpcomingQueue: () => {
+          mediaEngine.clearUpcomingQueue();
+          showToast('Queue cleared');
+        },
+        playFromQueueIndex: (idx) => mediaEngine.playFromQueueIndex(idx),
 
         downloads,
         downloadProgress,
@@ -404,8 +511,12 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         recentTrackIds,
         toggleLike,
 
+        followedScholarIds,
+        toggleFollowScholar,
+
         playlists,
         createPlaylist,
+        renamePlaylist,
         addTrackToPlaylist,
         removeTrackFromPlaylist,
         deletePlaylist,
@@ -434,6 +545,9 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         settingsOpen,
         openSettings: () => setSettingsOpen(true),
         closeSettings: () => setSettingsOpen(false),
+
+        toastMessage,
+        showToast,
       }}
     >
       {children}

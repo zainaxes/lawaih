@@ -27,17 +27,22 @@ const INITIAL_STATE: PlaybackState = {
   durationMillis: 0,
   mode: 'audio',
   playbackRate: 1.0,
+  volume: 1.0,
+  isMuted: false,
   isShuffle: false,
   repeatMode: 'off',
   isOfflinePlayback: false,
   sleepTimerEndsAt: null,
   sleepTimerEndOfTrack: false,
   abLoop: { aMillis: null, bMillis: null },
+  sourceLabel: 'Now Playing',
+  error: null,
 };
 
 class MediaEngine {
   private state: PlaybackState = { ...INITIAL_STATE };
   private listeners = new Set<Listener>();
+  private playSeq = 0;
 
   private nativeSound: AudioPlayer | null = null;
   private nativeAudioSub: { remove?: () => void } | null = null;
@@ -188,6 +193,50 @@ class MediaEngine {
     return { uri: audioUrl, isOffline: false };
   }
 
+  private buildWebMediaCandidates(
+    track: Track,
+    mode: PlaybackMode,
+    primaryUri: string,
+    isOffline: boolean
+  ): string[] {
+    if (isOffline || primaryUri.startsWith('blob:') || primaryUri.startsWith('/api/media')) {
+      return [primaryUri];
+    }
+
+    const rawCandidates = (
+      mode === 'video'
+        ? [primaryUri, track.video_720p_url, track.video_480p_url, track.audio_320k_url, track.audio_64k_url]
+        : [primaryUri, track.audio_320k_url, track.audio_64k_url, track.video_480p_url]
+    ).filter((u): u is string => Boolean(u && u.trim().length > 0));
+
+    const uniqueRaw = Array.from(new Set(rawCandidates));
+    const isHttpsPage =
+      typeof window !== 'undefined' && window.location?.protocol === 'https:';
+
+    const directUrls: string[] = [];
+    const proxiedUrls: string[] = [];
+
+    for (const url of uniqueRaw) {
+      if (url.startsWith('http://')) {
+        const proxied = `/api/media?url=${encodeURIComponent(url)}`;
+        if (isHttpsPage) {
+          // On HTTPS origins browsers block http:// audio/video as mixed content; proxy first.
+          directUrls.push(proxied);
+        } else {
+          directUrls.push(url);
+          proxiedUrls.push(proxied);
+        }
+      } else if (url.startsWith('https://')) {
+        directUrls.push(url);
+        proxiedUrls.push(`/api/media?url=${encodeURIComponent(url)}`);
+      } else {
+        directUrls.push(url);
+      }
+    }
+
+    return Array.from(new Set([...directUrls, ...proxiedUrls]));
+  }
+
   private updateWebMediaSession(track: Track) {
     if (
       Platform.OS !== 'web' ||
@@ -197,8 +246,13 @@ class MediaEngine {
       return;
     }
     try {
-      const artwork = track.cover_url
-        ? [{ src: track.cover_url, sizes: '512x512', type: 'image/jpeg' }]
+      const rawArt = track.cover_url || track.reciter?.avatar_url || null;
+      const safeArt =
+        rawArt && (rawArt.startsWith('http://') || rawArt.startsWith('https://'))
+          ? `/api/img?url=${encodeURIComponent(rawArt)}`
+          : rawArt;
+      const artwork = safeArt
+        ? [{ src: safeArt, sizes: '512x512', type: 'image/jpeg' }]
         : [];
       navigator.mediaSession.metadata = new MediaMetadata({
         title: track.title,
@@ -207,8 +261,8 @@ class MediaEngine {
         artwork,
       });
 
-      navigator.mediaSession.setActionHandler('play', () => this.togglePlayPause());
-      navigator.mediaSession.setActionHandler('pause', () => this.togglePlayPause());
+      navigator.mediaSession.setActionHandler('play', () => this.play());
+      navigator.mediaSession.setActionHandler('pause', () => this.pause());
       navigator.mediaSession.setActionHandler('previoustrack', () => this.playPrevious());
       navigator.mediaSession.setActionHandler('nexttrack', () => this.playNext());
       navigator.mediaSession.setActionHandler('seekto', (details) => {
@@ -228,10 +282,24 @@ class MediaEngine {
         this.webPositionTimer = null;
       }
       if (this.webAudio) {
+        this.webAudio.onloadedmetadata = null;
+        this.webAudio.onended = null;
+        this.webAudio.onwaiting = null;
+        this.webAudio.oncanplay = null;
+        this.webAudio.onplaying = null;
+        this.webAudio.onpause = null;
+        this.webAudio.onerror = null;
         this.webAudio.pause();
-        this.webAudio.src = '';
+        this.webAudio.removeAttribute('src');
+        try {
+          this.webAudio.load();
+        } catch {
+          // ignore
+        }
       }
       if (this.webVideo) {
+        this.webVideo.onended = null;
+        this.webVideo.onerror = null;
         this.webVideo.pause();
       }
       return;
@@ -310,6 +378,7 @@ class MediaEngine {
     forcedMode?: PlaybackMode,
     autoPlay = true
   ): Promise<void> {
+    const seq = ++this.playSeq;
     const nextQueue = queue && queue.length > 0 ? queue : [track];
     const nextIndex = Math.max(
       0,
@@ -322,6 +391,7 @@ class MediaEngine {
         : 'audio');
 
     await this.unloadCurrent();
+    if (seq !== this.playSeq) return;
 
     this.emit({
       currentTrack: track,
@@ -333,11 +403,17 @@ class MediaEngine {
       positionMillis: startPositionMillis,
       durationMillis: track.is_live_stream ? 0 : (track.duration_sec || 0) * 1000,
       abLoop: { aMillis: null, bMillis: null },
+      error: null,
     });
 
     const { uri, isOffline } = await this.resolveStreamUri(track, targetMode);
+    if (seq !== this.playSeq) return;
     if (!uri) {
-      this.emit({ isBuffering: false, isPlaying: false });
+      this.emit({
+        isBuffering: false,
+        isPlaying: false,
+        error: 'Unable to reach this audio stream right now.',
+      });
       return;
     }
 
@@ -349,26 +425,64 @@ class MediaEngine {
 
     if (Platform.OS === 'web') {
       this.updateWebMediaSession(track);
+      const candidates = this.buildWebMediaCandidates(track, targetMode, uri, isOffline);
+      let candidateIdx = 0;
 
       if (targetMode === 'video' && this.webVideo) {
         const videoEl = this.webVideo;
-        videoEl.src = uri;
-        if (!track.is_live_stream) {
-          videoEl.currentTime = startPositionMillis / 1000;
-        }
-        videoEl.playbackRate = this.state.playbackRate;
-        videoEl.onended = () => this.handleTrackEnded();
-        if (autoPlay) {
-          try {
-            await videoEl.play();
-            this.emit({ isPlaying: true, isBuffering: false });
-          } catch {
+        const loadVideoCandidate = async (idx: number) => {
+          if (seq !== this.playSeq) return;
+          videoEl.src = candidates[idx];
+          if (!track.is_live_stream) {
+            videoEl.currentTime = startPositionMillis / 1000;
+          }
+          videoEl.playbackRate = this.state.playbackRate;
+          if (autoPlay) {
+            try {
+              await videoEl.play();
+              if (seq !== this.playSeq) return;
+              this.emit({ isPlaying: true, isBuffering: false, error: null });
+            } catch (err: any) {
+              if (seq !== this.playSeq) return;
+              if (err?.name === 'NotAllowedError') {
+                this.emit({ isPlaying: false, isBuffering: false });
+              } else if (candidateIdx + 1 < candidates.length) {
+                candidateIdx += 1;
+                await loadVideoCandidate(candidateIdx);
+              } else {
+                this.emit({
+                  isPlaying: false,
+                  isBuffering: false,
+                  error: 'Unable to reach this video stream right now.',
+                });
+              }
+            }
+          } else {
             this.emit({ isPlaying: false, isBuffering: false });
           }
-        } else {
-          this.emit({ isPlaying: false, isBuffering: false });
+        };
+
+        videoEl.onended = () => {
+          if (seq !== this.playSeq) return;
+          this.handleTrackEnded();
+        };
+        videoEl.onerror = () => {
+          if (seq !== this.playSeq) return;
+          if (candidateIdx + 1 < candidates.length) {
+            candidateIdx += 1;
+            loadVideoCandidate(candidateIdx);
+          } else {
+            this.emit({
+              isPlaying: false,
+              isBuffering: false,
+              error: 'Unable to reach this video stream right now.',
+            });
+          }
+        };
+        await loadVideoCandidate(0);
+        if (seq === this.playSeq) {
+          this.startWebTimer(videoEl);
         }
-        this.startWebTimer(videoEl);
         return;
       }
 
@@ -376,37 +490,103 @@ class MediaEngine {
         this.webAudio = new window.Audio();
       }
       const audioEl = this.webAudio;
-      audioEl.src = uri;
-      audioEl.preload = 'auto';
-      audioEl.playbackRate = track.is_live_stream ? 1 : this.state.playbackRate;
+
+      const loadAudioCandidate = async (idx: number) => {
+        if (seq !== this.playSeq) return;
+        audioEl.src = candidates[idx];
+        audioEl.preload = 'auto';
+        audioEl.volume = this.state.isMuted ? 0 : this.state.volume;
+        audioEl.muted = this.state.isMuted;
+        audioEl.playbackRate = track.is_live_stream ? 1 : this.state.playbackRate;
+
+        if (autoPlay) {
+          this.emit({ isBuffering: true, error: null });
+          try {
+            await audioEl.play();
+            if (seq !== this.playSeq) return;
+            this.emit({ isPlaying: !audioEl.paused, isBuffering: false, error: null });
+          } catch (err: any) {
+            if (seq !== this.playSeq) return;
+            if (err?.name === 'AbortError') return;
+            if (err?.name === 'NotAllowedError') {
+              this.emit({ isPlaying: false, isBuffering: false });
+              return;
+            }
+            if (candidateIdx + 1 < candidates.length) {
+              candidateIdx += 1;
+              await loadAudioCandidate(candidateIdx);
+            } else {
+              this.emit({
+                isPlaying: false,
+                isBuffering: false,
+                error: 'Unable to reach this audio stream right now.',
+              });
+            }
+          }
+        } else {
+          this.emit({ isPlaying: false, isBuffering: false });
+        }
+      };
+
       audioEl.onloadedmetadata = () => {
+        if (seq !== this.playSeq) return;
         if (startPositionMillis > 0 && !track.is_live_stream) {
           audioEl.currentTime = startPositionMillis / 1000;
         }
         audioEl.playbackRate = track.is_live_stream ? 1 : this.state.playbackRate;
-        this.emit({
-          durationMillis: track.is_live_stream
-            ? 0
-            : Number.isFinite(audioEl.duration)
+        const realDur =
+          Number.isFinite(audioEl.duration) && audioEl.duration > 0
             ? audioEl.duration * 1000
-            : (track.duration_sec || 0) * 1000,
+            : (track.duration_sec || 0) * 1000;
+        this.emit({
+          durationMillis: track.is_live_stream ? 0 : realDur,
         });
       };
-      audioEl.onended = () => this.handleTrackEnded();
-      audioEl.onwaiting = () => this.emit({ isBuffering: true });
-      audioEl.onplaying = () => this.emit({ isBuffering: false, isPlaying: true });
-
-      if (autoPlay) {
-        try {
-          await audioEl.play();
-          this.emit({ isPlaying: true, isBuffering: false });
-        } catch {
-          this.emit({ isPlaying: false, isBuffering: false });
-        }
-      } else {
+      audioEl.onended = () => {
+        if (seq !== this.playSeq) return;
         this.emit({ isPlaying: false, isBuffering: false });
+        this.handleTrackEnded();
+      };
+      audioEl.onwaiting = () => {
+        if (seq !== this.playSeq) return;
+        this.emit({ isBuffering: true });
+      };
+      audioEl.oncanplay = () => {
+        if (seq !== this.playSeq) return;
+        this.emit({ isBuffering: false });
+      };
+      audioEl.onplaying = () => {
+        if (seq !== this.playSeq) return;
+        this.emit({ isBuffering: false, isPlaying: true, error: null });
+        if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+          navigator.mediaSession.playbackState = 'playing';
+        }
+      };
+      audioEl.onpause = () => {
+        if (seq !== this.playSeq) return;
+        this.emit({ isPlaying: false, isBuffering: false });
+        if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+          navigator.mediaSession.playbackState = 'paused';
+        }
+      };
+      audioEl.onerror = () => {
+        if (seq !== this.playSeq) return;
+        if (candidateIdx + 1 < candidates.length) {
+          candidateIdx += 1;
+          loadAudioCandidate(candidateIdx);
+        } else {
+          this.emit({
+            isPlaying: false,
+            isBuffering: false,
+            error: 'Unable to reach this audio stream right now.',
+          });
+        }
+      };
+
+      await loadAudioCandidate(0);
+      if (seq === this.playSeq) {
+        this.startWebTimer(audioEl);
       }
-      this.startWebTimer(audioEl);
       return;
     }
 
@@ -554,8 +734,12 @@ class MediaEngine {
     if (Platform.OS === 'web') {
       const el = this.state.mode === 'video' ? this.webVideo : this.webAudio;
       if (el) {
-        await el.play().catch(() => {});
-        this.emit({ isPlaying: true });
+        try {
+          await el.play();
+          this.emit({ isPlaying: !el.paused, isBuffering: false });
+        } catch {
+          this.emit({ isPlaying: false, isBuffering: false });
+        }
       }
       return;
     }
@@ -746,6 +930,38 @@ class MediaEngine {
     this.emit({ repeatMode: next });
   }
 
+  public setVolume(nextVolume: number) {
+    const clamped = Math.max(0, Math.min(1, nextVolume));
+    const nextMuted = clamped === 0;
+    this.emit({ volume: clamped, isMuted: nextMuted });
+    if (Platform.OS === 'web') {
+      if (this.webAudio) {
+        this.webAudio.volume = clamped;
+        this.webAudio.muted = nextMuted;
+      }
+      if (this.webVideo) {
+        this.webVideo.volume = clamped;
+        this.webVideo.muted = nextMuted;
+      }
+    }
+  }
+
+  public toggleMute() {
+    const nextMuted = !this.state.isMuted;
+    const effectiveVol = nextMuted ? 0 : Math.max(0.25, this.state.volume || 0.8);
+    this.emit({ isMuted: nextMuted, volume: nextMuted ? this.state.volume : effectiveVol });
+    if (Platform.OS === 'web') {
+      if (this.webAudio) {
+        this.webAudio.muted = nextMuted;
+        this.webAudio.volume = effectiveVol;
+      }
+      if (this.webVideo) {
+        this.webVideo.muted = nextMuted;
+        this.webVideo.volume = effectiveVol;
+      }
+    }
+  }
+
   public addToQueue(track: Track) {
     const exists = this.state.queue.some((t) => t.id === track.id);
     if (!exists) {
@@ -753,6 +969,32 @@ class MediaEngine {
       this.emit({ queue: nextQueue });
       this.persistResumeIfNeeded(true);
     }
+  }
+
+  public removeFromQueue(index: number) {
+    if (index < 0 || index >= this.state.queue.length) return;
+    if (index === this.state.queueIndex) return;
+    const nextQueue = this.state.queue.filter((_, idx) => idx !== index);
+    const nextIdx =
+      index < this.state.queueIndex ? this.state.queueIndex - 1 : this.state.queueIndex;
+    this.emit({ queue: nextQueue, queueIndex: nextIdx });
+    this.persistResumeIfNeeded(true);
+  }
+
+  public clearUpcomingQueue() {
+    const current = this.state.currentTrack;
+    if (!current) {
+      this.emit({ queue: [], queueIndex: -1 });
+      return;
+    }
+    this.emit({ queue: [current], queueIndex: 0 });
+    this.persistResumeIfNeeded(true);
+  }
+
+  public async playFromQueueIndex(index: number) {
+    const target = this.state.queue[index];
+    if (!target) return;
+    await this.playTrack(target, this.state.queue, 0);
   }
 }
 

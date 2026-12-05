@@ -1,0 +1,338 @@
+const { getDefaultConfig } = require('expo/metro-config');
+const { Readable } = require('stream');
+const fs = require('fs');
+const path = require('path');
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_REDIRECTS = 5;
+
+const ALLOWED_IMAGE_HOST_SUFFIXES = [
+  'archive.org',
+  'supabase.co',
+  'r2.dev',
+  'zainaxes.com',
+  'wikimedia.org',
+  'alahazrat.net',
+  'alahazrat.info',
+  'dawateislami.net',
+  'mp3quran.net',
+  'quranicaudio.com',
+  'islamic.network',
+  'naataudio.com',
+  'marfat.com',
+  'razaacademy.com',
+  'al-islam.org',
+  'islamweb.net',
+  'sunnah.com',
+  'ytimg.com',
+  'googleusercontent.com',
+  'unsplash.com',
+];
+
+const ALLOWED_MEDIA_HOST_SUFFIXES = [
+  ...ALLOWED_IMAGE_HOST_SUFFIXES,
+  'qurango.net',
+  'radiojar.com',
+  'everyayah.com',
+  'quran.com',
+  'alquran.cloud',
+  'nooremadinah.net',
+  'faizaneraza.org',
+  'sunniport.com',
+];
+
+function isPrivateOrBlockedHost(hostname) {
+  const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+    return true;
+  }
+  if (
+    host === '::1' ||
+    host === '0.0.0.0' ||
+    host.startsWith('fe80:') ||
+    host.startsWith('fc') ||
+    host.startsWith('fd')
+  ) {
+    return true;
+  }
+  if (/^\d+(\.\d+)*$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) {
+    return true;
+  }
+  if (
+    host.startsWith('127.') ||
+    host.startsWith('10.') ||
+    host.startsWith('192.168.') ||
+    host.startsWith('169.254.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function parseAllowlistedUrl(rawUrl, allowlist) {
+  if (!rawUrl || typeof rawUrl !== 'string' || rawUrl.length > 2048) return null;
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+  if (parsed.username || parsed.password) return null;
+  const host = parsed.hostname.toLowerCase();
+  if (isPrivateOrBlockedHost(host)) return null;
+  const allowed = allowlist.some(
+    (suffix) => host === suffix || host.endsWith(`.${suffix}`)
+  );
+  if (!allowed) return null;
+  if (parsed.pathname.startsWith('/api/art/')) return null;
+  return parsed;
+}
+
+function sendJson(res, status, body) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Access-Control-Allow-Origin': '*',
+  });
+  res.end(JSON.stringify(body));
+}
+
+async function fetchSafeRedirects(initialUrl, allowlist, fetchInit, timeoutMs) {
+  let currentUrl = initialUrl;
+  let upstream = null;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      upstream = await fetch(currentUrl.toString(), {
+        ...fetchInit,
+        redirect: 'manual',
+        signal: controller.signal,
+      });
+    } catch {
+      clearTimeout(timer);
+      return { errorStatus: 502, errorMessage: 'Upstream fetch failed' };
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (upstream.status >= 300 && upstream.status < 400) {
+      const loc = upstream.headers.get('location');
+      if (!loc || hop === MAX_REDIRECTS) {
+        return { errorStatus: 502, errorMessage: 'Too many redirects' };
+      }
+      let nextTarget;
+      try {
+        nextTarget = new URL(loc, currentUrl).toString();
+      } catch {
+        return { errorStatus: 502, errorMessage: 'Invalid redirect URL' };
+      }
+      currentUrl = parseAllowlistedUrl(nextTarget, allowlist);
+      if (!currentUrl) {
+        return { errorStatus: 403, errorMessage: 'Disallowed redirect target' };
+      }
+      continue;
+    }
+    break;
+  }
+  return { upstream };
+}
+
+async function handleDevImageProxy(req, res) {
+  const reqUrl = new URL(req.url, 'http://localhost:3000');
+  const initialUrl = parseAllowlistedUrl(
+    reqUrl.searchParams.get('url'),
+    ALLOWED_IMAGE_HOST_SUFFIXES
+  );
+  if (!initialUrl) {
+    return sendJson(res, 400, { error: 'Invalid or disallowed image URL' });
+  }
+
+  const { upstream, errorStatus, errorMessage } = await fetchSafeRedirects(
+    initialUrl,
+    ALLOWED_IMAGE_HOST_SUFFIXES,
+    {
+      method: 'GET',
+      headers: {
+        'User-Agent': 'LawaihMediaProxy/1.0 (+https://lawaih.zainaxes.com)',
+        Accept: 'image/avif,image/webp,image/apng,image/jpeg,image/png,*/*;q=0.8',
+      },
+    },
+    8000
+  );
+
+  if (errorStatus) return sendJson(res, errorStatus, { error: errorMessage });
+  if (!upstream || !upstream.ok) {
+    return sendJson(res, upstream && upstream.status === 404 ? 404 : 502, {
+      error: `Upstream returned HTTP ${upstream ? upstream.status : 502}`,
+    });
+  }
+
+  const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
+  if (!contentType.startsWith('image/') || contentType.includes('svg')) {
+    return sendJson(res, 415, { error: 'Upstream response is not a safe raster image' });
+  }
+
+  const declaredLen = Number(upstream.headers.get('content-length') || 0);
+  if (declaredLen > MAX_IMAGE_BYTES) {
+    return sendJson(res, 413, { error: 'Image exceeds maximum size limit' });
+  }
+
+  const buf = Buffer.from(await upstream.arrayBuffer());
+  if (buf.length === 0 || buf.length > MAX_IMAGE_BYTES) {
+    return sendJson(res, 413, { error: 'Invalid image payload size' });
+  }
+
+  res.writeHead(200, {
+    'Content-Type': contentType.split(';')[0].trim(),
+    'Content-Length': String(buf.length),
+    'Cache-Control': 'public, max-age=2592000, stale-while-revalidate=86400',
+    'X-Content-Type-Options': 'nosniff',
+    'Access-Control-Allow-Origin': '*',
+  });
+  res.end(buf);
+}
+
+async function handleDevMediaProxy(req, res) {
+  const reqUrl = new URL(req.url, 'http://localhost:3000');
+  const initialUrl = parseAllowlistedUrl(
+    reqUrl.searchParams.get('url'),
+    ALLOWED_MEDIA_HOST_SUFFIXES
+  );
+  if (!initialUrl) {
+    return sendJson(res, 400, { error: 'Invalid or disallowed media URL' });
+  }
+
+  const headers = {
+    'User-Agent': 'LawaihAudioStream/1.0 (+https://lawaih.zainaxes.com)',
+  };
+  if (req.headers.range && /^bytes=\d*-\d*$/i.test(String(req.headers.range).trim())) {
+    headers.Range = String(req.headers.range).trim();
+  }
+
+  const { upstream, errorStatus, errorMessage } = await fetchSafeRedirects(
+    initialUrl,
+    ALLOWED_MEDIA_HOST_SUFFIXES,
+    {
+      method: req.method === 'HEAD' ? 'HEAD' : 'GET',
+      headers,
+    },
+    15000
+  );
+
+  if (errorStatus) return sendJson(res, errorStatus, { error: errorMessage });
+  if (!upstream || (!upstream.ok && upstream.status !== 206)) {
+    return sendJson(res, upstream && upstream.status === 404 ? 404 : 502, {
+      error: `Upstream media returned HTTP ${upstream ? upstream.status : 502}`,
+    });
+  }
+
+  const ct = (upstream.headers.get('content-type') || 'application/octet-stream').toLowerCase();
+  const isSafeMedia =
+    ct.startsWith('audio/') ||
+    ct.startsWith('video/') ||
+    ct.startsWith('application/pdf') ||
+    ct.startsWith('application/octet-stream') ||
+    ct.startsWith('binary/octet-stream') ||
+    ct.includes('mpegurl') ||
+    ct.includes('ogg');
+
+  if (!isSafeMedia) {
+    return sendJson(res, 415, { error: 'Unsupported media content type' });
+  }
+
+  const outHeaders = {
+    'Content-Type': ct.split(';')[0].trim(),
+    'Cache-Control': 'public, max-age=86400',
+    'X-Content-Type-Options': 'nosniff',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges, Content-Type',
+    'Accept-Ranges': upstream.headers.get('accept-ranges') || 'bytes',
+  };
+  if (upstream.headers.get('content-length')) {
+    outHeaders['Content-Length'] = upstream.headers.get('content-length');
+  }
+  if (upstream.headers.get('content-range')) {
+    outHeaders['Content-Range'] = upstream.headers.get('content-range');
+  }
+
+  res.writeHead(upstream.status, outHeaders);
+  if (req.method === 'HEAD' || !upstream.body) {
+    res.end();
+    return;
+  }
+
+  const nodeStream = Readable.fromWeb(upstream.body);
+  nodeStream.on('error', () => {
+    if (!res.writableEnded) res.end();
+  });
+  nodeStream.pipe(res);
+}
+
+const config = getDefaultConfig(__dirname);
+
+const PUBLIC_PWA_FILES = {
+  '/manifest.json': { file: 'manifest.json', type: 'application/manifest+json; charset=utf-8' },
+  '/sw.js': { file: 'sw.js', type: 'application/javascript; charset=utf-8' },
+  '/llms.txt': { file: 'llms.txt', type: 'text/plain; charset=utf-8' },
+  '/apple-touch-icon.png': { file: 'apple-touch-icon.png', type: 'image/png' },
+  '/pwa-192x192.png': { file: 'pwa-192x192.png', type: 'image/png' },
+  '/pwa-512x512.png': { file: 'pwa-512x512.png', type: 'image/png' },
+  '/pwa-maskable-512x512.png': { file: 'pwa-maskable-512x512.png', type: 'image/png' },
+};
+
+config.server = {
+  ...config.server,
+  enhanceMiddleware: (metroMiddleware) => {
+    return (req, res, next) => {
+      const cleanPath = (req.url || '').split('?')[0];
+      if (Object.prototype.hasOwnProperty.call(PUBLIC_PWA_FILES, cleanPath)) {
+        const meta = PUBLIC_PWA_FILES[cleanPath];
+        const filePath = path.join(__dirname, 'public', meta.file);
+        if (fs.existsSync(filePath)) {
+          const data = fs.readFileSync(filePath);
+          res.writeHead(200, {
+            'Content-Type': meta.type,
+            'Content-Length': String(data.length),
+            'Cache-Control': cleanPath === '/sw.js' ? 'no-cache' : 'public, max-age=86400',
+            'X-Content-Type-Options': 'nosniff',
+          });
+          res.end(data);
+          return;
+        }
+      }
+      if (req.url && (req.url === '/api/img' || req.url.startsWith('/api/img?'))) {
+        handleDevImageProxy(req, res).catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'Image proxy error' });
+        });
+        return;
+      }
+      if (req.url && (req.url === '/api/media' || req.url.startsWith('/api/media?'))) {
+        handleDevMediaProxy(req, res).catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'Media proxy error' });
+        });
+        return;
+      }
+      if (req.url === '/api/health') {
+        sendJson(res, 200, { ok: true, app: 'Lawaih', mode: 'dev-metro' });
+        return;
+      }
+      if (req.url && (req.url === '/api/check-update' || req.url.startsWith('/api/check-update?'))) {
+        sendJson(res, 200, {
+          id: 'com.zainaxes.lawaih',
+          latestVersionCode: 1,
+          latestVersionName: '1.0.0',
+          updateAvailable: false,
+          releaseNotes: 'Lawaih production web & Android build.',
+        });
+        return;
+      }
+      return metroMiddleware(req, res, next);
+    };
+  },
+};
+
+module.exports = config;

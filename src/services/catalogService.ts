@@ -1,6 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabaseClient';
 import {
+  resolveBookCoverUrl,
+  resolveTrackCoverUrl,
+  sanitizeAvatarUrl,
+} from './artworkResolver';
+import {
   Author,
   Book,
   Category,
@@ -13,7 +18,7 @@ import {
   Track,
 } from '../types/catalog';
 
-const CACHE_KEY = 'lawaih_remote_catalog_v3';
+const CACHE_KEY = 'lawaih_remote_catalog_v4';
 
 export interface CatalogSnapshot {
   categories: Category[];
@@ -85,7 +90,7 @@ function sanitizeTrack(
   recitersById: Map<string, Reciter>,
   categoriesById: Map<string, Category>
 ): Track {
-  const reciter =
+  const reciterRaw =
     raw.reciter ||
     recitersById.get(raw.reciter_id) ||
     (raw.reciter_name
@@ -93,11 +98,18 @@ function sanitizeTrack(
           id: raw.reciter_id,
           name: raw.reciter_name,
           slug: raw.reciter_slug || '',
-          avatar_url: raw.reciter_avatar_url || null,
+          avatar_url: sanitizeAvatarUrl(raw.reciter_avatar_url),
           verified_badge: Boolean(raw.reciter_verified ?? true),
           monthly_listeners_display: raw.reciter_listeners || '150K monthly listeners',
         }
       : null);
+
+  const reciter = reciterRaw
+    ? {
+        ...reciterRaw,
+        avatar_url: sanitizeAvatarUrl(reciterRaw.avatar_url),
+      }
+    : null;
 
   const category =
     raw.category ||
@@ -113,6 +125,17 @@ function sanitizeTrack(
         }
       : null);
 
+  const resolvedCover = resolveTrackCoverUrl(
+    raw.cover_url,
+    [
+      raw.audio_64k_url,
+      raw.audio_320k_url,
+      raw.video_480p_url,
+      raw.video_720p_url,
+    ],
+    reciter?.avatar_url
+  );
+
   return {
     id: raw.id,
     title: cleanLabel(raw.title, 'Untitled Recitation'),
@@ -120,12 +143,12 @@ function sanitizeTrack(
     category_id: raw.category_id,
     genre_tags: Array.isArray(raw.genre_tags) ? raw.genre_tags : [],
     album_or_collection: cleanLabel(raw.album_or_collection, 'Lawaih Essentials'),
-    cover_url: raw.cover_url || null,
+    cover_url: resolvedCover,
     audio_64k_url: raw.audio_64k_url || null,
     audio_320k_url: raw.audio_320k_url || raw.audio_64k_url || null,
     video_480p_url: raw.video_480p_url || null,
     video_720p_url: raw.video_720p_url || null,
-    duration_sec: Number(raw.duration_sec) || 240,
+    duration_sec: Number(raw.duration_sec) || 0,
     lyrics_or_translation: raw.lyrics_or_translation || null,
     is_featured: Boolean(raw.is_featured),
     is_verified_sunni: Boolean(raw.is_verified_sunni ?? true),
@@ -138,7 +161,7 @@ function sanitizeTrack(
 }
 
 function sanitizeBook(raw: any, authorsById: Map<string, Author>): Book {
-  const author =
+  const authorRaw =
     raw.author ||
     authorsById.get(raw.author_id) ||
     (raw.author_name
@@ -147,10 +170,24 @@ function sanitizeBook(raw: any, authorsById: Map<string, Author>): Book {
           name: raw.author_name,
           slug: raw.author_slug || '',
           era: (raw.author_era === 'Modern' ? 'Modern' : 'Classical') as 'Classical' | 'Modern',
-          avatar_url: raw.author_avatar_url || null,
+          avatar_url: sanitizeAvatarUrl(raw.author_avatar_url),
           is_verified_sunni: true,
         }
       : null);
+
+  const author = authorRaw
+    ? {
+        ...authorRaw,
+        avatar_url: sanitizeAvatarUrl(authorRaw.avatar_url),
+      }
+    : null;
+
+  const resolvedCover = resolveBookCoverUrl(
+    raw.cover_url,
+    raw.pdf_url,
+    raw.epub_or_text_url,
+    author?.avatar_url
+  );
 
   return {
     id: raw.id,
@@ -158,7 +195,7 @@ function sanitizeBook(raw: any, authorsById: Map<string, Author>): Book {
     author_id: raw.author_id,
     language: raw.language || 'Urdu',
     category: raw.category || 'Aqidah & Kalam',
-    cover_url: raw.cover_url || null,
+    cover_url: resolvedCover,
     pdf_url: raw.pdf_url,
     epub_or_text_url: raw.epub_or_text_url || null,
     page_count: Number(raw.page_count) || 100,
@@ -254,8 +291,15 @@ export async function fetchRemoteCatalog(): Promise<CatalogSnapshot> {
   }));
 
   const moderationRules: ModerationRule[] = rulesRes.data || [];
-  const reciters: Reciter[] = recRes.data || [];
-  const authors: Author[] = authorsRes.data || [];
+  const reciters: Reciter[] = (recRes.data || []).map((r: any) => ({
+    ...r,
+    avatar_url: sanitizeAvatarUrl(r.avatar_url),
+    banner_url: sanitizeAvatarUrl(r.banner_url),
+  }));
+  const authors: Author[] = (authorsRes.data || []).map((a: any) => ({
+    ...a,
+    avatar_url: sanitizeAvatarUrl(a.avatar_url),
+  }));
 
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
   const recitersById = new Map(reciters.map((r) => [r.id, r]));
@@ -269,7 +313,10 @@ export async function fetchRemoteCatalog(): Promise<CatalogSnapshot> {
     sanitizeBook(b, authorsById)
   );
 
-  const liveStreams: LiveStream[] = liveRes.data || [];
+  const liveStreams: LiveStream[] = (liveRes.data || []).map((s: any) => ({
+    ...s,
+    cover_url: sanitizeAvatarUrl(s.cover_url),
+  }));
   const homeSections: HomeSection[] = secRes.data || [];
   const appConfig: RemoteAppConfig | null = cfgRes.data || null;
 
@@ -312,6 +359,13 @@ export async function loadCatalogSWR(
   }
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function sanitizePostgrestPattern(val: string): string {
+  return val.replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 export async function searchTracksPaginated(params: {
   query?: string;
   categorySlug?: string | null;
@@ -320,8 +374,8 @@ export async function searchTracksPaginated(params: {
   offset?: number;
   snapshot?: CatalogSnapshot | null;
 }): Promise<{ tracks: Track[]; hasMore: boolean }> {
-  const limit = params.limit ?? 30;
-  const offset = params.offset ?? 0;
+  const limit = Math.max(1, Math.min(params.limit ?? 30, 100));
+  const offset = Math.max(0, params.offset ?? 0);
   const rules = params.snapshot?.moderationRules || [];
   const categoriesById = new Map(
     (params.snapshot?.categories || []).map((c) => [c.id, c])
@@ -329,10 +383,12 @@ export async function searchTracksPaginated(params: {
   const recitersById = new Map(
     (params.snapshot?.reciters || []).map((r) => [r.id, r])
   );
+  const cleanQuery = (params.query || '').trim();
 
+  // Tier 1: Fast PostgreSQL RPC
   try {
     const { data, error } = await supabase.rpc('search_tracks_paginated', {
-      p_query: params.query || '',
+      p_query: cleanQuery,
       p_category_slug:
         params.categorySlug && params.categorySlug !== 'all'
           ? params.categorySlug
@@ -351,10 +407,46 @@ export async function searchTracksPaginated(params: {
       hasMore: rows.length >= limit,
     };
   } catch {
+    // Tier 2: Direct indexed PostgREST query across all 33,246+ tracks
+    try {
+      let qb = supabase
+        .from('public_verified_tracks')
+        .select('*')
+        .order('is_featured', { ascending: false })
+        .order('created_at', { ascending: false })
+        .range(offset, offset + limit - 1);
+
+      if (params.categorySlug && params.categorySlug !== 'all') {
+        qb = qb.eq('category_slug', params.categorySlug);
+      }
+      if (params.reciterId && UUID_REGEX.test(params.reciterId)) {
+        qb = qb.eq('reciter_id', params.reciterId);
+      }
+      if (cleanQuery) {
+        const safe = sanitizePostgrestPattern(cleanQuery);
+        if (safe) {
+          qb = qb.or(
+            `title.ilike.%${safe}%,reciter_name.ilike.%${safe}%,album_or_collection.ilike.%${safe}%`
+          );
+        }
+      }
+
+      const { data, error } = await qb;
+      if (!error && Array.isArray(data)) {
+        const tracks = data
+          .map((r: any) => sanitizeTrack(r, recitersById, categoriesById))
+          .filter((t) => passesModerationRules(t, rules));
+        return { tracks, hasMore: data.length >= limit };
+      }
+    } catch {
+      // fall through to local snapshot
+    }
+
+    // Tier 3: Offline / cached snapshot fallback
     if (!params.snapshot) return { tracks: [], hasMore: false };
     const local = searchCatalogLocal(
       params.snapshot,
-      params.query || '',
+      cleanQuery,
       params.categorySlug || null,
       params.reciterId || null
     ).tracks;
@@ -364,6 +456,197 @@ export async function searchTracksPaginated(params: {
       hasMore: offset + limit < local.length,
     };
   }
+}
+
+export async function searchBooksPaginated(params: {
+  query?: string;
+  subject?: string | null;
+  language?: string | null;
+  limit?: number;
+  offset?: number;
+  snapshot?: CatalogSnapshot | null;
+}): Promise<{ books: Book[]; hasMore: boolean }> {
+  const limit = Math.max(1, Math.min(params.limit ?? 40, 100));
+  const offset = Math.max(0, params.offset ?? 0);
+  const authorsById = new Map(
+    (params.snapshot?.authors || []).map((a) => [a.id, a])
+  );
+  const cleanQuery = (params.query || '').trim();
+  const cleanSubject =
+    params.subject && params.subject !== 'All' ? params.subject.trim() : null;
+  const cleanLang =
+    params.language && params.language !== 'All' ? params.language.trim() : null;
+
+  try {
+    const { data, error } = await supabase.rpc('search_books_paginated', {
+      p_query: cleanQuery,
+      p_subject: cleanSubject,
+      p_language: cleanLang,
+      p_limit: limit,
+      p_offset: offset,
+    });
+    if (error) throw error;
+    const rows = Array.isArray(data) ? data : [];
+    return {
+      books: rows.map((b: any) => sanitizeBook(b, authorsById)),
+      hasMore: rows.length >= limit,
+    };
+  } catch {
+    try {
+      let qb = supabase
+        .from('public_verified_books')
+        .select('*')
+        .order('is_featured', { ascending: false })
+        .order('created_at', { ascending: false })
+        .range(offset, offset + limit - 1);
+
+      if (cleanLang) {
+        qb = qb.ilike('language', cleanLang);
+      }
+      if (cleanSubject) {
+        const safeSub = sanitizePostgrestPattern(cleanSubject);
+        if (safeSub) {
+          qb = qb.or(`category.ilike.%${safeSub}%,title.ilike.%${safeSub}%`);
+        }
+      }
+      if (cleanQuery) {
+        const safeQ = sanitizePostgrestPattern(cleanQuery);
+        if (safeQ) {
+          qb = qb.or(
+            `title.ilike.%${safeQ}%,author_name.ilike.%${safeQ}%,category.ilike.%${safeQ}%`
+          );
+        }
+      }
+
+      const { data, error } = await qb;
+      if (!error && Array.isArray(data)) {
+        return {
+          books: data.map((b: any) => sanitizeBook(b, authorsById)),
+          hasMore: data.length >= limit,
+        };
+      }
+    } catch {
+      // fall back to snapshot
+    }
+
+    const all = params.snapshot?.books || [];
+    const q = cleanQuery.toLowerCase();
+    const filtered = all.filter((b) => {
+      if (
+        cleanSubject &&
+        !`${b.category} ${b.title} ${b.description || ''}`
+          .toLowerCase()
+          .includes(cleanSubject.toLowerCase())
+      ) {
+        return false;
+      }
+      if (cleanLang && b.language.toLowerCase() !== cleanLang.toLowerCase()) {
+        return false;
+      }
+      if (
+        q &&
+        !(
+          b.title.toLowerCase().includes(q) ||
+          (b.author?.name || '').toLowerCase().includes(q) ||
+          b.category.toLowerCase().includes(q)
+        )
+      ) {
+        return false;
+      }
+      return true;
+    });
+    const slice = filtered.slice(offset, offset + limit);
+    return { books: slice, hasMore: offset + limit < filtered.length };
+  }
+}
+
+export async function fetchReciterBySlug(
+  slugOrId: string,
+  snapshot?: CatalogSnapshot | null
+): Promise<Reciter | null> {
+  const clean = slugOrId.trim();
+  if (!clean) return null;
+
+  try {
+    let qb = supabase
+      .from('public_verified_reciters')
+      .select('id, name, slug, bio, avatar_url, banner_url, verified_badge, is_verified_sunni, monthly_listeners_display')
+      .limit(1);
+
+    qb = UUID_REGEX.test(clean) ? qb.eq('id', clean) : qb.eq('slug', clean);
+
+    const { data, error } = await qb.maybeSingle();
+    if (!error && data) {
+      return {
+        ...data,
+        avatar_url: sanitizeAvatarUrl(data.avatar_url),
+        banner_url: sanitizeAvatarUrl(data.banner_url),
+      } as Reciter;
+    }
+  } catch {
+    // fallback to snapshot
+  }
+
+  return (
+    snapshot?.reciters.find(
+      (r) => r.slug.toLowerCase() === clean.toLowerCase() || r.id === clean
+    ) || null
+  );
+}
+
+export async function fetchTrackByIdOrSlug(
+  idOrSlug: string,
+  snapshot?: CatalogSnapshot | null
+): Promise<Track | null> {
+  const clean = idOrSlug.trim();
+  if (!clean) return null;
+
+  const categoriesById = new Map((snapshot?.categories || []).map((c) => [c.id, c]));
+  const recitersById = new Map((snapshot?.reciters || []).map((r) => [r.id, r]));
+
+  if (UUID_REGEX.test(clean)) {
+    try {
+      const { data, error } = await supabase
+        .from('public_verified_tracks')
+        .select('*')
+        .eq('id', clean)
+        .maybeSingle();
+      if (!error && data) {
+        return sanitizeTrack(data, recitersById, categoriesById);
+      }
+    } catch {
+      // fallback
+    }
+  }
+
+  return snapshot?.tracks.find((t) => t.id === clean) || null;
+}
+
+export async function fetchBookByIdOrSlug(
+  idOrSlug: string,
+  snapshot?: CatalogSnapshot | null
+): Promise<Book | null> {
+  const clean = idOrSlug.trim();
+  if (!clean) return null;
+
+  const authorsById = new Map((snapshot?.authors || []).map((a) => [a.id, a]));
+
+  if (UUID_REGEX.test(clean)) {
+    try {
+      const { data, error } = await supabase
+        .from('public_verified_books')
+        .select('*')
+        .eq('id', clean)
+        .maybeSingle();
+      if (!error && data) {
+        return sanitizeBook(data, authorsById);
+      }
+    } catch {
+      // fallback
+    }
+  }
+
+  return snapshot?.books.find((b) => b.id === clean) || null;
 }
 
 export function resolveHomeSections(
@@ -462,81 +745,22 @@ export async function submitContentReport(payload: {
   details?: string;
   reporterEmail?: string;
 }): Promise<void> {
+  const safeTrackId =
+    payload.trackId && UUID_REGEX.test(payload.trackId) ? payload.trackId : null;
+  const safeReason = (payload.reason || 'Content report').trim().slice(0, 160);
+  const safeTitle = payload.trackTitle ? payload.trackTitle.trim().slice(0, 300) : null;
+  const safeDetails = payload.details ? payload.details.trim().slice(0, 2000) : null;
+  const safeEmail = payload.reporterEmail
+    ? payload.reporterEmail.trim().slice(0, 160)
+    : null;
+
   const { error } = await supabase.from('content_reports').insert({
-    track_id: payload.trackId || null,
-    track_title: payload.trackTitle || null,
-    reason: payload.reason,
-    details: payload.details || null,
-    reporter_email: payload.reporterEmail || null,
+    track_id: safeTrackId,
+    track_title: safeTitle,
+    reason: safeReason,
+    details: safeDetails,
+    reporter_email: safeEmail,
   });
   if (error) throw error;
 }
 
-export async function fetchArticleCategories(): Promise<import('../types/catalog').ArticleCategory[]> {
-  try {
-    const { data, error } = await supabase
-      .from('article_categories')
-      .select('*')
-      .eq('is_active', true)
-      .order('sort_order', { ascending: true });
-    if (!error && data && data.length > 0) {
-      return data as import('../types/catalog').ArticleCategory[];
-    }
-  } catch {
-    // Fallback to local catalog before cloud push
-  }
-
-  const localCatalog = require('../../data/alahazrat_articles_catalog.json');
-  const cats = (localCatalog?.categories || []) as any[];
-  const byId = new Map<number, string>(cats.map((c) => [c.id, c.slug]));
-  return cats.map((c, idx) => ({
-    id: c.id,
-    source_id: c.id,
-    name: c.name,
-    slug: c.slug,
-    parent_slug: c.parent_id ? byId.get(c.parent_id) || null : null,
-    article_count: c.count ?? 0,
-    sort_order: idx,
-    is_active: true,
-  }));
-}
-
-export async function fetchArticles(categorySlug?: string): Promise<import('../types/catalog').Article[]> {
-  try {
-    let query = supabase
-      .from('articles')
-      .select('*')
-      .eq('is_verified_sunni', true)
-      .order('published_at', { ascending: false });
-    if (categorySlug && categorySlug !== 'all') {
-      query = query.contains('category_slugs', [categorySlug]);
-    }
-    const { data, error } = await query;
-    if (!error && data && data.length > 0) {
-      return data as import('../types/catalog').Article[];
-    }
-  } catch {
-    // Fallback to local catalog before cloud push
-  }
-
-  const localCatalog = require('../../data/alahazrat_articles_catalog.json');
-  const items = (localCatalog?.articles || []) as any[];
-  const mapped: import('../types/catalog').Article[] = items.map((a) => ({
-    id: String(a.id),
-    source_id: a.id,
-    title: a.title,
-    slug: a.slug,
-    url: a.url,
-    category_slugs: a.category_slugs || ['uncategorized'],
-    category_names: a.category_names || ['Uncategorized'],
-    excerpt: a.excerpt || '',
-    content_html: a.content_html || '',
-    published_at: a.published_at || null,
-    is_featured: false,
-    is_verified_sunni: true,
-  }));
-  if (categorySlug && categorySlug !== 'all') {
-    return mapped.filter((a) => a.category_slugs.includes(categorySlug));
-  }
-  return mapped;
-}

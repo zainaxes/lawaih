@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -9,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants';
+import { ENCORE } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { getAvailableQualities, formatBytes } from '../services/offlineStorage';
 import { DownloadQuality } from '../types/catalog';
@@ -21,7 +23,17 @@ export const QualityPickerSheet: React.FC = () => {
     startDownload,
     deleteDownload,
     downloads,
+    showToast,
   } = useLawaih();
+
+  useEffect(() => {
+    if (!downloadSheetTrack || Platform.OS !== 'web') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeDownloadSheet();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [downloadSheetTrack, closeDownloadSheet]);
 
   if (!downloadSheetTrack) return null;
 
@@ -31,10 +43,12 @@ export const QualityPickerSheet: React.FC = () => {
   const handleSelect = async (quality: DownloadQuality) => {
     const target = downloadSheetTrack;
     closeDownloadSheet();
+    showToast(`Saving "${target.title}" offline...`);
     try {
       await startDownload(target, quality);
+      showToast('Saved for offline listening');
     } catch {
-      // handled gracefully in context
+      showToast('Download failed — stream may be unavailable right now');
     }
   };
 
@@ -42,6 +56,7 @@ export const QualityPickerSheet: React.FC = () => {
     const id = downloadSheetTrack.id;
     closeDownloadSheet();
     await deleteDownload(id);
+    showToast('Removed offline download');
   };
 
   return (
@@ -143,15 +158,17 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: '#1E1E1E',
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
+    backgroundColor: ENCORE.bgCardSolid,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 32,
     maxWidth: 540,
     width: '100%',
     alignSelf: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   handle: {
     width: 40,
@@ -199,15 +216,15 @@ const styles = StyleSheet.create({
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#262626',
+    backgroundColor: ENCORE.bgElevated,
     paddingVertical: 13,
     paddingHorizontal: 14,
-    borderRadius: 10,
+    borderRadius: 8,
     marginBottom: 10,
   },
   optionRowActive: {
     borderWidth: 1,
-    borderColor: colors.brandPrimary,
+    borderColor: ENCORE.accentGreen,
   },
   optionIcon: {
     width: 34,

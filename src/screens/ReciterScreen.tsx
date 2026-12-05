@@ -1,232 +1,839 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../constants';
+import {
+  ENCORE,
+  getDominantAccent,
+  isRtlText,
+  slugifyLabel,
+} from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
-import { searchTracksPaginated } from '../services/catalogService';
-import { TrackRow } from '../components/TrackRow';
-import { SmartArtwork } from '../components/SmartArtwork';
+import { fetchReciterBySlug, searchTracksPaginated } from '../services/catalogService';
 import { Reciter, Track } from '../types/catalog';
+import { SmartArtwork } from '../components/SmartArtwork';
+import { EncoreCard } from '../components/encore/EncoreCard';
+import { EncoreTrackRow } from '../components/encore/EncoreTrackRow';
 
 interface ReciterScreenProps {
-  reciter: Reciter;
-  onBack: () => void;
+  reciterSlug: string;
+  onNavigate: (path: string) => void;
+  onOpenMenu: (track: Track, coords?: { x: number; y: number }) => void;
 }
 
-const PAGE_SIZE = 30;
+type ScholarTab = 'popular' | 'releases' | 'about';
 
 export const ReciterScreen: React.FC<ReciterScreenProps> = ({
-  reciter,
-  onBack,
+  reciterSlug,
+  onNavigate,
+  onOpenMenu,
 }) => {
-  const { catalog, playTrack } = useLawaih();
-  const [tracks, setTracks] = useState<Track[]>([]);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 768;
+
+  const {
+    catalog,
+    isCatalogLoading,
+    playback,
+    playTrack,
+    togglePlayPause,
+    followedScholarIds,
+    toggleFollowScholar,
+    showToast,
+  } = useLawaih();
+
+  const PAGE_SIZE = 60;
+  const [tab, setTab] = useState<ScholarTab>('popular');
+  const [showAllTracks, setShowAllTracks] = useState(false);
+  const [filterQuery, setFilterQuery] = useState('');
+  const [remoteTracks, setRemoteTracks] = useState<Track[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [hasMoreTracks, setHasMoreTracks] = useState(false);
+  const [loadingMoreTracks, setLoadingMoreTracks] = useState(false);
+  const [tracksOffset, setTracksOffset] = useState(0);
+  const [remoteReciter, setRemoteReciter] = useState<Reciter | null>(null);
+  const [hydratingReciter, setHydratingReciter] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
+    setTab('popular');
+    setShowAllTracks(false);
+    setFilterQuery('');
+  }, [reciterSlug]);
+
+  const cachedReciter: Reciter | null = useMemo(() => {
+    const list = catalog?.reciters || [];
+    const target = reciterSlug.toLowerCase();
+    return (
+      list.find(
+        (r) =>
+          r.slug.toLowerCase() === target ||
+          r.id === reciterSlug ||
+          slugifyLabel(r.name) === target
+      ) || null
+    );
+  }, [catalog, reciterSlug]);
+
+  useEffect(() => {
+    let active = true;
+    if (cachedReciter || !reciterSlug.trim()) {
+      setRemoteReciter(null);
+      setHydratingReciter(false);
+      return;
+    }
+    setHydratingReciter(true);
+    fetchReciterBySlug(reciterSlug, catalog)
+      .then((found) => {
+        if (active) setRemoteReciter(found);
+      })
+      .catch(() => {
+        if (active) setRemoteReciter(null);
+      })
+      .finally(() => {
+        if (active) setHydratingReciter(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [cachedReciter, reciterSlug, catalog]);
+
+  const reciter: Reciter | null = useMemo(() => {
+    if (cachedReciter) return cachedReciter;
+    if (!remoteReciter) return null;
+    const target = reciterSlug.toLowerCase();
+    if (
+      remoteReciter.slug.toLowerCase() === target ||
+      remoteReciter.id === reciterSlug ||
+      slugifyLabel(remoteReciter.name) === target
+    ) {
+      return remoteReciter;
+    }
+    return null;
+  }, [cachedReciter, remoteReciter, reciterSlug]);
+
+  useEffect(() => {
+    let active = true;
+    if (!reciter) {
+      setRemoteTracks([]);
+      setHasMoreTracks(false);
+      setTracksOffset(0);
+      return;
+    }
     setLoading(true);
     searchTracksPaginated({
       reciterId: reciter.id,
       limit: PAGE_SIZE,
       offset: 0,
       snapshot: catalog,
-    }).then((res) => {
-      if (!cancelled) {
-        setTracks(res.tracks);
-        setHasMore(res.hasMore);
-        setLoading(false);
-      }
-    });
+    })
+      .then((res) => {
+        if (!active) return;
+        setRemoteTracks(res.tracks);
+        setHasMoreTracks(res.hasMore);
+        setTracksOffset(res.tracks.length);
+      })
+      .catch(() => {
+        if (active) {
+          setRemoteTracks([]);
+          setHasMoreTracks(false);
+          setTracksOffset(0);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, [reciter.id, catalog]);
+  }, [reciter?.id, catalog]);
 
-  const handleLoadMore = async () => {
-    if (loading || !hasMore) return;
-    setLoading(true);
-    const res = await searchTracksPaginated({
-      reciterId: reciter.id,
-      limit: PAGE_SIZE,
-      offset: tracks.length,
-      snapshot: catalog,
-    });
-    setTracks((prev) => [...prev, ...res.tracks]);
-    setHasMore(res.hasMore);
-    setLoading(false);
+  const handleLoadMoreTracks = async () => {
+    if (!reciter || loadingMoreTracks || !hasMoreTracks) return;
+    setLoadingMoreTracks(true);
+    setShowAllTracks(true);
+    try {
+      const res = await searchTracksPaginated({
+        reciterId: reciter.id,
+        limit: PAGE_SIZE,
+        offset: tracksOffset,
+        snapshot: catalog,
+      });
+      setRemoteTracks((prev) => {
+        const seen = new Set(prev.map((t) => t.id));
+        const extra = res.tracks.filter((t) => !seen.has(t.id));
+        return [...prev, ...extra];
+      });
+      setHasMoreTracks(res.hasMore);
+      setTracksOffset((prev) => prev + res.tracks.length);
+    } finally {
+      setLoadingMoreTracks(false);
+    }
   };
 
-  return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <LinearGradient colors={['#1D4E3B', '#121212']} style={styles.hero}>
-        <TouchableOpacity onPress={onBack} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color={colors.white} />
-        </TouchableOpacity>
+  const tracks = useMemo(() => {
+    if (!reciter) return [];
+    const map = new Map<string, Track>();
+    (catalog?.tracks || [])
+      .filter((t) => t.reciter_id === reciter.id)
+      .forEach((t) => map.set(t.id, t));
+    remoteTracks.forEach((t) => map.set(t.id, t));
+    return Array.from(map.values());
+  }, [catalog, reciter, remoteTracks]);
 
-        <View style={styles.profileRow}>
-          <SmartArtwork
-            uri={reciter.avatar_url}
-            title={reciter.name}
-            size={96}
-            borderRadius={48}
-          />
-          <View style={styles.meta}>
-            {reciter.verified_badge ? (
-              <View style={styles.verifiedRow}>
-                <Ionicons name="checkmark-circle" size={16} color="#3D91F4" />
-                <Text style={styles.verifiedText}>
-                  Verified Ahl-us-Sunnah Contributor
-                </Text>
-              </View>
-            ) : null}
-            <Text style={styles.name}>{reciter.name}</Text>
-            <Text style={styles.listeners}>
-              {reciter.monthly_listeners_display}
-            </Text>
-          </View>
+  const collections = useMemo(() => {
+    const map = new Map<string, { title: string; slug: string; cover?: string | null; tracks: Track[] }>();
+    for (const t of tracks) {
+      const col = (t.album_or_collection || t.category?.name || 'Releases').trim();
+      const s = slugifyLabel(col) || t.id;
+      if (!map.has(s)) {
+        map.set(s, {
+          title: col,
+          slug: s,
+          cover: t.cover_url || reciter?.avatar_url,
+          tracks: [t],
+        });
+      } else {
+        map.get(s)!.tracks.push(t);
+      }
+    }
+    return Array.from(map.values());
+  }, [tracks, reciter]);
+
+  if (!reciter) {
+    if (hydratingReciter || isCatalogLoading) {
+      if (Platform.OS === 'web') {
+        return (
+          <div style={{ minHeight: '100%', backgroundColor: ENCORE.bgBase, padding: isDesktop ? 24 : 16 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginBottom: 28 }}>
+              <div className="encore-skeleton" style={{ width: isDesktop ? 160 : 96, height: isDesktop ? 160 : 96, borderRadius: '50%' }} />
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div className="encore-skeleton" style={{ width: 160, height: 14, borderRadius: 4 }} />
+                <div className="encore-skeleton" style={{ width: '55%', height: 36, borderRadius: 6 }} />
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="encore-skeleton" style={{ height: 56, borderRadius: 4 }} />
+              ))}
+            </div>
+          </div>
+        );
+      }
+      return (
+        <View style={[styles.nativeContainer, { padding: 24 }]}>
+          <Text style={{ color: ENCORE.textSecondary }}>Loading scholar profile...</Text>
         </View>
+      );
+    }
 
-        {reciter.bio ? <Text style={styles.bio}>{reciter.bio}</Text> : null}
-
-        {tracks.length > 0 ? (
-          <TouchableOpacity
-            style={styles.playBtn}
-            onPress={() => playTrack(tracks[0], tracks)}
+    if (Platform.OS === 'web') {
+      return (
+        <div
+          style={{
+            minHeight: '100%',
+            backgroundColor: ENCORE.bgBase,
+            padding: 32,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 14,
+          }}
+        >
+          <div style={{ color: ENCORE.textPrimary, fontSize: 20, fontWeight: 700 }}>
+            Scholar profile not found
+          </div>
+          <div style={{ color: ENCORE.textSecondary, fontSize: 14 }}>
+            This scholar link could not be found in the verified Lawaih catalog.
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('/')}
+            style={{
+              height: 36,
+              padding: '0 18px',
+              borderRadius: 9999,
+              border: 'none',
+              backgroundColor: ENCORE.textPrimary,
+              color: ENCORE.bgBlack,
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
           >
-            <Ionicons name="play" size={20} color="#000" />
-            <Text style={styles.playBtnText}>Play All ({tracks.length})</Text>
-          </TouchableOpacity>
-        ) : null}
-      </LinearGradient>
+            Back to Home
+          </button>
+        </div>
+      );
+    }
+    return (
+      <View style={[styles.nativeContainer, { padding: 24 }]}>
+        <Text style={{ color: ENCORE.textSecondary }}>Scholar profile not found.</Text>
+      </View>
+    );
+  }
 
-      <View style={styles.list}>
-        <Text style={styles.sectionTitle}>Reflections</Text>
-        {tracks.map((track, idx) => (
-          <TrackRow
-            key={`${track.id}-${idx}`}
-            track={track}
+  const accent = getDominantAccent(reciter.name);
+  const isFollowing = followedScholarIds.includes(reciter.id);
+  const isPlayingReciter =
+    playback.isPlaying && playback.currentTrack?.reciter_id === reciter.id;
+
+  const handlePlayAll = () => {
+    if (tracks.length === 0) return;
+    if (isPlayingReciter) {
+      togglePlayPause();
+    } else {
+      playTrack(tracks[0], tracks);
+    }
+  };
+
+  const handleShareScholar = async () => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const url = `${window.location.origin}/scholar/${encodeURIComponent(reciter.slug)}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: `${reciter.name} · Lawaih`,
+          text: `Listen to ${reciter.name} on Lawaih`,
+          url,
+        });
+        return;
+      }
+    } catch {
+      // Fall through to clipboard
+    }
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(url).catch(() => {});
+      showToast('Scholar profile link copied');
+    }
+  };
+
+  const trimmedFilter = filterQuery.trim().toLowerCase();
+  const filteredTracks = trimmedFilter
+    ? tracks.filter(
+        (t) =>
+          t.title.toLowerCase().includes(trimmedFilter) ||
+          (t.album_or_collection || '').toLowerCase().includes(trimmedFilter) ||
+          (t.category?.name || '').toLowerCase().includes(trimmedFilter)
+      )
+    : tracks;
+
+  const visibleTracks =
+    trimmedFilter || showAllTracks ? filteredTracks : filteredTracks.slice(0, 10);
+
+  if (Platform.OS === 'web') {
+    return (
+      <div style={{ minHeight: '100%', backgroundColor: ENCORE.bgBase }}>
+        {/* Hero Header (320px dominant-color gradient) */}
+        <div
+          style={{
+            minHeight: isDesktop ? 320 : 240,
+            padding: isDesktop ? '48px 24px 28px' : '24px 16px 20px',
+            background: `linear-gradient(180deg, rgba(${accent.rgb}, 0.55) 0%, #121212 100%)`,
+            display: 'flex',
+            flexDirection: isDesktop ? 'row' : 'column',
+            alignItems: isDesktop ? 'flex-end' : 'flex-start',
+            gap: isDesktop ? 24 : 16,
+          }}
+        >
+          <div
+            style={{
+              width: isDesktop ? 192 : 120,
+              height: isDesktop ? 192 : 120,
+              borderRadius: '50%',
+              boxShadow: '0 12px 32px rgba(0, 0, 0, 0.5)',
+              flexShrink: 0,
+              overflow: 'hidden',
+            }}
+          >
+            <SmartArtwork
+              uri={reciter.avatar_url}
+              title={reciter.name}
+              size={isDesktop ? 192 : 120}
+              borderRadius={isDesktop ? 96 : 60}
+            />
+          </div>
+
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                marginBottom: 8,
+              }}
+            >
+              <Ionicons
+                name="checkmark-circle"
+                size={18}
+                color={ENCORE.accentVerified}
+              />
+              <span
+                style={{
+                  color: ENCORE.textPrimary,
+                  fontSize: 13,
+                  fontWeight: 600,
+                }}
+              >
+                Verified Ahl-us-Sunnah Scholar
+              </span>
+            </div>
+
+            <h1
+              dir="auto"
+              style={{
+                margin: 0,
+                color: ENCORE.textPrimary,
+                fontSize: isDesktop ? 'clamp(32px, 5vw, 72px)' : 30,
+                fontWeight: 800,
+                letterSpacing: -1.5,
+                lineHeight: isRtlText(reciter.name) ? 1.45 : 1.05,
+              }}
+            >
+              {reciter.name}
+            </h1>
+
+            <div
+              style={{
+                marginTop: 12,
+                color: 'rgba(255,255,255,0.85)',
+                fontSize: 14,
+                fontWeight: 500,
+              }}
+            >
+              {reciter.monthly_listeners_display || `${tracks.length} verified recordings`}
+            </div>
+          </div>
+        </div>
+
+        {/* Action Bar */}
+        <div
+          style={{
+            padding: isDesktop ? '16px 24px' : '12px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 16,
+          }}
+        >
+          <button
+            type="button"
+            aria-label={isPlayingReciter ? `Pause ${reciter.name}` : `Play ${reciter.name}`}
+            onClick={handlePlayAll}
+            className="encore-play-white"
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: '50%',
+              backgroundColor: ENCORE.accentGreen,
+              border: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            <Ionicons
+              name={isPlayingReciter ? 'pause' : 'play'}
+              size={24}
+              color="#000000"
+              style={isPlayingReciter ? undefined : { marginLeft: 3 }}
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => toggleFollowScholar(reciter.id)}
+            style={{
+              height: 34,
+              padding: '0 18px',
+              borderRadius: 9999,
+              border: `1px solid ${isFollowing ? ENCORE.textPrimary : 'rgba(255,255,255,0.35)'}`,
+              backgroundColor: 'transparent',
+              color: ENCORE.textPrimary,
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {isFollowing ? 'Following' : 'Follow'}
+          </button>
+
+          <button
+            type="button"
+            title="Share scholar profile"
+            aria-label="Share scholar profile"
+            onClick={handleShareScholar}
+            className="encore-icon-hover"
+            style={{
+              background: 'transparent',
+              border: 'none',
+              padding: 8,
+              cursor: 'pointer',
+              color: ENCORE.textSecondary,
+              display: 'flex',
+            }}
+          >
+            <Ionicons name="share-outline" size={22} color="currentColor" />
+          </button>
+        </div>
+
+        {/* Works Tabs */}
+        <div
+          style={{
+            padding: isDesktop ? '4px 24px 16px' : '4px 16px 12px',
+            display: 'flex',
+            gap: 8,
+          }}
+        >
+          {(
+            [
+              { key: 'popular', label: 'Popular' },
+              { key: 'releases', label: `All Releases (${collections.length})` },
+              { key: 'about', label: 'About' },
+            ] as Array<{ key: ScholarTab; label: string }>
+          ).map((t) => {
+            const active = tab === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setTab(t.key)}
+                style={{
+                  height: 32,
+                  padding: '0 14px',
+                  borderRadius: 9999,
+                  border: 'none',
+                  backgroundColor: active ? ENCORE.textPrimary : ENCORE.bgChip,
+                  color: active ? ENCORE.bgBlack : ENCORE.textPrimary,
+                  fontSize: 13,
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                }}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Tab Body */}
+        <div
+          style={{
+            padding: isDesktop ? '0 24px 48px' : '0 16px 144px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 28,
+          }}
+        >
+          {tab === 'popular' ? (
+            <>
+              <div>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    marginBottom: 12,
+                  }}
+                >
+                  <h2
+                    style={{
+                      margin: 0,
+                      color: ENCORE.textPrimary,
+                      fontSize: 22,
+                      fontWeight: 700,
+                    }}
+                  >
+                    Popular
+                  </h2>
+                  {tracks.length > 10 ? (
+                    <div
+                      style={{
+                        height: 34,
+                        borderRadius: 9999,
+                        backgroundColor: ENCORE.bgElevated,
+                        padding: '0 12px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        width: isDesktop ? 240 : '100%',
+                      }}
+                    >
+                      <Ionicons name="search" size={15} color={ENCORE.textSecondary} />
+                      <input
+                        type="text"
+                        value={filterQuery}
+                        onChange={(e) => setFilterQuery(e.target.value)}
+                        placeholder={`Filter ${tracks.length}${hasMoreTracks ? '+' : ''} recordings...`}
+                        aria-label={`Filter recordings by ${reciter.name}`}
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          background: 'transparent',
+                          border: 'none',
+                          outline: 'none',
+                          color: ENCORE.textPrimary,
+                          fontSize: isDesktop ? 13 : 16,
+                        }}
+                      />
+                      {filterQuery.length > 0 ? (
+                        <button
+                          type="button"
+                          aria-label="Clear filter"
+                          onClick={() => setFilterQuery('')}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            padding: 0,
+                            display: 'flex',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <Ionicons name="close" size={15} color={ENCORE.textSecondary} />
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+                {loading && tracks.length === 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <div
+                        key={i}
+                        className="encore-skeleton"
+                        style={{ height: 56, borderRadius: 4 }}
+                      />
+                    ))}
+                  </div>
+                ) : visibleTracks.length === 0 ? (
+                  <div style={{ padding: '24px 0', color: ENCORE.textSecondary, fontSize: 14 }}>
+                    No recordings match &ldquo;{filterQuery.trim()}&rdquo;.
+                  </div>
+                ) : (
+                  <>
+                    {visibleTracks.map((track, idx) => (
+                      <EncoreTrackRow
+                        key={track.id}
+                        track={track}
+                        index={idx}
+                        queue={filteredTracks}
+                        showCategory={isDesktop}
+                        compact={!isDesktop}
+                        onTrackLinkPress={(tr) =>
+                          onNavigate(`/track/${encodeURIComponent(tr.id)}`)
+                        }
+                        onOpenMenu={onOpenMenu}
+                      />
+                    ))}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16, marginTop: 12 }}>
+                      {!trimmedFilter && filteredTracks.length > 10 ? (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllTracks((s) => !s)}
+                          className="encore-link-hover"
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: ENCORE.textSecondary,
+                            fontSize: 13,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            padding: '6px 0',
+                          }}
+                        >
+                          {showAllTracks ? 'Show less' : `See more (${filteredTracks.length})`}
+                        </button>
+                      ) : null}
+                      {hasMoreTracks ? (
+                        <button
+                          type="button"
+                          disabled={loadingMoreTracks}
+                          onClick={handleLoadMoreTracks}
+                          style={{
+                            height: 34,
+                            padding: '0 16px',
+                            borderRadius: 9999,
+                            border: `1px solid ${ENCORE.borderSubtle}`,
+                            backgroundColor: ENCORE.bgElevated,
+                            color: ENCORE.textPrimary,
+                            fontSize: 12.5,
+                            fontWeight: 700,
+                            cursor: loadingMoreTracks ? 'wait' : 'pointer',
+                            opacity: loadingMoreTracks ? 0.65 : 1,
+                          }}
+                        >
+                          {loadingMoreTracks ? 'Loading more...' : 'Load more recordings'}
+                        </button>
+                      ) : null}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* About Card */}
+              <div
+                style={{
+                  backgroundColor: ENCORE.bgCardSolid,
+                  borderRadius: 8,
+                  padding: 24,
+                  maxWidth: 720,
+                }}
+              >
+                <h3
+                  style={{
+                    margin: '0 0 10px',
+                    color: ENCORE.textPrimary,
+                    fontSize: 18,
+                    fontWeight: 700,
+                  }}
+                >
+                  About
+                </h3>
+                <p
+                  style={{
+                    margin: 0,
+                    color: ENCORE.textSecondary,
+                    fontSize: 14,
+                    lineHeight: 1.65,
+                  }}
+                >
+                  {reciter.bio ||
+                    `${reciter.name} is a verified Ahl-us-Sunnah wal-Jama'ah scholar and reciter featured on Lawaih. All recordings are 100% free and ad-free.`}
+                </p>
+              </div>
+            </>
+          ) : tab === 'releases' ? (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: isDesktop
+                  ? 'repeat(auto-fill, minmax(184px, 1fr))'
+                  : 'repeat(2, minmax(0, 1fr))',
+                gap: 12,
+              }}
+            >
+              {collections.map((col) => (
+                <EncoreCard
+                  key={col.slug}
+                  title={col.title}
+                  subtitle={`${col.tracks.length} tracks`}
+                  imageUri={col.cover}
+                  compact={!isDesktop}
+                  onPress={() =>
+                    onNavigate(`/collection/${encodeURIComponent(col.slug)}`)
+                  }
+                  onPlayPress={() => playTrack(col.tracks[0], col.tracks)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div
+              style={{
+                backgroundColor: ENCORE.bgCardSolid,
+                borderRadius: 8,
+                padding: 24,
+                maxWidth: 720,
+              }}
+            >
+              <h2 style={{ margin: '0 0 12px', color: ENCORE.textPrimary, fontSize: 20 }}>
+                About {reciter.name}
+              </h2>
+              <p
+                style={{
+                  margin: 0,
+                  color: ENCORE.textSecondary,
+                  fontSize: 15,
+                  lineHeight: 1.7,
+                }}
+              >
+                {reciter.bio ||
+                  `${reciter.name} is a verified Ahl-us-Sunnah wal-Jama'ah scholar and reciter.`}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <ScrollView style={styles.nativeContainer} contentContainerStyle={{ paddingBottom: 140 }}>
+      <View style={[styles.nativeHero, { backgroundColor: accent.hex }]}>
+        <SmartArtwork uri={reciter.avatar_url} title={reciter.name} size={112} borderRadius={56} />
+        <Text style={styles.nativeName}>{reciter.name}</Text>
+        <View style={styles.nativeActions}>
+          <TouchableOpacity style={styles.nativePlay} onPress={handlePlayAll}>
+            <Ionicons name={isPlayingReciter ? 'pause' : 'play'} size={22} color="#000" />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.nativeFollow}
+            onPress={() => toggleFollowScholar(reciter.id)}
+          >
+            <Text style={styles.nativeFollowText}>
+              {isFollowing ? 'Following' : 'Follow'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+      <View style={{ padding: 12 }}>
+        {visibleTracks.map((t, idx) => (
+          <EncoreTrackRow
+            key={t.id}
+            track={t}
             index={idx}
             queue={tracks}
+            onOpenMenu={onOpenMenu}
           />
         ))}
-        {loading ? (
-          <ActivityIndicator
-            color={colors.brandPrimary}
-            style={{ marginVertical: 18 }}
-          />
-        ) : hasMore ? (
-          <TouchableOpacity style={styles.loadMoreBtn} onPress={handleLoadMore}>
-            <Text style={styles.loadMoreText}>Load More</Text>
-          </TouchableOpacity>
-        ) : null}
       </View>
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  nativeContainer: {
     flex: 1,
-    backgroundColor: colors.blackBg,
+    backgroundColor: ENCORE.bgBase,
   },
-  content: {
-    paddingBottom: 120,
-  },
-  hero: {
+  nativeHero: {
     padding: 20,
-    paddingTop: 18,
+    gap: 10,
   },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  profileRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-  },
-  meta: {
-    flex: 1,
-  },
-  verifiedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginBottom: 4,
-  },
-  verifiedText: {
-    color: colors.white,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  name: {
-    color: colors.white,
-    fontSize: 24,
+  nativeName: {
+    color: '#FFF',
+    fontSize: 26,
     fontWeight: '800',
   },
-  listeners: {
-    color: colors.greyLight,
-    fontSize: 13,
+  nativeActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
     marginTop: 4,
   },
-  bio: {
-    color: colors.greyLight,
-    fontSize: 13.5,
-    lineHeight: 20,
-    marginTop: 14,
-  },
-  playBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 8,
-    backgroundColor: colors.brandPrimary,
-    paddingHorizontal: 22,
-    paddingVertical: 11,
+  nativePlay: {
+    width: 48,
+    height: 48,
     borderRadius: 24,
-    marginTop: 16,
+    backgroundColor: ENCORE.accentGreen,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  playBtnText: {
-    color: '#000',
-    fontSize: 14,
-    fontWeight: '700',
+  nativeFollow: {
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.45)',
+    borderRadius: 9999,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
-  list: {
-    paddingHorizontal: 10,
-    paddingTop: 14,
-  },
-  sectionTitle: {
-    color: colors.white,
-    fontSize: 18,
-    fontWeight: '800',
-    paddingHorizontal: 14,
-    marginBottom: 8,
-  },
-  loadMoreBtn: {
-    alignSelf: 'center',
-    backgroundColor: '#242424',
-    paddingHorizontal: 22,
-    paddingVertical: 10,
-    borderRadius: 20,
-    marginTop: 12,
-  },
-  loadMoreText: {
-    color: colors.white,
+  nativeFollowText: {
+    color: '#FFF',
     fontSize: 13,
     fontWeight: '700',
   },

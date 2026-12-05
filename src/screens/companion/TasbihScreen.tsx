@@ -13,6 +13,7 @@ import Svg, { Circle } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../constants';
+import { ENCORE } from '../../constants/encoreTheme';
 import { TasbihState } from '../../types/catalog';
 import { getTasbihState, saveTasbihState } from '../../services/localUserData';
 
@@ -242,7 +243,7 @@ export const TasbihScreen: React.FC<TasbihScreenProps> = ({ onBack }) => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.blackBg,
+    backgroundColor: ENCORE.bgBase,
   },
   header: {
     flexDirection: 'row',

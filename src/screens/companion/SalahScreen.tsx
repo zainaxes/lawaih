@@ -12,6 +12,7 @@ import Svg, { Circle, Line, Polygon } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useQiblaCompass } from 'react-native-qibla-compass';
 import { colors } from '../../constants';
+import { ENCORE } from '../../constants/encoreTheme';
 import { SalahSettings } from '../../types/catalog';
 import { getSalahSettings, saveSalahSettings } from '../../services/localUserData';
 import {
@@ -236,7 +237,7 @@ export const SalahScreen: React.FC<SalahScreenProps> = ({ onBack }) => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.blackBg,
+    backgroundColor: ENCORE.bgBase,
   },
   content: {
     paddingBottom: 130,

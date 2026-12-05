@@ -1,0 +1,32 @@
+# Lawaih (لوائح)
+
+> 100% Free, Zero-Ads Ahl-us-Sunnah wal-Jama'ah Islamic Audio, Quran Tilawat, Bayans, Vocals-Only Naats & Classical Sunni Kutub platform.
+
+## Overview
+- Website: https://lawaih.zainaxes.com
+- Package ID: com.zainaxes.lawaih
+- Pricing: 100% free forever, zero ads, zero trackers, offline-capable PWA & Android app.
+- Doctrinal Scope: Strictly mainstream Sunni (Ahl-us-Sunnah wal-Jama'ah — Hanafi, Maliki, Shafi'i, Hanbali, Ash'ari, Maturidi, classical Tasawwuf). Vocals-only Naats and Nasheeds without musical instruments.
+
+## Canonical Sections
+- Home: https://lawaih.zainaxes.com/
+- Quran Tilawat (Complete Surahs & Qaris): https://lawaih.zainaxes.com/quran
+- Ahl-us-Sunnah Bayans & Lectures: https://lawaih.zainaxes.com/bayans
+- Naat Sharif & Hamd (Vocals-Only): https://lawaih.zainaxes.com/naats
+- Vocals-Only Nasheeds & Qasidah: https://lawaih.zainaxes.com/nasheeds
+- 24/7 Haramain & Islamic Live Radios: https://lawaih.zainaxes.com/radios
+- Morning & Evening Dua & Azkar: https://lawaih.zainaxes.com/azkar
+- Sunni Kutub (10,000+ Classical Islamic PDF Books): https://lawaih.zainaxes.com/books
+
+## Entity URL Patterns
+- Scholar / Qari Profiles: https://lawaih.zainaxes.com/scholar/{slug}
+- Individual Audio Tracks (supports ?t={seconds} timestamp): https://lawaih.zainaxes.com/track/{id}
+- Classical PDF Books (Built-in Reader + Offline Download): https://lawaih.zainaxes.com/book/{id}
+- Companion Tools: /tools/salah, /tools/tasbih, /tools/hijri
+
+## Sitemaps & Discovery
+- Sitemap Index: https://lawaih.zainaxes.com/sitemap.xml
+- Static Routes: https://lawaih.zainaxes.com/sitemaps/static.xml
+- Verified Scholars: https://lawaih.zainaxes.com/sitemaps/scholars.xml
+- Sunni Kutub Library: https://lawaih.zainaxes.com/sitemaps/books.xml
+- Featured Audio Tracks: https://lawaih.zainaxes.com/sitemaps/tracks.xml

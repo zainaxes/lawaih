@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,361 +9,1068 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../constants';
+import {
+  BROWSE_TILE_COLORS,
+  ENCORE,
+  isRtlText,
+} from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
-import { searchTracksPaginated } from '../services/catalogService';
-import { TrackRow } from '../components/TrackRow';
+import { searchBooksPaginated, searchTracksPaginated } from '../services/catalogService';
+import { Book, Reciter, Track } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
-import { Category, Reciter, Track } from '../types/catalog';
+import { EncoreCard } from '../components/encore/EncoreCard';
+import { EncoreTrackRow } from '../components/encore/EncoreTrackRow';
+import { HorizontalShelf } from '../components/encore/HorizontalShelf';
 
 interface SearchScreenProps {
-  onOpenReciter: (reciter: Reciter) => void;
+  query: string;
+  onQueryChange: (q: string) => void;
+  onNavigate: (path: string) => void;
+  onOpenMenu: (track: Track, coords?: { x: number; y: number }) => void;
 }
 
-const PAGE_SIZE = 30;
+type SearchFilter = 'all' | 'tracks' | 'scholars' | 'books';
 
-export const SearchScreen: React.FC<SearchScreenProps> = ({ onOpenReciter }) => {
+const FALLBACK_BROWSE_TILES = [
+  { slug: 'quran', name: 'Quran Tilawat' },
+  { slug: 'bayans', name: 'Bayans & Lectures' },
+  { slug: 'naats', name: 'Naat Sharif' },
+  { slug: 'nasheeds', name: 'Nasheeds' },
+  { slug: 'books', name: 'Sunni Kutub' },
+  { slug: 'radios', name: 'Live Radios' },
+  { slug: 'azkar', name: 'Dua & Azkar' },
+  { slug: 'offline', name: 'Offline Library' },
+];
+
+export const SearchScreen: React.FC<SearchScreenProps> = ({
+  query,
+  onQueryChange,
+  onNavigate,
+  onOpenMenu,
+}) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
 
-  const { catalog } = useLawaih();
-  const [query, setQuery] = useState('');
-  const [activeCategory, setActiveCategory] = useState<Category | null>(null);
+  const { catalog, playback, playTrack, togglePlayPause } = useLawaih();
 
+  const [filter, setFilter] = useState<SearchFilter>('all');
   const [tracks, setTracks] = useState<Track[]>([]);
-  const [hasMore, setHasMore] = useState(false);
+  const [tracksHasMore, setTracksHasMore] = useState(false);
+  const [loadingMoreTracks, setLoadingMoreTracks] = useState(false);
+  const [remoteBooks, setRemoteBooks] = useState<Book[]>([]);
+  const [booksHasMore, setBooksHasMore] = useState(false);
+  const [loadingMoreBooks, setLoadingMoreBooks] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem('lawaih_recent_searches');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            return parsed.filter((x): x is string => typeof x === 'string').slice(0, 8);
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return [];
+  });
+  const mobileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const showBrowseTiles = !query.trim() && !activeCategory;
+  const trimmed = query.trim();
 
-  const matchedReciters = useMemo(() => {
-    if (!catalog) return [];
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    return catalog.reciters
-      .filter((r) => r.name.toLowerCase().includes(q))
-      .slice(0, 12);
-  }, [catalog, query]);
+  const saveRecentSearch = (term: string) => {
+    const clean = term.trim();
+    if (clean.length < 2) return;
+    setRecentSearches((prev) => {
+      const next = [clean, ...prev.filter((x) => x.toLowerCase() !== clean.toLowerCase())].slice(0, 8);
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem('lawaih_recent_searches', JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+      }
+      return next;
+    });
+  };
 
+  const removeRecentSearch = (term: string) => {
+    setRecentSearches((prev) => {
+      const next = prev.filter((x) => x !== term);
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem('lawaih_recent_searches', JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+      }
+      return next;
+    });
+  };
+
+  const clearRecentSearches = () => {
+    setRecentSearches([]);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        window.localStorage.removeItem('lawaih_recent_searches');
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  // Trigger loading state IMMEDIATELY on non-empty query change so "0 Results" never flashes
   useEffect(() => {
-    if (showBrowseTiles) {
+    if (!trimmed) {
       setTracks([]);
-      setHasMore(false);
+      setTracksHasMore(false);
+      setRemoteBooks([]);
+      setBooksHasMore(false);
+      setLoading(false);
       return;
     }
 
     let cancelled = false;
-    const timer = setTimeout(async () => {
-      setLoading(true);
-      const res = await searchTracksPaginated({
-        query,
-        categorySlug: activeCategory?.slug || null,
-        limit: PAGE_SIZE,
-        offset: 0,
-        snapshot: catalog,
-      });
-      if (!cancelled) {
-        setTracks(res.tracks);
-        setHasMore(res.hasMore);
-        setLoading(false);
+    setLoading(true);
+
+    const timer = setTimeout(() => {
+      Promise.all([
+        searchTracksPaginated({
+          query: trimmed,
+          limit: 40,
+          offset: 0,
+          snapshot: catalog,
+        }).catch(() => ({ tracks: [] as Track[], hasMore: false })),
+        searchBooksPaginated({
+          query: trimmed,
+          limit: 24,
+          offset: 0,
+          snapshot: catalog,
+        }).catch(() => ({ books: [] as Book[], hasMore: false })),
+      ])
+        .then(([trackRes, bookRes]) => {
+          if (!cancelled) {
+            setTracks(trackRes.tracks);
+            setTracksHasMore(Boolean(trackRes.hasMore));
+            setRemoteBooks(bookRes.books);
+            setBooksHasMore(Boolean(bookRes.hasMore));
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    }, 200);
+
+    const historyTimer = setTimeout(() => {
+      if (!cancelled && trimmed.length >= 2) {
+        saveRecentSearch(trimmed);
       }
-    }, 220);
+    }, 1200);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      clearTimeout(historyTimer);
     };
-  }, [query, activeCategory, showBrowseTiles, catalog]);
+  }, [trimmed, catalog]);
 
-  const handleLoadMore = async () => {
-    if (loading || !hasMore) return;
-    setLoading(true);
-    const res = await searchTracksPaginated({
-      query,
-      categorySlug: activeCategory?.slug || null,
-      limit: PAGE_SIZE,
-      offset: tracks.length,
-      snapshot: catalog,
-    });
-    setTracks((prev) => [...prev, ...res.tracks]);
-    setHasMore(res.hasMore);
-    setLoading(false);
+  const handleLoadMoreTracks = async () => {
+    if (loadingMoreTracks || !tracksHasMore || !trimmed) return;
+    setLoadingMoreTracks(true);
+    try {
+      const res = await searchTracksPaginated({
+        query: trimmed,
+        limit: 40,
+        offset: tracks.length,
+        snapshot: catalog,
+      });
+      setTracks((prev) => {
+        const seen = new Set(prev.map((t) => t.id));
+        return [...prev, ...res.tracks.filter((t) => !seen.has(t.id))];
+      });
+      setTracksHasMore(Boolean(res.hasMore));
+    } finally {
+      setLoadingMoreTracks(false);
+    }
   };
+
+  const handleLoadMoreBooks = async () => {
+    if (loadingMoreBooks || !booksHasMore || !trimmed) return;
+    setLoadingMoreBooks(true);
+    try {
+      const res = await searchBooksPaginated({
+        query: trimmed,
+        limit: 24,
+        offset: remoteBooks.length,
+        snapshot: catalog,
+      });
+      setRemoteBooks((prev) => {
+        const seen = new Set(prev.map((b) => b.id));
+        return [...prev, ...res.books.filter((b) => !seen.has(b.id))];
+      });
+      setBooksHasMore(Boolean(res.hasMore));
+    } finally {
+      setLoadingMoreBooks(false);
+    }
+  };
+
+  const matchedReciters = useMemo<Reciter[]>(() => {
+    if (!trimmed || !catalog) return [];
+    const q = trimmed.toLowerCase();
+    return catalog.reciters.filter(
+      (r) =>
+        r.name.toLowerCase().includes(q) ||
+        (r.bio && r.bio.toLowerCase().includes(q))
+    );
+  }, [trimmed, catalog]);
+
+  const matchedBooks = useMemo<Book[]>(() => {
+    if (!trimmed) return [];
+    const byId = new Map<string, Book>();
+    remoteBooks.forEach((b) => byId.set(b.id, b));
+    if (catalog) {
+      const q = trimmed.toLowerCase();
+      catalog.books.forEach((b) => {
+        if (
+          b.title.toLowerCase().includes(q) ||
+          (b.author?.name || '').toLowerCase().includes(q) ||
+          (b.category || '').toLowerCase().includes(q) ||
+          (b.language || '').toLowerCase().includes(q)
+        ) {
+          if (!byId.has(b.id)) byId.set(b.id, b);
+        }
+      });
+    }
+    return Array.from(byId.values());
+  }, [trimmed, catalog, remoteBooks]);
+
+  const browseTiles = useMemo(() => {
+    const cats = catalog?.categories || [];
+    const allTracks = catalog?.tracks || [];
+    if (cats.length > 0) {
+      return cats.map((cat, idx) => {
+        const sample = allTracks.find((t) => t.category_id === cat.id);
+        return {
+          key: cat.id,
+          name: cat.name,
+          path: `/${encodeURIComponent(cat.slug)}`,
+          color: BROWSE_TILE_COLORS[idx % BROWSE_TILE_COLORS.length],
+          art: sample?.cover_url || cat.cover_icon_url || null,
+        };
+      });
+    }
+    return FALLBACK_BROWSE_TILES.map((t, idx) => ({
+      key: t.slug,
+      name: t.name,
+      path: `/${t.slug}`,
+      color: BROWSE_TILE_COLORS[idx % BROWSE_TILE_COLORS.length],
+      art: null,
+    }));
+  }, [catalog]);
+
+  // Determine Top Result (prefer exact scholar match, else first track, else first book)
+  const topResult = useMemo(() => {
+    if (!trimmed) return null;
+    const q = trimmed.toLowerCase();
+    const strongReciter = matchedReciters.find((r) =>
+      r.name.toLowerCase().startsWith(q)
+    );
+    if (strongReciter) {
+      return { kind: 'reciter' as const, item: strongReciter };
+    }
+    if (tracks[0]) {
+      return { kind: 'track' as const, item: tracks[0] };
+    }
+    if (matchedReciters[0]) {
+      return { kind: 'reciter' as const, item: matchedReciters[0] };
+    }
+    if (matchedBooks[0]) {
+      return { kind: 'book' as const, item: matchedBooks[0] };
+    }
+    return null;
+  }, [trimmed, matchedReciters, tracks, matchedBooks]);
+
+  const totalResults = tracks.length + matchedReciters.length + matchedBooks.length;
+
+  const handlePlayTopResult = () => {
+    if (!topResult) return;
+    if (topResult.kind === 'track') {
+      const t = topResult.item;
+      if (playback.currentTrack?.id === t.id) {
+        togglePlayPause();
+      } else {
+        playTrack(t, tracks);
+      }
+    } else if (topResult.kind === 'reciter') {
+      const recTracks = (catalog?.tracks || []).filter(
+        (t) => t.reciter_id === topResult.item.id
+      );
+      if (recTracks.length > 0) {
+        playTrack(recTracks[0], recTracks);
+      } else {
+        onNavigate(`/scholar/${encodeURIComponent(topResult.item.slug)}`);
+      }
+    } else if (topResult.kind === 'book') {
+      onNavigate(`/book/${encodeURIComponent(topResult.item.id)}`);
+    }
+  };
+
+  if (Platform.OS === 'web') {
+    return (
+      <div
+        onScroll={() => {
+          if (!isDesktop && mobileInputRef.current) {
+            mobileInputRef.current.blur();
+          }
+        }}
+        style={{
+          minHeight: '100%',
+          backgroundColor: ENCORE.bgBase,
+          padding: isDesktop ? '20px 24px 48px' : '12px 16px 144px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 24,
+        }}
+      >
+        {/* Mobile Search Bar (16px font size to prevent iOS zoom, blurs on scroll) */}
+        {!isDesktop ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <h1
+              style={{
+                margin: 0,
+                color: ENCORE.textPrimary,
+                fontSize: 24,
+                fontWeight: 800,
+              }}
+            >
+              Search
+            </h1>
+            <div
+              style={{
+                height: 44,
+                borderRadius: 6,
+                backgroundColor: '#FFFFFF',
+                padding: '0 12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+              }}
+            >
+              <Ionicons name="search" size={20} color="#121212" />
+              <input
+                ref={mobileInputRef}
+                type="text"
+                value={query}
+                onChange={(e) => onQueryChange(e.target.value)}
+                placeholder="What do you want to listen to?"
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  border: 'none',
+                  outline: 'none',
+                  background: 'transparent',
+                  color: '#121212',
+                  fontSize: 16,
+                  fontWeight: 500,
+                }}
+              />
+              {query.length > 0 ? (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => onQueryChange('')}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    padding: 4,
+                    display: 'flex',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Ionicons name="close" size={20} color="#121212" />
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Empty State: Recent Searches + Browse All Grid */}
+        {!trimmed ? (
+          <>
+            {recentSearches.length > 0 ? (
+              <section>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginBottom: 12,
+                  }}
+                >
+                  <h2
+                    style={{
+                      margin: 0,
+                      color: ENCORE.textPrimary,
+                      fontSize: 20,
+                      fontWeight: 700,
+                      letterSpacing: -0.3,
+                    }}
+                  >
+                    Recent searches
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={clearRecentSearches}
+                    className="encore-link-hover"
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: ENCORE.textSecondary,
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Clear all
+                  </button>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {recentSearches.map((term) => (
+                    <div
+                      key={term}
+                      style={{
+                        height: 34,
+                        borderRadius: 9999,
+                        backgroundColor: ENCORE.bgChip,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        paddingLeft: 14,
+                        paddingRight: 6,
+                        gap: 6,
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onQueryChange(term)}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: ENCORE.textPrimary,
+                          fontSize: 13,
+                          fontWeight: 500,
+                          cursor: 'pointer',
+                          padding: 0,
+                        }}
+                      >
+                        {term}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${term} from recent searches`}
+                        onClick={() => removeRecentSearch(term)}
+                        style={{
+                          width: 22,
+                          height: 22,
+                          borderRadius: '50%',
+                          background: 'transparent',
+                          border: 'none',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                          color: ENCORE.textSecondary,
+                        }}
+                      >
+                        <Ionicons name="close" size={14} color={ENCORE.textSecondary} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
+            <section>
+              <h2
+                style={{
+                  margin: '0 0 16px',
+                  color: ENCORE.textPrimary,
+                  fontSize: 24,
+                  fontWeight: 700,
+                  letterSpacing: -0.4,
+                }}
+              >
+                Browse all
+              </h2>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: isDesktop
+                  ? 'repeat(4, minmax(0, 1fr))'
+                  : 'repeat(2, minmax(0, 1fr))',
+                gap: isDesktop ? 16 : 12,
+              }}
+            >
+              {browseTiles.map((tile) => (
+                <button
+                  key={tile.key}
+                  type="button"
+                  onClick={() => onNavigate(tile.path)}
+                  style={{
+                    position: 'relative',
+                    height: 112,
+                    borderRadius: 8,
+                    backgroundColor: tile.color,
+                    border: 'none',
+                    padding: 16,
+                    overflow: 'hidden',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                  }}
+                >
+                  <span
+                    style={{
+                      color: '#FFFFFF',
+                      fontSize: isDesktop ? 18 : 15,
+                      fontWeight: 800,
+                      lineHeight: 1.2,
+                      maxWidth: '72%',
+                      zIndex: 2,
+                    }}
+                  >
+                    {tile.name}
+                  </span>
+                  {tile.art ? (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        right: -10,
+                        bottom: -8,
+                        width: 72,
+                        height: 72,
+                        transform: 'rotate(25deg)',
+                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.35)',
+                        borderRadius: 4,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <SmartArtwork
+                        uri={tile.art}
+                        title={tile.name}
+                        size={72}
+                        borderRadius={4}
+                      />
+                    </div>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          </section>
+          </>
+        ) : loading ? (
+          /* Loading State: 6 pulsing #242424 skeleton rows — NEVER "0 Results" */
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="encore-skeleton"
+                  style={{ width: 76, height: 32, borderRadius: 9999 }}
+                />
+              ))}
+            </div>
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="encore-skeleton"
+                style={{ height: 56, borderRadius: 6 }}
+              />
+            ))}
+          </div>
+        ) : totalResults === 0 ? (
+          /* Genuine Empty Search Result */
+          <div
+            style={{
+              padding: '56px 16px',
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <div style={{ color: ENCORE.textPrimary, fontSize: 20, fontWeight: 700 }}>
+              No results found for &ldquo;{trimmed}&rdquo;
+            </div>
+            <div style={{ color: ENCORE.textSecondary, fontSize: 14 }}>
+              Check your spelling or try searching for a Surah, scholar name, bayan topic, or Sunni book.
+            </div>
+          </div>
+        ) : (
+          /* Results View */
+          <>
+            {/* Filter Pills */}
+            <div
+              className="encore-no-scrollbar"
+              style={{ display: 'flex', gap: 8, overflowX: 'auto' }}
+            >
+              {(
+                [
+                  { key: 'all', label: 'All' },
+                  { key: 'tracks', label: `Tracks (${tracks.length})` },
+                  { key: 'scholars', label: `Scholars (${matchedReciters.length})` },
+                  { key: 'books', label: `Books (${matchedBooks.length})` },
+                ] as Array<{ key: SearchFilter; label: string }>
+              ).map((pill) => {
+                const active = filter === pill.key;
+                return (
+                  <button
+                    key={pill.key}
+                    type="button"
+                    onClick={() => setFilter(pill.key)}
+                    style={{
+                      height: 32,
+                      padding: '0 14px',
+                      borderRadius: 9999,
+                      border: 'none',
+                      backgroundColor: active ? ENCORE.textPrimary : ENCORE.bgChip,
+                      color: active ? ENCORE.bgBlack : ENCORE.textPrimary,
+                      fontSize: 13,
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {pill.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Top Split: 380px Top Result Card + Top 4 Tracks */}
+            {filter === 'all' && topResult ? (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns:
+                    width >= 1024 ? '380px minmax(0, 1fr)' : 'minmax(0, 1fr)',
+                  gap: 24,
+                  alignItems: 'start',
+                }}
+              >
+                {/* Left: Top Result Card */}
+                <div>
+                  <h2
+                    style={{
+                      margin: '0 0 12px',
+                      color: ENCORE.textPrimary,
+                      fontSize: 22,
+                      fontWeight: 700,
+                    }}
+                  >
+                    Top result
+                  </h2>
+                  <div
+                    className="encore-card"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      if (topResult.kind === 'reciter') {
+                        onNavigate(
+                          `/scholar/${encodeURIComponent(topResult.item.slug)}`
+                        );
+                      } else if (topResult.kind === 'track') {
+                        onNavigate(
+                          `/track/${encodeURIComponent(topResult.item.id)}`
+                        );
+                      } else {
+                        onNavigate(
+                          `/book/${encodeURIComponent(topResult.item.id)}`
+                        );
+                      }
+                    }}
+                    style={{
+                      position: 'relative',
+                      backgroundColor: ENCORE.bgCardSolid,
+                      borderRadius: 8,
+                      padding: 20,
+                      cursor: 'pointer',
+                      minHeight: 220,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <SmartArtwork
+                      uri={
+                        topResult.kind === 'reciter'
+                          ? topResult.item.avatar_url
+                          : topResult.item.cover_url
+                      }
+                      title={
+                        topResult.kind === 'reciter'
+                          ? topResult.item.name
+                          : topResult.item.title
+                      }
+                      size={92}
+                      borderRadius={topResult.kind === 'reciter' ? 46 : 6}
+                    />
+                    <div style={{ marginTop: 16 }}>
+                      <div
+                        dir="auto"
+                        style={{
+                          color: ENCORE.textPrimary,
+                          fontSize: 28,
+                          fontWeight: 800,
+                          lineHeight: isRtlText(
+                            topResult.kind === 'reciter'
+                              ? topResult.item.name
+                              : topResult.item.title
+                          )
+                            ? 1.5
+                            : 1.2,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {topResult.kind === 'reciter'
+                          ? topResult.item.name
+                          : topResult.item.title}
+                      </div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          marginTop: 6,
+                          color: ENCORE.textSecondary,
+                          fontSize: 13,
+                        }}
+                      >
+                        <span
+                          style={{
+                            backgroundColor: 'rgba(0,0,0,0.45)',
+                            color: ENCORE.textPrimary,
+                            padding: '3px 10px',
+                            borderRadius: 9999,
+                            fontSize: 12,
+                            fontWeight: 600,
+                          }}
+                        >
+                          {topResult.kind === 'reciter'
+                            ? 'Scholar'
+                            : topResult.kind === 'book'
+                            ? 'Book'
+                            : topResult.item.category?.name || 'Audio'}
+                        </span>
+                        {topResult.kind === 'track' && topResult.item.reciter ? (
+                          <span>{topResult.item.reciter.name}</span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {topResult.kind !== 'book' ? (
+                      <button
+                        type="button"
+                        aria-label="Play top result"
+                        className="encore-card-fab"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handlePlayTopResult();
+                        }}
+                        style={{
+                          position: 'absolute',
+                          right: 20,
+                          bottom: 20,
+                          width: 48,
+                          height: 48,
+                          borderRadius: '50%',
+                          backgroundColor: ENCORE.accentGreen,
+                          border: 'none',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                          boxShadow: '0 8px 16px rgba(0, 0, 0, 0.35)',
+                        }}
+                      >
+                        <Ionicons
+                          name="play"
+                          size={22}
+                          color="#000000"
+                          style={{ marginLeft: 2 }}
+                        />
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Right: Top 4 Tracks */}
+                <div>
+                  <h2
+                    style={{
+                      margin: '0 0 12px',
+                      color: ENCORE.textPrimary,
+                      fontSize: 22,
+                      fontWeight: 700,
+                    }}
+                  >
+                    Tracks
+                  </h2>
+                  {tracks.length === 0 ? (
+                    <div style={{ color: ENCORE.textSecondary, fontSize: 13 }}>
+                      No audio tracks matched this query.
+                    </div>
+                  ) : (
+                    <div>
+                      {tracks.slice(0, 4).map((track) => (
+                        <EncoreTrackRow
+                          key={track.id}
+                          track={track}
+                          queue={tracks}
+                          compact
+                          onScholarPress={(s) =>
+                            onNavigate(`/scholar/${encodeURIComponent(s)}`)
+                          }
+                          onTrackLinkPress={(t) =>
+                            onNavigate(`/track/${encodeURIComponent(t.id)}`)
+                          }
+                          onOpenMenu={onOpenMenu}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : null}
+
+            {/* Full Track List when filtered to Tracks */}
+            {filter === 'tracks' ? (
+              <div>
+                {tracks.map((track, idx) => (
+                  <EncoreTrackRow
+                    key={track.id}
+                    track={track}
+                    index={idx}
+                    queue={tracks}
+                    showCategory={isDesktop}
+                    compact={!isDesktop}
+                    onScholarPress={(s) =>
+                      onNavigate(`/scholar/${encodeURIComponent(s)}`)
+                    }
+                    onTrackLinkPress={(t) =>
+                      onNavigate(`/track/${encodeURIComponent(t.id)}`)
+                    }
+                    onOpenMenu={onOpenMenu}
+                  />
+                ))}
+                {tracksHasMore ? (
+                  <div style={{ display: 'flex', justifyContent: 'center', marginTop: 18 }}>
+                    <button
+                      type="button"
+                      onClick={handleLoadMoreTracks}
+                      disabled={loadingMoreTracks}
+                      style={{
+                        height: 36,
+                        padding: '0 20px',
+                        borderRadius: 9999,
+                        border: `1px solid ${ENCORE.borderSubtle}`,
+                        backgroundColor: ENCORE.bgChip,
+                        color: ENCORE.textPrimary,
+                        fontSize: 13,
+                        fontWeight: 700,
+                        cursor: loadingMoreTracks ? 'default' : 'pointer',
+                      }}
+                    >
+                      {loadingMoreTracks ? 'Loading...' : 'Load more tracks'}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Scholars Carousel */}
+            {(filter === 'all' || filter === 'scholars') &&
+            matchedReciters.length > 0 ? (
+              <HorizontalShelf title="Scholars & Qaris">
+                {matchedReciters.slice(0, 16).map((rec) => (
+                  <EncoreCard
+                    key={rec.id}
+                    shape="circle"
+                    title={rec.name}
+                    subtitle="Scholar"
+                    imageUri={rec.avatar_url}
+                    compact={!isDesktop}
+                    onPress={() =>
+                      onNavigate(`/scholar/${encodeURIComponent(rec.slug)}`)
+                    }
+                  />
+                ))}
+              </HorizontalShelf>
+            ) : null}
+
+            {/* Books Carousel or Full Grid */}
+            {filter === 'all' && matchedBooks.length > 0 ? (
+              <HorizontalShelf title="Sunni Kutub · Books">
+                {matchedBooks.slice(0, 16).map((book) => (
+                  <EncoreCard
+                    key={book.id}
+                    shape="portrait"
+                    title={book.title}
+                    subtitle={`${book.author?.name || 'Sunni Scholar'} · ${book.language}`}
+                    imageUri={book.cover_url}
+                    compact={!isDesktop}
+                    onPress={() =>
+                      onNavigate(`/book/${encodeURIComponent(book.id)}`)
+                    }
+                  />
+                ))}
+              </HorizontalShelf>
+            ) : null}
+
+            {filter === 'books' && matchedBooks.length > 0 ? (
+              <div>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: isDesktop
+                      ? 'repeat(auto-fill, minmax(176px, 1fr))'
+                      : 'repeat(2, minmax(0, 1fr))',
+                    gap: 14,
+                  }}
+                >
+                  {matchedBooks.map((book) => (
+                    <EncoreCard
+                      key={book.id}
+                      shape="portrait"
+                      title={book.title}
+                      subtitle={`${book.author?.name || 'Sunni Scholar'} · ${book.language}`}
+                      imageUri={book.cover_url}
+                      compact={!isDesktop}
+                      onPress={() =>
+                        onNavigate(`/book/${encodeURIComponent(book.id)}`)
+                      }
+                    />
+                  ))}
+                </div>
+                {booksHasMore ? (
+                  <div style={{ display: 'flex', justifyContent: 'center', marginTop: 18 }}>
+                    <button
+                      type="button"
+                      onClick={handleLoadMoreBooks}
+                      disabled={loadingMoreBooks}
+                      style={{
+                        height: 36,
+                        padding: '0 20px',
+                        borderRadius: 9999,
+                        border: `1px solid ${ENCORE.borderSubtle}`,
+                        backgroundColor: ENCORE.bgChip,
+                        color: ENCORE.textPrimary,
+                        fontSize: 13,
+                        fontWeight: 700,
+                        cursor: loadingMoreBooks ? 'default' : 'pointer',
+                      }}
+                    >
+                      {loadingMoreBooks ? 'Loading...' : 'Load more books'}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
+      style={styles.nativeContainer}
+      contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 140 }}
+      keyboardDismissMode="on-drag"
     >
-      <Text style={styles.headerTitle}>Search</Text>
-
-      <View style={styles.searchBox}>
-        <Ionicons name="search" size={20} color="#121212" />
+      <Text style={styles.nativeHeading}>Search</Text>
+      <View style={styles.nativeInputWrap}>
+        <Ionicons name="search" size={18} color="#121212" />
         <TextInput
-          style={styles.input}
-          placeholder="Quran, Naat, Sunni Bayan, or Qari..."
-          placeholderTextColor="#555"
+          style={styles.nativeInput}
           value={query}
-          onChangeText={setQuery}
-          returnKeyType="search"
+          onChangeText={onQueryChange}
+          placeholder="What do you want to listen to?"
+          placeholderTextColor="#555"
         />
-        {query.length > 0 ? (
-          <TouchableOpacity onPress={() => setQuery('')}>
-            <Ionicons name="close-circle" size={20} color="#555" />
-          </TouchableOpacity>
-        ) : null}
       </View>
-
-      {activeCategory ? (
-        <View style={styles.activeFilterRow}>
-          <Text style={styles.activeFilterLabel}>
-            Category: {activeCategory.name}
-          </Text>
-          <TouchableOpacity
-            style={styles.clearBtn}
-            onPress={() => setActiveCategory(null)}
-          >
-            <Text style={styles.clearBtnText}>Clear</Text>
-          </TouchableOpacity>
-        </View>
-      ) : null}
-
-      {showBrowseTiles ? (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Browse All</Text>
-          <View style={styles.tilesGrid}>
-            {(catalog?.categories || []).map((cat) => {
-              const grad =
-                cat.gradient_colors.length >= 2
-                  ? (cat.gradient_colors as [string, string])
-                  : (['#1DB954', '#121212'] as [string, string]);
-              return (
-                <TouchableOpacity
-                  key={cat.id}
-                  style={[
-                    styles.tileWrapper,
-                    { width: isDesktop ? '23.5%' : '48%' },
-                  ]}
-                  onPress={() => setActiveCategory(cat)}
-                  activeOpacity={0.85}
-                >
-                  <LinearGradient colors={grad} style={styles.tile}>
-                    <Text style={styles.tileTitle}>{cat.name}</Text>
-                    <Ionicons
-                      name="musical-note"
-                      size={36}
-                      color="rgba(255,255,255,0.22)"
-                      style={styles.tileWatermark}
-                    />
-                  </LinearGradient>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+      {!trimmed ? (
+        <View style={styles.nativeBrowseGrid}>
+          {browseTiles.map((tile) => (
+            <TouchableOpacity
+              key={tile.key}
+              style={[styles.nativeTile, { backgroundColor: tile.color }]}
+              onPress={() => onNavigate(tile.path)}
+            >
+              <Text style={styles.nativeTileText}>{tile.name}</Text>
+            </TouchableOpacity>
+          ))}
         </View>
       ) : (
-        <View style={styles.section}>
-          {matchedReciters.length > 0 ? (
-            <View style={{ marginBottom: 20 }}>
-              <Text style={styles.sectionTitle}>Reciters & Scholars</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.recitersRow}
-              >
-                {matchedReciters.map((rec) => (
-                  <TouchableOpacity
-                    key={rec.id}
-                    style={styles.reciterCard}
-                    onPress={() => onOpenReciter(rec)}
-                  >
-                    <SmartArtwork
-                      uri={rec.avatar_url}
-                      title={rec.name}
-                      size={72}
-                      borderRadius={36}
-                      style={{ marginBottom: 8 }}
-                    />
-                    <Text style={styles.reciterName} numberOfLines={1}>
-                      {rec.name}
-                    </Text>
-                    <Text style={styles.reciterRole}>Verified</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-          ) : null}
-
-          <Text style={styles.sectionTitle}>
-            {tracks.length} {tracks.length === 1 ? 'Result' : 'Results'}
-          </Text>
-
-          {tracks.length === 0 && !loading ? (
-            <Text style={styles.emptyText}>
-              No matching verified Ahl-us-Sunnah & halal audio found.
-            </Text>
-          ) : (
-            tracks.map((track, idx) => (
-              <TrackRow
-                key={`${track.id}-${idx}`}
-                track={track}
-                index={idx}
-                queue={tracks}
-              />
-            ))
-          )}
-
-          {loading ? (
-            <ActivityIndicator
-              color={colors.brandPrimary}
-              style={{ marginVertical: 18 }}
-            />
-          ) : hasMore ? (
-            <TouchableOpacity style={styles.loadMoreBtn} onPress={handleLoadMore}>
-              <Text style={styles.loadMoreText}>Load More (30 per page)</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
+        tracks.map((t, idx) => (
+          <EncoreTrackRow
+            key={t.id}
+            track={t}
+            index={idx}
+            queue={tracks}
+            onOpenMenu={onOpenMenu}
+          />
+        ))
       )}
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  nativeContainer: {
     flex: 1,
-    backgroundColor: colors.blackBg,
+    backgroundColor: ENCORE.bgBase,
   },
-  content: {
-    padding: 16,
-    paddingBottom: 120,
-  },
-  headerTitle: {
-    color: colors.white,
-    fontSize: 26,
+  nativeHeading: {
+    color: '#FFF',
+    fontSize: 24,
     fontWeight: '800',
-    marginBottom: 14,
   },
-  searchBox: {
+  nativeInputWrap: {
+    height: 44,
+    borderRadius: 6,
+    backgroundColor: '#FFF',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.white,
-    borderRadius: 8,
     paddingHorizontal: 12,
-    height: 46,
-    gap: 10,
-    marginBottom: 18,
+    gap: 8,
   },
-  input: {
+  nativeInput: {
     flex: 1,
     color: '#121212',
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 16,
   },
-  activeFilterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#1f1f1f',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    marginBottom: 14,
-  },
-  activeFilterLabel: {
-    color: colors.brandPrimary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  clearBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    backgroundColor: '#333',
-    borderRadius: 12,
-  },
-  clearBtnText: {
-    color: colors.white,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  section: {
-    marginTop: 4,
-  },
-  sectionTitle: {
-    color: colors.white,
-    fontSize: 18,
-    fontWeight: '800',
-    marginBottom: 12,
-  },
-  tilesGrid: {
+  nativeBrowseGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: 10,
   },
-  tileWrapper: {
-    height: 104,
+  nativeTile: {
+    width: '48%',
+    height: 96,
     borderRadius: 8,
-    overflow: 'hidden',
-  },
-  tile: {
-    flex: 1,
-    padding: 14,
-    justifyContent: 'space-between',
-    position: 'relative',
-  },
-  tileTitle: {
-    color: colors.white,
-    fontSize: 16,
-    fontWeight: '800',
-    zIndex: 2,
-  },
-  tileWatermark: {
-    position: 'absolute',
-    right: -6,
-    bottom: -6,
-    transform: [{ rotate: '18deg' }],
-  },
-  recitersRow: {
-    gap: 14,
-    paddingRight: 16,
-  },
-  reciterCard: {
-    width: 112,
-    alignItems: 'center',
-    backgroundColor: colors.surfaceCard,
     padding: 12,
-    borderRadius: 10,
   },
-  reciterName: {
-    color: colors.white,
-    fontSize: 13,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  reciterRole: {
-    color: colors.greyInactive,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  emptyText: {
-    color: colors.greyInactive,
-    fontSize: 14,
-    paddingVertical: 24,
-  },
-  loadMoreBtn: {
-    alignSelf: 'center',
-    backgroundColor: '#242424',
-    paddingHorizontal: 22,
-    paddingVertical: 11,
-    borderRadius: 22,
-    marginTop: 14,
-  },
-  loadMoreText: {
-    color: colors.white,
-    fontSize: 13,
-    fontWeight: '700',
+  nativeTileText: {
+    color: '#FFF',
+    fontSize: 15,
+    fontWeight: '800',
   },
 });

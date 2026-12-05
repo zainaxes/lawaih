@@ -8,8 +8,6 @@ import TabNavigation from './TabNavigation';
 // screens
 import ModalMusicPlayer from '../screens/ModalMusicPlayer';
 import ModalMoreOptions from '../screens/ModalMoreOptions';
-import ArticlesScreen from '../screens/ArticlesScreen';
-import ArticleReaderScreen from '../screens/ArticleReaderScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -44,16 +42,6 @@ function RootStack() {
             headerShown: false,
             presentation: 'transparentModal'
           }}
-        />
-        <Stack.Screen
-          name="Articles"
-          component={ArticlesScreen}
-          options={{ headerShown: false }}
-        />
-        <Stack.Screen
-          name="ArticleReader"
-          component={ArticleReaderScreen}
-          options={{ headerShown: false }}
         />
       </Stack.Navigator>
     </NavigationContainer>

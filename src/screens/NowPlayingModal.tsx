@@ -1,50 +1,41 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Modal,
   Platform,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { VideoView } from 'expo-video';
-import Slider from '@react-native-community/slider';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../constants';
+import {
+  ENCORE,
+  formatTrackDuration,
+  getDominantAccent,
+  isRtlText,
+} from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
-import { mediaEngine } from '../services/mediaEngine';
-import { formatDuration } from '../components/TrackRow';
+import { Book } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
 import { SyncedMushafSheet } from '../components/SyncedMushafSheet';
-import { ShareCardModal } from '../components/ShareCardModal';
-import { Book } from '../types/catalog';
 
 interface NowPlayingModalProps {
   visible: boolean;
   onClose: () => void;
   onOpenBook?: (book: Book) => void;
+  onNavigate?: (path: string) => void;
 }
 
-const SPEED_OPTIONS = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
-const SLEEP_OPTIONS: Array<{ label: string; value: number | 'end_of_track' | null }> = [
-  { label: 'Off', value: null },
-  { label: '15m', value: 15 },
-  { label: '30m', value: 30 },
-  { label: '45m', value: 45 },
-  { label: '60m', value: 60 },
-  { label: 'End of Track', value: 'end_of_track' },
-];
+const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 
 export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
   visible,
   onClose,
-  onOpenBook,
+  onNavigate,
 }) => {
   const {
-    catalog,
     playback,
     togglePlayPause,
     playNext,
@@ -52,7 +43,6 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
     seekTo,
     toggleShuffle,
     cycleRepeatMode,
-    switchPlaybackMode,
     setPlaybackRate,
     setSleepTimer,
     setLoopPointA,
@@ -60,705 +50,907 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
     clearABLoop,
     likedTrackIds,
     toggleLike,
-    openDownloadSheet,
-    openReportModal,
     downloads,
+    openDownloadSheet,
+    followedScholarIds,
+    toggleFollowScholar,
+    removeFromQueue,
+    clearUpcomingQueue,
+    playFromQueueIndex,
+    showToast,
   } = useLawaih();
 
-  const [showSleepPicker, setShowSleepPicker] = useState(false);
-  const [shareCard, setShareCard] = useState<{
-    visible: boolean;
-    quote: string;
-    attr: string;
-  }>({ visible: false, quote: '', attr: '' });
+  const [scrubPreviewRatio, setScrubPreviewRatio] = useState<number | null>(null);
+  const draggingScrubRef = useRef<boolean>(false);
 
   const track = playback.currentTrack;
-  if (!track) return null;
+  if (!visible || !track) return null;
 
-  const isLive = Boolean(track.is_live_stream);
-  const hasVideo = Boolean(track.video_480p_url || track.video_720p_url);
+  const accent = getDominantAccent(track.title + (track.reciter?.name || ''));
   const isLiked = likedTrackIds.includes(track.id);
   const isDownloaded = downloads.some((d) => d.trackId === track.id);
-  const relatedBook = track.related_book_id
-    ? catalog?.books.find((b) => b.id === track.related_book_id)
-    : null;
+  const isLive = Boolean(track.is_live_stream);
+  const durationSec =
+    playback.durationMillis > 0
+      ? playback.durationMillis / 1000
+      : track.duration_sec || 0;
+  const positionSec = playback.positionMillis / 1000;
+  const baseRatio =
+    durationSec > 0 ? Math.max(0, Math.min(1, positionSec / durationSec)) : 0;
+  const displayRatio = scrubPreviewRatio !== null ? scrubPreviewRatio : baseRatio;
+  const displayPosSec =
+    scrubPreviewRatio !== null && durationSec > 0
+      ? scrubPreviewRatio * durationSec
+      : positionSec;
+
+  const upcomingQueue = playback.queue
+    .map((item, idx) => ({ item, idx }))
+    .filter(({ idx }) => idx > playback.queueIndex);
+
+  const isFollowing = track.reciter?.id
+    ? followedScholarIds.includes(track.reciter.id)
+    : false;
 
   const cycleSpeed = () => {
-    const idx = SPEED_OPTIONS.indexOf(playback.playbackRate);
-    const next = SPEED_OPTIONS[(idx + 1) % SPEED_OPTIONS.length];
+    const idx = SPEEDS.indexOf(playback.playbackRate);
+    const next = SPEEDS[(idx + 1) % SPEEDS.length];
     setPlaybackRate(next);
+    showToast(`Speed ${next}x`);
   };
 
-  const sleepRemainingMin = playback.sleepTimerEndsAt
-    ? Math.max(1, Math.ceil((playback.sleepTimerEndsAt - Date.now()) / 60000))
-    : null;
+  const cycleSleep = () => {
+    if (!playback.sleepTimerEndsAt && !playback.sleepTimerEndOfTrack) {
+      setSleepTimer(15);
+      showToast('Sleep timer: 15 min');
+    } else if (playback.sleepTimerEndsAt) {
+      setSleepTimer('end_of_track');
+      showToast('Sleep timer: end of track');
+    } else {
+      setSleepTimer(null);
+      showToast('Sleep timer off');
+    }
+  };
 
-  return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="fullScreen"
-      onRequestClose={onClose}
-    >
-      <LinearGradient colors={['#193B2D', '#121212', '#0B0B0B']} style={styles.bg}>
-        <SafeAreaView style={styles.safe}>
-          <ScrollView contentContainerStyle={styles.scroll}>
-            {/* Top Bar */}
-            <View style={styles.topBar}>
-              <TouchableOpacity onPress={onClose} style={styles.topBtn}>
-                <Ionicons name="chevron-down" size={26} color={colors.white} />
-              </TouchableOpacity>
+  const cycleAB = () => {
+    if (playback.abLoop.aMillis === null) {
+      setLoopPointA();
+      showToast('A–B Loop: Point A set');
+    } else if (playback.abLoop.bMillis === null) {
+      setLoopPointB();
+      showToast('A–B Loop active');
+    } else {
+      clearABLoop();
+      showToast('A–B Loop cleared');
+    }
+  };
 
-              <View style={styles.topCenter}>
-                <Text style={styles.topOverline}>
-                  {isLive ? 'LIVE STREAM · LAWAIH' : 'PLAYING FROM LAWAIH'}
-                </Text>
-                <Text style={styles.topCollection} numberOfLines={1}>
-                  {track.album_or_collection}
-                </Text>
-              </View>
+  const handleShare = async () => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const secs = Math.floor((playback.positionMillis || 0) / 1000);
+    const url = `${window.location.origin}/track/${encodeURIComponent(track.id)}${
+      secs >= 5 && !isLive ? `?t=${secs}` : ''
+    }`;
+    const shareTitle = `${track.title}${track.reciter?.name ? ` — ${track.reciter.name}` : ''}`;
+    if (typeof navigator !== 'undefined' && typeof (navigator as any).share === 'function') {
+      try {
+        await (navigator as any).share({
+          title: shareTitle,
+          text: `Listen free on Lawaih: ${shareTitle}`,
+          url,
+        });
+        return;
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(url).catch(() => {});
+      showToast(secs >= 5 && !isLive ? 'Timestamp link copied' : 'Track link copied');
+    }
+  };
 
-              <TouchableOpacity
-                onPress={() => openReportModal(track)}
-                style={styles.topBtn}
+  if (Platform.OS === 'web') {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Now Playing"
+        style={{
+          position: 'fixed',
+          inset: 0,
+          height: '100dvh',
+          zIndex: 900,
+          background: `linear-gradient(180deg, ${accent.hex} 0%, #121212 68%, #000000 100%)`,
+          overflowY: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          paddingTop: 'var(--sat)',
+          paddingBottom: 'calc(24px + var(--sab))',
+        }}
+      >
+        <div
+          style={{
+            width: '100%',
+            maxWidth: 520,
+            margin: '0 auto',
+            padding: '12px 24px 36px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 20,
+          }}
+        >
+          {/* Top Drag Handle + Header */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <button
+              type="button"
+              aria-label="Close Now Playing"
+              onClick={onClose}
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                background: 'transparent',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <Ionicons name="chevron-down" size={26} color="#FFFFFF" />
+            </button>
+
+            <div style={{ textAlign: 'center', minWidth: 0, flex: 1 }}>
+              <div
+                style={{
+                  color: 'rgba(255,255,255,0.75)',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: 0.8,
+                  textTransform: 'uppercase',
+                }}
               >
-                <Ionicons name="flag-outline" size={20} color={colors.greyLight} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Audio / Video Switcher */}
-            {hasVideo && !isLive ? (
-              <View style={styles.modeSwitcherWrap}>
-                <TouchableOpacity
-                  style={[
-                    styles.modeTab,
-                    playback.mode === 'audio' && styles.modeTabActive,
-                  ]}
-                  onPress={() => switchPlaybackMode('audio')}
-                >
-                  <Ionicons
-                    name="musical-notes"
-                    size={15}
-                    color={playback.mode === 'audio' ? '#000' : colors.white}
-                  />
-                  <Text
-                    style={[
-                      styles.modeTabText,
-                      playback.mode === 'audio' && styles.modeTabTextActive,
-                    ]}
-                  >
-                    Audio Only
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.modeTab,
-                    playback.mode === 'video' && styles.modeTabActive,
-                  ]}
-                  onPress={() => switchPlaybackMode('video')}
-                >
-                  <Ionicons
-                    name="videocam"
-                    size={15}
-                    color={playback.mode === 'video' ? '#000' : colors.white}
-                  />
-                  <Text
-                    style={[
-                      styles.modeTabText,
-                      playback.mode === 'video' && styles.modeTabTextActive,
-                    ]}
-                  >
-                    Video Mode
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            ) : null}
-
-            {/* Artwork or Video Surface */}
-            <View style={styles.mediaBox}>
-              {playback.mode === 'video' && hasVideo ? (
-                Platform.OS === 'web' ? (
-                  <video
-                    ref={(el) => mediaEngine.registerVideoRef(el)}
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      borderRadius: 12,
-                      backgroundColor: '#000',
-                      objectFit: 'contain',
-                    }}
-                    playsInline
-                  />
-                ) : (
-                  <VideoView
-                    player={mediaEngine.getNativeVideoPlayer()}
-                    style={styles.videoPlayer}
-                    contentFit="contain"
-                    nativeControls={false}
-                  />
-                )
-              ) : (
-                <SmartArtwork
-                  uri={track.cover_url}
-                  title={track.title}
-                  subtitle={track.reciter?.name}
-                  size={340}
-                  borderRadius={12}
-                  style={{ width: '100%', height: '100%' }}
-                />
-              )}
-            </View>
-
-            {/* Title, Reciter, Download & Like */}
-            <View style={styles.trackRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.trackTitle} numberOfLines={2}>
-                  {track.title}
-                </Text>
-                <View style={styles.reciterSubRow}>
-                  {isLive ? (
-                    <View style={styles.livePill}>
-                      <Text style={styles.livePillText}>24/7 LIVE</Text>
-                    </View>
-                  ) : playback.isOfflinePlayback ? (
-                    <View style={styles.offlineBadge}>
-                      <Text style={styles.offlineBadgeText}>OFFLINE</Text>
-                    </View>
-                  ) : null}
-                  <Text style={styles.trackReciter} numberOfLines={1}>
-                    {track.reciter?.name || 'Lawaih'}
-                  </Text>
-                </View>
-              </View>
-
-              {!isLive ? (
-                <TouchableOpacity
-                  onPress={() => openDownloadSheet(track)}
-                  style={{ padding: 8 }}
-                >
-                  <Ionicons
-                    name={
-                      isDownloaded
-                        ? 'checkmark-circle'
-                        : 'arrow-down-circle-outline'
-                    }
-                    size={25}
-                    color={isDownloaded ? colors.brandPrimary : colors.white}
-                  />
-                </TouchableOpacity>
-              ) : null}
-
-              <TouchableOpacity
-                onPress={() => toggleLike(track.id)}
-                style={{ padding: 8 }}
+                Playing from Lawaih
+              </div>
+              <div
+                style={{
+                  color: ENCORE.textPrimary,
+                  fontSize: 13,
+                  fontWeight: 700,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
               >
-                <Ionicons
-                  name={isLiked ? 'heart' : 'heart-outline'}
-                  size={25}
-                  color={isLiked ? colors.brandPrimary : colors.white}
-                />
-              </TouchableOpacity>
-            </View>
+                {track.category?.name || track.album_or_collection || 'Verified Audio'}
+              </div>
+            </div>
 
-            {/* Scrubber (hidden for live streams) */}
-            {!isLive ? (
-              <View style={styles.scrubberWrap}>
-                <Slider
-                  style={{ width: '100%', height: 28 }}
-                  minimumValue={0}
-                  maximumValue={Math.max(1, playback.durationMillis)}
-                  value={playback.positionMillis}
-                  onSlidingComplete={seekTo}
-                  minimumTrackTintColor={colors.brandPrimary}
-                  maximumTrackTintColor="rgba(255,255,255,0.22)"
-                  thumbTintColor={colors.white}
-                />
-                <View style={styles.timeRow}>
-                  <Text style={styles.timeText}>
-                    {formatDuration(playback.positionMillis / 1000)}
-                  </Text>
-                  <Text style={styles.timeText}>
-                    {formatDuration(playback.durationMillis / 1000)}
-                  </Text>
-                </View>
-              </View>
-            ) : (
-              <View style={styles.liveBar}>
-                <View style={styles.liveBarDot} />
-                <Text style={styles.liveBarText}>
-                  Streaming live · Infinite broadcast
-                </Text>
-              </View>
-            )}
+            <button
+              type="button"
+              aria-label={isDownloaded ? 'Saved offline' : 'Download'}
+              title={isDownloaded ? 'Saved offline' : 'Save for offline listening'}
+              onClick={() => openDownloadSheet(track)}
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                background: 'transparent',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <Ionicons
+                name={isDownloaded ? 'checkmark-circle' : 'arrow-down-circle-outline'}
+                size={22}
+                color={isDownloaded ? ENCORE.accentGreen : '#FFFFFF'}
+              />
+            </button>
+          </div>
 
-            {/* Transport Controls */}
-            <View style={styles.controls}>
-              <TouchableOpacity onPress={toggleShuffle} disabled={isLive}>
-                <Ionicons
-                  name="shuffle"
-                  size={24}
-                  color={
-                    playback.isShuffle && !isLive
-                      ? colors.brandPrimary
-                      : colors.greyInactive
+          {/* Large Centered Artwork min(86vw, 340px) */}
+          <div
+            style={{
+              width: 'min(86vw, 340px)',
+              height: 'min(86vw, 340px)',
+              margin: '4px auto',
+              borderRadius: 8,
+              boxShadow: '0 16px 40px rgba(0, 0, 0, 0.55)',
+              overflow: 'hidden',
+            }}
+          >
+            <SmartArtwork
+              uri={track.cover_url}
+              title={track.title}
+              subtitle={track.reciter?.name}
+              size={340}
+              borderRadius={8}
+            />
+          </div>
+
+          {/* Title + Scholar + Heart */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div
+                dir="auto"
+                style={{
+                  color: ENCORE.textPrimary,
+                  fontSize: 22,
+                  fontWeight: 800,
+                  lineHeight: isRtlText(track.title) ? 1.5 : 1.25,
+                }}
+              >
+                {track.title}
+              </div>
+              <div
+                onClick={() => {
+                  if (track.reciter?.slug && onNavigate) {
+                    onClose();
+                    onNavigate(`/scholar/${encodeURIComponent(track.reciter.slug)}`);
                   }
-                />
-              </TouchableOpacity>
-
-              <TouchableOpacity onPress={playPrevious} disabled={isLive}>
-                <Ionicons name="play-skip-back" size={32} color={colors.white} />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={togglePlayPause}
-                style={styles.playButton}
+                }}
+                style={{
+                  color: 'rgba(255,255,255,0.75)',
+                  fontSize: 15,
+                  marginTop: 4,
+                  cursor: track.reciter?.slug ? 'pointer' : 'default',
+                }}
               >
+                {track.reciter?.name || 'Lawaih'}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              aria-label={isLiked ? 'Remove from Liked' : 'Save to Liked'}
+              onClick={() => toggleLike(track.id)}
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                background: 'transparent',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <Ionicons
+                name={isLiked ? 'heart' : 'heart-outline'}
+                size={26}
+                color={isLiked ? ENCORE.accentGreen : '#FFFFFF'}
+              />
+            </button>
+          </div>
+
+          {/* Scrubber / Live Badge */}
+          {isLive ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span
+                className="encore-live-dot"
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  backgroundColor: ENCORE.accentLive,
+                }}
+              />
+              <span style={{ color: ENCORE.accentLive, fontSize: 12, fontWeight: 700 }}>
+                LIVE BROADCAST
+              </span>
+            </div>
+          ) : (
+            <div>
+              <div
+                role="slider"
+                tabIndex={0}
+                aria-label="Seek audio"
+                aria-valuemin={0}
+                aria-valuemax={Math.round(durationSec)}
+                aria-valuenow={Math.round(displayPosSec)}
+                onPointerDown={(e) => {
+                  if (durationSec <= 0) return;
+                  draggingScrubRef.current = true;
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // ignore
+                  }
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const r = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                  setScrubPreviewRatio(r);
+                }}
+                onPointerMove={(e) => {
+                  if (!draggingScrubRef.current || durationSec <= 0) return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const r = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                  setScrubPreviewRatio(r);
+                }}
+                onPointerUp={(e) => {
+                  if (!draggingScrubRef.current) return;
+                  draggingScrubRef.current = false;
+                  try {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  } catch {
+                    // ignore
+                  }
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const r = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                  setScrubPreviewRatio(null);
+                  if (durationSec > 0) seekTo(r * durationSec * 1000);
+                }}
+                onPointerCancel={() => {
+                  draggingScrubRef.current = false;
+                  setScrubPreviewRatio(null);
+                }}
+                onKeyDown={(e) => {
+                  if (durationSec <= 0) return;
+                  if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    seekTo(Math.min(durationSec * 1000, playback.positionMillis + 5000));
+                  } else if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    seekTo(Math.max(0, playback.positionMillis - 5000));
+                  }
+                }}
+                style={{ padding: '12px 0', cursor: 'pointer', touchAction: 'none' }}
+              >
+                <div
+                  style={{
+                    height: 4,
+                    borderRadius: 2,
+                    backgroundColor: 'rgba(255,255,255,0.24)',
+                    position: 'relative',
+                  }}
+                >
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${Math.round(displayRatio * 1000) / 10}%`,
+                      borderRadius: 2,
+                      backgroundColor: scrubPreviewRatio !== null ? ENCORE.accentGreen : '#FFFFFF',
+                      position: 'relative',
+                    }}
+                  >
+                    <div
+                      style={{
+                        position: 'absolute',
+                        right: -6,
+                        top: -4,
+                        width: 12,
+                        height: 12,
+                        borderRadius: '50%',
+                        backgroundColor: '#FFFFFF',
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  color: 'rgba(255,255,255,0.72)',
+                  fontSize: 12,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                <span>{formatTrackDuration(displayPosSec)}</span>
+                <span>{durationSec > 0 ? formatTrackDuration(durationSec) : '--:--'}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Primary Controls (64px white Play/Pause circle) */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <button
+              type="button"
+              aria-label="Shuffle"
+              disabled={isLive}
+              onClick={toggleShuffle}
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                background: 'transparent',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                opacity: isLive ? 0.35 : 1,
+              }}
+            >
+              <Ionicons
+                name="shuffle"
+                size={22}
+                color={playback.isShuffle ? ENCORE.accentGreen : '#FFFFFF'}
+              />
+            </button>
+
+            <button
+              type="button"
+              aria-label="Previous"
+              disabled={isLive}
+              onClick={playPrevious}
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                background: 'transparent',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                opacity: isLive ? 0.35 : 1,
+              }}
+            >
+              <Ionicons name="play-skip-back" size={28} color="#FFFFFF" />
+            </button>
+
+            <button
+              type="button"
+              aria-label={playback.isPlaying ? 'Pause' : 'Play'}
+              onClick={togglePlayPause}
+              style={{
+                width: 64,
+                height: 64,
+                borderRadius: '50%',
+                backgroundColor: '#FFFFFF',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              {playback.isBuffering ? (
+                <ActivityIndicator size="small" color="#000000" />
+              ) : (
                 <Ionicons
                   name={playback.isPlaying ? 'pause' : 'play'}
-                  size={30}
-                  color="#000"
+                  size={28}
+                  color="#000000"
+                  style={playback.isPlaying ? undefined : { marginLeft: 3 }}
                 />
-              </TouchableOpacity>
+              )}
+            </button>
 
-              <TouchableOpacity onPress={playNext} disabled={isLive}>
-                <Ionicons
-                  name="play-skip-forward"
-                  size={32}
-                  color={colors.white}
-                />
-              </TouchableOpacity>
+            <button
+              type="button"
+              aria-label="Next"
+              disabled={isLive}
+              onClick={playNext}
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                background: 'transparent',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                opacity: isLive ? 0.35 : 1,
+              }}
+            >
+              <Ionicons name="play-skip-forward" size={28} color="#FFFFFF" />
+            </button>
 
-              <TouchableOpacity onPress={cycleRepeatMode} disabled={isLive}>
-                <Ionicons
-                  name="repeat"
-                  size={24}
-                  color={
-                    playback.repeatMode !== 'off' && !isLive
-                      ? colors.brandPrimary
-                      : colors.greyInactive
-                  }
-                />
-              </TouchableOpacity>
-            </View>
-
-            {/* Islamic Listening Controls */}
-            {!isLive ? (
-              <View style={styles.islamicBar}>
-                <TouchableOpacity style={styles.toolPill} onPress={cycleSpeed}>
-                  <Ionicons
-                    name="speedometer-outline"
-                    size={15}
-                    color={colors.white}
-                  />
-                  <Text style={styles.toolText}>{playback.playbackRate}x</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.toolPill,
-                    (sleepRemainingMin !== null || playback.sleepTimerEndOfTrack) &&
-                      styles.toolPillActive,
-                  ]}
-                  onPress={() => setShowSleepPicker((v) => !v)}
-                >
-                  <Ionicons
-                    name="moon-outline"
-                    size={15}
-                    color={
-                      sleepRemainingMin !== null || playback.sleepTimerEndOfTrack
-                        ? '#000'
-                        : colors.white
-                    }
-                  />
-                  <Text
-                    style={[
-                      styles.toolText,
-                      (sleepRemainingMin !== null || playback.sleepTimerEndOfTrack) && {
-                        color: '#000',
-                      },
-                    ]}
-                  >
-                    {playback.sleepTimerEndOfTrack
-                      ? 'End of Track'
-                      : sleepRemainingMin
-                      ? `${sleepRemainingMin}m`
-                      : 'Sleep'}
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.toolPill,
-                    playback.abLoop.aMillis !== null && styles.toolPillActive,
-                  ]}
-                  onPress={setLoopPointA}
-                >
-                  <Text
-                    style={[
-                      styles.toolText,
-                      playback.abLoop.aMillis !== null && { color: '#000' },
-                    ]}
-                  >
-                    {playback.abLoop.aMillis !== null
-                      ? `A ${formatDuration(playback.abLoop.aMillis / 1000)}`
-                      : 'Set A'}
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.toolPill,
-                    playback.abLoop.bMillis !== null && styles.toolPillActive,
-                  ]}
-                  onPress={setLoopPointB}
-                >
-                  <Text
-                    style={[
-                      styles.toolText,
-                      playback.abLoop.bMillis !== null && { color: '#000' },
-                    ]}
-                  >
-                    {playback.abLoop.bMillis !== null
-                      ? `B ${formatDuration(playback.abLoop.bMillis / 1000)}`
-                      : 'Set B'}
-                  </Text>
-                </TouchableOpacity>
-
-                {playback.abLoop.aMillis !== null ||
-                playback.abLoop.bMillis !== null ? (
-                  <TouchableOpacity style={styles.toolPill} onPress={clearABLoop}>
-                    <Ionicons name="close" size={14} color={colors.white} />
-                  </TouchableOpacity>
-                ) : null}
-
-                {relatedBook && onOpenBook ? (
-                  <TouchableOpacity
-                    style={[styles.toolPill, { backgroundColor: colors.goldAccent }]}
-                    onPress={() => {
-                      onClose();
-                      onOpenBook(relatedBook);
-                    }}
-                  >
-                    <Ionicons name="book-outline" size={14} color="#000" />
-                    <Text style={[styles.toolText, { color: '#000' }]}>
-                      Read PDF
-                    </Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            ) : null}
-
-            {showSleepPicker ? (
-              <View style={styles.sleepRow}>
-                {SLEEP_OPTIONS.map((opt) => (
-                  <TouchableOpacity
-                    key={opt.label}
-                    style={styles.sleepOption}
-                    onPress={() => {
-                      setSleepTimer(opt.value);
-                      setShowSleepPicker(false);
-                    }}
-                  >
-                    <Text style={styles.sleepOptionText}>{opt.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            ) : null}
-
-            {/* Synced Quran Mushaf + Kanz-ul-Iman */}
-            {track.category?.slug === 'quran-tilawat' && !isLive ? (
-              <SyncedMushafSheet
-                track={track}
-                positionMillis={playback.positionMillis}
-                durationMillis={playback.durationMillis}
-                onSeekTo={seekTo}
-                onShareAyah={(quote, attr) =>
-                  setShareCard({ visible: true, quote, attr })
-                }
+            <button
+              type="button"
+              aria-label="Repeat"
+              disabled={isLive}
+              onClick={cycleRepeatMode}
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                background: 'transparent',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                opacity: isLive ? 0.35 : 1,
+              }}
+            >
+              <Ionicons
+                name="repeat"
+                size={22}
+                color={playback.repeatMode !== 'off' ? ENCORE.accentGreen : '#FFFFFF'}
               />
-            ) : null}
+            </button>
+          </div>
 
-            {/* Kalam / Lyrics / Translation Card with Share Button */}
-            {track.lyrics_or_translation ? (
-              <View style={styles.lyricsCard}>
-                <View style={styles.lyricsHeadRow}>
-                  <Text style={styles.lyricsHeading}>
-                    Kalam · Lyrics & Translation
-                  </Text>
-                  <TouchableOpacity
-                    onPress={() =>
-                      setShareCard({
-                        visible: true,
-                        quote: track.lyrics_or_translation!,
-                        attr: `${track.title} — ${track.reciter?.name || 'Lawaih'}`,
-                      })
-                    }
+          {/* Utility Row: Speed · Sleep · A-B · Share */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-around',
+              padding: '8px 0',
+              borderTop: '1px solid rgba(255,255,255,0.1)',
+              borderBottom: '1px solid rgba(255,255,255,0.1)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={cycleSpeed}
+              style={{
+                minHeight: 44,
+                padding: '0 10px',
+                background: 'transparent',
+                border: 'none',
+                color:
+                  playback.playbackRate !== 1 ? ENCORE.accentGreen : ENCORE.textSecondary,
+                fontSize: 13,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {playback.playbackRate}x
+            </button>
+            <button
+              type="button"
+              onClick={cycleSleep}
+              style={{
+                minHeight: 44,
+                padding: '0 10px',
+                background: 'transparent',
+                border: 'none',
+                color:
+                  playback.sleepTimerEndsAt || playback.sleepTimerEndOfTrack
+                    ? ENCORE.accentGreen
+                    : ENCORE.textSecondary,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                fontSize: 12.5,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <Ionicons name="moon-outline" size={16} color="currentColor" />
+              <span>Sleep</span>
+            </button>
+            <button
+              type="button"
+              onClick={cycleAB}
+              style={{
+                minHeight: 44,
+                padding: '0 10px',
+                background: 'transparent',
+                border: 'none',
+                color:
+                  playback.abLoop.aMillis !== null
+                    ? ENCORE.accentGreen
+                    : ENCORE.textSecondary,
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              A–B Loop
+            </button>
+            <button
+              type="button"
+              onClick={handleShare}
+              style={{
+                minHeight: 44,
+                padding: '0 10px',
+                background: 'transparent',
+                border: 'none',
+                color: ENCORE.textSecondary,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                fontSize: 12.5,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <Ionicons name="share-outline" size={17} color="currentColor" />
+              <span>Share</span>
+            </button>
+          </div>
+
+          {/* Scroll Down: Synced Mushaf */}
+          <SyncedMushafSheet
+            track={track}
+            positionMillis={playback.positionMillis}
+            durationMillis={playback.durationMillis}
+            onSeekTo={seekTo}
+            onShareAyah={(quote) => {
+              if (navigator.clipboard) {
+                navigator.clipboard.writeText(quote).catch(() => {});
+                showToast('Ayah copied to clipboard');
+              }
+            }}
+          />
+
+          {/* Scroll Down: Up Next (Queue) */}
+          {upcomingQueue.length > 0 ? (
+            <div
+              style={{
+                backgroundColor: ENCORE.bgCardSolid,
+                borderRadius: 12,
+                padding: 16,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: 10,
+                }}
+              >
+                <span style={{ color: ENCORE.textPrimary, fontSize: 15, fontWeight: 700 }}>
+                  Up Next ({upcomingQueue.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={clearUpcomingQueue}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: ENCORE.textSecondary,
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    padding: '4px 6px',
+                  }}
+                >
+                  Clear queue
+                </button>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {upcomingQueue.slice(0, 12).map(({ item, idx }) => (
+                  <div
+                    key={`${item.id}-${idx}`}
+                    onClick={() => playFromQueueIndex(idx)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: 6,
+                      borderRadius: 6,
+                      backgroundColor: ENCORE.bgElevated,
+                      cursor: 'pointer',
+                    }}
                   >
-                    <Ionicons
-                      name="share-social-outline"
-                      size={18}
-                      color={colors.goldAccent}
+                    <SmartArtwork
+                      uri={item.cover_url}
+                      title={item.title}
+                      subtitle={item.reciter?.name}
+                      size={40}
+                      borderRadius={4}
                     />
-                  </TouchableOpacity>
-                </View>
-                <Text style={styles.lyricsBody}>
-                  {track.lyrics_or_translation}
-                </Text>
-              </View>
-            ) : null}
-          </ScrollView>
-        </SafeAreaView>
-      </LinearGradient>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div
+                        dir="auto"
+                        style={{
+                          color: ENCORE.textPrimary,
+                          fontSize: 13.5,
+                          fontWeight: 600,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {item.title}
+                      </div>
+                      <div
+                        style={{
+                          color: ENCORE.textSecondary,
+                          fontSize: 12,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {item.reciter?.name || 'Lawaih'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${item.title} from queue`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeFromQueue(idx);
+                      }}
+                      style={{
+                        minWidth: 36,
+                        minHeight: 36,
+                        background: 'transparent',
+                        border: 'none',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Ionicons name="close" size={16} color={ENCORE.textSecondary} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
-      <ShareCardModal
-        visible={shareCard.visible}
-        quoteText={shareCard.quote}
-        attribution={shareCard.attr}
-        onClose={() => setShareCard({ visible: false, quote: '', attr: '' })}
-      />
+          {/* Scroll Down: About the Scholar */}
+          {track.reciter ? (
+            <div
+              style={{
+                backgroundColor: ENCORE.bgCardSolid,
+                borderRadius: 12,
+                padding: 18,
+              }}
+            >
+              <div
+                style={{
+                  color: ENCORE.textPrimary,
+                  fontSize: 15,
+                  fontWeight: 700,
+                  marginBottom: 12,
+                }}
+              >
+                About the Scholar
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <SmartArtwork
+                    uri={track.reciter.avatar_url}
+                    title={track.reciter.name}
+                    size={48}
+                    borderRadius={24}
+                  />
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        color: ENCORE.textPrimary,
+                        fontSize: 15,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {track.reciter.name}
+                    </div>
+                    <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>
+                      Verified Ahl-us-Sunnah
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => toggleFollowScholar(track.reciter!.id)}
+                  style={{
+                    height: 32,
+                    padding: '0 14px',
+                    borderRadius: 9999,
+                    border: '1px solid rgba(255,255,255,0.4)',
+                    background: 'transparent',
+                    color: '#FFFFFF',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {isFollowing ? 'Following' : 'Follow'}
+                </button>
+              </div>
+              {track.reciter.bio ? (
+                <p
+                  style={{
+                    margin: '12px 0 0',
+                    color: ENCORE.textSecondary,
+                    fontSize: 13.5,
+                    lineHeight: 1.55,
+                  }}
+                >
+                  {track.reciter.bio}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <ScrollView
+        style={[styles.nativeRoot, { backgroundColor: accent.hex }]}
+        contentContainerStyle={styles.nativeContent}
+      >
+        <TouchableOpacity onPress={onClose} style={styles.nativeClose}>
+          <Ionicons name="chevron-down" size={28} color="#FFF" />
+        </TouchableOpacity>
+        <View style={{ alignItems: 'center', marginVertical: 16 }}>
+          <SmartArtwork
+            uri={track.cover_url}
+            title={track.title}
+            size={280}
+            borderRadius={8}
+          />
+        </View>
+        <Text style={styles.nativeTitle}>{track.title}</Text>
+        <Text style={styles.nativeSub}>{track.reciter?.name || 'Lawaih'}</Text>
+        <View style={styles.nativeControls}>
+          <TouchableOpacity onPress={playPrevious}>
+            <Ionicons name="play-skip-back" size={28} color="#FFF" />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.nativePlayCircle} onPress={togglePlayPause}>
+            <Ionicons
+              name={playback.isPlaying ? 'pause' : 'play'}
+              size={28}
+              color="#000"
+            />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={playNext}>
+            <Ionicons name="play-skip-forward" size={28} color="#FFF" />
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  bg: {
+  nativeRoot: {
     flex: 1,
   },
-  safe: {
-    flex: 1,
+  nativeContent: {
+    padding: 20,
+    paddingTop: 48,
+    gap: 12,
   },
-  scroll: {
-    paddingHorizontal: 22,
-    paddingBottom: 44,
-    maxWidth: 620,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-  },
-  topBtn: {
-    padding: 6,
-  },
-  topCenter: {
-    flex: 1,
-    alignItems: 'center',
-    paddingHorizontal: 12,
-  },
-  topOverline: {
-    color: colors.greyLight,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.1,
-  },
-  topCollection: {
-    color: colors.white,
-    fontSize: 13,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  modeSwitcherWrap: {
-    flexDirection: 'row',
-    alignSelf: 'center',
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 22,
-    padding: 3,
-    marginBottom: 16,
-  },
-  modeTab: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 18,
-  },
-  modeTabActive: {
-    backgroundColor: colors.brandPrimary,
-  },
-  modeTabText: {
-    color: colors.white,
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
-  modeTabTextActive: {
-    color: '#000',
-  },
-  mediaBox: {
-    width: '100%',
-    aspectRatio: 1,
-    maxHeight: 340,
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: '#1a1a1a',
-    alignSelf: 'center',
-    marginVertical: 12,
-  },
-  videoPlayer: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#000',
-  },
-  trackRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  trackTitle: {
-    color: colors.white,
-    fontSize: 21,
-    fontWeight: '800',
-  },
-  reciterSubRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
-  },
-  offlineBadge: {
-    backgroundColor: colors.brandPrimary,
-    borderRadius: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  offlineBadgeText: {
-    color: '#000',
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  livePill: {
-    backgroundColor: '#D9383A',
-    borderRadius: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  livePillText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  trackReciter: {
-    color: colors.greyLight,
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  scrubberWrap: {
-    marginTop: 14,
-  },
-  timeRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 2,
-  },
-  timeText: {
-    color: colors.greyInactive,
-    fontSize: 12,
-  },
-  liveBar: {
-    flexDirection: 'row',
+  nativeClose: {
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    marginTop: 18,
-    paddingVertical: 8,
-    backgroundColor: 'rgba(217, 56, 58, 0.14)',
-    borderRadius: 10,
   },
-  liveBarDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#D9383A',
+  nativeTitle: {
+    color: '#FFF',
+    fontSize: 22,
+    fontWeight: '800',
   },
-  liveBarText: {
-    color: colors.white,
-    fontSize: 12.5,
-    fontWeight: '700',
+  nativeSub: {
+    color: 'rgba(255,255,255,0.75)',
+    fontSize: 15,
   },
-  controls: {
+  nativeControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 18,
-    paddingHorizontal: 10,
+    justifyContent: 'space-around',
+    marginTop: 20,
   },
-  playButton: {
+  nativePlayCircle: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: colors.white,
+    backgroundColor: '#FFF',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  islamicBar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 22,
-  },
-  toolPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 16,
-  },
-  toolPillActive: {
-    backgroundColor: colors.brandPrimary,
-  },
-  toolText: {
-    color: colors.white,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  sleepRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 10,
-    backgroundColor: '#1E1E1E',
-    padding: 10,
-    borderRadius: 12,
-  },
-  sleepOption: {
-    backgroundColor: '#2A2A2A',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-  },
-  sleepOptionText: {
-    color: colors.white,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  lyricsCard: {
-    backgroundColor: '#1E3A2F',
-    borderRadius: 12,
-    padding: 16,
-    marginTop: 24,
-  },
-  lyricsHeadRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  lyricsHeading: {
-    color: colors.white,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  lyricsBody: {
-    color: colors.greyLight,
-    fontSize: 14,
-    lineHeight: 22,
   },
 });

@@ -22,8 +22,8 @@ Prioritized Sources:
 
 Strict Guarantees:
   - ZERO duplicate content (deduped by URL, normalized title+reciter, and external_id).
-  - ZERO duplicate thumbnails (every item gets a unique edge-generated PNG artwork URL
-    at https://lawaih.zainaxes.com/api/art/<unique_id>.png).
+  - Real cover art (Archive.org items use https://archive.org/services/img/<identifier>;
+    audio without per-track artwork inherits Scholar/Qari portraits or typographic covers).
   - Strict Ahl-us-Sunnah wal-Jama'ah & zero-instrument moderation gatekeeper.
   - HTTP HEAD link health verification.
 """
@@ -52,7 +52,6 @@ if os.path.exists(ENV_PATH):
 
 SUPABASE_URL = os.environ.get("EXPO_PUBLIC_SUPABASE_URL", "").rstrip("/")
 SUPABASE_SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
-ART_BASE_URL = "https://lawaih.zainaxes.com/api/art"
 
 if not SUPABASE_URL or not SUPABASE_SERVICE_KEY:
     print("ERROR: EXPO_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set.", file=sys.stderr)
@@ -94,16 +93,13 @@ def normalize_text(val: Any) -> str:
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
-def unique_art_url(unique_seed: str) -> str:
-    digest = hashlib.sha1(unique_seed.encode("utf-8")).hexdigest()[:18]
-    candidate = f"{ART_BASE_URL}/{digest}.png"
-    counter = 0
-    while candidate in SEEN_COVER_URLS:
-        counter += 1
-        digest2 = hashlib.sha1(f"{unique_seed}-{counter}".encode("utf-8")).hexdigest()[:18]
-        candidate = f"{ART_BASE_URL}/{digest2}.png"
-    SEEN_COVER_URLS.add(candidate)
-    return candidate
+def archive_cover_url(identifier: Optional[str]) -> Optional[str]:
+    if not identifier:
+        return None
+    clean_id = str(identifier).strip()
+    if not clean_id:
+        return None
+    return f"https://archive.org/services/img/{urllib.parse.quote(clean_id, safe='')}"
 
 
 def http_get_text(url: str, timeout: int = 20, extra_headers: Optional[Dict[str, str]] = None) -> str:
@@ -284,7 +280,7 @@ def upsert_reciter(
     slug = slugify(name)
     if slug in _RECITER_CACHE:
         return _RECITER_CACHE[slug]
-    avatar = unique_art_url(f"reciter-{slug}")
+    avatar = None
     res = supabase_request(
         "reciters?on_conflict=slug",
         method="POST",
@@ -313,7 +309,7 @@ def upsert_author(
     slug = slugify(name)
     if slug in _AUTHOR_CACHE:
         return _AUTHOR_CACHE[slug]
-    avatar = unique_art_url(f"author-{slug}")
+    avatar = None
     res = supabase_request(
         "authors?on_conflict=slug",
         method="POST",
@@ -481,7 +477,7 @@ def sync_mp3quran_and_alquran_cloud(
                 "category_id": cat_id,
                 "genre_tags": ["Quran", "Tilawat", "Murattal", "Halal"],
                 "album_or_collection": f"Complete Tilawat — {match['name']}",
-                "cover_url": unique_art_url(ext_id),
+                "cover_url": None,
                 "audio_64k_url": url_64,
                 "audio_320k_url": mp3_url,
                 "duration_sec": 420,
@@ -536,7 +532,7 @@ def sync_quranicaudio_and_way2quran(cat_map: Dict[str, str]) -> int:
                     "category_id": cat_id,
                     "genre_tags": ["Quran", "Tilawat", "Studio", "Halal"],
                     "album_or_collection": f"Studio Tilawat — {name}",
-                    "cover_url": unique_art_url(ext_id),
+                    "cover_url": None,
                     "audio_64k_url": mp3_url,
                     "audio_320k_url": mp3_url,
                     "duration_sec": 360,
@@ -651,7 +647,7 @@ def ingest_archive_docs(
                     "category_id": cat_id,
                     "genre_tags": [cat_slug, "Halal", "Ahl-us-Sunnah"] + extra_tags,
                     "album_or_collection": clean_title(str(doc.get("title") or "Lawaih Collection")),
-                    "cover_url": unique_art_url(ext_id),
+                    "cover_url": archive_cover_url(identifier),
                     "audio_64k_url": low_url if len(mp3_files) > 1 and f_idx == 0 else stream_url,
                     "audio_320k_url": stream_url,
                     "video_480p_url": video_480 if f_idx == 0 else None,
@@ -671,7 +667,7 @@ def ingest_archive_docs(
                 "category_id": cat_id,
                 "genre_tags": [cat_slug, "Halal", "Video", "Ahl-us-Sunnah"] + extra_tags,
                 "album_or_collection": "Lawaih Video Reflections",
-                "cover_url": unique_art_url(ext_id),
+                "cover_url": archive_cover_url(identifier),
                 "audio_64k_url": video_480,
                 "audio_320k_url": video_480,
                 "video_480p_url": video_480,
@@ -774,7 +770,7 @@ def sync_librivox_audiobooks(
                 "category_id": cat_id,
                 "genre_tags": ["Audiobook", "LibriVox", "Public Domain"],
                 "album_or_collection": title,
-                "cover_url": unique_art_url(ext_id),
+                "cover_url": None,
                 "audio_64k_url": mp3,
                 "audio_320k_url": mp3,
                 "duration_sec": int(sec.get("playtime") or 300),
@@ -872,7 +868,7 @@ def sync_podcastindex_and_rss(
                 "category_id": cat_id,
                 "genre_tags": [cat_slug, "Podcast", "Ahl-us-Sunnah"],
                 "album_or_collection": clean_title(channel_title),
-                "cover_url": unique_art_url(ext_id),
+                "cover_url": None,
                 "audio_64k_url": media_url,
                 "audio_320k_url": media_url,
                 "video_480p_url": media_url if is_video else None,
@@ -927,10 +923,8 @@ def sync_r2_manifest(
             is_verified_sunni=verified,
         )
         ext_id = f"r2-{item['id']}"
-        cover = item.get("cover_url")
-        if not cover or cover in SEEN_COVER_URLS:
-            cover = unique_art_url(ext_id)
-        else:
+        cover = item.get("cover_url") or None
+        if cover:
             SEEN_COVER_URLS.add(cover)
 
         batch.append({
@@ -1090,7 +1084,7 @@ def sync_massive_sunni_books(gatekeeper: ModerationGatekeeper) -> int:
                 "author_id": author_id,
                 "language": lang,
                 "category": cat,
-                "cover_url": unique_art_url(ext_id),
+                "cover_url": archive_cover_url(identifier),
                 "pdf_url": pdf_url,
                 "page_count": pages or 120,
                 "file_size_mb": size_mb,

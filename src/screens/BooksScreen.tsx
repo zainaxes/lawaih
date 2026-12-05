@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,355 +9,645 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../constants';
+import { ENCORE, getDominantAccent } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
-import { Book } from '../types/catalog';
+import { searchBooksPaginated } from '../services/catalogService';
+import { getAllBookProgress } from '../services/bookStorage';
+import { Book, BookProgress } from '../types/catalog';
+import { EncoreCard } from '../components/encore/EncoreCard';
 import { SmartArtwork } from '../components/SmartArtwork';
 
 interface BooksScreenProps {
-  onOpenBook: (book: Book) => void;
+  initialSubject?: string;
+  onNavigate: (path: string) => void;
 }
 
-const LANGUAGES = ['All Languages', 'Urdu', 'Arabic', 'English', 'Persian'];
+const PAGE_SIZE = 48;
 
-export const BooksScreen: React.FC<BooksScreenProps> = ({ onOpenBook }) => {
+const SUBJECT_FILTERS = [
+  'All',
+  'Tafsir',
+  'Hadith',
+  'Fiqh',
+  'Aqeedah',
+  'Seerah',
+  'Tasawwuf',
+];
+
+export const BooksScreen: React.FC<BooksScreenProps> = ({
+  initialSubject,
+  onNavigate,
+}) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
 
-  const {
-    catalog,
-    offlineBooks,
-    bookDownloadProgress,
-    startBookDownload,
-    deleteBookDownload,
-  } = useLawaih();
+  const { catalog, isCatalogLoading, offlineBooks } = useLawaih();
 
-  const [selectedLang, setSelectedLang] = useState('All Languages');
-  const [query, setQuery] = useState('');
+  const [subject, setSubject] = useState<string>(
+    initialSubject
+      ? SUBJECT_FILTERS.find(
+          (s) => s.toLowerCase() === initialSubject.toLowerCase()
+        ) || 'All'
+      : 'All'
+  );
+  const [language, setLanguage] = useState<string>('All');
+  const [query, setQuery] = useState<string>('');
+  const [remoteBooks, setRemoteBooks] = useState<Book[]>([]);
+  const [hasMore, setHasMore] = useState<boolean>(false);
+  const [isFetchingBooks, setIsFetchingBooks] = useState<boolean>(false);
+  const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
+  const [offset, setOffset] = useState<number>(0);
+  const [progressMap, setProgressMap] = useState<Record<string, BookProgress>>({});
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const filteredBooks = useMemo(() => {
-    const all = catalog?.books || [];
-    return all.filter((b) => {
-      const langOk =
-        selectedLang === 'All Languages' ||
-        b.language.toLowerCase() === selectedLang.toLowerCase();
-      const q = query.trim().toLowerCase();
-      const qOk =
-        !q ||
-        b.title.toLowerCase().includes(q) ||
-        (b.author?.name || '').toLowerCase().includes(q) ||
-        b.category.toLowerCase().includes(q);
-      return langOk && qOk;
-    });
-  }, [catalog, selectedLang, query]);
+  useEffect(() => {
+    let active = true;
+    getAllBookProgress()
+      .then((map) => {
+        if (active) setProgressMap(map);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const categories = useMemo(() => {
-    const map = new Map<string, Book[]>();
-    filteredBooks.forEach((b) => {
-      const arr = map.get(b.category) || [];
-      arr.push(b);
-      map.set(b.category, arr);
-    });
-    return Array.from(map.entries());
-  }, [filteredBooks]);
+  useEffect(() => {
+    if (initialSubject) {
+      const matched = SUBJECT_FILTERS.find(
+        (s) => s.toLowerCase() === initialSubject.toLowerCase()
+      );
+      setSubject(matched || 'All');
+    } else {
+      setSubject('All');
+    }
+  }, [initialSubject]);
 
-  const renderBookCard = (book: Book) => {
-    const isOffline = offlineBooks.some((d) => d.bookId === book.id);
-    const pct = bookDownloadProgress[book.id];
+  const books = catalog?.books || [];
 
-    return (
-      <TouchableOpacity
-        key={book.id}
-        style={[styles.bookCard, { width: isDesktop ? 176 : 152 }]}
-        onPress={() => onOpenBook(book)}
-        activeOpacity={0.85}
-      >
-        <View style={styles.coverWrap}>
-          {book.cover_url ? (
-            <SmartArtwork
-              uri={book.cover_url}
-              title={book.title}
-              subtitle={book.author?.name}
-              size={isDesktop ? 156 : 132}
-              borderRadius={6}
-            />
-          ) : (
-            <LinearGradient
-              colors={['#0D4A34', '#081F17']}
-              style={[
-                styles.ornateCover,
-                { width: isDesktop ? 156 : 132, height: isDesktop ? 200 : 172 },
-              ]}
-            >
-              <View style={styles.spine} />
-              <Text style={styles.ornateTitle} numberOfLines={3}>
-                {book.title}
-              </Text>
-              <Text style={styles.ornateAuthor} numberOfLines={1}>
-                {book.author?.name || 'Ahl-us-Sunnah'}
-              </Text>
-            </LinearGradient>
-          )}
+  useEffect(() => {
+    let cancelled = false;
+    setIsFetchingBooks(true);
+    const timer = setTimeout(() => {
+      searchBooksPaginated({
+        query: query.trim(),
+        subject,
+        language,
+        limit: PAGE_SIZE,
+        offset: 0,
+        snapshot: catalog,
+      })
+        .then((res) => {
+          if (cancelled) return;
+          setRemoteBooks(res.books);
+          setHasMore(res.hasMore);
+          setOffset(res.books.length);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setRemoteBooks([]);
+            setHasMore(false);
+            setOffset(0);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setIsFetchingBooks(false);
+        });
+    }, query.trim() ? 220 : 0);
 
-          <TouchableOpacity
-            style={styles.dlBadge}
-            onPress={(e) => {
-              e.stopPropagation();
-              if (isOffline) {
-                deleteBookDownload(book.id);
-              } else {
-                startBookDownload(book);
-              }
-            }}
-          >
-            {typeof pct === 'number' ? (
-              <ActivityIndicator size="small" color="#000" />
-            ) : (
-              <Ionicons
-                name={isOffline ? 'checkmark' : 'arrow-down'}
-                size={15}
-                color="#000"
-              />
-            )}
-          </TouchableOpacity>
-        </View>
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, subject, language, catalog]);
 
-        <Text style={styles.bookTitle} numberOfLines={2}>
-          {book.title}
-        </Text>
-        <Text style={styles.bookAuthor} numberOfLines={1}>
-          {book.author?.name || 'Verified Sunni Scholar'}
-        </Text>
-        <Text style={styles.bookMeta}>
-          {book.language} · {book.page_count}p · {book.file_size_mb} MB
-        </Text>
-      </TouchableOpacity>
-    );
+  const handleLoadMore = async () => {
+    if (isLoadingMore || !hasMore) return;
+    setIsLoadingMore(true);
+    try {
+      const res = await searchBooksPaginated({
+        query: query.trim(),
+        subject,
+        language,
+        limit: PAGE_SIZE,
+        offset,
+        snapshot: catalog,
+      });
+      setRemoteBooks((prev) => {
+        const seen = new Set(prev.map((b) => b.id));
+        const extra = res.books.filter((b) => !seen.has(b.id));
+        return [...prev, ...extra];
+      });
+      setHasMore(res.hasMore);
+      setOffset((prev) => prev + res.books.length);
+    } finally {
+      setIsLoadingMore(false);
+    }
   };
 
-  return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.headerTitle}>Sunni Kutub · Library</Text>
-      <Text style={styles.headerSub}>
-        Classical & Modern Ahl-us-Sunnah books with built-in offline PDF reader
-      </Text>
+  const languages = useMemo(() => {
+    const set = new Set<string>(['Urdu', 'Arabic', 'English']);
+    books.forEach((b) => {
+      if (b.language) set.add(b.language);
+    });
+    remoteBooks.forEach((b) => {
+      if (b.language) set.add(b.language);
+    });
+    return ['All', ...Array.from(set).sort()];
+  }, [books, remoteBooks]);
 
-      <View style={styles.searchBox}>
-        <Ionicons name="search" size={18} color="#121212" />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search Fatawa Razawiyya, Bahar-e-Shariat, Ihya..."
-          placeholderTextColor="#555"
-          value={query}
-          onChangeText={setQuery}
-        />
-      </View>
+  const filteredBooks = useMemo(() => {
+    if (remoteBooks.length > 0 || !isFetchingBooks) {
+      return remoteBooks;
+    }
+    const q = query.trim().toLowerCase();
+    return books.filter((book) => {
+      if (subject !== 'All') {
+        const hay = `${book.category || ''} ${book.title} ${book.description || ''}`.toLowerCase();
+        if (!hay.includes(subject.toLowerCase())) return false;
+      }
+      if (language !== 'All' && book.language.toLowerCase() !== language.toLowerCase()) {
+        return false;
+      }
+      if (q) {
+        const match =
+          book.title.toLowerCase().includes(q) ||
+          (book.author?.name || '').toLowerCase().includes(q) ||
+          (book.category || '').toLowerCase().includes(q) ||
+          (book.language || '').toLowerCase().includes(q);
+        if (!match) return false;
+      }
+      return true;
+    });
+  }, [remoteBooks, isFetchingBooks, books, subject, language, query]);
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.pillsRow}
+  const continueReading = useMemo(() => {
+    const entries = Object.values(progressMap).filter((p) => p.lastPage >= 1);
+    if (entries.length === 0) return [];
+    const byId = new Map<string, Book>();
+    books.forEach((b) => byId.set(b.id, b));
+    remoteBooks.forEach((b) => byId.set(b.id, b));
+    offlineBooks.forEach((ob) => byId.set(ob.bookId, ob.book));
+    return entries
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+      .map((prog) => {
+        const found = byId.get(prog.bookId);
+        return found ? { book: found, progress: prog } : null;
+      })
+      .filter((x): x is { book: Book; progress: BookProgress } => Boolean(x))
+      .slice(0, 8);
+  }, [progressMap, books, remoteBooks, offlineBooks]);
+
+  const isUnfiltered = subject === 'All' && language === 'All' && query.trim().length === 0;
+  const accent = getDominantAccent('sunni-kutub');
+
+  if (Platform.OS === 'web') {
+    return (
+      <div
+        onScroll={() => {
+          if (!isDesktop && inputRef.current) inputRef.current.blur();
+        }}
+        style={{ minHeight: '100%', backgroundColor: ENCORE.bgBase }}
       >
-        {LANGUAGES.map((lang) => {
-          const active = selectedLang === lang;
-          return (
-            <TouchableOpacity
-              key={lang}
-              style={[styles.pill, active && styles.pillActive]}
-              onPress={() => setSelectedLang(lang)}
-            >
-              <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                {lang}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-
-      {offlineBooks.length > 0 ? (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Offline Books ({offlineBooks.length})
-          </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.shelfRow}
+        {/* Header */}
+        <div
+          style={{
+            padding: isDesktop ? '36px 24px 20px' : '16px 16px 16px',
+            background: `linear-gradient(180deg, rgba(${accent.rgb}, 0.32) 0%, #121212 100%)`,
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'flex-end',
+              justifyContent: 'space-between',
+              gap: 16,
+            }}
           >
-            {offlineBooks.map((ob) => renderBookCard(ob.book))}
-          </ScrollView>
-        </View>
-      ) : null}
+            <div>
+              <div
+                style={{
+                  color: ENCORE.textSecondary,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  letterSpacing: 0.8,
+                  textTransform: 'uppercase',
+                  marginBottom: 6,
+                }}
+              >
+                Classical Islamic Library
+              </div>
+              <h1
+                style={{
+                  margin: 0,
+                  color: ENCORE.textPrimary,
+                  fontSize: isDesktop ? 40 : 26,
+                  fontWeight: 800,
+                  letterSpacing: -0.8,
+                }}
+              >
+                Sunni Kutub
+              </h1>
+              <div style={{ color: ENCORE.textSecondary, fontSize: 13.5, marginTop: 6 }}>
+                {filteredBooks.length}
+                {hasMore ? '+' : ''} verified books · {offlineBooks.length} saved offline
+              </div>
+            </div>
 
-      {categories.length === 0 ? (
-        <View style={styles.emptyBox}>
-          <Ionicons name="book-outline" size={36} color={colors.greyInactive} />
-          <Text style={styles.emptyText}>
-            No verified books found for this filter yet.
-          </Text>
-        </View>
-      ) : (
-        categories.map(([catName, items]) => (
-          <View key={catName} style={styles.section}>
-            <Text style={styles.sectionTitle}>{catName}</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.shelfRow}
+            <div
+              style={{
+                height: 38,
+                borderRadius: 9999,
+                backgroundColor: ENCORE.bgElevated,
+                padding: '0 14px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                width: isDesktop ? 280 : '100%',
+              }}
             >
-              {items.map(renderBookCard)}
-            </ScrollView>
-          </View>
-        ))
-      )}
+              <Ionicons name="search" size={16} color={ENCORE.textSecondary} />
+              <input
+                ref={inputRef}
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search title, author, subject..."
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  color: ENCORE.textPrimary,
+                  fontSize: isDesktop ? 13.5 : 16,
+                }}
+              />
+              {query.length > 0 ? (
+                <button
+                  type="button"
+                  aria-label="Clear filter"
+                  onClick={() => setQuery('')}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    padding: 0,
+                    cursor: 'pointer',
+                    display: 'flex',
+                  }}
+                >
+                  <Ionicons name="close" size={16} color={ENCORE.textSecondary} />
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Subject Pills */}
+          <div
+            className="encore-no-scrollbar"
+            style={{
+              display: 'flex',
+              gap: 8,
+              overflowX: 'auto',
+              marginTop: 18,
+            }}
+          >
+            {SUBJECT_FILTERS.map((item) => {
+              const active = subject === item;
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => {
+                    setSubject(item);
+                    onNavigate(item === 'All' ? '/books' : `/books/${encodeURIComponent(item.toLowerCase())}`);
+                  }}
+                  style={{
+                    height: 32,
+                    padding: '0 14px',
+                    borderRadius: 9999,
+                    border: 'none',
+                    backgroundColor: active ? ENCORE.textPrimary : ENCORE.bgChip,
+                    color: active ? ENCORE.bgBlack : ENCORE.textPrimary,
+                    fontSize: 13,
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  {item}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Language Pills */}
+          {languages.length > 2 ? (
+            <div
+              className="encore-no-scrollbar"
+              style={{
+                display: 'flex',
+                gap: 6,
+                overflowX: 'auto',
+                marginTop: 10,
+              }}
+            >
+              {languages.map((lang) => {
+                const active = language === lang;
+                return (
+                  <button
+                    key={lang}
+                    type="button"
+                    onClick={() => setLanguage(lang)}
+                    style={{
+                      height: 26,
+                      padding: '0 11px',
+                      borderRadius: 9999,
+                      border: `1px solid ${active ? ENCORE.textPrimary : ENCORE.borderSubtle}`,
+                      backgroundColor: active ? 'rgba(255,255,255,0.14)' : 'transparent',
+                      color: active ? ENCORE.textPrimary : ENCORE.textSecondary,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {lang}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+
+        {/* Continue Reading Shelf */}
+        {isUnfiltered && continueReading.length > 0 ? (
+          <div style={{ padding: isDesktop ? '12px 24px 8px' : '8px 16px 4px' }}>
+            <h2
+              style={{
+                margin: '0 0 12px',
+                color: ENCORE.textPrimary,
+                fontSize: isDesktop ? 20 : 17,
+                fontWeight: 700,
+                letterSpacing: -0.3,
+              }}
+            >
+              Continue Reading
+            </h2>
+            <div
+              className="encore-no-scrollbar"
+              style={{
+                display: 'flex',
+                gap: 12,
+                overflowX: 'auto',
+                paddingBottom: 6,
+              }}
+            >
+              {continueReading.map(({ book, progress }) => {
+                const total = Math.max(1, progress.totalPages || book.page_count || 120);
+                const pct = Math.min(100, Math.round((progress.lastPage / total) * 100));
+                return (
+                  <button
+                    key={book.id}
+                    type="button"
+                    onClick={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}
+                    className="encore-card"
+                    style={{
+                      width: isDesktop ? 260 : 228,
+                      flexShrink: 0,
+                      padding: 10,
+                      borderRadius: 6,
+                      border: `1px solid ${ENCORE.borderSubtle}`,
+                      backgroundColor: ENCORE.bgCardSolid,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 12,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <SmartArtwork
+                      uri={book.cover_url}
+                      title={book.title}
+                      subtitle={book.author?.name}
+                      size={52}
+                      height={74}
+                      borderRadius={4}
+                    />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        dir="auto"
+                        style={{
+                          color: ENCORE.textPrimary,
+                          fontSize: 13.5,
+                          fontWeight: 700,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {book.title}
+                      </div>
+                      <div
+                        style={{
+                          color: ENCORE.textSecondary,
+                          fontSize: 12,
+                          marginTop: 3,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        Page {progress.lastPage} of {total}
+                        {progress.bookmarks?.length ? ` · ${progress.bookmarks.length} saved` : ''}
+                      </div>
+                      <div
+                        style={{
+                          marginTop: 8,
+                          height: 3,
+                          borderRadius: 9999,
+                          backgroundColor: 'rgba(255,255,255,0.14)',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: `${pct}%`,
+                            height: '100%',
+                            backgroundColor: ENCORE.accentGreen,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {/* 2:3 Portrait Book Grid */}
+        <div
+          style={{
+            padding: isDesktop ? '12px 24px 48px' : '8px 16px 144px',
+          }}
+        >
+          {(isCatalogLoading || isFetchingBooks) && filteredBooks.length === 0 ? (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: isDesktop
+                  ? 'repeat(auto-fill, minmax(174px, 1fr))'
+                  : 'repeat(2, minmax(0, 1fr))',
+                gap: 12,
+              }}
+            >
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="encore-skeleton"
+                  style={{ height: 260, borderRadius: 6 }}
+                />
+              ))}
+            </div>
+          ) : filteredBooks.length === 0 ? (
+            <div
+              style={{
+                padding: '48px 16px',
+                textAlign: 'center',
+                color: ENCORE.textSecondary,
+                fontSize: 14,
+              }}
+            >
+              No books match your current subject or language filter.
+            </div>
+          ) : (
+            <>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: isDesktop
+                    ? 'repeat(auto-fill, minmax(174px, 1fr))'
+                    : 'repeat(2, minmax(0, 1fr))',
+                  gap: isDesktop ? 12 : 8,
+                  justifyItems: 'center',
+                }}
+              >
+                {filteredBooks.map((book) => (
+                  <EncoreCard
+                    key={book.id}
+                    shape="portrait"
+                    title={book.title}
+                    subtitle={`${book.author?.name || 'Sunni Scholar'} · ${book.language}${
+                      book.page_count ? ` · ${book.page_count}p` : ''
+                    }`}
+                    imageUri={book.cover_url}
+                    compact={!isDesktop}
+                    onPress={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}
+                  />
+                ))}
+              </div>
+              {hasMore ? (
+                <div style={{ display: 'flex', justifyContent: 'center', marginTop: 28 }}>
+                  <button
+                    type="button"
+                    disabled={isLoadingMore}
+                    onClick={handleLoadMore}
+                    style={{
+                      height: 40,
+                      padding: '0 24px',
+                      borderRadius: 9999,
+                      border: `1px solid ${ENCORE.borderSubtle}`,
+                      backgroundColor: ENCORE.bgElevated,
+                      color: ENCORE.textPrimary,
+                      fontSize: 13.5,
+                      fontWeight: 700,
+                      cursor: isLoadingMore ? 'wait' : 'pointer',
+                      opacity: isLoadingMore ? 0.65 : 1,
+                    }}
+                  >
+                    {isLoadingMore ? 'Loading more books...' : 'Load more books'}
+                  </button>
+                </div>
+              ) : null}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <ScrollView
+      style={styles.nativeContainer}
+      contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 140 }}
+      keyboardDismissMode="on-drag"
+    >
+      <Text style={styles.nativeTitle}>Sunni Kutub</Text>
+      <TextInput
+        style={styles.nativeSearch}
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search books..."
+        placeholderTextColor={ENCORE.textSecondary}
+      />
+      <View style={styles.nativeGrid}>
+        {filteredBooks.map((book) => (
+          <EncoreCard
+            key={book.id}
+            compact
+            shape="portrait"
+            title={book.title}
+            subtitle={book.author?.name || book.language}
+            imageUri={book.cover_url}
+            onPress={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}
+          />
+        ))}
+      </View>
+      {hasMore ? (
+        <TouchableOpacity
+          style={{
+            alignSelf: 'center',
+            paddingHorizontal: 22,
+            paddingVertical: 10,
+            borderRadius: 9999,
+            backgroundColor: ENCORE.bgElevated,
+          }}
+          onPress={handleLoadMore}
+          disabled={isLoadingMore}
+        >
+          <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 13 }}>
+            {isLoadingMore ? 'Loading...' : 'Load more books'}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  nativeContainer: {
     flex: 1,
-    backgroundColor: colors.blackBg,
+    backgroundColor: ENCORE.bgBase,
   },
-  content: {
-    padding: 16,
-    paddingBottom: 130,
-  },
-  headerTitle: {
-    color: colors.white,
-    fontSize: 25,
+  nativeTitle: {
+    color: '#FFF',
+    fontSize: 24,
     fontWeight: '800',
   },
-  headerSub: {
-    color: colors.greyInactive,
-    fontSize: 13,
-    marginTop: 4,
-    marginBottom: 14,
-  },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.white,
-    borderRadius: 8,
-    paddingHorizontal: 12,
+  nativeSearch: {
     height: 44,
-    gap: 10,
-    marginBottom: 12,
-  },
-  searchInput: {
-    flex: 1,
-    color: '#121212',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  pillsRow: {
-    gap: 8,
-    marginBottom: 18,
-  },
-  pill: {
-    backgroundColor: '#242424',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 18,
-  },
-  pillActive: {
-    backgroundColor: colors.brandPrimary,
-  },
-  pillText: {
-    color: colors.white,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  pillTextActive: {
-    color: '#000',
-    fontWeight: '700',
-  },
-  section: {
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    color: colors.white,
-    fontSize: 18,
-    fontWeight: '800',
-    marginBottom: 12,
-  },
-  shelfRow: {
-    gap: 12,
-    paddingRight: 16,
-  },
-  bookCard: {
-    backgroundColor: colors.surfaceCard,
-    borderRadius: 10,
-    padding: 10,
-  },
-  coverWrap: {
-    position: 'relative',
-    marginBottom: 8,
-  },
-  ornateCover: {
     borderRadius: 6,
-    padding: 12,
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.35)',
-    position: 'relative',
+    backgroundColor: ENCORE.bgElevated,
+    color: '#FFF',
+    paddingHorizontal: 12,
+    fontSize: 16,
   },
-  spine: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 6,
-    backgroundColor: colors.goldAccent,
-    borderTopLeftRadius: 6,
-    borderBottomLeftRadius: 6,
-  },
-  ornateTitle: {
-    color: colors.white,
-    fontSize: 13.5,
-    fontWeight: '800',
-    marginTop: 8,
-  },
-  ornateAuthor: {
-    color: colors.goldAccent,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  dlBadge: {
-    position: 'absolute',
-    right: 6,
-    bottom: 6,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: colors.brandPrimary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bookTitle: {
-    color: colors.white,
-    fontSize: 13.5,
-    fontWeight: '700',
-  },
-  bookAuthor: {
-    color: colors.greyLight,
-    fontSize: 12,
-    marginTop: 3,
-  },
-  bookMeta: {
-    color: colors.greyInactive,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  emptyBox: {
-    paddingVertical: 60,
-    alignItems: 'center',
+  nativeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
-  },
-  emptyText: {
-    color: colors.greyInactive,
-    fontSize: 14,
   },
 });

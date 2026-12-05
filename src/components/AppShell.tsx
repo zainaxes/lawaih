@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Platform,
   SafeAreaView,
   StyleSheet,
   Text,
@@ -8,242 +9,1254 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../constants';
+import { ENCORE, slugifyLabel } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
-import { DesktopSidebar, DesktopTab } from './DesktopSidebar';
-import { PlayerBar } from './PlayerBar';
+import { injectEncoreStyles } from '../styles/injectEncoreStyles';
+import { useWebRouter } from '../hooks/useWebRouter';
+import { useKeyboardOpen } from '../hooks/useKeyboardOpen';
+import { usePWAInstall } from '../hooks/usePWAInstall';
+import { Book, Track } from '../types/catalog';
+import { fetchBookByIdOrSlug } from '../services/catalogService';
+
+import { GlobalTopBar, LawaihMarkSvg } from './encore/GlobalTopBar';
+import { LeftLibrarySidebar } from './encore/LeftLibrarySidebar';
+import { RightNowPlayingPanel } from './encore/RightNowPlayingPanel';
+import { EncorePlayerBar } from './encore/EncorePlayerBar';
+import { ContextMenuModal } from './encore/ContextMenuModal';
+
 import { QualityPickerSheet } from './QualityPickerSheet';
 import { ReportModal } from './ReportModal';
 import { SettingsModal } from './SettingsModal';
+import { SyncedMushafSheet } from './SyncedMushafSheet';
+
 import { HomeScreen } from '../screens/HomeScreen';
+import { CategoryScreen } from '../screens/CategoryScreen';
 import { SearchScreen } from '../screens/SearchScreen';
 import { BooksScreen } from '../screens/BooksScreen';
 import { BookReaderScreen } from '../screens/BookReaderScreen';
-import { CompanionRoute, LibraryScreen } from '../screens/LibraryScreen';
+import { LibraryScreen } from '../screens/LibraryScreen';
 import { ReciterScreen } from '../screens/ReciterScreen';
+import { CollectionScreen } from '../screens/CollectionScreen';
 import { NowPlayingModal } from '../screens/NowPlayingModal';
 import { SalahScreen } from '../screens/companion/SalahScreen';
 import { TasbihScreen } from '../screens/companion/TasbihScreen';
 import { HijriScreen } from '../screens/companion/HijriScreen';
-import { Book, Reciter } from '../types/catalog';
+
+const MOBILE_TOP_CHIPS = [
+  { key: 'all', label: 'All', path: '/' },
+  { key: 'quran', label: 'Quran', path: '/quran' },
+  { key: 'bayans', label: 'Bayans', path: '/bayans' },
+  { key: 'naats', label: 'Naats', path: '/naats' },
+  { key: 'books', label: 'Kutub', path: '/books' },
+  { key: 'radios', label: 'Radios', path: '/radios' },
+];
 
 export const AppShell: React.FC = () => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
+  const isWideDesktop = width >= 1200;
+
+  const router = useWebRouter();
+  const keyboardOpen = useKeyboardOpen();
 
   const {
     catalog,
+    isCatalogLoading,
+    isOnline,
+    offlineBooks,
+    playback,
+    playTrack,
+    playNext,
+    playPrevious,
+    togglePlayPause,
+    seekTo,
+    toggleMute,
     sharedPlaylist,
     dismissSharedPlaylist,
-    playTrack,
     createPlaylist,
+    openSettings,
+    toastMessage,
+    showToast,
   } = useLawaih();
 
-  const [activeTab, setActiveTab] = useState<DesktopTab>('Home');
-  const [selectedReciter, setSelectedReciter] = useState<Reciter | null>(null);
-  const [selectedBook, setSelectedBook] = useState<Book | null>(null);
-  const [companionRoute, setCompanionRoute] = useState<CompanionRoute | null>(
-    null
+  const pwa = usePWAInstall();
+  const [iosInstallModalOpen, setIosInstallModalOpen] = useState<boolean>(false);
+  const [shortcutsModalVisible, setShortcutsModalVisible] = useState<boolean>(false);
+  const [rightPanelOpen, setRightPanelOpen] = useState<boolean>(false);
+  const [rightPanelTouched, setRightPanelTouched] = useState<boolean>(false);
+  const [rightPanelMode, setRightPanelMode] = useState<'now-playing' | 'queue'>('now-playing');
+  const [fullPlayerVisible, setFullPlayerVisible] = useState<boolean>(false);
+  const [mushafModalVisible, setMushafModalVisible] = useState<boolean>(false);
+  const [contextMenu, setContextMenu] = useState<{
+    track: Track;
+    coords?: { x: number; y: number };
+  } | null>(null);
+
+  const mainStageRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Inject Encore Google Fonts & CSS variables on web
+  useEffect(() => {
+    injectEncoreStyles();
+  }, []);
+
+  // Auto-open Right Now Playing Panel on wide desktops once a track starts playing
+  useEffect(() => {
+    if (!rightPanelTouched && isWideDesktop && playback.currentTrack) {
+      setRightPanelOpen(true);
+    }
+  }, [isWideDesktop, playback.currentTrack, rightPanelTouched]);
+
+  // Reset center stage scroll on route change
+  useEffect(() => {
+    if (mainStageRef.current) {
+      mainStageRef.current.scrollTop = 0;
+    }
+  }, [router.path]);
+
+  // Global desktop keyboard shortcuts (Space, ArrowLeft/Right ±10s, Shift+Arrows next/prev, M, ?, Esc)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (shortcutsModalVisible) setShortcutsModalVisible(false);
+        else if (iosInstallModalOpen) setIosInstallModalOpen(false);
+        else if (contextMenu) setContextMenu(null);
+        else if (mushafModalVisible) setMushafModalVisible(false);
+        else if (fullPlayerVisible) setFullPlayerVisible(false);
+        return;
+      }
+
+      const tag = (document.activeElement?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsModalVisible((v) => !v);
+        return;
+      }
+
+      if (e.code === 'Space' && playback.currentTrack) {
+        e.preventDefault();
+        togglePlayPause();
+      } else if (e.shiftKey && e.key === 'ArrowRight' && playback.currentTrack) {
+        e.preventDefault();
+        playNext();
+      } else if (e.shiftKey && e.key === 'ArrowLeft' && playback.currentTrack) {
+        e.preventDefault();
+        playPrevious();
+      } else if (
+        !e.shiftKey &&
+        router.route.name !== 'book' &&
+        e.key === 'ArrowRight' &&
+        playback.currentTrack &&
+        !playback.currentTrack.is_live_stream
+      ) {
+        e.preventDefault();
+        seekTo(playback.positionMillis + 10000);
+      } else if (
+        !e.shiftKey &&
+        router.route.name !== 'book' &&
+        e.key === 'ArrowLeft' &&
+        playback.currentTrack &&
+        !playback.currentTrack.is_live_stream
+      ) {
+        e.preventDefault();
+        seekTo(Math.max(0, playback.positionMillis - 10000));
+      } else if (e.key.toLowerCase() === 'm') {
+        e.preventDefault();
+        toggleMute();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    shortcutsModalVisible,
+    iosInstallModalOpen,
+    contextMenu,
+    mushafModalVisible,
+    fullPlayerVisible,
+    router.route.name,
+    playback.currentTrack,
+    playback.positionMillis,
+    togglePlayPause,
+    playNext,
+    playPrevious,
+    seekTo,
+    toggleMute,
+  ]);
+
+  const searchQuery = router.route.name === 'search' ? router.route.query : '';
+
+  const handleSearchChange = useCallback(
+    (nextQuery: string) => {
+      const encoded = nextQuery.trim().length > 0 ? `?q=${encodeURIComponent(nextQuery)}` : '';
+      const target = `/search${encoded}`;
+      if (router.route.name === 'search') {
+        router.replace(target);
+      } else {
+        router.navigate(target);
+      }
+    },
+    [router]
   );
-  const [playerModalVisible, setPlayerModalVisible] = useState(false);
+
+  const handleToggleRightPanel = useCallback(
+    (mode: 'now-playing' | 'queue') => {
+      setRightPanelTouched(true);
+      if (rightPanelOpen && rightPanelMode === mode) {
+        setRightPanelOpen(false);
+      } else {
+        setRightPanelMode(mode);
+        setRightPanelOpen(true);
+      }
+    },
+    [rightPanelOpen, rightPanelMode]
+  );
+
+  const handleInstallApp = useCallback(async () => {
+    if (pwa.isInstallable) {
+      const outcome = await pwa.install();
+      if (outcome === 'accepted') {
+        showToast('Lawaih installed for offline use');
+      }
+      return;
+    }
+    if (pwa.isIOS) {
+      setIosInstallModalOpen(true);
+      return;
+    }
+    showToast('Use your browser menu to install Lawaih to your Home Screen');
+  }, [pwa, showToast]);
+
+  const handleOpenMenu = useCallback(
+    (track: Track, coords?: { x: number; y: number }) => {
+      setContextMenu({ track, coords });
+    },
+    []
+  );
 
   const sharedTracks = useMemo(() => {
     if (!sharedPlaylist || !catalog) return [];
     const byId = new Map(catalog.tracks.map((t) => [t.id, t]));
     return sharedPlaylist.trackIds
       .map((id) => byId.get(id))
-      .filter((t): t is NonNullable<typeof t> => Boolean(t));
+      .filter((t): t is Track => Boolean(t));
   }, [sharedPlaylist, catalog]);
 
-  const handleOpenReciter = (reciter: Reciter) => {
-    setSelectedBook(null);
-    setCompanionRoute(null);
-    setSelectedReciter(reciter);
-  };
+  const [remoteBook, setRemoteBook] = useState<Book | null>(null);
+  const [loadingRemoteBook, setLoadingRemoteBook] = useState<boolean>(false);
 
-  const handleOpenBook = (book: Book) => {
-    setSelectedReciter(null);
-    setCompanionRoute(null);
-    setSelectedBook(book);
-  };
+  const bookSlug = router.route.name === 'book' ? router.route.slug : null;
 
-  const handleSelectTab = (tab: DesktopTab) => {
-    setSelectedReciter(null);
-    setSelectedBook(null);
-    setCompanionRoute(null);
-    setActiveTab(tab);
-  };
+  const cachedBook = useMemo(() => {
+    if (!bookSlug) return null;
+    const key = bookSlug.toLowerCase();
+    const fromCatalog = (catalog?.books || []).find(
+      (b) => b.id === bookSlug || slugifyLabel(b.title) === key
+    );
+    if (fromCatalog) return fromCatalog;
+    const fromOffline = offlineBooks.find(
+      (ob) => ob.bookId === bookSlug || slugifyLabel(ob.book.title) === key
+    );
+    return fromOffline?.book || null;
+  }, [bookSlug, catalog, offlineBooks]);
 
-  const renderMainContent = () => {
-    if (companionRoute === 'salah') {
-      return <SalahScreen onBack={() => setCompanionRoute(null)} />;
+  useEffect(() => {
+    let active = true;
+    if (!bookSlug || cachedBook) {
+      setRemoteBook(null);
+      setLoadingRemoteBook(false);
+      return;
     }
-    if (companionRoute === 'tasbih') {
-      return <TasbihScreen onBack={() => setCompanionRoute(null)} />;
-    }
-    if (companionRoute === 'hijri') {
-      return <HijriScreen onBack={() => setCompanionRoute(null)} />;
-    }
+    setLoadingRemoteBook(true);
+    fetchBookByIdOrSlug(bookSlug, catalog)
+      .then((found) => {
+        if (active) setRemoteBook(found);
+      })
+      .catch(() => {
+        if (active) setRemoteBook(null);
+      })
+      .finally(() => {
+        if (active) setLoadingRemoteBook(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [bookSlug, cachedBook, catalog]);
 
-    if (selectedBook) {
-      return (
-        <BookReaderScreen
-          book={selectedBook}
-          onBack={() => setSelectedBook(null)}
-        />
+  const activeBook = useMemo(() => {
+    if (cachedBook) return cachedBook;
+    if (!remoteBook || !bookSlug) return null;
+    const key = bookSlug.toLowerCase();
+    return remoteBook.id === bookSlug || slugifyLabel(remoteBook.title) === key
+      ? remoteBook
+      : null;
+  }, [cachedBook, remoteBook, bookSlug]);
+
+  // Sync browser document title & meta description on SPA route changes
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const route = router.route;
+    let title = 'Lawaih — Ahl-us-Sunnah Audio, Quran & Kutub';
+    let desc =
+      '100% Free, Zero-Ads Ahl-us-Sunnah wal-Jama’ah Quran Tilawat, Bayans, Naats, and Classical Sunni Kutub.';
+
+    if (route.name === 'search') {
+      title = route.query.trim()
+        ? `Search: ${route.query.trim()} · Lawaih`
+        : 'Search · Lawaih';
+    } else if (route.name === 'books') {
+      title = route.subject
+        ? `${route.subject} Books — Sunni Kutub · Lawaih`
+        : 'Sunni Kutub — Classical Islamic Books · Lawaih';
+      desc = 'Read and save authentic classical Sunni PDF books offline on Lawaih.';
+    } else if (route.name === 'book' && activeBook) {
+      title = `${activeBook.title} · Sunni Kutub — Lawaih`;
+      desc = `Read ${activeBook.title} by ${activeBook.author?.name || 'Sunni Scholar'} free on Lawaih.`;
+    } else if (route.name === 'scholar') {
+      const sch = (catalog?.reciters || []).find(
+        (r) => r.slug.toLowerCase() === route.slug.toLowerCase() || r.id === route.slug
       );
+      title = sch ? `${sch.name} · Lawaih` : 'Scholar Profile · Lawaih';
+    } else if (route.name === 'category') {
+      const label = route.slug
+        .split(/[-_]+/)
+        .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
+        .join(' ');
+      title = `${label} · Lawaih`;
+    } else if (route.name === 'library') {
+      title = 'Your Library · Lawaih';
+    } else if (route.name === 'offline') {
+      title = 'Offline Downloads · Lawaih';
+    } else if (route.name === 'tool') {
+      const toolTitles = {
+        salah: 'Salah Times & Qibla · Lawaih',
+        tasbih: 'Digital Tasbih · Lawaih',
+        hijri: 'Hijri Calendar · Lawaih',
+      };
+      title = toolTitles[route.tool];
     }
 
-    if (selectedReciter) {
-      return (
-        <ReciterScreen
-          reciter={selectedReciter}
-          onBack={() => setSelectedReciter(null)}
-        />
-      );
+    if (playback.isPlaying && playback.currentTrack) {
+      document.title = `▶ ${playback.currentTrack.title} · Lawaih`;
+    } else {
+      document.title = title;
     }
 
-    switch (activeTab) {
-      case 'Search':
-        return <SearchScreen onOpenReciter={handleOpenReciter} />;
-      case 'Books':
-        return <BooksScreen onOpenBook={handleOpenBook} />;
-      case 'Library':
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) {
+      metaDesc.setAttribute('content', desc);
+    }
+
+    const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
+    let canonicalLink = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (!canonicalLink) {
+      canonicalLink = document.createElement('link');
+      canonicalLink.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalLink);
+    }
+    canonicalLink.setAttribute('href', canonicalUrl);
+
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    if (ogTitle) ogTitle.setAttribute('content', title);
+    const ogDesc = document.querySelector('meta[property="og:description"]');
+    if (ogDesc) ogDesc.setAttribute('content', desc);
+    let ogUrl = document.querySelector('meta[property="og:url"]');
+    if (!ogUrl) {
+      ogUrl = document.createElement('meta');
+      ogUrl.setAttribute('property', 'og:url');
+      document.head.appendChild(ogUrl);
+    }
+    ogUrl.setAttribute('content', canonicalUrl);
+  }, [router.route, router.path, activeBook, catalog?.reciters, playback.isPlaying, playback.currentTrack]);
+
+  const renderMainRoute = () => {
+    const { route } = router;
+    switch (route.name) {
+      case 'home':
         return (
-          <LibraryScreen
-            initialFilter="all"
-            onOpenReciter={handleOpenReciter}
-            onOpenCompanion={setCompanionRoute}
+          <HomeScreen
+            onNavigate={router.navigate}
+            onOpenMenu={handleOpenMenu}
           />
         );
-      case 'Downloads':
+      case 'search':
         return (
-          <LibraryScreen
-            initialFilter="downloaded"
-            onOpenReciter={handleOpenReciter}
-            onOpenCompanion={setCompanionRoute}
+          <SearchScreen
+            query={route.query}
+            onQueryChange={handleSearchChange}
+            onNavigate={router.navigate}
+            onOpenMenu={handleOpenMenu}
           />
         );
-      case 'Home':
+      case 'category':
+        return (
+          <CategoryScreen
+            slug={route.slug}
+            onNavigate={router.navigate}
+            onOpenMenu={handleOpenMenu}
+          />
+        );
+      case 'scholar':
+        return (
+          <ReciterScreen
+            reciterSlug={route.slug}
+            onNavigate={router.navigate}
+            onOpenMenu={handleOpenMenu}
+          />
+        );
+      case 'collection':
+        return (
+          <CollectionScreen
+            mode="collection"
+            slugOrId={route.slug}
+            onNavigate={router.navigate}
+            onOpenMenu={handleOpenMenu}
+          />
+        );
+      case 'playlist':
+        return (
+          <CollectionScreen
+            mode="playlist"
+            slugOrId={route.id}
+            onNavigate={router.navigate}
+            onOpenMenu={handleOpenMenu}
+          />
+        );
+      case 'track':
+        return (
+          <CollectionScreen
+            mode="track"
+            slugOrId={route.slug}
+            startSec={route.startSec}
+            onNavigate={router.navigate}
+            onOpenMenu={handleOpenMenu}
+          />
+        );
+      case 'books':
+        return (
+          <BooksScreen
+            initialSubject={route.subject}
+            onNavigate={router.navigate}
+          />
+        );
+      case 'book':
+        if (activeBook) {
+          return (
+            <BookReaderScreen
+              book={activeBook}
+              onBack={() => router.navigate('/books')}
+            />
+          );
+        }
+        if (loadingRemoteBook || isCatalogLoading) {
+          if (Platform.OS === 'web') {
+            return (
+              <div style={{ minHeight: '100%', backgroundColor: ENCORE.bgBase, padding: isDesktop ? 24 : 16 }}>
+                <div className="encore-skeleton" style={{ width: 140, height: 18, borderRadius: 4, marginBottom: 16 }} />
+                <div className="encore-skeleton" style={{ width: '100%', height: 420, borderRadius: 8 }} />
+              </div>
+            );
+          }
+          return (
+            <View style={{ flex: 1, backgroundColor: ENCORE.bgBase, padding: 24 }}>
+              <Text style={{ color: ENCORE.textSecondary }}>Loading book...</Text>
+            </View>
+          );
+        }
+        if (Platform.OS === 'web') {
+          return (
+            <div
+              style={{
+                minHeight: '100%',
+                backgroundColor: ENCORE.bgBase,
+                padding: 32,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: 14,
+              }}
+            >
+              <div style={{ color: ENCORE.textPrimary, fontSize: 20, fontWeight: 700 }}>
+                Book not found
+              </div>
+              <div style={{ color: ENCORE.textSecondary, fontSize: 14 }}>
+                This book link could not be found in the verified Sunni Kutub library.
+              </div>
+              <button
+                type="button"
+                onClick={() => router.navigate('/books')}
+                style={{
+                  height: 36,
+                  padding: '0 18px',
+                  borderRadius: 9999,
+                  border: 'none',
+                  backgroundColor: ENCORE.textPrimary,
+                  color: ENCORE.bgBlack,
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Browse Sunni Kutub
+              </button>
+            </div>
+          );
+        }
+        return (
+          <BooksScreen
+            onNavigate={router.navigate}
+          />
+        );
+      case 'library':
+        return (
+          <LibraryScreen
+            initialTab="all"
+            onNavigate={router.navigate}
+            onOpenMenu={handleOpenMenu}
+          />
+        );
+      case 'offline':
+        return (
+          <LibraryScreen
+            initialTab="offline"
+            onNavigate={router.navigate}
+            onOpenMenu={handleOpenMenu}
+          />
+        );
+      case 'tool':
+        if (route.tool === 'salah') {
+          return <SalahScreen onBack={() => router.navigate('/library')} />;
+        }
+        if (route.tool === 'tasbih') {
+          return <TasbihScreen onBack={() => router.navigate('/library')} />;
+        }
+        return (
+          <HijriScreen
+            onBack={() => router.navigate('/library')}
+            onNavigate={router.navigate}
+            onOpenMenu={handleOpenMenu}
+          />
+        );
       default:
         return (
           <HomeScreen
-            onOpenReciter={handleOpenReciter}
-            onOpenDownloads={() => handleSelectTab('Downloads')}
-            onOpenBook={handleOpenBook}
+            onNavigate={router.navigate}
+            onOpenMenu={handleOpenMenu}
           />
         );
     }
   };
 
-  return (
-    <SafeAreaView style={styles.root}>
-      {sharedPlaylist && sharedTracks.length > 0 ? (
-        <View style={styles.sharedBanner}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.sharedTitle} numberOfLines={1}>
-              Shared Playlist: {sharedPlaylist.name} ({sharedTracks.length})
-            </Text>
-          </View>
-          <TouchableOpacity
-            style={styles.sharedPlayBtn}
-            onPress={() => {
-              playTrack(sharedTracks[0], sharedTracks);
-              dismissSharedPlaylist();
-            }}
-          >
-            <Text style={styles.sharedPlayText}>Play</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.sharedSaveBtn}
-            onPress={async () => {
-              await createPlaylist(
-                sharedPlaylist.name,
-                undefined,
-                sharedTracks.map((t) => t.id)
-              );
-              dismissSharedPlaylist();
-              handleSelectTab('Library');
-            }}
-          >
-            <Text style={styles.sharedSaveText}>Save</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={dismissSharedPlaylist}>
-            <Ionicons name="close" size={18} color="#000" />
-          </TouchableOpacity>
-        </View>
-      ) : null}
+  const showRightPanel = isDesktop && rightPanelOpen && (isWideDesktop || rightPanelTouched);
 
-      <View style={styles.body}>
-        {isDesktop ? (
-          <DesktopSidebar
-            activeTab={activeTab}
-            onSelectTab={handleSelectTab}
-            onOpenCompanion={(route) => {
-              setSelectedBook(null);
-              setSelectedReciter(null);
-              setCompanionRoute(route);
+  // WEB SHELL (Desktop 4-Region & Mobile Touch Shell)
+  if (Platform.OS === 'web') {
+    const mobileTabActive = (tab: 'home' | 'search' | 'books' | 'library') => {
+      if (tab === 'home') return router.route.name === 'home';
+      if (tab === 'search') return router.route.name === 'search';
+      if (tab === 'books') return router.route.name === 'books' || router.route.name === 'book';
+      return (
+        router.route.name === 'library' ||
+        router.route.name === 'offline' ||
+        router.route.name === 'playlist' ||
+        router.route.name === 'tool'
+      );
+    };
+
+    return (
+      <div
+        style={{
+          height: '100dvh',
+          width: '100%',
+          backgroundColor: ENCORE.bgBlack,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          position: 'relative',
+        }}
+      >
+        {/* Shared Playlist Banner (if opened via deep link) */}
+        {sharedPlaylist && sharedTracks.length > 0 ? (
+          <div
+            style={{
+              backgroundColor: ENCORE.accentGreen,
+              color: '#000000',
+              padding: '8px 16px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              flexShrink: 0,
             }}
-          />
+          >
+            <span style={{ fontSize: 13, fontWeight: 700 }}>
+              Shared Playlist: {sharedPlaylist.name} ({sharedTracks.length} tracks)
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  playTrack(sharedTracks[0], sharedTracks);
+                  dismissSharedPlaylist();
+                }}
+                style={{
+                  backgroundColor: '#000',
+                  color: '#FFF',
+                  border: 'none',
+                  borderRadius: 9999,
+                  padding: '4px 12px',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Play
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const pl = await createPlaylist(
+                    sharedPlaylist.name,
+                    undefined,
+                    sharedTracks.map((t) => t.id)
+                  );
+                  dismissSharedPlaylist();
+                  router.navigate(`/playlist/${encodeURIComponent(pl.id)}`);
+                }}
+                style={{
+                  backgroundColor: 'rgba(0,0,0,0.16)',
+                  color: '#000',
+                  border: 'none',
+                  borderRadius: 9999,
+                  padding: '4px 12px',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                onClick={dismissSharedPlaylist}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  cursor: 'pointer',
+                  display: 'flex',
+                }}
+              >
+                <Ionicons name="close" size={18} color="#000" />
+              </button>
+            </div>
+          </div>
         ) : null}
 
-        <View style={styles.main}>{renderMainContent()}</View>
-      </View>
+        {/* Region 1: Desktop Global Top Bar OR Mobile Top Bar */}
+        {isDesktop ? (
+          <GlobalTopBar
+            isHome={router.route.name === 'home'}
+            searchQuery={searchQuery}
+            canGoBack={router.canGoBack}
+            canGoForward={router.canGoForward}
+            onGoHome={() => router.navigate('/')}
+            onGoBack={router.goBack}
+            onGoForward={router.goForward}
+            onSearchChange={handleSearchChange}
+            onOpenBrowse={() => router.navigate('/search')}
+            onOpenSettings={openSettings}
+            onInstallApp={handleInstallApp}
+            isInstalled={pwa.isInstalled}
+            searchInputRef={searchInputRef}
+          />
+        ) : (
+          <header
+            style={{
+              minHeight: 'calc(56px + var(--sat))',
+              paddingTop: 'var(--sat)',
+              paddingLeft: 12,
+              paddingRight: 12,
+              backgroundColor: ENCORE.bgBase,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              flexShrink: 0,
+              borderBottom: `1px solid ${ENCORE.borderSubtle}`,
+            }}
+          >
+            <button
+              type="button"
+              aria-label="Lawaih Home"
+              onClick={() => router.navigate('/')}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                padding: 0,
+                display: 'flex',
+                alignItems: 'center',
+                flexShrink: 0,
+                cursor: 'pointer',
+              }}
+            >
+              <LawaihMarkSvg size={30} />
+            </button>
 
-      <PlayerBar onOpenFullPlayer={() => setPlayerModalVisible(true)} />
+            <div
+              className="encore-no-scrollbar"
+              style={{
+                flex: 1,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                overflowX: 'auto',
+                minWidth: 0,
+              }}
+            >
+              {MOBILE_TOP_CHIPS.map((chip) => {
+                const active =
+                  (chip.path === '/' && router.route.name === 'home') ||
+                  router.path === chip.path;
+                return (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    onClick={() => router.navigate(chip.path)}
+                    style={{
+                      height: 30,
+                      padding: '0 12px',
+                      borderRadius: 9999,
+                      border: 'none',
+                      backgroundColor: active ? ENCORE.accentGreen : ENCORE.bgChip,
+                      color: active ? '#000000' : ENCORE.textPrimary,
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
 
-      {!isDesktop ? (
-        <View style={styles.mobileTabBar}>
+            <button
+              type="button"
+              aria-label="Settings"
+              onClick={openSettings}
+              style={{
+                minWidth: 40,
+                minHeight: 40,
+                borderRadius: '50%',
+                border: 'none',
+                background: 'transparent',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                cursor: 'pointer',
+              }}
+            >
+              <Ionicons name="settings-outline" size={20} color={ENCORE.textPrimary} />
+            </button>
+          </header>
+        )}
+
+        {/* Region 2: 3-Panel Floating Workspace (Desktop) / Single Scrollable Stage (Mobile) */}
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'row',
+            gap: isDesktop ? 8 : 0,
+            padding: isDesktop ? '0 8px' : 0,
+            overflow: 'hidden',
+          }}
+        >
+          {isDesktop ? (
+            <LeftLibrarySidebar
+              currentPath={router.path}
+              onNavigate={router.navigate}
+            />
+          ) : null}
+
+          <main
+            ref={mainStageRef}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: 0,
+              backgroundColor: ENCORE.bgBase,
+              borderRadius: isDesktop ? ENCORE.radiusPanel : 0,
+              overflowY: 'auto',
+              overflowX: 'hidden',
+              position: 'relative',
+            }}
+          >
+            {renderMainRoute()}
+          </main>
+
+          {showRightPanel ? (
+            <RightNowPlayingPanel
+              mode={rightPanelMode}
+              onChangeMode={setRightPanelMode}
+              onClose={() => {
+                setRightPanelTouched(true);
+                setRightPanelOpen(false);
+              }}
+              onNavigate={router.navigate}
+              onOpenMushaf={() => setMushafModalVisible(true)}
+            />
+          ) : null}
+        </div>
+
+        {/* Region 3: Persistent Audio Player Bar (Desktop 72px / Mobile Floating 56px) */}
+        <EncorePlayerBar
+          rightPanelOpen={showRightPanel}
+          rightPanelMode={rightPanelMode}
+          keyboardOpen={keyboardOpen}
+          onToggleRightPanel={handleToggleRightPanel}
+          onOpenFullPlayer={() => setFullPlayerVisible(true)}
+          onOpenMushaf={() => setMushafModalVisible(true)}
+          onNavigate={router.navigate}
+        />
+
+        {/* Mobile Bottom Tab Bar (60px + --sab, hidden when virtual keyboard opens) */}
+        {!isDesktop && !keyboardOpen ? (
+          <nav
+            aria-label="Primary navigation"
+            style={{
+              position: 'fixed',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 'calc(60px + var(--sab))',
+              paddingBottom: 'var(--sab)',
+              background:
+                'linear-gradient(180deg, rgba(18, 18, 18, 0.92) 0%, #000000 100%)',
+              borderTop: `1px solid ${ENCORE.borderSubtle}`,
+              display: 'grid',
+              gridTemplateColumns: 'repeat(4, 1fr)',
+              alignItems: 'center',
+              zIndex: 50,
+            }}
+          >
+            {(
+              [
+                {
+                  key: 'home',
+                  label: 'Home',
+                  path: '/',
+                  icon: 'home-outline' as const,
+                  iconActive: 'home' as const,
+                },
+                {
+                  key: 'search',
+                  label: 'Search',
+                  path: '/search',
+                  icon: 'search-outline' as const,
+                  iconActive: 'search' as const,
+                },
+                {
+                  key: 'books',
+                  label: 'Kutub',
+                  path: '/books',
+                  icon: 'book-outline' as const,
+                  iconActive: 'book' as const,
+                },
+                {
+                  key: 'library',
+                  label: 'Library',
+                  path: '/library',
+                  icon: 'library-outline' as const,
+                  iconActive: 'library' as const,
+                },
+              ] as const
+            ).map((tab) => {
+              const active = mobileTabActive(tab.key);
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => router.navigate(tab.path)}
+                  style={{
+                    height: 60,
+                    background: 'transparent',
+                    border: 'none',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 3,
+                    cursor: 'pointer',
+                    color: active ? ENCORE.textPrimary : ENCORE.textSecondary,
+                  }}
+                >
+                  <Ionicons
+                    name={active ? tab.iconActive : tab.icon}
+                    size={22}
+                    color={active ? ENCORE.textPrimary : ENCORE.textSecondary}
+                  />
+                  <span style={{ fontSize: 11, fontWeight: active ? 700 : 500 }}>
+                    {tab.label}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        ) : null}
+
+        {/* Synced Mushaf Modal Overlay */}
+        {mushafModalVisible && playback.currentTrack ? (
+          <div
+            onClick={() => setMushafModalVisible(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 920,
+              backgroundColor: 'rgba(0, 0, 0, 0.72)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 16,
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: '100%',
+                maxWidth: 640,
+                maxHeight: '84dvh',
+                overflowY: 'auto',
+                backgroundColor: ENCORE.bgCardSolid,
+                borderRadius: 12,
+                padding: 20,
+                border: `1px solid ${ENCORE.borderSubtle}`,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: 12,
+                }}
+              >
+                <span style={{ color: ENCORE.textPrimary, fontSize: 16, fontWeight: 700 }}>
+                  Synced Mushaf · {playback.currentTrack.title}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Close Synced Mushaf"
+                  onClick={() => setMushafModalVisible(false)}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: 6,
+                  }}
+                >
+                  <Ionicons name="close" size={20} color={ENCORE.textPrimary} />
+                </button>
+              </div>
+              <SyncedMushafSheet
+                track={playback.currentTrack}
+                positionMillis={playback.positionMillis}
+                durationMillis={playback.durationMillis}
+                onSeekTo={seekTo}
+                onShareAyah={(quote) => {
+                  if (navigator.clipboard) {
+                    navigator.clipboard.writeText(quote).catch(() => {});
+                    showToast('Ayah copied to clipboard');
+                  }
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
+
+        {/* Global Overlays */}
+        <ContextMenuModal
+          track={contextMenu?.track || null}
+          position={contextMenu?.coords || null}
+          onClose={() => setContextMenu(null)}
+          onNavigate={router.navigate}
+        />
+        <QualityPickerSheet />
+        <ReportModal />
+        <SettingsModal />
+        <NowPlayingModal
+          visible={fullPlayerVisible}
+          onClose={() => setFullPlayerVisible(false)}
+          onNavigate={router.navigate}
+        />
+
+        {/* Desktop Keyboard Shortcuts Overlay (?) */}
+        {shortcutsModalVisible ? (
+          <div
+            onClick={() => setShortcutsModalVisible(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 965,
+              backgroundColor: 'rgba(0, 0, 0, 0.72)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 16,
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: '100%',
+                maxWidth: 420,
+                backgroundColor: ENCORE.bgCardSolid,
+                borderRadius: 12,
+                padding: 24,
+                border: `1px solid ${ENCORE.borderSubtle}`,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: 16,
+                }}
+              >
+                <span style={{ color: ENCORE.textPrimary, fontSize: 18, fontWeight: 700 }}>
+                  Keyboard Shortcuts
+                </span>
+                <button
+                  type="button"
+                  aria-label="Close shortcuts"
+                  onClick={() => setShortcutsModalVisible(false)}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: 4,
+                    display: 'flex',
+                  }}
+                >
+                  <Ionicons name="close" size={20} color={ENCORE.textPrimary} />
+                </button>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {[
+                  { keys: 'Space', label: 'Play / Pause' },
+                  { keys: '← / →', label: 'Seek -10s / +10s (or flip book page)' },
+                  { keys: 'Shift + ← / →', label: 'Previous / Next track' },
+                  { keys: 'M', label: 'Mute / Unmute' },
+                  { keys: '/', label: 'Focus Global Search' },
+                  { keys: 'B / + / −', label: 'Bookmark & Zoom in Book Reader' },
+                  { keys: '?', label: 'Show / Hide Shortcuts' },
+                ].map((row) => (
+                  <div
+                    key={row.keys}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12,
+                    }}
+                  >
+                    <span style={{ color: ENCORE.textSecondary, fontSize: 13.5 }}>
+                      {row.label}
+                    </span>
+                    <kbd
+                      style={{
+                        backgroundColor: ENCORE.bgElevated,
+                        color: ENCORE.textPrimary,
+                        border: `1px solid ${ENCORE.borderSubtle}`,
+                        borderRadius: 6,
+                        padding: '3px 8px',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        fontFamily: 'inherit',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {row.keys}
+                    </kbd>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Guided iOS Safari PWA Install Modal */}
+        {iosInstallModalOpen ? (
+          <div
+            onClick={() => setIosInstallModalOpen(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 960,
+              backgroundColor: 'rgba(0, 0, 0, 0.72)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 16,
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: '100%',
+                maxWidth: 380,
+                backgroundColor: ENCORE.bgCardSolid,
+                borderRadius: 12,
+                padding: 24,
+                border: `1px solid ${ENCORE.borderSubtle}`,
+              }}
+            >
+              <div style={{ color: ENCORE.textPrimary, fontSize: 18, fontWeight: 700, marginBottom: 10 }}>
+                Install Lawaih on iPhone / iPad
+              </div>
+              <div style={{ color: ENCORE.textSecondary, fontSize: 14, lineHeight: 1.65 }}>
+                1. Tap the <strong style={{ color: ENCORE.textPrimary }}>Share</strong> button in Safari&apos;s toolbar.
+                <br />
+                2. Scroll down and tap <strong style={{ color: ENCORE.textPrimary }}>Add to Home Screen</strong>.
+                <br />
+                3. Open Lawaih anytime for full-screen and offline listening.
+              </div>
+              <button
+                type="button"
+                onClick={() => setIosInstallModalOpen(false)}
+                style={{
+                  marginTop: 18,
+                  width: '100%',
+                  height: 40,
+                  borderRadius: 9999,
+                  border: 'none',
+                  backgroundColor: ENCORE.accentGreen,
+                  color: '#000000',
+                  fontSize: 14,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Offline Connectivity Pill */}
+        {(!isOnline || !pwa.isWebOnline) ? (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              position: 'fixed',
+              left: 16,
+              bottom: isDesktop ? 88 : 132,
+              backgroundColor: ENCORE.bgElevated,
+              color: ENCORE.textPrimary,
+              border: `1px solid ${ENCORE.borderSubtle}`,
+              padding: '8px 14px',
+              borderRadius: 9999,
+              fontSize: 12.5,
+              fontWeight: 600,
+              zIndex: 950,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                backgroundColor: '#F59E0B',
+              }}
+            />
+            Offline Mode — Saved library available
+          </div>
+        ) : null}
+
+        {/* Global Toast Pill (#FFFFFF bg, #000000 text, 3s auto-dismiss) */}
+        {toastMessage ? (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              position: 'fixed',
+              left: '50%',
+              bottom: isDesktop ? 92 : 132,
+              transform: 'translateX(-50%)',
+              backgroundColor: '#FFFFFF',
+              color: '#000000',
+              padding: '10px 20px',
+              borderRadius: 9999,
+              fontSize: 13.5,
+              fontWeight: 700,
+              zIndex: 10000,
+              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+              pointerEvents: 'none',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {toastMessage}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  // NATIVE SHELL
+  return (
+    <SafeAreaView style={styles.nativeRoot}>
+      <View style={styles.nativeMain}>{renderMainRoute()}</View>
+
+      <EncorePlayerBar
+        rightPanelOpen={false}
+        rightPanelMode="now-playing"
+        keyboardOpen={keyboardOpen}
+        onToggleRightPanel={handleToggleRightPanel}
+        onOpenFullPlayer={() => setFullPlayerVisible(true)}
+        onOpenMushaf={() => setMushafModalVisible(true)}
+        onNavigate={router.navigate}
+      />
+
+      {!keyboardOpen ? (
+        <View style={styles.nativeTabBar}>
           {(
             [
-              {
-                key: 'Home',
-                label: 'Home',
-                icon: 'home-outline',
-                iconActive: 'home',
-              },
-              {
-                key: 'Search',
-                label: 'Search',
-                icon: 'search-outline',
-                iconActive: 'search',
-              },
-              {
-                key: 'Books',
-                label: 'Books',
-                icon: 'book-outline',
-                iconActive: 'book',
-              },
-              {
-                key: 'Library',
-                label: 'Library',
-                icon: 'library-outline',
-                iconActive: 'library',
-              },
+              { key: '/', label: 'Home', icon: 'home-outline' as const, activeIcon: 'home' as const },
+              { key: '/search', label: 'Search', icon: 'search-outline' as const, activeIcon: 'search' as const },
+              { key: '/books', label: 'Kutub', icon: 'book-outline' as const, activeIcon: 'book' as const },
+              { key: '/library', label: 'Library', icon: 'library-outline' as const, activeIcon: 'library' as const },
             ] as const
-          ).map((tab) => {
-            const active =
-              activeTab === tab.key ||
-              (tab.key === 'Library' && activeTab === 'Downloads');
+          ).map((t) => {
+            const active = router.path === t.key;
             return (
               <TouchableOpacity
-                key={tab.key}
-                style={styles.mobileTabBtn}
-                onPress={() => handleSelectTab(tab.key)}
-                activeOpacity={0.7}
+                key={t.key}
+                style={styles.nativeTabBtn}
+                onPress={() => router.navigate(t.key)}
               >
                 <Ionicons
-                  name={active ? tab.iconActive : tab.icon}
+                  name={active ? t.activeIcon : t.icon}
                   size={22}
-                  color={active ? colors.white : colors.greyInactive}
+                  color={active ? '#FFF' : ENCORE.textSecondary}
                 />
                 <Text
                   style={[
-                    styles.mobileTabLabel,
-                    active && styles.mobileTabLabelActive,
+                    styles.nativeTabLabel,
+                    active && { color: '#FFF' },
                   ]}
                 >
-                  {tab.label}
+                  {t.label}
                 </Text>
               </TouchableOpacity>
             );
@@ -251,87 +1264,49 @@ export const AppShell: React.FC = () => {
         </View>
       ) : null}
 
+      <ContextMenuModal
+        track={contextMenu?.track || null}
+        position={null}
+        onClose={() => setContextMenu(null)}
+        onNavigate={router.navigate}
+      />
       <QualityPickerSheet />
       <ReportModal />
       <SettingsModal />
-
       <NowPlayingModal
-        visible={playerModalVisible}
-        onClose={() => setPlayerModalVisible(false)}
-        onOpenBook={handleOpenBook}
+        visible={fullPlayerVisible}
+        onClose={() => setFullPlayerVisible(false)}
+        onNavigate={router.navigate}
       />
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  root: {
+  nativeRoot: {
     flex: 1,
-    backgroundColor: colors.blackBg,
+    backgroundColor: ENCORE.bgBlack,
   },
-  sharedBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: colors.brandPrimary,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  sharedTitle: {
-    color: '#000',
-    fontSize: 12.5,
-    fontWeight: '800',
-  },
-  sharedPlayBtn: {
-    backgroundColor: '#000',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  sharedPlayText: {
-    color: '#fff',
-    fontSize: 11.5,
-    fontWeight: '700',
-  },
-  sharedSaveBtn: {
-    backgroundColor: 'rgba(0,0,0,0.18)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  sharedSaveText: {
-    color: '#000',
-    fontSize: 11.5,
-    fontWeight: '800',
-  },
-  body: {
+  nativeMain: {
     flex: 1,
-    flexDirection: 'row',
+    backgroundColor: ENCORE.bgBase,
   },
-  main: {
-    flex: 1,
-    backgroundColor: colors.blackBg,
-  },
-  mobileTabBar: {
+  nativeTabBar: {
+    height: 60,
     flexDirection: 'row',
-    backgroundColor: 'rgba(18,18,18,0.97)',
+    backgroundColor: ENCORE.bgBlack,
     borderTopWidth: 1,
-    borderTopColor: '#222222',
-    paddingTop: 8,
-    paddingBottom: 10,
+    borderTopColor: 'rgba(255,255,255,0.08)',
   },
-  mobileTabBtn: {
+  nativeTabBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
   },
-  mobileTabLabel: {
-    color: colors.greyInactive,
-    fontSize: 10.5,
+  nativeTabLabel: {
+    color: ENCORE.textSecondary,
+    fontSize: 11,
     fontWeight: '600',
-  },
-  mobileTabLabelActive: {
-    color: colors.white,
   },
 });

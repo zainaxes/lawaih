@@ -208,12 +208,16 @@ export interface PlaybackState {
   durationMillis: number;
   mode: PlaybackMode;
   playbackRate: number;
+  volume: number;
+  isMuted: boolean;
   isShuffle: boolean;
   repeatMode: 'off' | 'all' | 'one';
   isOfflinePlayback: boolean;
   sleepTimerEndsAt: number | null;
   sleepTimerEndOfTrack: boolean;
   abLoop: ABLoopState;
+  sourceLabel?: string;
+  error?: string | null;
 }
 
 export interface AyahSegment {
@@ -223,30 +227,4 @@ export interface AyahSegment {
   englishKanz: string;
   startMillis: number;
   endMillis: number;
-}
-
-export interface ArticleCategory {
-  id: number;
-  source_id?: number | null;
-  name: string;
-  slug: string;
-  parent_slug?: string | null;
-  article_count: number;
-  sort_order: number;
-  is_active: boolean;
-}
-
-export interface Article {
-  id: string;
-  source_id?: number | null;
-  title: string;
-  slug: string;
-  url: string;
-  category_slugs: string[];
-  category_names: string[];
-  excerpt?: string | null;
-  content_html: string;
-  published_at?: string | null;
-  is_featured: boolean;
-  is_verified_sunni: boolean;
 }

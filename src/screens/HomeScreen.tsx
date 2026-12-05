@@ -1,10 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
-  Image,
-  Linking,
   Platform,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,658 +8,833 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../constants';
+import {
+  ENCORE,
+  getDominantAccent,
+  isRtlText,
+  slugifyLabel,
+} from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
-import { resolveHomeSections } from '../services/catalogService';
-import { Book, Reciter, Track } from '../types/catalog';
+import { Category, LiveStream, Track } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
-import { getActiveOccasions } from '../services/hijriEvents';
-import { buildAutoMixes } from '../services/autoMixEngine';
-import { getSalahSettings } from '../services/localUserData';
-
-const LAWAIH_LOGO = require('../assets/images/lawaih-logo.png');
+import { EncoreCard } from '../components/encore/EncoreCard';
+import { HorizontalShelf } from '../components/encore/HorizontalShelf';
 
 interface HomeScreenProps {
-  onOpenReciter: (reciter: Reciter) => void;
-  onOpenDownloads: () => void;
-  onOpenBook: (book: Book) => void;
+  onNavigate: (path: string) => void;
+  onOpenMenu: (track: Track, coords?: { x: number; y: number }) => void;
 }
 
-function getGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Assalamu Alaikum · Morning';
-  if (hour < 17) return 'Assalamu Alaikum · Afternoon';
-  return 'Assalamu Alaikum · Evening';
+interface QuickPickItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  imageUri?: string | null;
+  accentSeed: string;
+  targetPath: string;
+  playTracks?: Track[];
+  playLive?: LiveStream;
+  isLikedTile?: boolean;
+}
+
+const PRIMARY_CHIPS = [
+  { key: 'all', label: 'All', path: '/' },
+  { key: 'quran', label: 'Quran', path: '/quran' },
+  { key: 'bayans', label: 'Bayans', path: '/bayans' },
+  { key: 'naats', label: 'Naat & Nasheed', path: '/naats' },
+  { key: 'books', label: 'Sunni Kutub', path: '/books' },
+  { key: 'azkar', label: 'Azkar', path: '/azkar' },
+  { key: 'radios', label: 'Live Radios', path: '/radios' },
+] as const;
+
+function matchesCategoryHint(track: Track, keywords: string[]): boolean {
+  const slug = (track.category?.slug || '').toLowerCase();
+  const name = (track.category?.name || '').toLowerCase();
+  const album = (track.album_or_collection || '').toLowerCase();
+  return keywords.some((k) => slug.includes(k) || name.includes(k) || album.includes(k));
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
-  onOpenReciter,
-  onOpenDownloads,
-  onOpenBook,
+  onNavigate,
+  onOpenMenu,
 }) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
+  const isCompactGrid = width < 960;
 
   const {
     catalog,
     isCatalogLoading,
-    isOnline,
-    selectedCategorySlug,
-    setSelectedCategorySlug,
-    refreshCatalog,
+    playback,
     playTrack,
     playLiveStream,
-    playback,
-    openSettings,
+    togglePlayPause,
+    likedTrackIds,
     recentTrackIds,
   } = useLawaih();
 
-  const [hijriOffset, setHijriOffset] = useState<-1 | 0 | 1>(0);
+  const [activePill, setActivePill] = useState<string>('all');
+  const [hoveredSeed, setHoveredSeed] = useState<string>('lawaih-home');
 
-  useEffect(() => {
-    getSalahSettings().then((s) => setHijriOffset(s.hijriOffsetDays || 0));
-  }, []);
+  const allTracks = catalog?.tracks || [];
+  const allReciters = catalog?.reciters || [];
+  const allBooks = catalog?.books || [];
+  const allStreams = catalog?.liveStreams || [];
+  const allCategories = catalog?.categories || [];
 
-  const sections = useMemo(() => {
-    if (!catalog) return [];
-    return resolveHomeSections(catalog, selectedCategorySlug);
-  }, [catalog, selectedCategorySlug]);
+  const ambientAccent = useMemo(
+    () => getDominantAccent(hoveredSeed),
+    [hoveredSeed]
+  );
 
-  const occasions = useMemo(() => getActiveOccasions(hijriOffset), [hijriOffset]);
+  const likedTracks = useMemo(() => {
+    const map = new Map(allTracks.map((t) => [t.id, t]));
+    return likedTrackIds
+      .map((id) => map.get(id))
+      .filter((t): t is Track => Boolean(t));
+  }, [allTracks, likedTrackIds]);
 
-  const occasionTracks = useMemo(() => {
-    if (!catalog || occasions.length === 0) return [];
-    const occ = occasions[0];
-    return catalog.tracks
-      .filter((t) => {
-        const hay = `${t.title} ${t.album_or_collection} ${(t.genre_tags || []).join(' ')}`.toLowerCase();
-        return (
-          occ.matchKeywords.some((k) => hay.includes(k)) ||
-          occ.categorySlugs.includes(t.category?.slug || '')
-        );
-      })
-      .slice(0, 12);
-  }, [catalog, occasions]);
+  const recentTracks = useMemo(() => {
+    const map = new Map(allTracks.map((t) => [t.id, t]));
+    return recentTrackIds
+      .map((id) => map.get(id))
+      .filter((t): t is Track => Boolean(t));
+  }, [allTracks, recentTrackIds]);
 
-  const autoMixes = useMemo(() => {
-    if (!catalog) return [];
-    return buildAutoMixes(catalog.tracks, recentTrackIds);
-  }, [catalog, recentTrackIds]);
+  const tracksByReciter = useMemo(() => {
+    const map = new Map<string, Track[]>();
+    for (const t of allTracks) {
+      if (!t.reciter_id) continue;
+      const list = map.get(t.reciter_id);
+      if (list) list.push(t);
+      else map.set(t.reciter_id, [t]);
+    }
+    return map;
+  }, [allTracks]);
 
-  const cardWidth = isDesktop ? 176 : 148;
-  const bannerText = catalog?.appConfig?.announcement_banner;
+  // Strict canonical category isolation for home shelves (never leak Quran into Bayans or vice versa)
+  const bayanAndTrending = useMemo(() => {
+    const bayans = allTracks.filter(
+      (t) =>
+        matchesCategoryHint(t, ['bayan', 'lecture', 'dars', 'khutbah', 'sermon']) &&
+        !matchesCategoryHint(t, ['quran', 'tilawat', 'surah'])
+    );
+    const seen = new Set<string>();
+    const out: Track[] = [];
+    for (const t of bayans) {
+      if (seen.has(t.id)) continue;
+      seen.add(t.id);
+      out.push(t);
+      if (out.length >= 16) break;
+    }
+    return out;
+  }, [allTracks]);
 
-  const handleDownloadTopBar = () => {
-    if (Platform.OS === 'web') {
-      Linking.openURL('https://store.zainaxes.com/app/lawaih');
+  const quranAndSeries = useMemo(() => {
+    const map = new Map<string, { title: string; slug: string; tracks: Track[]; cover?: string | null; subtitle: string }>();
+    const quranOnly = allTracks.filter(
+      (t) =>
+        matchesCategoryHint(t, ['quran', 'tilawat', 'surah']) &&
+        !matchesCategoryHint(t, ['bayan', 'lecture', 'naat', 'nasheed'])
+    );
+    for (const t of quranOnly) {
+      const col = (t.album_or_collection || t.category?.name || 'Complete Quran').trim();
+      const slug = slugifyLabel(col) || t.id;
+      if (!map.has(slug)) {
+        map.set(slug, {
+          title: col,
+          slug,
+          tracks: [t],
+          cover: t.cover_url || t.reciter?.avatar_url,
+          subtitle: t.reciter?.name || t.category?.name || 'Quran Tilawat',
+        });
+      } else {
+        map.get(slug)!.tracks.push(t);
+      }
+      if (map.size >= 14) break;
+    }
+    return Array.from(map.values());
+  }, [allTracks]);
+
+  const chartTracks = useMemo(() => {
+    const naatAndAzkar = allTracks.filter(
+      (t) =>
+        matchesCategoryHint(t, ['naat', 'nasheed', 'hamd', 'manqabat', 'dua', 'azkar']) &&
+        !matchesCategoryHint(t, ['quran', 'tilawat', 'bayan', 'lecture'])
+    );
+    return naatAndAzkar.slice(0, 14);
+  }, [allTracks]);
+
+  // 8 Quick-Pick Tiles (4x2 desktop, 2x4 < 960px)
+  const quickPicks = useMemo<QuickPickItem[]>(() => {
+    const items: QuickPickItem[] = [
+      {
+        id: 'qp-liked',
+        title: 'Liked Reflections',
+        subtitle: `${likedTrackIds.length} saved`,
+        accentSeed: 'liked-reflections-emerald',
+        targetPath: '/library',
+        playTracks: likedTracks.length > 0 ? likedTracks : allTracks.slice(0, 10),
+        isLikedTile: true,
+      },
+    ];
+
+    if (allStreams[0]) {
+      items.push({
+        id: `qp-live-${allStreams[0].id}`,
+        title: allStreams[0].title,
+        imageUri: allStreams[0].cover_url,
+        accentSeed: allStreams[0].title,
+        targetPath: '/radios',
+        playLive: allStreams[0],
+      });
+    }
+
+    for (const t of recentTracks.slice(0, 2)) {
+      if (items.length >= 8) break;
+      items.push({
+        id: `qp-rec-${t.id}`,
+        title: t.title,
+        imageUri: t.cover_url || t.reciter?.avatar_url,
+        accentSeed: t.title,
+        targetPath: `/track/${encodeURIComponent(t.id)}`,
+        playTracks: [t, ...allTracks.filter((x) => x.category_id === t.category_id && x.id !== t.id).slice(0, 12)],
+      });
+    }
+
+    for (const series of quranAndSeries) {
+      if (items.length >= 8) break;
+      if (items.some((x) => x.title === series.title)) continue;
+      items.push({
+        id: `qp-col-${series.slug}`,
+        title: series.title,
+        imageUri: series.cover,
+        accentSeed: series.title,
+        targetPath: `/collection/${encodeURIComponent(series.slug)}`,
+        playTracks: series.tracks,
+      });
+    }
+
+    for (const cat of allCategories) {
+      if (items.length >= 8) break;
+      const catTracks = allTracks.filter((t) => t.category_id === cat.id);
+      if (catTracks.length === 0) continue;
+      items.push({
+        id: `qp-cat-${cat.id}`,
+        title: cat.name,
+        imageUri: catTracks[0]?.cover_url || cat.cover_icon_url,
+        accentSeed: cat.name,
+        targetPath: `/${encodeURIComponent(cat.slug)}`,
+        playTracks: catTracks.slice(0, 20),
+      });
+    }
+
+    return items.slice(0, 8);
+  }, [likedTrackIds.length, likedTracks, allStreams, recentTracks, quranAndSeries, allCategories, allTracks]);
+
+  const handleTrackPlay = (track: Track, queue: Track[]) => {
+    if (playback.currentTrack?.id === track.id) {
+      togglePlayPause();
     } else {
-      onOpenDownloads();
+      playTrack(track, queue);
     }
   };
 
-  const renderTrackCard = (track: Track, sectionTracks: Track[]) => {
-    const isPlayingThis =
-      playback.currentTrack?.id === track.id && playback.isPlaying;
-
-    return (
-      <TouchableOpacity
-        key={track.id}
-        style={[styles.card, { width: cardWidth }]}
-        onPress={() => playTrack(track, sectionTracks)}
-        activeOpacity={0.8}
-      >
-        <View style={styles.cardImageWrap}>
-          <SmartArtwork
-            uri={track.cover_url}
-            title={track.title}
-            subtitle={track.reciter?.name}
-            size={cardWidth - 20}
-            borderRadius={6}
-          />
-          <View
-            style={[
-              styles.playFab,
-              isPlayingThis && { opacity: 1, backgroundColor: colors.brandEmerald },
-            ]}
-          >
-            <Ionicons
-              name={isPlayingThis ? 'pause' : 'play'}
-              size={18}
-              color="#000"
-            />
-          </View>
-        </View>
-        <Text style={styles.cardTitle} numberOfLines={1}>
-          {track.title}
-        </Text>
-        <TouchableOpacity
-          onPress={() => track.reciter && onOpenReciter(track.reciter)}
-          disabled={!track.reciter}
-        >
-          <Text style={styles.cardSub} numberOfLines={2}>
-            {track.reciter?.name || track.album_or_collection}
-          </Text>
-        </TouchableOpacity>
-      </TouchableOpacity>
-    );
+  const handleQuickPickPlay = (item: QuickPickItem) => {
+    if (item.playLive) {
+      playLiveStream(item.playLive);
+      return;
+    }
+    if (item.playTracks && item.playTracks.length > 0) {
+      const first = item.playTracks[0];
+      if (playback.currentTrack?.id === first.id) {
+        togglePlayPause();
+      } else {
+        playTrack(first, item.playTracks);
+      }
+    } else {
+      onNavigate(item.targetPath);
+    }
   };
 
-  return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      refreshControl={
-        <RefreshControl
-          refreshing={isCatalogLoading}
-          onRefresh={refreshCatalog}
-          tintColor={colors.brandPrimary}
+  const extraCategories = useMemo<Category[]>(() => {
+    const primaryKeywords = ['quran', 'bayan', 'naat', 'nasheed', 'azkar', 'dua', 'radio'];
+    return allCategories
+      .filter((c) => !primaryKeywords.some((k) => c.slug.toLowerCase().includes(k)))
+      .slice(0, 4);
+  }, [allCategories]);
+
+  if (Platform.OS === 'web') {
+    return (
+      <div
+        style={{
+          position: 'relative',
+          minHeight: '100%',
+          backgroundColor: ENCORE.bgBase,
+        }}
+      >
+        {/* Dynamic Top Ambient Wash (240px height, shifts on Quick-Pick hover) */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 240,
+            pointerEvents: 'none',
+            background: `linear-gradient(180deg, rgba(${ambientAccent.rgb}, 0.28) 0%, #121212 100%)`,
+            transition: 'background 320ms ease',
+            zIndex: 0,
+          }}
         />
-      }
-    >
-      <LinearGradient colors={['#0D4A34', '#121212']} style={styles.topGradient}>
-        <View style={styles.headerRow}>
-          <View style={styles.brandHeader}>
-            {!isDesktop ? (
-              <View style={styles.mobileLogoBox}>
-                <Image
-                  source={LAWAIH_LOGO}
-                  style={styles.mobileLogoImg}
-                  resizeMode="contain"
-                />
-              </View>
-            ) : null}
-            <Text style={styles.greeting}>{getGreeting()}</Text>
-          </View>
 
-          {/* Top Bar Actions including Download App button */}
-          <View style={styles.headerActions}>
-            <TouchableOpacity
-              style={styles.topDownloadBtn}
-              onPress={handleDownloadTopBar}
-            >
-              <Ionicons name="download-outline" size={14} color="#000" />
-              <Text style={styles.topDownloadText}>
-                {Platform.OS === 'web' ? 'Get App' : 'Downloads'}
-              </Text>
-            </TouchableOpacity>
-
-            {!isOnline ? (
-              <TouchableOpacity
-                style={styles.offlineChip}
-                onPress={onOpenDownloads}
+        {/* Desktop Sticky Category Pill Bar (56px) */}
+        {isDesktop ? (
+          <div
+            className="encore-no-scrollbar"
+            style={{
+              position: 'sticky',
+              top: 0,
+              zIndex: 20,
+              height: 56,
+              padding: '0 24px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              overflowX: 'auto',
+              backgroundColor: 'rgba(18, 18, 18, 0.85)',
+              backdropFilter: 'blur(8px)',
+            }}
+          >
+            {PRIMARY_CHIPS.map((chip) => {
+              const active = activePill === chip.key;
+              return (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={() => {
+                    setActivePill(chip.key);
+                    if (chip.key !== 'all') {
+                      onNavigate(chip.path);
+                    }
+                  }}
+                  style={{
+                    height: 32,
+                    padding: '0 14px',
+                    borderRadius: ENCORE.radiusPill,
+                    border: 'none',
+                    backgroundColor: active ? ENCORE.textPrimary : ENCORE.bgChip,
+                    color: active ? ENCORE.bgBlack : ENCORE.textPrimary,
+                    fontSize: 13,
+                    fontWeight: 500,
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                    cursor: 'pointer',
+                    transition: 'background-color 150ms ease',
+                  }}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+            {extraCategories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => onNavigate(`/${encodeURIComponent(cat.slug)}`)}
+                style={{
+                  height: 32,
+                  padding: '0 14px',
+                  borderRadius: ENCORE.radiusPill,
+                  border: 'none',
+                  backgroundColor: ENCORE.bgChip,
+                  color: ENCORE.textPrimary,
+                  fontSize: 13,
+                  fontWeight: 500,
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  cursor: 'pointer',
+                }}
               >
-                <Ionicons name="cloud-offline" size={14} color="#000" />
-              </TouchableOpacity>
-            ) : null}
-
-            {!isDesktop ? (
-              <TouchableOpacity onPress={openSettings} style={styles.gearBtn}>
-                <Ionicons
-                  name="settings-outline"
-                  size={22}
-                  color={colors.white}
-                />
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        </View>
-
-        {bannerText ? (
-          <View style={styles.announcementPill}>
-            <Ionicons
-              name="shield-checkmark"
-              size={14}
-              color={colors.brandPrimary}
-            />
-            <Text style={styles.announcementText} numberOfLines={1}>
-              {bannerText}
-            </Text>
-          </View>
+                {cat.name}
+              </button>
+            ))}
+          </div>
         ) : null}
 
-        {/* Dynamic Category Filter Pills */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.pillsRow}
+        {/* Main Content Stack */}
+        <div
+          style={{
+            position: 'relative',
+            zIndex: 1,
+            padding: isDesktop ? '16px 24px 48px' : '12px 16px 144px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: isDesktop ? 32 : 24,
+          }}
         >
-          <TouchableOpacity
-            style={[
-              styles.pill,
-              selectedCategorySlug === 'all' && styles.pillActive,
-            ]}
-            onPress={() => setSelectedCategorySlug('all')}
-          >
-            <Text
-              style={[
-                styles.pillText,
-                selectedCategorySlug === 'all' && styles.pillTextActive,
-              ]}
+          {/* 1. Quick-Pick Grid (8 Tiles) */}
+          {isCatalogLoading && allTracks.length === 0 ? (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: isCompactGrid ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))',
+                gap: isDesktop ? 12 : 8,
+              }}
             >
-              All
+              {Array.from({ length: 8 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="encore-skeleton"
+                  style={{ height: isDesktop ? 56 : 52, borderRadius: 4 }}
+                />
+              ))}
+            </div>
+          ) : (
+            <section aria-label="Quick picks">
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: isCompactGrid
+                    ? 'repeat(2, minmax(0, 1fr))'
+                    : 'repeat(4, minmax(0, 1fr))',
+                  gap: isDesktop ? 12 : 8,
+                }}
+              >
+                {quickPicks.map((item) => {
+                  const firstId = item.playLive
+                    ? `live-${item.playLive.id}`
+                    : item.playTracks?.[0]?.id;
+                  const isPlayingThis =
+                    Boolean(firstId) &&
+                    playback.currentTrack?.id === firstId &&
+                    playback.isPlaying;
+                  const tileHeight = isDesktop ? 56 : 52;
+
+                  return (
+                    <div
+                      key={item.id}
+                      role="button"
+                      tabIndex={0}
+                      className="encore-quick-tile"
+                      onMouseEnter={() => setHoveredSeed(item.accentSeed)}
+                      onFocus={() => setHoveredSeed(item.accentSeed)}
+                      onClick={() => onNavigate(item.targetPath)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onNavigate(item.targetPath);
+                        }
+                      }}
+                      style={{
+                        height: tileHeight,
+                        borderRadius: 4,
+                        backgroundColor: 'rgba(255, 255, 255, 0.07)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        overflow: 'hidden',
+                        cursor: 'pointer',
+                        position: 'relative',
+                        paddingRight: isDesktop ? 52 : 10,
+                        transition: 'background-color 180ms ease',
+                      }}
+                    >
+                      {item.isLikedTile ? (
+                        <div
+                          style={{
+                            width: tileHeight,
+                            height: tileHeight,
+                            flexShrink: 0,
+                            background: 'linear-gradient(135deg, #1E5A3E 0%, #0D291C 100%)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Ionicons name="heart" size={20} color="#FFFFFF" />
+                        </div>
+                      ) : (
+                        <SmartArtwork
+                          uri={item.imageUri}
+                          title={item.title}
+                          subtitle={item.subtitle}
+                          size={tileHeight}
+                          borderRadius={0}
+                        />
+                      )}
+
+                      <div
+                        dir="auto"
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          paddingLeft: 12,
+                          color: ENCORE.textPrimary,
+                          fontSize: isDesktop ? 14 : 13,
+                          fontWeight: 700,
+                          lineHeight: isRtlText(item.title) ? 1.45 : 1.25,
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        {item.title}
+                      </div>
+
+                      {isDesktop ? (
+                        <button
+                          type="button"
+                          aria-label={isPlayingThis ? `Pause ${item.title}` : `Play ${item.title}`}
+                          className={`encore-quick-fab${isPlayingThis ? ' is-playing' : ''}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleQuickPickPlay(item);
+                          }}
+                          style={{
+                            position: 'absolute',
+                            right: 8,
+                            width: 40,
+                            height: 40,
+                            borderRadius: '50%',
+                            backgroundColor: ENCORE.accentGreen,
+                            border: 'none',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            boxShadow: '0 6px 14px rgba(0, 0, 0, 0.35)',
+                            padding: 0,
+                          }}
+                        >
+                          <Ionicons
+                            name={isPlayingThis ? 'pause' : 'play'}
+                            size={18}
+                            color="#000000"
+                            style={isPlayingThis ? undefined : { marginLeft: 2 }}
+                          />
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* 1b. Recently Played Shelf (when user has listening history) */}
+          {recentTracks.length > 0 ? (
+            <HorizontalShelf
+              title="Recently Played"
+              onShowAll={() => onNavigate('/library')}
+            >
+              {recentTracks.slice(0, 14).map((track) => (
+                <EncoreCard
+                  key={`recent-${track.id}`}
+                  title={track.title}
+                  subtitle={track.reciter?.name || track.category?.name}
+                  imageUri={track.cover_url || track.reciter?.avatar_url}
+                  compact={!isDesktop}
+                  isPlaying={
+                    playback.currentTrack?.id === track.id && playback.isPlaying
+                  }
+                  onPress={() => onNavigate(`/track/${encodeURIComponent(track.id)}`)}
+                  onPlayPress={() => handleTrackPlay(track, recentTracks)}
+                  onContextMenu={(e) =>
+                    onOpenMenu(track, { x: e.clientX, y: e.clientY })
+                  }
+                />
+              ))}
+            </HorizontalShelf>
+          ) : null}
+
+          {/* 2. Carousel 1: Trending Bayans & Recitations */}
+          {bayanAndTrending.length > 0 ? (
+            <HorizontalShelf
+              title="Trending Bayans & Recitations"
+              onShowAll={() => onNavigate('/bayans')}
+            >
+              {bayanAndTrending.map((track) => (
+                <EncoreCard
+                  key={track.id}
+                  title={track.title}
+                  subtitle={track.reciter?.name || track.album_or_collection}
+                  imageUri={track.cover_url || track.reciter?.avatar_url}
+                  compact={!isDesktop}
+                  isPlaying={
+                    playback.currentTrack?.id === track.id && playback.isPlaying
+                  }
+                  onPress={() => onNavigate(`/track/${encodeURIComponent(track.id)}`)}
+                  onPlayPress={() => handleTrackPlay(track, bayanAndTrending)}
+                  onContextMenu={(e) =>
+                    onOpenMenu(track, { x: e.clientX, y: e.clientY })
+                  }
+                />
+              ))}
+            </HorizontalShelf>
+          ) : null}
+
+          {/* 3. Carousel 2: Popular Scholars & Qaris (Circular Avatars) */}
+          {allReciters.length > 0 ? (
+            <HorizontalShelf
+              title="Popular Scholars & Qaris"
+              onShowAll={() => onNavigate('/search')}
+            >
+              {allReciters.slice(0, 16).map((reciter) => {
+                const recTracks = tracksByReciter.get(reciter.id) || [];
+                const isPlayingReciter =
+                  playback.isPlaying &&
+                  playback.currentTrack?.reciter_id === reciter.id;
+                return (
+                  <EncoreCard
+                    key={reciter.id}
+                    shape="circle"
+                    title={reciter.name}
+                    subtitle="Scholar"
+                    imageUri={reciter.avatar_url}
+                    compact={!isDesktop}
+                    isPlaying={isPlayingReciter}
+                    onPress={() =>
+                      onNavigate(`/scholar/${encodeURIComponent(reciter.slug)}`)
+                    }
+                    onPlayPress={
+                      recTracks.length > 0
+                        ? () => handleTrackPlay(recTracks[0], recTracks)
+                        : undefined
+                    }
+                  />
+                );
+              })}
+            </HorizontalShelf>
+          ) : null}
+
+          {/* 4. Carousel 3: Popular Series & Complete Quran */}
+          {quranAndSeries.length > 0 ? (
+            <HorizontalShelf
+              title="Popular Series & Complete Quran"
+              onShowAll={() => onNavigate('/quran')}
+            >
+              {quranAndSeries.map((col) => {
+                const isPlayingCol =
+                  playback.isPlaying &&
+                  col.tracks.some((t) => t.id === playback.currentTrack?.id);
+                return (
+                  <EncoreCard
+                    key={col.slug}
+                    title={col.title}
+                    subtitle={`${col.subtitle} · ${col.tracks.length} tracks`}
+                    imageUri={col.cover}
+                    compact={!isDesktop}
+                    isPlaying={isPlayingCol}
+                    onPress={() =>
+                      onNavigate(`/collection/${encodeURIComponent(col.slug)}`)
+                    }
+                    onPlayPress={() => handleTrackPlay(col.tracks[0], col.tracks)}
+                  />
+                );
+              })}
+            </HorizontalShelf>
+          ) : null}
+
+          {/* 5. Carousel 4: 24/7 Haramain & Islamic Radios */}
+          {allStreams.length > 0 ? (
+            <HorizontalShelf
+              title="24/7 Haramain & Islamic Radios"
+              onShowAll={() => onNavigate('/radios')}
+            >
+              {allStreams.map((stream) => {
+                const isPlayingLive =
+                  playback.isPlaying &&
+                  playback.currentTrack?.id === `live-${stream.id}`;
+                return (
+                  <EncoreCard
+                    key={stream.id}
+                    title={stream.title}
+                    subtitle={stream.subtitle || '24/7 Live Audio Stream'}
+                    imageUri={stream.cover_url}
+                    isLive
+                    compact={!isDesktop}
+                    isPlaying={isPlayingLive}
+                    onPress={() => playLiveStream(stream)}
+                    onPlayPress={() => {
+                      if (isPlayingLive) {
+                        togglePlayPause();
+                      } else {
+                        playLiveStream(stream);
+                      }
+                    }}
+                  />
+                );
+              })}
+            </HorizontalShelf>
+          ) : null}
+
+          {/* 6. Carousel 5: Featured Charts */}
+          {chartTracks.length > 0 ? (
+            <HorizontalShelf
+              title="Featured Charts"
+              onShowAll={() => onNavigate('/naats')}
+            >
+              {chartTracks.map((track) => (
+                <EncoreCard
+                  key={track.id}
+                  title={track.title}
+                  subtitle={track.reciter?.name || track.category?.name}
+                  imageUri={track.cover_url || track.reciter?.avatar_url}
+                  compact={!isDesktop}
+                  isPlaying={
+                    playback.currentTrack?.id === track.id && playback.isPlaying
+                  }
+                  onPress={() => onNavigate(`/track/${encodeURIComponent(track.id)}`)}
+                  onPlayPress={() => handleTrackPlay(track, chartTracks)}
+                  onContextMenu={(e) =>
+                    onOpenMenu(track, { x: e.clientX, y: e.clientY })
+                  }
+                />
+              ))}
+            </HorizontalShelf>
+          ) : null}
+
+          {/* 7. Carousel 6: Sunni Kutub · Classical Books (2:3 Portrait Covers) */}
+          {allBooks.length > 0 ? (
+            <HorizontalShelf
+              title="Sunni Kutub · Classical Books"
+              onShowAll={() => onNavigate('/books')}
+            >
+              {allBooks.slice(0, 16).map((book) => (
+                <EncoreCard
+                  key={book.id}
+                  shape="portrait"
+                  title={book.title}
+                  subtitle={`${book.author?.name || 'Sunni Scholar'} · ${book.language}`}
+                  imageUri={book.cover_url}
+                  compact={!isDesktop}
+                  onPress={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}
+                />
+              ))}
+            </HorizontalShelf>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  // Native fallback
+  return (
+    <ScrollView
+      style={styles.nativeContainer}
+      contentContainerStyle={styles.nativeContent}
+    >
+      <View style={styles.nativeQuickGrid}>
+        {quickPicks.slice(0, 6).map((item) => (
+          <TouchableOpacity
+            key={item.id}
+            style={styles.nativeQuickTile}
+            onPress={() => onNavigate(item.targetPath)}
+          >
+            <SmartArtwork
+              uri={item.imageUri}
+              title={item.title}
+              size={52}
+              borderRadius={0}
+            />
+            <Text style={styles.nativeQuickTitle} numberOfLines={2}>
+              {item.title}
             </Text>
           </TouchableOpacity>
+        ))}
+      </View>
 
-          {(catalog?.categories || []).map((cat) => {
-            const active = selectedCategorySlug === cat.slug;
-            return (
-              <TouchableOpacity
-                key={cat.id}
-                style={[styles.pill, active && styles.pillActive]}
-                onPress={() => setSelectedCategorySlug(cat.slug)}
-              >
-                <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                  {cat.name}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </LinearGradient>
-
-      {isCatalogLoading && !catalog ? (
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator size="large" color={colors.brandPrimary} />
-          <Text style={styles.loadingText}>Loading Lawaih catalog...</Text>
-        </View>
+      {bayanAndTrending.length > 0 ? (
+        <HorizontalShelf
+          title="Trending Bayans & Recitations"
+          onShowAll={() => onNavigate('/bayans')}
+        >
+          {bayanAndTrending.slice(0, 10).map((t) => (
+            <EncoreCard
+              key={t.id}
+              compact
+              title={t.title}
+              subtitle={t.reciter?.name}
+              imageUri={t.cover_url}
+              isPlaying={playback.currentTrack?.id === t.id && playback.isPlaying}
+              onPress={() => handleTrackPlay(t, bayanAndTrending)}
+              onPlayPress={() => handleTrackPlay(t, bayanAndTrending)}
+            />
+          ))}
+        </HorizontalShelf>
       ) : null}
 
-      {/* Hijri Occasions Dynamic Shelf */}
-      {occasions.length > 0 && occasionTracks.length > 0 ? (
-        <View style={styles.sectionBlock}>
-          <Text style={styles.sectionTitle}>{occasions[0].title}</Text>
-          <Text style={styles.sectionSub}>{occasions[0].subtitle}</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.carouselRow}
-          >
-            {occasionTracks.map((t) => renderTrackCard(t, occasionTracks))}
-          </ScrollView>
-        </View>
+      {allReciters.length > 0 ? (
+        <HorizontalShelf title="Popular Scholars & Qaris">
+          {allReciters.slice(0, 10).map((rec) => (
+            <EncoreCard
+              key={rec.id}
+              compact
+              shape="circle"
+              title={rec.name}
+              subtitle="Scholar"
+              imageUri={rec.avatar_url}
+              onPress={() => onNavigate(`/scholar/${encodeURIComponent(rec.slug)}`)}
+            />
+          ))}
+        </HorizontalShelf>
       ) : null}
 
-      {/* 24/7 Live Sunni Radio & Haramain Streams */}
-      {(catalog?.liveStreams || []).length > 0 ? (
-        <View style={styles.sectionBlock}>
-          <Text style={styles.sectionTitle}>Live Now · 24/7 Haramain & Radio</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.carouselRow}
-          >
-            {catalog!.liveStreams.map((stream) => (
-              <TouchableOpacity
-                key={stream.id}
-                style={[styles.card, { width: cardWidth }]}
-                onPress={() => playLiveStream(stream)}
-                activeOpacity={0.85}
-              >
-                <View style={styles.cardImageWrap}>
-                  <SmartArtwork
-                    uri={stream.cover_url}
-                    title={stream.title}
-                    size={cardWidth - 20}
-                    borderRadius={6}
-                  />
-                  <View style={styles.liveBadge}>
-                    <View style={styles.liveDot} />
-                    <Text style={styles.liveBadgeText}>LIVE</Text>
-                  </View>
-                </View>
-                <Text style={styles.cardTitle} numberOfLines={1}>
-                  {stream.title}
-                </Text>
-                <Text style={styles.cardSub} numberOfLines={2}>
-                  {stream.subtitle || stream.category}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-      ) : null}
-
-      {/* Client-Side Smart Auto-Mixes (Made For You) */}
-      {autoMixes.map((mix) => (
-        <View key={mix.id} style={styles.sectionBlock}>
-          <Text style={styles.sectionTitle}>{mix.title}</Text>
-          <Text style={styles.sectionSub}>{mix.subtitle}</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.carouselRow}
-          >
-            {mix.tracks.map((t) => renderTrackCard(t, mix.tracks))}
-          </ScrollView>
-        </View>
-      ))}
-
-      {/* Dynamic Supabase Home Sections */}
-      {sections.map((section) => {
-        if (section.section_type === 'hero_banner') {
-          return (
-            <View key={section.id} style={styles.sectionBlock}>
-              <Text style={styles.sectionTitle}>{section.title}</Text>
-              {section.subtitle ? (
-                <Text style={styles.sectionSub}>{section.subtitle}</Text>
-              ) : null}
-              <View style={styles.heroGrid}>
-                {section.tracks.map((track) => (
-                  <TouchableOpacity
-                    key={track.id}
-                    style={[
-                      styles.heroTile,
-                      { width: isDesktop ? '32%' : '48.5%' },
-                    ]}
-                    onPress={() => playTrack(track, section.tracks)}
-                    activeOpacity={0.8}
-                  >
-                    <SmartArtwork
-                      uri={track.cover_url}
-                      title={track.title}
-                      size={56}
-                      borderRadius={0}
-                    />
-                    <Text style={styles.heroTitle} numberOfLines={2}>
-                      {track.title}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          );
-        }
-
-        if (section.section_type === 'grid') {
-          return (
-            <View key={section.id} style={styles.sectionBlock}>
-              <Text style={styles.sectionTitle}>{section.title}</Text>
-              {section.subtitle ? (
-                <Text style={styles.sectionSub}>{section.subtitle}</Text>
-              ) : null}
-              <View style={styles.gridWrap}>
-                {section.tracks.map((t) => renderTrackCard(t, section.tracks))}
-              </View>
-            </View>
-          );
-        }
-
-        return (
-          <View key={section.id} style={styles.sectionBlock}>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
-            {section.subtitle ? (
-              <Text style={styles.sectionSub}>{section.subtitle}</Text>
-            ) : null}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.carouselRow}
-            >
-              {section.tracks.map((t) => renderTrackCard(t, section.tracks))}
-            </ScrollView>
-          </View>
-        );
-      })}
-
-      {/* Featured Sunni Kutub Carousel */}
-      {(catalog?.books || []).length > 0 ? (
-        <View style={styles.sectionBlock}>
-          <Text style={styles.sectionTitle}>Sunni Kutub · Digital Books</Text>
-          <Text style={styles.sectionSub}>
-            Read & download verified Ahl-us-Sunnah books inside Lawaih
-          </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.carouselRow}
-          >
-            {catalog!.books.slice(0, 10).map((book) => (
-              <TouchableOpacity
-                key={book.id}
-                style={[styles.card, { width: cardWidth }]}
-                onPress={() => onOpenBook(book)}
-                activeOpacity={0.85}
-              >
-                <SmartArtwork
-                  uri={book.cover_url}
-                  title={book.title}
-                  subtitle={book.author?.name}
-                  size={cardWidth - 20}
-                  borderRadius={6}
-                  style={{ marginBottom: 8 }}
-                />
-                <Text style={styles.cardTitle} numberOfLines={1}>
-                  {book.title}
-                </Text>
-                <Text style={styles.cardSub} numberOfLines={1}>
-                  {book.author?.name || book.language}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
+      {allBooks.length > 0 ? (
+        <HorizontalShelf
+          title="Sunni Kutub · Classical Books"
+          onShowAll={() => onNavigate('/books')}
+        >
+          {allBooks.slice(0, 10).map((book) => (
+            <EncoreCard
+              key={book.id}
+              compact
+              shape="portrait"
+              title={book.title}
+              subtitle={book.author?.name || book.language}
+              imageUri={book.cover_url}
+              onPress={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}
+            />
+          ))}
+        </HorizontalShelf>
       ) : null}
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  nativeContainer: {
     flex: 1,
-    backgroundColor: colors.blackBg,
+    backgroundColor: ENCORE.bgBase,
   },
-  content: {
-    paddingBottom: 130,
+  nativeContent: {
+    padding: 16,
+    gap: 24,
+    paddingBottom: 140,
   },
-  topGradient: {
-    paddingTop: 18,
-    paddingBottom: 14,
-    paddingHorizontal: 16,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-    gap: 8,
-  },
-  brandHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  mobileLogoBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    padding: 4,
-  },
-  mobileLogoImg: {
-    width: '100%',
-    height: '100%',
-  },
-  greeting: {
-    color: colors.white,
-    fontSize: 19,
-    fontWeight: '800',
-    flexShrink: 1,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  topDownloadBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: colors.brandPrimary,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  topDownloadText: {
-    color: '#000',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  gearBtn: {
-    padding: 6,
-  },
-  offlineChip: {
-    backgroundColor: colors.goldAccent,
-    padding: 6,
-    borderRadius: 14,
-  },
-  announcementPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-    marginBottom: 12,
-  },
-  announcementText: {
-    color: colors.greyLight,
-    fontSize: 12,
-    fontWeight: '600',
-    flex: 1,
-  },
-  pillsRow: {
-    gap: 8,
-    paddingRight: 16,
-  },
-  pill: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
-  },
-  pillActive: {
-    backgroundColor: colors.brandPrimary,
-  },
-  pillText: {
-    color: colors.white,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  pillTextActive: {
-    color: '#000',
-    fontWeight: '700',
-  },
-  loadingWrap: {
-    paddingVertical: 60,
-    alignItems: 'center',
-    gap: 12,
-  },
-  loadingText: {
-    color: colors.greyInactive,
-    fontSize: 14,
-  },
-  sectionBlock: {
-    marginTop: 22,
-    paddingHorizontal: 16,
-  },
-  sectionTitle: {
-    color: colors.white,
-    fontSize: 19,
-    fontWeight: '800',
-    marginBottom: 4,
-  },
-  sectionSub: {
-    color: colors.greyInactive,
-    fontSize: 12.5,
-    marginBottom: 12,
-  },
-  heroGrid: {
+  nativeQuickGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginTop: 8,
   },
-  heroTile: {
+  nativeQuickTile: {
+    width: '48.5%',
+    height: 52,
+    borderRadius: 4,
+    backgroundColor: 'rgba(255,255,255,0.08)',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#242424',
-    borderRadius: 6,
     overflow: 'hidden',
-    height: 56,
+    paddingRight: 8,
   },
-  heroTitle: {
-    color: colors.white,
-    fontSize: 13,
-    fontWeight: '700',
+  nativeQuickTitle: {
     flex: 1,
-    paddingHorizontal: 10,
-  },
-  carouselRow: {
-    gap: 12,
-    paddingRight: 16,
-  },
-  gridWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  card: {
-    backgroundColor: colors.surfaceCard,
-    borderRadius: 8,
-    padding: 10,
-  },
-  cardImageWrap: {
-    position: 'relative',
-    marginBottom: 10,
-  },
-  playFab: {
-    position: 'absolute',
-    right: 8,
-    bottom: 8,
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: colors.brandPrimary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 4,
-  },
-  liveBadge: {
-    position: 'absolute',
-    left: 8,
-    top: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#D9383A',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#fff',
-  },
-  liveBadgeText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  cardTitle: {
-    color: colors.white,
-    fontSize: 14,
-    fontWeight: '700',
-    marginBottom: 4,
-  },
-  cardSub: {
-    color: colors.greyInactive,
+    marginLeft: 8,
+    color: ENCORE.textPrimary,
     fontSize: 12.5,
+    fontWeight: '700',
   },
 });

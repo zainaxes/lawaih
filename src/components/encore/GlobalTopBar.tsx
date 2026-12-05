@@ -1,0 +1,356 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ENCORE } from '../../constants/encoreTheme';
+
+interface GlobalTopBarProps {
+  isHome: boolean;
+  searchQuery: string;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  onGoHome: () => void;
+  onGoBack: () => void;
+  onGoForward: () => void;
+  onSearchChange: (q: string) => void;
+  onOpenBrowse: () => void;
+  onOpenSettings: () => void;
+  onInstallApp: () => void;
+  isInstalled?: boolean;
+  searchInputRef?: React.RefObject<HTMLInputElement | null>;
+}
+
+export const LawaihMarkSvg: React.FC<{ size?: number }> = ({ size = 32 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 32 32"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
+  >
+    <circle cx="16" cy="16" r="16" fill="#1ED760" />
+    <path
+      d="M11 9.5V22.5H21.5V19.6H14.2V9.5H11Z"
+      fill="#000000"
+    />
+    <rect x="17.5" y="10.5" width="2.8" height="6.5" rx="1.4" fill="#000000" />
+  </svg>
+);
+
+export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
+  isHome,
+  searchQuery,
+  canGoBack,
+  canGoForward,
+  onGoHome,
+  onGoBack,
+  onGoForward,
+  onSearchChange,
+  onOpenBrowse,
+  onOpenSettings,
+  onInstallApp,
+  isInstalled = false,
+  searchInputRef,
+}) => {
+  const localRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = searchInputRef || localRef;
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === '/' &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        document.activeElement?.tagName !== 'TEXTAREA'
+      ) {
+        e.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [inputRef]);
+
+  if (Platform.OS !== 'web') return null;
+
+  return (
+    <header
+      style={{
+        height: 64,
+        padding: '8px 16px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: ENCORE.bgBlack,
+        flexShrink: 0,
+        gap: 12,
+      }}
+    >
+      {/* Left: Logo + History Arrows (280px) */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          width: 280,
+          flexShrink: 0,
+        }}
+      >
+        <a
+          href="/"
+          aria-label="Lawaih Home"
+          onClick={(e) => {
+            e.preventDefault();
+            onGoHome();
+          }}
+          style={{
+            marginLeft: 8,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            textDecoration: 'none',
+            flexShrink: 0,
+          }}
+        >
+          <LawaihMarkSvg size={32} />
+        </a>
+
+        <button
+          type="button"
+          aria-label="Go back"
+          disabled={!canGoBack}
+          onClick={onGoBack}
+          className="encore-icon-hover"
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: '50%',
+            backgroundColor: ENCORE.bgBase,
+            border: 'none',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: ENCORE.textSecondary,
+            cursor: canGoBack ? 'pointer' : 'not-allowed',
+            opacity: canGoBack ? 1 : 0.45,
+            marginLeft: 8,
+          }}
+        >
+          <Ionicons name="chevron-back" size={18} color="currentColor" />
+        </button>
+
+        <button
+          type="button"
+          aria-label="Go forward"
+          disabled={!canGoForward}
+          onClick={onGoForward}
+          className="encore-icon-hover"
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: '50%',
+            backgroundColor: ENCORE.bgBase,
+            border: 'none',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: ENCORE.textSecondary,
+            cursor: canGoForward ? 'pointer' : 'not-allowed',
+            opacity: canGoForward ? 1 : 0.45,
+          }}
+        >
+          <Ionicons name="chevron-forward" size={18} color="currentColor" />
+        </button>
+      </div>
+
+      {/* Center: Home Circle + Global Pill Search Bar (max-width 530px) */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          flex: 1,
+          maxWidth: 530,
+          justifyContent: 'center',
+          minWidth: 0,
+        }}
+      >
+        <button
+          type="button"
+          aria-label="Home"
+          onClick={onGoHome}
+          className="encore-home-btn"
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: '50%',
+            backgroundColor: ENCORE.bgElevated,
+            border: 'none',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+            cursor: 'pointer',
+            transition: 'background-color 150ms ease, transform 150ms ease',
+          }}
+        >
+          <Ionicons
+            name={isHome ? 'home' : 'home-outline'}
+            size={23}
+            color={isHome ? ENCORE.textPrimary : ENCORE.textSecondary}
+          />
+        </button>
+
+        <div
+          className="encore-search-pill"
+          style={{
+            flex: 1,
+            height: 48,
+            borderRadius: 500,
+            backgroundColor: ENCORE.bgElevated,
+            padding: '0 14px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            border: '2px solid transparent',
+            transition: 'background-color 150ms ease, border-color 150ms ease',
+            minWidth: 0,
+          }}
+        >
+          <Ionicons
+            name="search"
+            size={20}
+            color={focused ? ENCORE.textPrimary : ENCORE.textSecondary}
+          />
+          <input
+            ref={inputRef as any}
+            type="text"
+            value={searchQuery}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="What do you want to listen to?"
+            aria-label="Search Quran, bayans, naats, scholars, and Sunni books"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              background: 'transparent',
+              border: 'none',
+              outline: 'none',
+              color: ENCORE.textPrimary,
+              fontSize: 15,
+              fontWeight: 400,
+            }}
+          />
+          <div
+            style={{
+              width: 1,
+              height: 22,
+              backgroundColor: '#7C7C7C',
+              flexShrink: 0,
+            }}
+          />
+          {searchQuery.trim().length > 0 ? (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => onSearchChange('')}
+              className="encore-icon-hover"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                padding: 4,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                color: ENCORE.textSecondary,
+              }}
+            >
+              <Ionicons name="close" size={20} color="currentColor" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label="Browse categories"
+              onClick={onOpenBrowse}
+              className="encore-icon-hover"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                padding: 4,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                color: ENCORE.textSecondary,
+              }}
+            >
+              <Ionicons name="albums-outline" size={20} color="currentColor" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Right: Install App + Settings Gear (280px) */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          gap: 14,
+          width: 280,
+          flexShrink: 0,
+        }}
+      >
+        {!isInstalled ? (
+          <button
+            type="button"
+            onClick={onInstallApp}
+            className="encore-icon-hover"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              background: 'transparent',
+              border: 'none',
+              color: ENCORE.textSecondary,
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: 'pointer',
+              padding: '6px 8px',
+              whiteSpace: 'nowrap',
+              transition: 'color 150ms ease, transform 150ms ease',
+            }}
+          >
+            <Ionicons name="arrow-down-circle-outline" size={16} color="currentColor" />
+            <span>Install App</span>
+          </button>
+        ) : null}
+
+        <button
+          type="button"
+          aria-label="Settings"
+          onClick={onOpenSettings}
+          className="encore-home-btn"
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: '50%',
+            backgroundColor: ENCORE.bgElevated,
+            border: 'none',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            color: ENCORE.textSecondary,
+            transition: 'background-color 150ms ease',
+          }}
+        >
+          <Ionicons name="settings-outline" size={18} color={ENCORE.textPrimary} />
+        </button>
+      </div>
+    </header>
+  );
+};

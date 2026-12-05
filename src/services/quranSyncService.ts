@@ -108,3 +108,18 @@ export async function getSurahWithKanzUlIman(
     };
   });
 }
+
+export function detectSurahNumber(
+  track: { title: string; category?: { slug?: string } | null } | null | undefined
+): number | null {
+  if (!track) return null;
+  const slug = track.category?.slug?.toLowerCase() || '';
+  if (slug && !slug.includes('quran') && !slug.includes('tilawat') && !slug.includes('surah')) {
+    // Only match explicit Surah titles outside Quran categories
+    if (!/\bsurah\b|\bsurat\b/i.test(track.title)) return null;
+  }
+  return detectSurahNumberFromTitle(track.title);
+}
+
+export const loadSyncedSurahAyahs = getSurahWithKanzUlIman;
+

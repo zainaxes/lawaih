@@ -1,0 +1,289 @@
+import { Platform } from 'react-native';
+
+let injected = false;
+
+export function injectEncoreStyles(): void {
+  if (Platform.OS !== 'web' || typeof document === 'undefined' || injected) {
+    return;
+  }
+  injected = true;
+
+  // 1. Load Google Fonts (Plus Jakarta Sans + Noto Naskh Arabic + Noto Nastaliq Urdu)
+  if (!document.getElementById('lawaih-encore-fonts')) {
+    const pre1 = document.createElement('link');
+    pre1.rel = 'preconnect';
+    pre1.href = 'https://fonts.googleapis.com';
+    document.head.appendChild(pre1);
+
+    const pre2 = document.createElement('link');
+    pre2.rel = 'preconnect';
+    pre2.href = 'https://fonts.gstatic.com';
+    pre2.crossOrigin = 'anonymous';
+    document.head.appendChild(pre2);
+
+    const fontLink = document.createElement('link');
+    fontLink.id = 'lawaih-encore-fonts';
+    fontLink.rel = 'stylesheet';
+    fontLink.href =
+      'https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
+    document.head.appendChild(fontLink);
+  }
+
+  // 2. Ensure viewport-fit=cover meta for iOS/Android safe areas
+  const viewportMeta = document.querySelector('meta[name="viewport"]');
+  if (viewportMeta) {
+    const content = viewportMeta.getAttribute('content') || '';
+    if (!content.includes('viewport-fit=cover')) {
+      viewportMeta.setAttribute(
+        'content',
+        'width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=5,viewport-fit=cover'
+      );
+    }
+  }
+
+  // 3. Inject verbatim Encore CSS variables, micro-interactions, scrollbars, equalizer, and touch rules
+  if (!document.getElementById('lawaih-encore-css')) {
+    const style = document.createElement('style');
+    style.id = 'lawaih-encore-css';
+    style.textContent = `
+:root {
+  --bg-black: #000000;
+  --bg-base: #121212;
+  --bg-elevated: #1F1F1F;
+  --bg-elevated-hover: #2A2A2A;
+  --bg-card-solid: #181818;
+  --bg-card-solid-hover: #282828;
+  --accent-green: #1ED760;
+  --accent-green-hover: #3BE477;
+  --accent-live: #E91429;
+  --accent-verified: #3D91F4;
+  --text-primary: #FFFFFF;
+  --text-secondary: #B3B3B3;
+  --text-subdued: #6A6A6A;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --radius-panel: 8px;
+  --radius-card: 6px;
+  --radius-thumb-sm: 4px;
+  --radius-pill: 9999px;
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --font-sans: 'Plus Jakarta Sans', 'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif;
+}
+
+html, body, #root {
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+  background: #000000 !important;
+  color: #FFFFFF !important;
+  font-family: var(--font-sans) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+button, input, textarea, select {
+  font-family: var(--font-sans);
+}
+
+button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
+  outline: 2px solid #FFFFFF;
+  outline-offset: 2px;
+}
+
+/* Custom calm dark scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.36);
+}
+.encore-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.encore-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Animated 3-bar Spotify Equalizer */
+@keyframes encoreEq1 {
+  0%, 100% { height: 4px; }
+  50% { height: 14px; }
+}
+@keyframes encoreEq2 {
+  0%, 100% { height: 12px; }
+  45% { height: 4px; }
+  80% { height: 15px; }
+}
+@keyframes encoreEq3 {
+  0%, 100% { height: 7px; }
+  35% { height: 15px; }
+  75% { height: 5px; }
+}
+.encore-eq-bar-1 { animation: encoreEq1 0.8s ease-in-out infinite; }
+.encore-eq-bar-2 { animation: encoreEq2 0.72s ease-in-out infinite; }
+.encore-eq-bar-3 { animation: encoreEq3 0.9s ease-in-out infinite; }
+
+/* Skeleton pulse */
+@keyframes encorePulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+.encore-skeleton {
+  background: #242424;
+  animation: encorePulse 1.4s ease-in-out infinite;
+}
+
+/* Live red dot pulse (real live radio streams only) */
+@keyframes encoreLivePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.encore-live-dot {
+  animation: encoreLivePulse 1.4s ease-in-out infinite;
+}
+
+/* Desktop hover-only rules (guarded by hover: hover so mobile taps never stick) */
+.encore-card-fab {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 200ms cubic-bezier(0.3, 0, 1, 1), transform 200ms cubic-bezier(0.3, 0, 1, 1), background-color 150ms ease;
+}
+.encore-card-fab.is-playing {
+  opacity: 1;
+  transform: translateY(0);
+}
+.encore-qp-fab {
+  opacity: 0;
+  transform: scale(0.92);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.encore-qp-fab.is-playing {
+  opacity: 1;
+  transform: scale(1);
+}
+.encore-row-play-hover {
+  display: none;
+}
+.encore-row-idx-normal {
+  display: flex;
+}
+.encore-shelf-chevron {
+  opacity: 0;
+  transition: opacity 180ms ease, background-color 150ms ease;
+}
+.encore-range-track {
+  position: relative;
+  height: 4px;
+  border-radius: 9999px;
+  background: #4D4D4D;
+  cursor: pointer;
+}
+.encore-range-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  position: relative;
+  transition: background-color 120ms ease;
+}
+.encore-range-thumb {
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+@media (hover: hover) {
+  .encore-card:hover {
+    background-color: #1F1F1F !important;
+  }
+  .encore-card:hover .encore-card-fab {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .encore-card-fab:hover {
+    background-color: #3BE477 !important;
+    transform: translateY(0) scale(1.05);
+  }
+  .encore-qp-tile:hover {
+    background-color: rgba(255, 255, 255, 0.16) !important;
+  }
+  .encore-qp-tile:hover .encore-qp-fab {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .encore-track-row:hover {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+  }
+  .encore-track-row:hover .encore-row-idx-normal {
+    display: none;
+  }
+  .encore-track-row:hover .encore-row-play-hover {
+    display: flex;
+  }
+  .encore-shelf-wrap:hover .encore-shelf-chevron {
+    opacity: 1;
+  }
+  .encore-range-wrap:hover .encore-range-fill {
+    background: #1ED760 !important;
+  }
+  .encore-range-wrap:hover .encore-range-thumb {
+    opacity: 1;
+  }
+  .encore-show-all:hover {
+    color: #FFFFFF !important;
+    text-decoration: underline;
+  }
+  .encore-link-hover:hover {
+    color: #FFFFFF !important;
+    text-decoration: underline;
+  }
+  .encore-home-btn:hover {
+    background-color: #2A2A2A !important;
+    transform: scale(1.04);
+  }
+  .encore-search-pill:hover {
+    background-color: #2A2A2A !important;
+  }
+  .encore-search-pill:focus-within {
+    border-color: #FFFFFF !important;
+    background-color: #242424 !important;
+  }
+  .encore-sidebar-row:hover {
+    background-color: #1F1F1F !important;
+  }
+  .encore-icon-hover:hover {
+    color: #FFFFFF !important;
+  }
+  .encore-play-white:hover {
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .encore-eq-bar-1, .encore-eq-bar-2, .encore-eq-bar-3, .encore-skeleton, .encore-live-dot {
+    animation: none !important;
+  }
+}
+`;
+    document.head.appendChild(style);
+  }
+}

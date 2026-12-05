@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Image,
   Modal,
@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants';
+import { ENCORE } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 
 const LAWAIH_LOGO = require('../assets/images/lawaih-logo.png');
@@ -23,18 +24,31 @@ export const SettingsModal: React.FC = () => {
     settingsOpen,
     closeSettings,
     catalog,
+    refreshCatalog,
     exportBackupJson,
     importBackupJson,
     openReportModal,
     likedTrackIds,
     playlists,
     downloads,
+    offlineBooks,
+    showToast,
   } = useLawaih();
 
   const [importText, setImportText] = useState('');
   const [showImportBox, setShowImportBox] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [updateInfo, setUpdateInfo] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (!settingsOpen || Platform.OS !== 'web') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeSettings();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [settingsOpen, closeSettings]);
 
   if (!settingsOpen) return null;
 
@@ -76,19 +90,34 @@ export const SettingsModal: React.FC = () => {
   const handleCheckUpdate = async () => {
     try {
       const url =
-        catalog?.appConfig?.store_update_url ||
-        'https://store.zainaxes.com/api/check-update?id=com.zainaxes.lawaih&versionCode=1&platform=android';
+        Platform.OS === 'web'
+          ? '/api/check-update'
+          : catalog?.appConfig?.store_update_url ||
+            'https://lawaih.zainaxes.com/api/check-update';
       const resp = await fetch(url);
+      if (!resp.ok) throw new Error('status');
       const data = await resp.json();
       if (data.updateAvailable) {
         setUpdateInfo(
-          `New version v${data.latestVersionName} available on Axes Store!`
+          `New version v${data.latestVersionName} available!`
         );
       } else {
         setUpdateInfo(`You are on the latest version (v${data.latestVersionName || '1.0.0'}).`);
       }
     } catch {
-      setUpdateInfo('Lawaih v1.0.0 · Connected to remote OTA catalog.');
+      setUpdateInfo('Lawaih v1.0.0 · Connected to live catalog.');
+    }
+  };
+
+  const handleRefreshCatalog = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await refreshCatalog();
+      showToast('Catalog refreshed');
+      setStatusMsg('Catalog synced with latest verified Sunni sources.');
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -131,7 +160,7 @@ export const SettingsModal: React.FC = () => {
                 <Text style={styles.statLabel}>Playlists</Text>
               </View>
               <View style={styles.statBox}>
-                <Text style={styles.statVal}>{downloads.length}</Text>
+                <Text style={styles.statVal}>{downloads.length + offlineBooks.length}</Text>
                 <Text style={styles.statLabel}>Offline</Text>
               </View>
             </View>
@@ -187,16 +216,32 @@ export const SettingsModal: React.FC = () => {
             {statusMsg ? <Text style={styles.statusText}>{statusMsg}</Text> : null}
 
             <Text style={styles.sectionLabel}>UPDATES & GOVERNANCE</Text>
+            <TouchableOpacity style={styles.actionRow} onPress={handleRefreshCatalog}>
+              <Ionicons
+                name="sync-outline"
+                size={20}
+                color={ENCORE.accentGreen}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.actionTitle}>
+                  {refreshing ? 'Refreshing Catalog...' : 'Refresh Verified Catalog'}
+                </Text>
+                <Text style={styles.actionSub}>
+                  Sync latest Quran Tilawat, Bayans, Naats, and Sunni Kutub
+                </Text>
+              </View>
+            </TouchableOpacity>
+
             <TouchableOpacity style={styles.actionRow} onPress={handleCheckUpdate}>
               <Ionicons
                 name="refresh-circle-outline"
                 size={20}
-                color={colors.brandPrimary}
+                color={ENCORE.accentGreen}
               />
               <View style={{ flex: 1 }}>
-                <Text style={styles.actionTitle}>Check Axes Store Updates</Text>
+                <Text style={styles.actionTitle}>Check App Updates</Text>
                 <Text style={styles.actionSub}>
-                  {updateInfo || 'store.zainaxes.com · Remote update check'}
+                  {updateInfo || 'lawaih.zainaxes.com · Version & OTA check'}
                 </Text>
               </View>
             </TouchableOpacity>
@@ -239,13 +284,15 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   card: {
-    backgroundColor: '#1E1E1E',
-    borderRadius: 16,
+    backgroundColor: ENCORE.bgCardSolid,
+    borderRadius: 12,
     padding: 20,
     maxWidth: 500,
     maxHeight: '88%',
     width: '100%',
     alignSelf: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   headerRow: {
     flexDirection: 'row',
@@ -268,7 +315,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   subtitle: {
-    color: colors.brandPrimary,
+    color: ENCORE.accentGreen,
     fontSize: 11.5,
     fontWeight: '600',
   },
@@ -279,8 +326,8 @@ const styles = StyleSheet.create({
   },
   statBox: {
     flex: 1,
-    backgroundColor: '#262626',
-    borderRadius: 10,
+    backgroundColor: ENCORE.bgElevated,
+    borderRadius: 8,
     paddingVertical: 10,
     alignItems: 'center',
   },
@@ -305,9 +352,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#262626',
+    backgroundColor: ENCORE.bgElevated,
     padding: 12,
-    borderRadius: 10,
+    borderRadius: 8,
     marginBottom: 8,
   },
   actionTitle: {
