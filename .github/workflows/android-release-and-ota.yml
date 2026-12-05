@@ -5,12 +5,6 @@ on:
     branches:
       - main
   workflow_dispatch:
-    inputs:
-      build_apk:
-        description: 'Build and release a new signed Android APK'
-        required: false
-        default: 'true'
-        type: boolean
 
 permissions:
   contents: write
@@ -45,13 +39,16 @@ jobs:
           path: dist/
           retention-days: 14
 
-      - name: Deploy to Cloudflare Pages (if CLOUDFLARE_API_TOKEN is set)
-        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+      - name: Deploy to Cloudflare Pages (optional if API token secret is set)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          npx wrangler pages deploy dist --project-name=lawaih --branch=main
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            npx wrangler pages deploy dist --project-name=lawaih --branch=main
+          else
+            echo "CLOUDFLARE_API_TOKEN not set; skipping CLI deploy (Cloudflare Pages Git integration deploys automatically)."
+          fi
 
   # ============================================================================
   # JOB 2: Build & Sign Production Android Release APK + Publish GitHub Release
@@ -107,34 +104,39 @@ jobs:
           LAWAIH_KEYSTORE_PASSWORD: ${{ secrets.LAWAIH_KEYSTORE_PASSWORD }}
           LAWAIH_KEY_ALIAS: ${{ secrets.LAWAIH_KEY_ALIAS }}
           LAWAIH_KEY_PASSWORD: ${{ secrets.LAWAIH_KEY_PASSWORD }}
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_VERSION_NAME: 1.0.${{ github.run_number }}
         run: |
           chmod +x android/gradlew
           cd android
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease \
+            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
+            --no-daemon
 
       - name: Verify Signed APK
+        env:
+          APK_VERSION: 1.0.${{ github.run_number }}
         run: |
           APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK_PATH"
           ls -lh "$APK_PATH"
-          cp "$APK_PATH" lawaih-signed-release.apk
+          cp "$APK_PATH" "lawaih-v${APK_VERSION}.apk"
 
       - name: Upload Signed APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: lawaih-signed-release-apk
-          path: lawaih-signed-release.apk
+          path: lawaih-v1.0.${{ github.run_number }}.apk
           retention-days: 90
 
       - name: Publish Signed APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: Lawaih v1.0.${{ github.run_number }} (Signed Android APK + Auto-OTA)
+          name: Lawaih v1.0.${{ github.run_number }} (Signed Android APK)
           body: |
-            ## Lawaih Signed Android Release APK
+            ## Lawaih Signed Android Release APK (`v1.0.${{ github.run_number }}`)
             - **Package ID:** `com.zainaxes.lawaih`
-            - **Silent Auto-Updates Enabled:** Connected to `https://lawaih.zainaxes.com/api/ota/manifest`
-            - **One-Time Mobile Onboarding:** Displays once after initial install (never on Web).
-            - Future JS/UI/catalog updates pushed to `main` automatically update inside the installed app silently with zero prompts and zero APK reinstall.
-          files: lawaih-signed-release.apk
+            - **Silent Auto-Updates:** `https://lawaih.zainaxes.com/api/ota/manifest`
+          files: lawaih-v1.0.${{ github.run_number }}.apk
           make_latest: true
