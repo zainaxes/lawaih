@@ -497,6 +497,81 @@ function cleanLabel(val?: string | null, fallback = 'Lawaih Selection') {
   return cleanTrackTitle(val, fallback);
 }
 
+
+function inferCanonicalCategorySlug(title: string, currentSlug?: string | null): string | null {
+  const t = (title || '').toLowerCase();
+  const s = (currentSlug || '').toLowerCase();
+
+  if (/\b(surah|surat|tilawat|qirat|recitation|juz\s*\d+|para\s*\d+|al-fatiha|al-baqarah|al-mulk|al-kahf|al-ikhlas|al-waqiah|ar-rahman|ash-shu|ya-?sin)\b/i.test(t)) {
+    return 'quran';
+  }
+  if (/\b(tadabbur|tafsir|tafseer|dars[-\s]?e[-\s]?quran)\b/i.test(t)) {
+    return 'tafsir-dars';
+  }
+  if (/\b(naat|kalam|kalaam|sabz\s*gumbad|ya\s*nabi|mustafa|madina|madinah|sarkar\s*ki|bul\s*hawas|owais\s*qadri|nasheed|hamd|salam|durood|qasida|manqabat)\b/i.test(t) &&
+      !/\b(bayan|speech|khutbah|lecture|dars|sawal\s*o\s*jawab)\b/i.test(t)) {
+    return 'naats';
+  }
+  if (/\b(bahar[-\s]?e[-\s]?shariat|dars[-\s]?e[-\s]?fiqah|fiqh|masail|fatawa|sawal\s*o\s*jawab)\b/i.test(t)) {
+    return 'dars-e-fiqah';
+  }
+  if (/\b(dars[-\s]?e[-\s]?hadees|hadith|bukhari|muslim\s*sharif)\b/i.test(t)) {
+    return 'dars-e-hadees';
+  }
+  if (/\b(dua|azkar|wazaif|manajaat|wazifa)\b/i.test(t) && !/\b(bayan|speech|lecture)\b/i.test(t)) {
+    return 'azkar';
+  }
+  if (s) return s;
+  return 'bayans';
+}
+
+function normalizeCollectionName(
+  rawAlbum: string | null | undefined,
+  title: string,
+  categorySlug: string,
+  reciterName?: string | null
+): string {
+  const existing = (rawAlbum || '').trim();
+  const cleanReciter = (reciterName || '').trim();
+  if (
+    existing.length >= 4 &&
+    existing.toLowerCase() !== title.toLowerCase() &&
+    !/^(unknown|misc|default|single|audio|track|mp3|uploads?|lawaih essentials)$/i.test(existing)
+  ) {
+    return existing;
+  }
+
+  const slug = (categorySlug || '').toLowerCase();
+  if (slug.includes('quran') || slug.includes('tilawat')) {
+    return cleanReciter ? `Quran Tilawat — ${cleanReciter}` : 'Complete Quran Tilawat';
+  }
+  if (slug.includes('tafsir')) {
+    if (/tadabbur/i.test(title)) return 'Tadabbur-e-Quran Series';
+    return cleanReciter ? `Tafsir & Dars — ${cleanReciter}` : 'Tafsir & Quran Dars';
+  }
+  if (slug.includes('fiqah') || slug.includes('shariat')) {
+    if (/bahar/i.test(title)) return 'Dars Bahar-e-Shariat';
+    if (/sawal\s*o\s*jawab/i.test(title)) return cleanReciter ? `Sawal o Jawab — ${cleanReciter}` : 'Islamic Q&A Series';
+    return cleanReciter ? `Fiqh & Masail — ${cleanReciter}` : 'Fiqh & Masail';
+  }
+  if (slug.includes('hadees') || slug.includes('hadith')) {
+    return cleanReciter ? `Dars-e-Hadees — ${cleanReciter}` : 'Dars-e-Hadees';
+  }
+  if (slug.includes('naat') || slug.includes('nasheed') || slug.includes('hamd') || slug.includes('manqabat')) {
+    return cleanReciter ? `Naat & Kalam — ${cleanReciter}` : 'Naat Sharif Collection';
+  }
+  if (slug.includes('azkar') || slug.includes('dua')) {
+    return 'Dua & Daily Azkar';
+  }
+  if (/ramzan|ramadan/i.test(title)) {
+    return cleanReciter ? `Ramzan Bayans — ${cleanReciter}` : 'Ramzan Bayans';
+  }
+  if (/urs|data\s*darbar|rabi\s*ul\s*awwal|milad/i.test(title)) {
+    return cleanReciter ? `Urs & Mehfil Speeches — ${cleanReciter}` : 'Urs & Mehfil Speeches';
+  }
+  return cleanReciter ? `Selected Bayans — ${cleanReciter}` : 'Ahl-us-Sunnah Bayans';
+}
+
 export function sanitizeTrack(
   raw: any,
   recitersById: Map<string, Reciter>,
@@ -523,7 +598,7 @@ export function sanitizeTrack(
       }
     : null;
 
-  const category =
+  const baseCategory =
     raw.category ||
     categoriesById.get(raw.category_id) ||
     (raw.category_name
@@ -536,6 +611,28 @@ export function sanitizeTrack(
           is_active: true,
         }
       : null);
+
+  const cleanedTitle = cleanTrackTitle(raw.title, 'Untitled Recitation');
+  const inferredSlug = inferCanonicalCategorySlug(
+    cleanedTitle,
+    baseCategory?.slug || raw.category_slug
+  );
+  let matchedBySlug: Category | undefined;
+  if (inferredSlug) {
+    for (const cat of categoriesById.values()) {
+      const cs = (cat.slug || '').toLowerCase();
+      if (
+        cs === inferredSlug ||
+        (inferredSlug === 'quran' && cs.includes('quran')) ||
+        (inferredSlug === 'naats' && (cs === 'naats' || cs === 'naat-sharif' || cs === 'naat')) ||
+        (inferredSlug === 'bayans' && (cs === 'bayans' || cs === 'bayan-lectures' || cs === 'bayan'))
+      ) {
+        matchedBySlug = cat;
+        break;
+      }
+    }
+  }
+  const category = matchedBySlug || baseCategory;
 
   const resolvedCover = resolveTrackCoverUrl(
     raw.cover_url,
@@ -550,11 +647,16 @@ export function sanitizeTrack(
 
   return {
     id: raw.id,
-    title: cleanTrackTitle(raw.title, 'Untitled Recitation'),
+    title: cleanedTitle,
     reciter_id: raw.reciter_id,
-    category_id: raw.category_id,
+    category_id: category?.id || raw.category_id,
     genre_tags: Array.isArray(raw.genre_tags) ? raw.genre_tags : [],
-    album_or_collection: cleanTrackTitle(raw.album_or_collection, 'Lawaih Essentials'),
+    album_or_collection: normalizeCollectionName(
+      cleanTrackTitle(raw.album_or_collection, ''),
+      cleanedTitle,
+      category?.slug || inferredSlug || 'bayans',
+      reciter?.name
+    ),
     cover_url: resolvedCover,
     audio_64k_url: raw.audio_64k_url || null,
     audio_320k_url: raw.audio_320k_url || raw.audio_64k_url || null,

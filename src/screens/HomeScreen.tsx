@@ -238,8 +238,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     const bayans = allTracks.filter(
       (t) =>
         !pickedIds.has(t.id) &&
-        matchesCategoryHint(t, ['bayan', 'lecture', 'dars', 'khutbah', 'sermon']) &&
-        !matchesCategoryHint(t, ['quran', 'tilawat', 'surah'])
+        matchesCategoryHint(t, ['bayan', 'lecture', 'khutbah', 'sermon', 'fiqah']) &&
+        !matchesCategoryHint(t, ['quran', 'tilawat', 'surah', 'naat', 'nasheed', 'kalam', 'tafsir', 'tadabbur']) &&
+        !/\b(surah|tilawat|naat|kalam|sabz\s*gumbad|tadabbur|tafsir)\b/i.test(t.title || '')
     );
     const diverseBayans = selectDiverseByScholar(
       bayans,
