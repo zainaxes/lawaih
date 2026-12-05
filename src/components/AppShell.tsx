@@ -1222,7 +1222,7 @@ export const AppShell: React.FC = () => {
         ) : null}
 
         {/* Offline Connectivity Pill */}
-        {(!isOnline || !pwa.isWebOnline) ? (
+        {(!isOnline && !pwa.isWebOnline) ? (
           <div
             role="status"
             aria-live="polite"

@@ -1598,34 +1598,67 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                       {cardInitials}
                     </span>
                   )}
-                  <div
-                    style={{
-                      position: 'absolute',
-                      inset: 'auto 0 0 0',
-                      padding: '26px 9px 9px',
-                      background:
-                        'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.88) 100%)',
-                    }}
-                  >
+                  {card.id === 'fan-center' ? (
                     <div
                       style={{
-                        color: '#FFFFFF',
-                        fontSize: 11,
-                        fontWeight: 700,
-                        lineHeight: 1.25,
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden',
-                        textAlign: 'center',
+                        position: 'absolute',
+                        inset: 'auto 0 0 0',
+                        padding: '26px 9px 9px',
+                        background:
+                          'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.88) 100%)',
                       }}
                     >
-                      {card.label}
+                      <div
+                        style={{
+                          color: '#FFFFFF',
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          lineHeight: 1.25,
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                          textAlign: 'center',
+                        }}
+                      >
+                        {card.label}
+                      </div>
                     </div>
-                  </div>
+                  ) : null}
                 </div>
               );
             })}
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              gap: 6,
+              marginTop: 14,
+              maxWidth: 340,
+            }}
+          >
+            {fanPreviewCards.map((c) => (
+              <span
+                key={`pill-${c.id}`}
+                style={{
+                  backgroundColor: 'rgba(255,255,255,0.1)',
+                  border: '1px solid rgba(255,255,255,0.16)',
+                  color: '#FFFFFF',
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  padding: '4px 10px',
+                  borderRadius: 9999,
+                  maxWidth: 160,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {c.label}
+              </span>
+            ))}
           </div>
         </div>
 

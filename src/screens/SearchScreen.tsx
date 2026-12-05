@@ -149,11 +149,19 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
     // Immediately show local matches if available so UI never stalls
     if (snap) {
       const local = searchCatalogLocal(snap, trimmed);
-      if (local.tracks.length > 0 || local.books.length > 0) {
-        setTracks(local.tracks.slice(0, 40));
-        setTracksHasMore(local.tracks.length > 40);
-        setRemoteBooks(local.books.slice(0, 24));
-        setBooksHasMore(local.books.length > 24);
+      const localTracks = Array.isArray(local?.tracks) ? local.tracks : [];
+      const qLower = trimmed.toLowerCase();
+      const localBooks = (snap.books || []).filter(
+        (b) =>
+          (b.title || '').toLowerCase().includes(qLower) ||
+          (b.author?.name || '').toLowerCase().includes(qLower) ||
+          (b.category || '').toLowerCase().includes(qLower)
+      );
+      if (localTracks.length > 0 || localBooks.length > 0) {
+        setTracks(localTracks.slice(0, 40));
+        setTracksHasMore(localTracks.length > 40);
+        setRemoteBooks(localBooks.slice(0, 24));
+        setBooksHasMore(localBooks.length > 24);
         setLoading(false);
       } else {
         setLoading(true);

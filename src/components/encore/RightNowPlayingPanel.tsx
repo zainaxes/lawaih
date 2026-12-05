@@ -570,7 +570,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                   <div
                     dir="rtl"
                     style={{
-                      fontFamily: "'Scheherazade New', 'Amiri Quran', 'Noto Naskh Arabic', serif",
+                      fontFamily: "'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', serif",
                       fontSize: 22,
                       lineHeight: 2.05,
                       color: ENCORE.textPrimary,
@@ -635,7 +635,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                   <div
                     dir="rtl"
                     style={{
-                      fontFamily: "'Scheherazade New', 'Amiri Quran', 'Noto Naskh Arabic', serif",
+                      fontFamily: "'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', serif",
                       fontSize: 22,
                       lineHeight: 2.05,
                       color: ENCORE.textPrimary,
