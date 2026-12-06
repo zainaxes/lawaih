@@ -5,6 +5,8 @@ dist/
 .wrangler/
 .expo-shared/*
 .env
+.env.local
+.env.*.local
 npm-debug.*
 *.jks
 *.p12

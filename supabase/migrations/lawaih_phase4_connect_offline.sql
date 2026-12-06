@@ -32,15 +32,15 @@ CREATE POLICY "user_playback_state_owner_read"
   ON public.user_playback_state
   FOR SELECT
   TO authenticated
-  USING (auth.uid()::text = user_id);
+  USING (auth.uid()::text = user_id::text);
 
 DROP POLICY IF EXISTS "user_playback_state_owner_upsert" ON public.user_playback_state;
 CREATE POLICY "user_playback_state_owner_upsert"
   ON public.user_playback_state
   FOR ALL
   TO authenticated
-  USING (auth.uid()::text = user_id)
-  WITH CHECK (auth.uid()::text = user_id);
+  USING (auth.uid()::text = user_id::text)
+  WITH CHECK (auth.uid()::text = user_id::text);
 
 -- 2. Idempotent Offline Event Sync (`user_events.event_uuid`)
 -- Guarantees offline listening events (plays, skips, completions, -10s rewinds,

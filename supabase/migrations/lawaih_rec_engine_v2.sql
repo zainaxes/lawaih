@@ -214,6 +214,7 @@ CREATE TABLE IF NOT EXISTS public.item_cooccurrence (
   PRIMARY KEY (source_item_id, target_item_id, edge_type)
 );
 
+ALTER TABLE public.item_cooccurrence ADD COLUMN IF NOT EXISTS edge_type TEXT NOT NULL DEFAULT 'playlist_cooccur';
 ALTER TABLE public.item_cooccurrence ADD COLUMN IF NOT EXISTS transition_count INTEGER NOT NULL DEFAULT 1;
 
 CREATE INDEX IF NOT EXISTS idx_item_cooccurrence_source_weight

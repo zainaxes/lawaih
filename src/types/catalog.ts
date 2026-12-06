@@ -8,6 +8,18 @@ export interface Category {
   is_active: boolean;
 }
 
+export interface BadgeTier {
+  id: string;
+  slug: string;
+  name: string;
+  color_hex: string;
+  label_text?: string | null;
+  tooltip_text: string;
+  is_admin_only?: boolean;
+  is_active?: boolean;
+  sort_priority?: number;
+}
+
 export interface Reciter {
   id: string;
   name: string;
@@ -17,6 +29,10 @@ export interface Reciter {
   banner_url?: string | null;
   verified_badge: boolean;
   is_verified_sunni?: boolean;
+  is_creator?: boolean;
+  is_official?: boolean;
+  badge_tier_id?: string | null;
+  badge_tier?: BadgeTier | null;
   monthly_listeners_display: string;
 }
 

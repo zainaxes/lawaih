@@ -110,6 +110,8 @@ export const AppShell: React.FC = () => {
   const [connectOpen, setConnectOpen] = useState<boolean>(false);
   const [driveModeOpen, setDriveModeOpen] = useState<boolean>(false);
   const [plusModalOpen, setPlusModalOpen] = useState<boolean>(false);
+  const [companionDrawerOpen, setCompanionDrawerOpen] = useState<boolean>(false);
+  const [companionTab, setCompanionTab] = useState<'salah' | 'tasbih' | 'hijri'>('salah');
   const [rightPanelOpen, setRightPanelOpen] = useState<boolean>(false);
   const [rightPanelTouched, setRightPanelTouched] = useState<boolean>(false);
   const [rightPanelMode, setRightPanelMode] = useState<'now-playing' | 'queue'>('now-playing');
@@ -968,6 +970,9 @@ export const AppShell: React.FC = () => {
             onOpenBrowse={() => router.navigate('/search')}
             onOpenLamhat={() => router.navigate('/lamhat')}
             onOpenSettings={openSettings}
+            onOpenCompanionTools={() => setCompanionDrawerOpen(true)}
+            onOpenLawaihPlus={() => setPlusModalOpen(true)}
+            onNavigate={router.navigate}
             onInstallApp={handleInstallApp}
             isInstalled={pwa.isInstalled}
             searchInputRef={searchInputRef}
@@ -1549,6 +1554,106 @@ export const AppShell: React.FC = () => {
               }}
             />
             Offline Mode • Playing from Your Library
+          </div>
+        ) : null}
+
+        {/* Companion Tools Slide-Over Drawer (Salah & Qibla, Digital Tasbih, Hijri Calendar) */}
+        {companionDrawerOpen ? (
+          <div
+            role="dialog"
+            aria-label="Companion Tools"
+            onClick={() => setCompanionDrawerOpen(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(0,0,0,0.65)',
+              zIndex: 9500,
+              display: 'flex',
+              justifyContent: 'flex-end',
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: 'min(480px, 100vw)',
+                height: '100%',
+                backgroundColor: ENCORE.bgBase,
+                borderLeft: `1px solid ${ENCORE.borderSubtle}`,
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  padding: '14px 16px',
+                  borderBottom: `1px solid ${ENCORE.borderSubtle}`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {(
+                    [
+                      { key: 'salah', label: 'Salah & Qibla' },
+                      { key: 'tasbih', label: 'Tasbih' },
+                      { key: 'hijri', label: 'Hijri' },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.key}
+                      type="button"
+                      onClick={() => setCompanionTab(t.key)}
+                      style={{
+                        height: 32,
+                        padding: '0 12px',
+                        borderRadius: 9999,
+                        border: 'none',
+                        backgroundColor: companionTab === t.key ? '#FFFFFF' : ENCORE.bgChip,
+                        color: companionTab === t.key ? '#000000' : ENCORE.textPrimary,
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close companion tools"
+                  onClick={() => setCompanionDrawerOpen(false)}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: ENCORE.textSecondary,
+                    cursor: 'pointer',
+                    padding: 4,
+                  }}
+                >
+                  <Ionicons name="close" size={20} color="currentColor" />
+                </button>
+              </div>
+              <div style={{ flex: 1, overflowY: 'auto' }}>
+                {companionTab === 'salah' ? (
+                  <SalahScreen onBack={() => setCompanionDrawerOpen(false)} />
+                ) : companionTab === 'tasbih' ? (
+                  <TasbihScreen onBack={() => setCompanionDrawerOpen(false)} />
+                ) : (
+                  <HijriScreen
+                    onBack={() => setCompanionDrawerOpen(false)}
+                    onNavigate={(p) => {
+                      setCompanionDrawerOpen(false);
+                      router.navigate(p);
+                    }}
+                    onOpenMenu={handleOpenMenu}
+                  />
+                )}
+              </div>
+            </div>
           </div>
         ) : null}
 

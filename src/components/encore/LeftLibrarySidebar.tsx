@@ -34,6 +34,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
   const [filter, setFilter] = useState<SidebarFilter>('all');
   const [miniSearchOpen, setMiniSearchOpen] = useState(false);
   const [miniQuery, setMiniQuery] = useState('');
+  const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [sortOrder, setSortOrder] = useState<'recents' | 'alpha'>('recents');
   const chipRailRef = useRef<HTMLDivElement | null>(null);
   const [canScrollChipsRight, setCanScrollChipsRight] = useState(false);
@@ -142,26 +143,99 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
         </button>
 
         {!collapsed ? (
-          <button
-            type="button"
-            aria-label="Create playlist"
-            onClick={handleCreatePlaylist}
-            className="encore-sidebar-row"
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: '50%',
-              border: 'none',
-              background: 'transparent',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: ENCORE.textSecondary,
-              cursor: 'pointer',
-            }}
-          >
-            <Ionicons name="add" size={20} color={ENCORE.textSecondary} />
-          </button>
+          <div style={{ position: 'relative' }}>
+            <button
+              type="button"
+              aria-label="Create in Your Library"
+              onClick={() => setCreateMenuOpen((v) => !v)}
+              className="encore-sidebar-row"
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: '50%',
+                border: 'none',
+                background: 'transparent',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: createMenuOpen ? ENCORE.textPrimary : ENCORE.textSecondary,
+                cursor: 'pointer',
+              }}
+            >
+              <Ionicons name="add" size={20} color="currentColor" />
+            </button>
+
+            {createMenuOpen ? (
+              <div
+                role="menu"
+                style={{
+                  position: 'absolute',
+                  top: 38,
+                  right: 0,
+                  width: 224,
+                  backgroundColor: '#282828',
+                  borderRadius: 6,
+                  padding: 4,
+                  boxShadow: '0 16px 32px rgba(0,0,0,0.55)',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  zIndex: 120,
+                }}
+              >
+                {[
+                  {
+                    icon: 'musical-notes-outline' as const,
+                    label: 'Create Playlist',
+                    action: () => {
+                      setCreateMenuOpen(false);
+                      handleCreatePlaylist();
+                    },
+                  },
+                  {
+                    icon: 'sparkles-outline' as const,
+                    label: 'Create a Lawaih Blend',
+                    action: () => {
+                      setCreateMenuOpen(false);
+                      onNavigate('/blend');
+                    },
+                  },
+                  {
+                    icon: 'download-outline' as const,
+                    label: 'Import from Spotify / YouTube',
+                    action: () => {
+                      setCreateMenuOpen(false);
+                      onNavigate('/import');
+                    },
+                  },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    role="menuitem"
+                    onClick={opt.action}
+                    className="encore-sidebar-row"
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: 4,
+                      border: 'none',
+                      background: 'transparent',
+                      color: ENCORE.textPrimary,
+                      fontSize: 13,
+                      fontWeight: 600,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Ionicons name={opt.icon} size={17} color="#B3B3B3" />
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
         ) : null}
       </div>
 
@@ -402,14 +476,14 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                   width: 48,
                   height: 48,
                   borderRadius: 4,
-                  background: 'linear-gradient(135deg, #1E5A3E 0%, #0D291C 100%)',
+                  backgroundColor: '#282828',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0,
                 }}
               >
-                <Ionicons name="heart" size={20} color={ENCORE.textPrimary} />
+                <Ionicons name="heart" size={20} color="#B3B3B3" />
               </div>
             }
           />
@@ -421,7 +495,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
             collapsed={collapsed}
             active={currentPath.startsWith('/books') || currentPath.startsWith('/book/')}
             title="Sunni Kutub"
-            subtitle="Classical PDF Library · 10k+ titles"
+            subtitle="Books"
             onClick={() => onNavigate('/books')}
             thumb={
               <div
@@ -429,14 +503,14 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                   width: 48,
                   height: 48,
                   borderRadius: 4,
-                  backgroundColor: '#243447',
+                  backgroundColor: '#282828',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0,
                 }}
               >
-                <Ionicons name="book" size={20} color={ENCORE.textPrimary} />
+                <Ionicons name="book" size={20} color="#B3B3B3" />
               </div>
             }
           />
@@ -448,7 +522,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
             collapsed={collapsed}
             active={currentPath === '/offline'}
             title="Offline Downloads"
-            subtitle={`Offline · ${totalOffline} saved`}
+            subtitle={`${totalOffline} saved`}
             onClick={() => onNavigate('/offline')}
             thumb={
               <div
@@ -456,14 +530,14 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                   width: 48,
                   height: 48,
                   borderRadius: 4,
-                  backgroundColor: '#1E3A2F',
+                  backgroundColor: '#282828',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0,
                 }}
               >
-                <Ionicons name="arrow-down-circle" size={22} color={ENCORE.accentGreen} />
+                <Ionicons name="arrow-down-circle" size={22} color="#B3B3B3" />
               </div>
             }
           />
@@ -580,248 +654,6 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
               }
             />
           ))}
-
-        {/* Phase 3: Community, Social & Studio */}
-        <div
-          style={{
-            marginTop: 'auto',
-            paddingTop: 12,
-            borderTop: `1px solid ${ENCORE.borderSubtle}`,
-          }}
-        >
-          {!collapsed ? (
-            <div
-              style={{
-                padding: '4px 10px 6px',
-                color: ENCORE.textSubdued,
-                fontSize: 11,
-                fontWeight: 700,
-                letterSpacing: 0.6,
-              }}
-            >
-              Community &amp; Insights
-            </div>
-          ) : null}
-
-          <SidebarRow
-            collapsed={collapsed}
-            active={currentPath === '/halqah' || currentPath.startsWith('/halqah/')}
-            title="Live Halqah"
-            subtitle="Synced listening rooms"
-            onClick={() => onNavigate('/halqah')}
-            compact
-            thumb={
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 4,
-                  backgroundColor: 'rgba(30,215,96,0.16)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <Ionicons name="radio-outline" size={18} color={ENCORE.accentGreen} />
-              </div>
-            }
-          />
-          <SidebarRow
-            collapsed={collapsed}
-            active={currentPath === '/blend' || currentPath.startsWith('/blend/')}
-            title="Lawaih Blend"
-            subtitle="Fuse taste with a friend"
-            onClick={() => onNavigate('/blend')}
-            compact
-            thumb={
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 4,
-                  backgroundColor: 'rgba(61,145,244,0.16)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <Ionicons name="sparkles-outline" size={18} color="#7CC4FF" />
-              </div>
-            }
-          />
-          <SidebarRow
-            collapsed={collapsed}
-            active={currentPath === '/recap' || currentPath.startsWith('/recap/')}
-            title="Reflection Recap"
-            subtitle="Monthly & Ramadan stats"
-            onClick={() => onNavigate('/recap')}
-            compact
-            thumb={
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 4,
-                  backgroundColor: 'rgba(245,158,11,0.16)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <Ionicons name="bar-chart-outline" size={18} color="#F59E0B" />
-              </div>
-            }
-          />
-          <SidebarRow
-            collapsed={collapsed}
-            active={currentPath === '/studio'}
-            title="Creator Studio"
-            subtitle="Algo tiers, clips & payouts"
-            onClick={() => onNavigate('/studio')}
-            compact
-            thumb={
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 4,
-                  backgroundColor: ENCORE.bgElevated,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <Ionicons name="analytics-outline" size={18} color={ENCORE.textPrimary} />
-              </div>
-            }
-          />
-          {onOpenLawaihPlus ? (
-            <SidebarRow
-              collapsed={collapsed}
-              active={false}
-              title="Lawaih Plus"
-              subtitle="Support Sunni scholars"
-              onClick={onOpenLawaihPlus}
-              compact
-              thumb={
-                <div
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 4,
-                    backgroundColor: 'rgba(30,215,96,0.16)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <Ionicons name="heart-circle-outline" size={18} color={ENCORE.accentGreen} />
-                </div>
-              }
-            />
-          ) : null}
-        </div>
-
-        {/* Clean Bottom Group: Companion Tools */}
-        <div
-          style={{
-            marginTop: 8,
-            paddingTop: 12,
-            borderTop: `1px solid ${ENCORE.borderSubtle}`,
-          }}
-        >
-          {!collapsed ? (
-            <div
-              style={{
-                padding: '4px 10px 6px',
-                color: ENCORE.textSubdued,
-                fontSize: 11,
-                fontWeight: 700,
-                letterSpacing: 0.6,
-              }}
-            >
-              Companion Tools
-            </div>
-          ) : null}
-
-          <SidebarRow
-            collapsed={collapsed}
-            active={currentPath === '/tools/salah'}
-            title="Salah & Qibla"
-            subtitle="Daily prayer schedule"
-            onClick={() => onNavigate('/tools/salah')}
-            compact
-            thumb={
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 4,
-                  backgroundColor: ENCORE.bgElevated,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <Ionicons name="compass-outline" size={18} color={ENCORE.textPrimary} />
-              </div>
-            }
-          />
-          <SidebarRow
-            collapsed={collapsed}
-            active={currentPath === '/tools/tasbih'}
-            title="Digital Tasbih"
-            subtitle="Zikr counter"
-            onClick={() => onNavigate('/tools/tasbih')}
-            compact
-            thumb={
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 4,
-                  backgroundColor: ENCORE.bgElevated,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <Ionicons name="radio-button-on-outline" size={18} color={ENCORE.textPrimary} />
-              </div>
-            }
-          />
-          <SidebarRow
-            collapsed={collapsed}
-            active={currentPath === '/tools/hijri'}
-            title="Hijri Calendar"
-            subtitle="Islamic dates & events"
-            onClick={() => onNavigate('/tools/hijri')}
-            compact
-            thumb={
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 4,
-                  backgroundColor: ENCORE.bgElevated,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <Ionicons name="calendar-outline" size={18} color={ENCORE.textPrimary} />
-              </div>
-            }
-          />
-        </div>
 
         {/* Compact Legal, Creators & About Footer */}
         {!collapsed ? (

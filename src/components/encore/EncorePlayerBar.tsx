@@ -983,6 +983,24 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
           A-B
         </button>
 
+        <button
+          type="button"
+          title="Live Halqah · Synced Listening Room"
+          aria-label="Open Live Halqah"
+          onClick={() => onNavigate?.('/halqah')}
+          className="encore-icon-hover"
+          style={{
+            background: 'transparent',
+            border: 'none',
+            padding: 4,
+            cursor: 'pointer',
+            color: ENCORE.textSecondary,
+            display: 'flex',
+          }}
+        >
+          <Ionicons name="radio-outline" size={16} color="currentColor" />
+        </button>
+
         {onToggleConnect ? (
           <button
             type="button"

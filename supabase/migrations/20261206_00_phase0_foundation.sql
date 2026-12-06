@@ -194,6 +194,11 @@ CREATE TABLE IF NOT EXISTS public.content_reports (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+ALTER TABLE public.content_reports
+  ADD COLUMN IF NOT EXISTS reporter_user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS details text DEFAULT '',
+  ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'open';
+
 CREATE INDEX IF NOT EXISTS idx_content_reports_status
   ON public.content_reports (status, created_at DESC);
 

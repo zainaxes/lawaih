@@ -17,6 +17,9 @@ interface GlobalTopBarProps {
   onSearchChange: (q: string) => void;
   onOpenBrowse: () => void;
   onOpenSettings: () => void;
+  onOpenCompanionTools?: () => void;
+  onOpenLawaihPlus?: () => void;
+  onNavigate?: (path: string) => void;
   onOpenLamhat?: () => void;
   onInstallApp: () => void;
   isInstalled?: boolean;
@@ -67,11 +70,15 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
   onSearchChange,
   onOpenBrowse,
   onOpenSettings,
+  onOpenCompanionTools,
+  onOpenLawaihPlus,
+  onNavigate,
   onOpenLamhat,
   onInstallApp,
   isInstalled = false,
   searchInputRef,
 }) => {
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const localRef = useRef<HTMLInputElement | null>(null);
   const inputRef = searchInputRef || localRef;
   const [focused, setFocused] = useState(false);
@@ -344,17 +351,44 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
         </div>
       </div>
 
-      {/* Right: Install App + Settings Gear (280px) */}
+      {/* Right: Prayer-Time Pill + Install App + Profile/Settings Menu */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'flex-end',
           gap: 10,
-          width: 280,
+          width: 320,
           flexShrink: 0,
         }}
       >
+        {onOpenCompanionTools ? (
+          <button
+            type="button"
+            onClick={onOpenCompanionTools}
+            title="Salah & Qibla · Tasbih · Hijri Calendar"
+            className="encore-icon-hover"
+            style={{
+              height: 32,
+              padding: '0 12px',
+              borderRadius: 9999,
+              border: '1px solid rgba(255,255,255,0.12)',
+              backgroundColor: ENCORE.bgElevated,
+              color: ENCORE.textSecondary,
+              fontSize: 12,
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <Ionicons name="moon-outline" size={14} color="currentColor" />
+            <span>Salah &amp; Tools</span>
+          </button>
+        ) : null}
+
         {!isInstalled ? (
           <button
             type="button"
@@ -376,31 +410,121 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
             }}
           >
             <Ionicons name="arrow-down-circle-outline" size={16} color="currentColor" />
-            <span>Install App</span>
+            <span>Install</span>
           </button>
         ) : null}
 
-        <button
-          type="button"
-          aria-label="Settings"
-          onClick={onOpenSettings}
-          className="encore-home-btn"
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: '50%',
-            backgroundColor: ENCORE.bgElevated,
-            border: 'none',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            color: ENCORE.textSecondary,
-            transition: 'background-color 150ms ease',
-          }}
-        >
-          <Ionicons name="settings-outline" size={18} color={ENCORE.textPrimary} />
-        </button>
+        <div style={{ position: 'relative' }}>
+          <button
+            type="button"
+            aria-label="Profile & Settings menu"
+            onClick={() => setProfileMenuOpen((v) => !v)}
+            className="encore-home-btn"
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: '50%',
+              backgroundColor: ENCORE.bgElevated,
+              border: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              color: profileMenuOpen ? ENCORE.textPrimary : ENCORE.textSecondary,
+              transition: 'background-color 150ms ease',
+            }}
+          >
+            <Ionicons name="person-circle-outline" size={20} color="currentColor" />
+          </button>
+
+          {profileMenuOpen ? (
+            <div
+              role="menu"
+              style={{
+                position: 'absolute',
+                top: 44,
+                right: 0,
+                width: 236,
+                backgroundColor: '#282828',
+                borderRadius: 6,
+                padding: 4,
+                boxShadow: '0 16px 32px rgba(0,0,0,0.6)',
+                border: '1px solid rgba(255,255,255,0.08)',
+                zIndex: 150,
+              }}
+            >
+              {[
+                {
+                  icon: 'bar-chart-outline' as const,
+                  label: 'Reflection Recap',
+                  subtitle: 'Your listening journey',
+                  action: () => {
+                    setProfileMenuOpen(false);
+                    onNavigate?.('/recap');
+                  },
+                },
+                {
+                  icon: 'analytics-outline' as const,
+                  label: 'Creator Studio',
+                  subtitle: 'Releases, clips & analytics',
+                  action: () => {
+                    setProfileMenuOpen(false);
+                    onNavigate?.('/studio');
+                  },
+                },
+                ...(onOpenLawaihPlus
+                  ? [
+                      {
+                        icon: 'heart-circle-outline' as const,
+                        label: 'Lawaih Plus',
+                        subtitle: 'Support scholars',
+                        action: () => {
+                          setProfileMenuOpen(false);
+                          onOpenLawaihPlus();
+                        },
+                      },
+                    ]
+                  : []),
+                {
+                  icon: 'settings-outline' as const,
+                  label: 'Settings',
+                  subtitle: 'Playback & preferences',
+                  action: () => {
+                    setProfileMenuOpen(false);
+                    onOpenSettings();
+                  },
+                },
+              ].map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  role="menuitem"
+                  onClick={item.action}
+                  className="encore-sidebar-row"
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: 4,
+                    border: 'none',
+                    background: 'transparent',
+                    color: ENCORE.textPrimary,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Ionicons name={item.icon} size={17} color="#B3B3B3" />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700 }}>{item.label}</div>
+                    <div style={{ fontSize: 11, color: ENCORE.textSecondary }}>{item.subtitle}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </div>
     </header>
   );

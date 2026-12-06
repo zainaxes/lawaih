@@ -24,6 +24,8 @@ interface CreatorAdminScreenProps {
   session: Session;
   adminProfile: CreatorProfile;
   onNavigateCreator: (subPath: string) => void;
+  isVault?: boolean;
+  onSignedOut?: () => void;
 }
 
 export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
@@ -31,6 +33,8 @@ export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
   session,
   adminProfile,
   onNavigateCreator,
+  isVault = false,
+  onSignedOut,
 }) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 900;
