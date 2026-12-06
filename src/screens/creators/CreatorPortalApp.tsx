@@ -15,6 +15,7 @@ import { CreatorLoginScreen } from './CreatorLoginScreen';
 import { CreatorOnboardingScreen } from './CreatorOnboardingScreen';
 import { CreatorStudioScreen, StudioSection } from './CreatorStudioScreen';
 import { CreatorAdminScreen } from './CreatorAdminScreen';
+import { bindNativeOAuthListeners } from '../../platform/authAdapter';
 
 interface CreatorPortalAppProps {
   subPath: string;
@@ -126,11 +127,16 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
       if (active) hydrateSession(nextSession);
     });
 
+    const unbindNativeOAuth = bindNativeOAuthListeners(creatorSupabase, () => {
+      if (active) navigateCreator('/dashboard');
+    });
+
     return () => {
       active = false;
       listener.subscription.unsubscribe();
+      unbindNativeOAuth();
     };
-  }, [hydrateSession]);
+  }, [hydrateSession, navigateCreator]);
 
   // Dynamic <title> and <meta name="description"> for Creator Portal routes
   useEffect(() => {

@@ -44,7 +44,7 @@ if (fs.existsSync(nmAssetsDir)) {
   console.log('[build] Relocated dist/assets/node_modules -> dist/assets/vendor for Cloudflare Pages.');
 }
 
-if (process.env.CF_PAGES === '1' || process.env.SYNC_ANDROID_OTA === '1') {
-  console.log('[build] Synced environment detected -> generating Android OTA bundle...');
-  execSync('node scripts/generate-ota-update.js', { cwd: ROOT, stdio: 'inherit' });
+if (process.env.CF_PAGES === '1' || process.env.SYNC_ANDROID_OTA === '1' || process.env.SYNC_CAPACITOR_OTA === '1') {
+  console.log('[build] Synced environment detected -> generating Capacitor OTA bundle...');
+  execSync('node scripts/generate-capacitor-ota.js', { cwd: ROOT, stdio: 'inherit' });
 }

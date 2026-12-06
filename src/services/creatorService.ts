@@ -1,5 +1,7 @@
 import { createClient, Session, SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
+import { isCapacitorNative, isTauriDesktop } from '../platform/detect';
+import { signInWithGooglePlatform } from '../platform/authAdapter';
 
 const SUPABASE_URL =
   process.env.EXPO_PUBLIC_SUPABASE_URL ||
@@ -223,18 +225,13 @@ export async function getCreatorSession(): Promise<Session | null> {
 
 export async function signInWithGoogleOAuth(): Promise<{ error?: string }> {
   const redirectTo =
-    typeof window !== 'undefined'
+    isCapacitorNative() || isTauriDesktop()
+      ? 'https://creators.lawaih.zainaxes.com/dashboard'
+      : typeof window !== 'undefined'
       ? `${window.location.origin}${buildCreatorHref('/dashboard')}`
       : 'https://creators.lawaih.zainaxes.com/dashboard';
 
-  const { error } = await creatorSupabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: {
-      redirectTo,
-      queryParams: { prompt: 'select_account' },
-    },
-  });
-  return error ? { error: error.message } : {};
+  return signInWithGooglePlatform(creatorSupabase, redirectTo);
 }
 
 export async function requestEmailOtp(email: string): Promise<{ error?: string }> {

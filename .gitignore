@@ -14,6 +14,12 @@ npm-debug.*
 *.mobileprovision
 *.keystore
 android/app/build/
+android/build/
+android/.gradle/
+android/app/src/main/assets/public/
+ios/App/App/public/
+ios/App/.build/
+src-tauri/target/
 
 android/.kotlin/
 .ota-export/

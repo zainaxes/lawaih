@@ -161,6 +161,11 @@ const MAIN_STATIC_META = {
     title: 'Contact · Lawaih',
     description: 'Contact ZainAxes at contact@zainaxes.com or report content to report@zainaxes.com.',
   },
+  '/download': {
+    title: 'Download Lawaih — Android, iOS, Windows, macOS & Linux',
+    description:
+      'Download Lawaih native desktop and mobile apps for Android, iPhone, iPadOS, Windows, macOS, and Linux.',
+  },
 };
 
 function escHtml(s) {
@@ -179,7 +184,7 @@ function buildSecurityHeaders() {
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https: http:",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.quran.com https://api.alquran.cloud https://lrclib.net https://formsubmit.co https://challenges.cloudflare.com https://archive.org https://*.archive.org https://lawaih.zainaxes.com https://creators.lawaih.zainaxes.com https://unpkg.com https://cdn.jsdelivr.net",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.quran.com https://api.alquran.cloud https://lrclib.net https://formsubmit.co https://challenges.cloudflare.com https://archive.org https://*.archive.org https://lawaih.zainaxes.com https://creators.lawaih.zainaxes.com https://api.github.com https://unpkg.com https://cdn.jsdelivr.net",
     "worker-src 'self' blob: https://unpkg.com https://cdn.jsdelivr.net",
     "frame-src 'self' https://challenges.cloudflare.com",
     "frame-ancestors 'none'",

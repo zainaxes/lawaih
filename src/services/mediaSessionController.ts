@@ -12,6 +12,8 @@
 
 import { Platform } from 'react-native';
 import { Track } from '../types/catalog';
+import { isCapacitorNative, isTauriDesktop } from '../platform/detect';
+import { platformMediaAdapter } from '../platform/mediaAdapter';
 import { telemetryService } from './telemetryService';
 
 export interface MediaSessionCallbacks {
@@ -123,6 +125,24 @@ class MediaSessionController {
       if (document.visibilityState === 'hidden') persistCursor();
     };
 
+    let unbindPlatform: (() => void) | undefined;
+    let cancelled = false;
+    if (isCapacitorNative() || isTauriDesktop()) {
+      platformMediaAdapter
+        .bindHandlers({
+          onPlay: () => this.callbacks?.onPlay(),
+          onPause: () => this.callbacks?.onPause(),
+          onNext: () => this.callbacks?.onNext(),
+          onPrevious: () => this.callbacks?.onPrevious(),
+          onSeekTo: (ms) => this.callbacks?.onSeekTo(ms),
+        })
+        .then((fn) => {
+          if (cancelled) fn();
+          else unbindPlatform = fn;
+        })
+        .catch(() => {});
+    }
+
     if (!this.bound) {
       this.bound = true;
       navigator.mediaDevices?.addEventListener?.('devicechange', onDeviceChange);
@@ -131,7 +151,9 @@ class MediaSessionController {
     }
 
     return () => {
+      cancelled = true;
       this.bound = false;
+      unbindPlatform?.();
       navigator.mediaDevices?.removeEventListener?.('devicechange', onDeviceChange);
       window.removeEventListener('pagehide', persistCursor);
       document.removeEventListener('visibilitychange', onVisChange);
@@ -155,7 +177,11 @@ class MediaSessionController {
   }
 
   public updateMetadata(track: Track | null) {
-    if (Platform.OS !== 'web' || typeof navigator === 'undefined' || !navigator.mediaSession || !track) return;
+    if (Platform.OS !== 'web' || !track) return;
+    if (isCapacitorNative() || isTauriDesktop()) {
+      void platformMediaAdapter.syncMetadata(track);
+    }
+    if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
     if (typeof MediaMetadata === 'undefined') return;
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -170,7 +196,11 @@ class MediaSessionController {
   }
 
   public updatePlaybackState(isPlaying: boolean, positionMillis: number, durationMillis: number, playbackRate = 1.0) {
-    if (Platform.OS !== 'web' || typeof navigator === 'undefined' || !navigator.mediaSession) return;
+    if (Platform.OS !== 'web') return;
+    if (isCapacitorNative() || isTauriDesktop()) {
+      void platformMediaAdapter.syncPlaybackState(isPlaying, positionMillis, durationMillis, playbackRate);
+    }
+    if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
     try {
       navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
       if (typeof navigator.mediaSession.setPositionState === 'function' && durationMillis > 0) {

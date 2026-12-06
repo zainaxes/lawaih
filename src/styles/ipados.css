@@ -1,0 +1,39 @@
+/* Dedicated adaptive styles for iPadOS (Stage Manager, Split View, trackpad hover & safe areas) */
+
+@media only screen and (min-width: 768px) and (pointer: coarse) {
+  :root {
+    --lawaih-sidebar-width: clamp(220px, 24vw, 280px);
+    --lawaih-right-panel-width: clamp(260px, 26vw, 320px);
+  }
+
+  .encore-track-row,
+  .encore-card {
+    min-height: 44px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .encore-card:hover {
+    transform: translateY(-2px);
+    transition: transform 140ms ease, background-color 140ms ease;
+  }
+
+  header {
+    padding-top: max(8px, env(safe-area-inset-top)) !important;
+    padding-left: max(16px, env(safe-area-inset-left)) !important;
+    padding-right: max(16px, env(safe-area-inset-right)) !important;
+  }
+}
+
+/* Narrow iPad Split View / Slide Over (< 600px) */
+@media only screen and (max-width: 599px) {
+  .lawaih-desktop-only {
+    display: none !important;
+  }
+}
+
+/* Wide iPad Pro / Stage Manager landscape (1024px - 1366px) */
+@media only screen and (min-width: 1024px) and (max-width: 1400px) {
+  .encore-grid-responsive {
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)) !important;
+  }
+}

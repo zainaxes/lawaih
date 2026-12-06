@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Image, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE } from '../../constants/encoreTheme';
+import { getPlatform, isTauriDesktop } from '../../platform/detect';
 
 const LAWAIH_MARK_NATIVE = require('../../assets/images/lawaih-logo.png');
 
@@ -86,6 +87,11 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        inputRef.current?.focus();
+        return;
+      }
       if (
         e.key === '/' &&
         document.activeElement?.tagName !== 'INPUT' &&
@@ -101,11 +107,14 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
 
   if (Platform.OS !== 'web') return null;
 
+  const isMacDesktop = isTauriDesktop() && getPlatform() === 'macos';
+
   return (
     <header
+      data-tauri-drag-region={isTauriDesktop() ? '' : undefined}
       style={{
         height: 64,
-        padding: '8px 16px',
+        padding: isMacDesktop ? '8px 16px 8px 80px' : '8px 16px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',

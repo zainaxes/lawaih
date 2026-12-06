@@ -4,6 +4,12 @@ import NetInfo from '@react-native-community/netinfo';
 import * as FileSystem from 'expo-file-system';
 import localforage from 'localforage';
 import { DownloadQuality, OfflineTrackRecord, Track } from '../types/catalog';
+import { isCapacitorNative, isTauriDesktop } from '../platform/detect';
+import {
+  removeOfflineMedia,
+  resolveOfflineMediaUri,
+  saveOfflineMedia,
+} from '../platform/storageAdapter';
 
 const INDEX_KEY = 'lawaih_offline_tracks_v1';
 const WEB_BLOB_STORE = localforage.createInstance({
@@ -144,6 +150,16 @@ export async function getOfflineTrack(
   if (!found) return null;
 
   if (Platform.OS === 'web') {
+    if (isCapacitorNative() || isTauriDesktop()) {
+      const nativeUri = await resolveOfflineMediaUri(
+        trackId,
+        found.isVideo ? 'mp4' : 'mp3'
+      );
+      if (nativeUri) {
+        return { ...found, localUri: nativeUri };
+      }
+      return null;
+    }
     const cachedUrl = webObjectUrlCache.get(trackId);
     if (cachedUrl) {
       return { ...found, localUri: cachedUrl };
@@ -189,7 +205,9 @@ async function saveOfflineRecord(record: OfflineTrackRecord): Promise<void> {
 async function fetchWithMediaProxyFallback(remoteUrl: string): Promise<Response> {
   const isHttpsPage =
     typeof window !== 'undefined' && window.location?.protocol === 'https:';
-  const proxyUrl = `/api/media?url=${encodeURIComponent(remoteUrl)}`;
+  const proxyOrigin =
+    isCapacitorNative() || isTauriDesktop() ? 'https://lawaih.zainaxes.com' : '';
+  const proxyUrl = `${proxyOrigin}/api/media?url=${encodeURIComponent(remoteUrl)}`;
 
   if (isHttpsPage && remoteUrl.startsWith('http://')) {
     const proxied = await fetch(proxyUrl);
@@ -224,6 +242,31 @@ export async function downloadTrack(
   }
 
   const isVideo = quality === 'video_480p' || quality === 'video_720p';
+
+  if (Platform.OS === 'web' && (isCapacitorNative() || isTauriDesktop())) {
+    const saved = await saveOfflineMedia({
+      trackId: track.id,
+      url: remoteUrl,
+      extension: isVideo ? 'mp4' : 'mp3',
+      metadata: {
+        title: track.title,
+        reciter: track.reciter?.name,
+        quality,
+      },
+      onProgress,
+    });
+    const record: OfflineTrackRecord = {
+      trackId: track.id,
+      quality,
+      localUri: saved.localUri,
+      isVideo,
+      fileSizeBytes: saved.sizeBytes,
+      downloadedAt: Date.now(),
+      track,
+    };
+    await saveOfflineRecord(record);
+    return record;
+  }
 
   if (Platform.OS === 'web') {
     const response = await fetchWithMediaProxyFallback(remoteUrl);
@@ -324,6 +367,9 @@ export async function removeDownload(trackId: string): Promise<void> {
   const existing = await getOfflineTrack(trackId);
 
   if (Platform.OS === 'web') {
+    if (isCapacitorNative() || isTauriDesktop()) {
+      await removeOfflineMedia(trackId, existing?.isVideo ? 'mp4' : 'mp3');
+    }
     await WEB_BLOB_STORE.removeItem(`blob_${trackId}`);
     const objUrl = webObjectUrlCache.get(trackId);
     if (objUrl) {

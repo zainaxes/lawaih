@@ -22,6 +22,7 @@ export type ParsedRoute =
   | { name: 'recap'; period?: string }
   | { name: 'studio' }
   | { name: 'admin_mlops' }
+  | { name: 'download' }
   | { name: 'creators'; subPath: string }
   | { name: 'notfound'; path: string };
 
@@ -107,6 +108,7 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   }
   if (normalized === '/studio') return { name: 'studio' };
   if (normalized === '/admin/mlops') return { name: 'admin_mlops' };
+  if (normalized === '/download') return { name: 'download' };
   if (normalized.startsWith('/track/') || normalized.startsWith('/t/')) {
     const prefixLen = normalized.startsWith('/t/') ? 3 : 7;
     const rawT = params.get('t');

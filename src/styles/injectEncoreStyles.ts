@@ -430,6 +430,25 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
     transform: none !important;
   }
 }
+
+@media only screen and (min-width: 768px) and (pointer: coarse) {
+  .encore-track-row,
+  .encore-card {
+    min-height: 44px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  header {
+    padding-top: max(8px, env(safe-area-inset-top)) !important;
+    padding-left: max(16px, env(safe-area-inset-left)) !important;
+    padding-right: max(16px, env(safe-area-inset-right)) !important;
+  }
+}
+
+@media only screen and (min-width: 1024px) and (max-width: 1400px) {
+  .encore-grid-responsive {
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)) !important;
+  }
+}
 `;
     document.head.appendChild(style);
   }

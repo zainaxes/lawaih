@@ -60,7 +60,16 @@ import { TasbihScreen } from '../screens/companion/TasbihScreen';
 import { HijriScreen } from '../screens/companion/HijriScreen';
 import { LegalPageScreen } from '../screens/LegalPageScreen';
 import { NotFoundScreen } from '../screens/NotFoundScreen';
+import { DownloadScreen } from '../screens/DownloadScreen';
 import { CreatorPortalApp } from '../screens/creators/CreatorPortalApp';
+import { App as CapApp } from '@capacitor/app';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { SplashScreen } from '@capacitor/splash-screen';
+import { StatusBar, Style as StatusBarStyle } from '@capacitor/status-bar';
+import { bindNativeOAuthListeners } from '../platform/authAdapter';
+import { isCapacitorNative, isTauriDesktop } from '../platform/detect';
+import { initPlatformUpdater, PendingUpdateState } from '../platform/otaUpdater';
+import { creatorSupabase } from '../services/creatorService';
 
 const MOBILE_TOP_CHIPS = [
   { key: 'all', label: 'All', path: '/' },
@@ -105,6 +114,7 @@ export const AppShell: React.FC = () => {
 
   const pwa = usePWAInstall();
   useSilentAutoUpdate(playback.isPlaying);
+  const [pendingNativeUpdate, setPendingNativeUpdate] = useState<PendingUpdateState | null>(null);
   const [iosInstallModalOpen, setIosInstallModalOpen] = useState<boolean>(false);
   const [shortcutsModalVisible, setShortcutsModalVisible] = useState<boolean>(false);
   const [connectOpen, setConnectOpen] = useState<boolean>(false);
@@ -130,6 +140,60 @@ export const AppShell: React.FC = () => {
   useEffect(() => {
     injectEncoreStyles();
   }, []);
+
+  // Native mobile & desktop bootstrap: status bar, splash screen, OTA/Tauri updater, OAuth deep links, hardware back
+  useEffect(() => {
+    let cleanupUpdater: (() => void) | undefined;
+    let active = true;
+
+    if (isCapacitorNative()) {
+      StatusBar.setStyle({ style: StatusBarStyle.Dark }).catch(() => {});
+      StatusBar.setBackgroundColor({ color: '#121212' }).catch(() => {});
+      SplashScreen.hide().catch(() => {});
+    }
+
+    initPlatformUpdater((next) => {
+      if (active) setPendingNativeUpdate(next);
+    }).then((fn) => {
+      if (active) cleanupUpdater = fn;
+      else fn?.();
+    });
+
+    const unbindOAuth = bindNativeOAuthListeners(creatorSupabase, () => {
+      router.navigate('/creators/dashboard');
+    });
+
+    const backSub = isCapacitorNative()
+      ? CapApp.addListener('backButton', ({ canGoBack }) => {
+          if (fullPlayerVisible) {
+            setFullPlayerVisible(false);
+          } else if (lyricsOpen) {
+            setLyricsOpen(false);
+          } else if (contextMenu) {
+            setContextMenu(null);
+          } else if (mushafModalVisible) {
+            setMushafModalVisible(false);
+          } else if (router.canGoBack || canGoBack) {
+            router.goBack();
+          } else {
+            CapApp.exitApp().catch(() => {});
+          }
+        })
+      : null;
+
+    return () => {
+      active = false;
+      cleanupUpdater?.();
+      unbindOAuth();
+      backSub?.then((s) => s.remove()).catch(() => {});
+    };
+  }, [
+    contextMenu,
+    fullPlayerVisible,
+    lyricsOpen,
+    mushafModalVisible,
+    router,
+  ]);
 
   // Auto-open Right Now Playing Panel on wide desktops once a track starts playing
   useEffect(() => {
@@ -327,6 +391,12 @@ export const AppShell: React.FC = () => {
         return;
       }
 
+      if ((e.metaKey || e.ctrlKey) && e.key === ',') {
+        e.preventDefault();
+        openSettings();
+        return;
+      }
+
       const tag = (document.activeElement?.tagName || '').toUpperCase();
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
@@ -438,6 +508,9 @@ export const AppShell: React.FC = () => {
 
   const handleOpenMenu = useCallback(
     (track: Track, coords?: { x: number; y: number }) => {
+      if (isCapacitorNative()) {
+        Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
+      }
       setContextMenu({ track, coords });
     },
     []
@@ -550,6 +623,9 @@ export const AppShell: React.FC = () => {
       title = 'Lawaih Reflection Recap · Your Journey';
     } else if (route.name === 'studio') {
       title = 'Lawaih Scholar & Creator Studio';
+    } else if (route.name === 'download') {
+      title = 'Download Lawaih — Android, iOS, Windows, macOS & Linux';
+      desc = 'Download Lawaih native apps for Android, iPhone, iPad, Windows, macOS, and Linux.';
     } else if (route.name === 'tool') {
       const toolTitles = {
         salah: 'Salah Times & Qibla · Lawaih',
@@ -813,6 +889,8 @@ export const AppShell: React.FC = () => {
         return <RecapStories initialPeriod={route.period} onNavigate={router.navigate} />;
       case 'studio':
         return <CreatorStudio onNavigate={router.navigate} />;
+      case 'download':
+        return <DownloadScreen onNavigate={router.navigate} />;
       case 'admin_mlops':
         return <AdminMLOpsDashboard onNavigate={router.navigate} />;
       case 'legal':
@@ -1655,6 +1733,31 @@ export const AppShell: React.FC = () => {
               </div>
             </div>
           </div>
+        ) : null}
+
+        {/* Native OTA / Tauri Desktop Update Ready Pill */}
+        {pendingNativeUpdate?.ready ? (
+          <button
+            type="button"
+            onClick={() => void pendingNativeUpdate.applyNow()}
+            style={{
+              position: 'fixed',
+              right: 20,
+              bottom: isDesktop ? 92 : 132,
+              backgroundColor: '#1ED760',
+              color: '#000000',
+              border: 'none',
+              padding: '9px 16px',
+              borderRadius: 9999,
+              fontSize: 13,
+              fontWeight: 800,
+              zIndex: 10001,
+              cursor: 'pointer',
+              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+            }}
+          >
+            Update ready {pendingNativeUpdate.version ? `(v${pendingNativeUpdate.version})` : ''} · Restart
+          </button>
         ) : null}
 
         {/* Global Toast Pill (#FFFFFF bg, #000000 text, 3s auto-dismiss) */}
