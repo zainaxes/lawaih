@@ -21,6 +21,7 @@ export type ParsedRoute =
   | { name: 'blend'; token?: string }
   | { name: 'recap'; period?: string }
   | { name: 'studio' }
+  | { name: 'admin_mlops' }
   | { name: 'creators'; subPath: string }
   | { name: 'notfound'; path: string };
 
@@ -105,6 +106,7 @@ export function parseAppPath(rawPath: string): ParsedRoute {
     return { name: 'recap', period: decodeURIComponent(normalized.slice(7)) };
   }
   if (normalized === '/studio') return { name: 'studio' };
+  if (normalized === '/admin/mlops') return { name: 'admin_mlops' };
   if (normalized.startsWith('/track/') || normalized.startsWith('/t/')) {
     const prefixLen = normalized.startsWith('/t/') ? 3 : 7;
     const rawT = params.get('t');

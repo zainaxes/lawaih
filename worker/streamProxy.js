@@ -17,6 +17,7 @@
  */
 
 import { UUID_RE, supabaseServiceFetch } from './authMiddleware.js';
+import { checkStreamRateLimit, verifySignedStreamToken } from './streamGuard.js';
 
 const STREAM_CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -376,6 +377,43 @@ export async function handleV1StreamProxy(request, env, ctx, trackId) {
   }
 
   const url = new URL(request.url);
+
+  // Phase 6 Cost Shield: Per-IP token-bucket rate limit
+  const clientIp =
+    request.headers.get('CF-Connecting-IP') ||
+    request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ||
+    'edge-client';
+  const rl = checkStreamRateLimit(`stream:${clientIp}`, { capacity: 90, refillPerSec: 3 });
+  if (!rl.allowed) {
+    return new Response(JSON.stringify({ ok: false, error: 'Stream rate limit exceeded' }), {
+      status: 429,
+      headers: {
+        ...STREAM_CORS_HEADERS,
+        'Content-Type': 'application/json',
+        'Retry-After': String(rl.retryAfterSec),
+      },
+    });
+  }
+
+  // Phase 6 Cost Shield: Short-lived HMAC-SHA256 signed stream token guard (enforced when STREAM_SIGNING_SECRET is set)
+  const signingSecret = String(env?.STREAM_SIGNING_SECRET || '').trim();
+  if (signingSecret) {
+    const token =
+      url.searchParams.get('st') ||
+      request.headers.get('X-Lawaih-Stream-Token') ||
+      '';
+    const check = await verifySignedStreamToken(token, trackId, signingSecret);
+    if (!check.valid) {
+      return new Response(
+        JSON.stringify({ ok: false, error: `Stream token ${check.reason || 'invalid'}` }),
+        {
+          status: 403,
+          headers: { ...STREAM_CORS_HEADERS, 'Content-Type': 'application/json' },
+        }
+      );
+    }
+  }
+
   const rawTier = (url.searchParams.get('tier') || 'auto').toLowerCase();
   const tier = rawTier === 'low' || rawTier === 'high' ? rawTier : 'auto';
   const effectiveTier = tier === 'low' ? 'low' : 'high';
@@ -465,3 +503,5 @@ export async function handleV1StreamProxy(request, env, ctx, trackId) {
     headers: outHeaders,
   });
 }
+
+export const handleStreamV1 = handleV1StreamProxy;

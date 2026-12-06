@@ -36,6 +36,8 @@ import { HalqahRoom } from './HalqahRoom';
 import { BlendView } from './BlendView';
 import { RecapStories } from './RecapStories';
 import { CreatorStudio } from './CreatorStudio';
+import { LawaihPlusModal } from './LawaihPlusModal';
+import { AdminMLOpsDashboard } from './AdminMLOpsDashboard';
 import { DevicePickerPopover } from './DevicePickerPopover';
 import { DriveModeOverlay } from './DriveModeOverlay';
 import { connectService } from '../services/connectService';
@@ -107,6 +109,7 @@ export const AppShell: React.FC = () => {
   const [shortcutsModalVisible, setShortcutsModalVisible] = useState<boolean>(false);
   const [connectOpen, setConnectOpen] = useState<boolean>(false);
   const [driveModeOpen, setDriveModeOpen] = useState<boolean>(false);
+  const [plusModalOpen, setPlusModalOpen] = useState<boolean>(false);
   const [rightPanelOpen, setRightPanelOpen] = useState<boolean>(false);
   const [rightPanelTouched, setRightPanelTouched] = useState<boolean>(false);
   const [rightPanelMode, setRightPanelMode] = useState<'now-playing' | 'queue'>('now-playing');
@@ -808,6 +811,8 @@ export const AppShell: React.FC = () => {
         return <RecapStories initialPeriod={route.period} onNavigate={router.navigate} />;
       case 'studio':
         return <CreatorStudio onNavigate={router.navigate} />;
+      case 'admin_mlops':
+        return <AdminMLOpsDashboard onNavigate={router.navigate} />;
       case 'legal':
         return (
           <LegalPageScreen
@@ -1078,6 +1083,7 @@ export const AppShell: React.FC = () => {
             <LeftLibrarySidebar
               currentPath={router.path}
               onNavigate={router.navigate}
+              onOpenLawaihPlus={() => setPlusModalOpen(true)}
             />
           ) : null}
 
@@ -1350,6 +1356,11 @@ export const AppShell: React.FC = () => {
         <DriveModeOverlay
           visible={driveModeOpen}
           onClose={() => setDriveModeOpen(false)}
+        />
+        <LawaihPlusModal
+          visible={plusModalOpen}
+          onClose={() => setPlusModalOpen(false)}
+          onShowToast={showToast}
         />
 
         {/* Desktop Keyboard Shortcuts Overlay (?) */}

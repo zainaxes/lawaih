@@ -12,11 +12,13 @@ type SidebarFilter = 'all' | 'playlists' | 'scholars' | 'books' | 'offline';
 interface LeftLibrarySidebarProps {
   currentPath: string;
   onNavigate: (path: string) => void;
+  onOpenLawaihPlus?: () => void;
 }
 
 export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
   currentPath,
   onNavigate,
+  onOpenLawaihPlus,
 }) => {
   const {
     catalog,
@@ -677,7 +679,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
             collapsed={collapsed}
             active={currentPath === '/studio'}
             title="Creator Studio"
-            subtitle="Algo tiers & Lamhat clips"
+            subtitle="Algo tiers, clips & payouts"
             onClick={() => onNavigate('/studio')}
             compact
             thumb={
@@ -697,6 +699,32 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
               </div>
             }
           />
+          {onOpenLawaihPlus ? (
+            <SidebarRow
+              collapsed={collapsed}
+              active={false}
+              title="Lawaih Plus"
+              subtitle="Support Sunni scholars"
+              onClick={onOpenLawaihPlus}
+              compact
+              thumb={
+                <div
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 4,
+                    backgroundColor: 'rgba(30,215,96,0.16)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Ionicons name="heart-circle-outline" size={18} color={ENCORE.accentGreen} />
+                </div>
+              }
+            />
+          ) : null}
         </div>
 
         {/* Clean Bottom Group: Companion Tools */}

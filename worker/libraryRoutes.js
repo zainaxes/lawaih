@@ -659,5 +659,64 @@ export async function handleLibraryV1Route(request, env, pathname, url) {
     return v1Json(request, { ok: false, error: 'Method not allowed' }, 405);
   }
 
+  // POST / DELETE /api/v1/me/push-token (Android FCM / iOS APNs / Web Push)
+  if (pathname === '/api/v1/me/push-token') {
+    if (request.method === 'POST') {
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return v1Json(request, { ok: false, error: 'Invalid JSON request body' }, 400);
+      }
+      const platform = String(body?.platform || 'android_fcm').trim().toLowerCase();
+      const token = String(body?.token || '').trim();
+      const deviceName = body?.device_name ? String(body.device_name).trim().slice(0, 80) : null;
+      if (!['android_fcm', 'ios_apns', 'web_push'].includes(platform)) {
+        return v1Json(request, { ok: false, error: 'platform must be android_fcm, ios_apns, or web_push' }, 400);
+      }
+      if (token.length < 16 || token.length > 512) {
+        return v1Json(request, { ok: false, error: 'Valid push token is required' }, 400);
+      }
+      try {
+        const res = await supabaseServiceFetch(env, 'user_push_tokens?on_conflict=user_id,token', {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify({
+            user_id: userId,
+            platform,
+            token,
+            device_name: deviceName,
+            updated_at: new Date().toISOString(),
+          }),
+        });
+        if (!res.ok) {
+          return v1Json(request, { ok: false, error: 'Failed to register push token' }, 500);
+        }
+        return v1Json(
+          request,
+          { ok: true, data: { registered: true, platform }, next_cursor: null, error: null },
+          201
+        );
+      } catch {
+        return v1Json(request, { ok: false, error: 'Push token registration error' }, 502);
+      }
+    }
+
+    if (request.method === 'DELETE') {
+      const token = String(url.searchParams.get('token') || '').trim();
+      if (!token) {
+        return v1Json(request, { ok: false, error: 'token query param is required' }, 400);
+      }
+      await supabaseServiceFetch(
+        env,
+        `user_push_tokens?user_id=eq.${encodeURIComponent(userId)}&token=eq.${encodeURIComponent(token)}`,
+        { method: 'DELETE', headers: { Prefer: 'return=minimal' } }
+      ).catch(() => {});
+      return v1Json(request, { ok: true, data: { removed: true }, next_cursor: null, error: null });
+    }
+
+    return v1Json(request, { ok: false, error: 'Method not allowed' }, 405);
+  }
+
   return v1Json(request, { ok: false, error: 'Unknown /api/v1 endpoint' }, 404);
 }

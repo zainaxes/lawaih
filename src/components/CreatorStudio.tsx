@@ -58,6 +58,21 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
   const [captionPreview, setCaptionPreview] = useState<string>('');
   const [publishing, setPublishing] = useState<boolean>(false);
   const [creatorAccessToken, setCreatorAccessToken] = useState<string | null>(null);
+  const [studioTab, setStudioTab] = useState<'analytics' | 'payouts'>('analytics');
+  const [payoutData, setPayoutData] = useState<{
+    ledger: Array<{
+      period_month: string;
+      verified_organic_sec: number;
+      unique_plus_listeners: number;
+      subscription_share_cents: number;
+      patronage_cents: number;
+      total_payout_cents: number;
+      payout_status: string;
+    }>;
+    lifetime_payout_cents: number;
+    lifetime_patronage_cents: number;
+  } | null>(null);
+  const [payoutLoading, setPayoutLoading] = useState<boolean>(false);
 
   useEffect(() => {
     creatorSupabase.auth
@@ -97,6 +112,29 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
       active = false;
     };
   }, [selectedScholarId]);
+
+  useEffect(() => {
+    if (studioTab !== 'payouts' || !creatorAccessToken) return;
+    let active = true;
+    setPayoutLoading(true);
+    const qs = selectedScholarId ? `?scholarId=${encodeURIComponent(selectedScholarId)}` : '';
+    fetch(`/api/v1/creator/payouts${qs}`, {
+      headers: { Authorization: `Bearer ${creatorAccessToken}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && json?.ok && json.data) {
+          setPayoutData(json.data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setPayoutLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [studioTab, creatorAccessToken, selectedScholarId]);
 
   const selectedTrack: StudioTrackDiagnostic | null = useMemo(() => {
     const list = diagnostics?.tracks || [];
@@ -218,9 +256,139 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
         </div>
       </div>
 
+      {/* Studio Tab Switcher: Analytics vs Transparent User-Centric Payouts */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20 }}>
+        {(
+          [
+            { key: 'analytics', label: 'Algorithmic Health & Lamhat' },
+            { key: 'payouts', label: 'User-Centric Payouts & Patronage' },
+          ] as const
+        ).map((tab) => {
+          const active = studioTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setStudioTab(tab.key)}
+              style={{
+                height: 34,
+                padding: '0 16px',
+                borderRadius: 9999,
+                border: 'none',
+                backgroundColor: active ? '#FFFFFF' : 'rgba(255,255,255,0.08)',
+                color: active ? '#000000' : '#FFFFFF',
+                fontSize: 13,
+                fontWeight: active ? 700 : 500,
+                cursor: 'pointer',
+              }}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {studioTab === 'payouts' ? (
+        <div
+          style={{
+            backgroundColor: ENCORE.bgCardSolid,
+            borderRadius: 14,
+            padding: 22,
+            marginBottom: 24,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 16,
+          }}
+        >
+          <div>
+            <div style={{ color: ENCORE.accentGreen, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Ethical User-Centric Distribution (70% Organic Split)
+            </div>
+            <h2 style={{ color: '#FFFFFF', fontSize: 20, fontWeight: 800, margin: '4px 0 6px' }}>
+              Monthly Scholar Payouts &amp; Direct Patronage
+            </h2>
+            <p style={{ color: ENCORE.textSecondary, fontSize: 13, margin: 0, lineHeight: 1.5 }}>
+              Each Lawaih Plus &amp; Patron member&apos;s scholar pool is split strictly across the verified scholars
+              that listener organically engaged with (&ge;30s anti-fraud filtered listens), plus 100% of direct Sadaqah patronage.
+            </p>
+          </div>
+
+          {!creatorAccessToken ? (
+            <div style={{ padding: 16, borderRadius: 8, backgroundColor: '#181818', color: ENCORE.textSecondary, fontSize: 13.5 }}>
+              Sign in via <strong style={{ color: '#FFFFFF' }}>Creator Portal Sign-In</strong> to inspect your verified monthly payout ledger.
+            </div>
+          ) : payoutLoading ? (
+            <div style={{ color: ENCORE.textSecondary, fontSize: 13 }}>Loading payout ledger...</div>
+          ) : (
+            <>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+                <div style={{ backgroundColor: '#181818', borderRadius: 8, padding: 14 }}>
+                  <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>Lifetime Total Payout</div>
+                  <div style={{ color: ENCORE.accentGreen, fontSize: 24, fontWeight: 800, marginTop: 4 }}>
+                    ${((payoutData?.lifetime_payout_cents || 0) / 100).toFixed(2)}
+                  </div>
+                </div>
+                <div style={{ backgroundColor: '#181818', borderRadius: 8, padding: 14 }}>
+                  <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>Direct Scholar Patronage</div>
+                  <div style={{ color: '#FFFFFF', fontSize: 24, fontWeight: 800, marginTop: 4 }}>
+                    ${((payoutData?.lifetime_patronage_cents || 0) / 100).toFixed(2)}
+                  </div>
+                </div>
+                <div style={{ backgroundColor: '#181818', borderRadius: 8, padding: 14 }}>
+                  <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>Recorded Months</div>
+                  <div style={{ color: '#FFFFFF', fontSize: 24, fontWeight: 800, marginTop: 4 }}>
+                    {payoutData?.ledger?.length || 0}
+                  </div>
+                </div>
+              </div>
+
+              {!payoutData?.ledger?.length ? (
+                <div style={{ padding: 14, borderRadius: 8, backgroundColor: '#181818', color: ENCORE.textSecondary, fontSize: 13 }}>
+                  No monthly payout entries settled yet for this scholar profile. Payouts compute at month close via organic Plus listener share.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {payoutData.ledger.map((row) => (
+                    <div
+                      key={row.period_month}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 8,
+                        backgroundColor: '#181818',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div>
+                        <div style={{ color: '#FFFFFF', fontSize: 14, fontWeight: 700 }}>{row.period_month}</div>
+                        <div style={{ color: ENCORE.textSecondary, fontSize: 12, marginTop: 2 }}>
+                          {Math.round(row.verified_organic_sec / 60)} organic min · {row.unique_plus_listeners} Plus listeners
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ color: ENCORE.accentGreen, fontSize: 15, fontWeight: 800 }}>
+                          ${(row.total_payout_cents / 100).toFixed(2)}
+                        </div>
+                        <div style={{ color: ENCORE.textSecondary, fontSize: 11.5 }}>
+                          Sub ${(row.subscription_share_cents / 100).toFixed(2)} + Patronage ${(row.patronage_cents / 100).toFixed(2)} · {row.payout_status}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      ) : null}
+
       {/* Stage 1 -> Stage 4 Algorithmic Distribution Tier Meter */}
       <div
         style={{
+          display: studioTab === 'analytics' ? 'block' : 'none',
           backgroundColor: ENCORE.bgCardSolid,
           borderRadius: 14,
           padding: 20,

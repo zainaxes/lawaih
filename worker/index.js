@@ -29,6 +29,15 @@ import {
   handleCreatorUpload,
 } from './creatorUpload.js';
 import { handleLibraryV1Route } from './libraryRoutes.js';
+import { handleAdminMlopsRoute, runNightlyMlTuner } from './mlTunerCron.js';
+import {
+  handleAdminExperimentsRoute,
+  handleExperimentAssignments,
+  runHourlyExperimentKillswitch,
+} from './experiments.js';
+import { handleMintStreamToken } from './streamGuard.js';
+import { handleBillingV1Route } from './billingRoutes.js';
+import { withEdgeSwrCache } from './edgeCache.js';
 export { HalqahRoomDO } from './halqahRoomDO.js';
 export { UserConnectDO } from './userConnectDO.js';
 
@@ -1709,9 +1718,17 @@ export default {
     }
 
     // -------------------------------------------------------------------------
-    // Phase 0: Locked /api/v1/* Backend Foundation Contract
+    // Phase 0 + Phase 6: Locked /api/v1/* Backend Foundation, MLOps & Billing
     // -------------------------------------------------------------------------
     if (pathname.startsWith('/api/v1/')) {
+      // Phase 6: Short-lived HMAC-SHA256 stream token minting
+      if (pathname.startsWith('/api/v1/stream/token/')) {
+        const trackId = decodeURIComponent(
+          pathname.slice('/api/v1/stream/token/'.length).split('/')[0] || ''
+        ).trim();
+        return handleMintStreamToken(request, env, trackId);
+      }
+
       // Module 3: Storage-agnostic 3-tier audio streaming proxy
       if (pathname.startsWith('/api/v1/stream/')) {
         const trackId = decodeURIComponent(
@@ -1730,6 +1747,26 @@ export default {
       if (syncDeriveMatch) {
         const trackId = decodeURIComponent(syncDeriveMatch[1] || '').trim();
         return handleCreatorSyncDerive(request, env, ctx, trackId);
+      }
+
+      // Phase 6: Ethical Monetization, Webhooks & User-Centric Scholar Payouts
+      if (
+        pathname.startsWith('/api/v1/billing/') ||
+        pathname === '/api/v1/creator/payouts' ||
+        pathname === '/api/v1/admin/payouts/run'
+      ) {
+        return handleBillingV1Route(request, env, pathname, url);
+      }
+
+      // Phase 6: Self-Tuning MLOps & Live A/B Experiments
+      if (pathname.startsWith('/api/v1/admin/mlops/')) {
+        return handleAdminMlopsRoute(request, env, pathname);
+      }
+      if (pathname === '/api/v1/admin/experiments' || pathname.startsWith('/api/v1/admin/experiments/')) {
+        return handleAdminExperimentsRoute(request, env, pathname);
+      }
+      if (pathname === '/api/v1/experiments/assignments') {
+        return handleExperimentAssignments(request, env, url);
       }
 
       // Module 2: Content Reports & Admin Moderation
@@ -1870,6 +1907,14 @@ export default {
 
     if (pathname.startsWith('/api/lyrics/')) {
       const trackId = decodeURIComponent(pathname.replace(/^\/api\/lyrics\//, '').split('/')[0] || '');
+      if (request.method === 'GET') {
+        return withEdgeSwrCache(
+          `${url.origin}/api/lyrics/${encodeURIComponent(trackId)}`,
+          ctx,
+          () => handleLyricsApi(request, env, ctx, trackId),
+          { freshTtlSec: 300, staleTtlSec: 3600 }
+        );
+      }
       return handleLyricsApi(request, env, ctx, trackId);
     }
 
@@ -2041,5 +2086,17 @@ export default {
     }
 
     return assetResponse;
+  },
+
+  async scheduled(event, env, ctx) {
+    const cron = String(event?.cron || '');
+    // Hourly A/B experiment regression auto-killswitch
+    if (cron === '0 * * * *' || !cron) {
+      ctx.waitUntil(runHourlyExperimentKillswitch(env));
+    }
+    // Nightly (03:00 UTC) off-policy clipped SNIPS + 95% CRM LCB ranking weight tuner
+    if (cron === '0 3 * * *') {
+      ctx.waitUntil(runNightlyMlTuner(env));
+    }
   },
 };
