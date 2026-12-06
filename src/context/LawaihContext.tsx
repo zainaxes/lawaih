@@ -50,6 +50,7 @@ import {
   saveLikedTrackIds,
 } from '../services/localUserData';
 import { decodeSharedPlaylist } from '../services/playlistShare';
+import { ensureCacheVersionFresh } from '../utils/cacheVersionGuard';
 
 interface SharedPlaylistView {
   name: string;
@@ -415,6 +416,7 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
   const refreshCatalog = useCallback(async () => {
     setIsCatalogLoading(true);
     try {
+      await ensureCacheVersionFresh();
       await loadCatalogSWR((snapshot) => {
         setCatalog(snapshot);
         setIsCatalogLoading(false);

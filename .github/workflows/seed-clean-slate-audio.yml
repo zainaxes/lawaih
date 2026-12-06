@@ -1,0 +1,82 @@
+name: Seed Clean-Slate Audio Catalog (Strict 7 Categories)
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: 'Which step to run (all = Quran -> 6 categories sequentially -> anon verification report)'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - quran
+          - naats
+          - bayans
+          - azkar
+          - nasheeds
+          - tafsir-dars
+          - radios
+          - verify-only
+      quran_reciter_id:
+        description: 'Quran.com v4 verified Sunni Qari ID (7=Alafasy, 2=Abdul Basit, 6=Al-Husary, 9=Al-Minshawi)'
+        required: false
+        default: '7'
+        type: choice
+        options:
+          - '7'
+          - '2'
+          - '6'
+          - '9'
+
+concurrency:
+  group: lawaih-clean-slate-seed
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install ffprobe (ffmpeg) for real audio duration verification
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffprobe -version | head -n 1
+
+      - name: Step 2 — Seed 6,236 Verified Quran Ayahs & 114 Surahs (+ Gate 1)
+        if: ${{ inputs.step == 'all' || inputs.step == 'quran' }}
+        env:
+          SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://nnfziizfwyicqfddckyk.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/seed_01_quran.mjs --reciter=${{ inputs.quran_reciter_id || '7' }}
+
+      - name: Step 3 — Seed Scholar-Isolated Categories Sequentially
+        if: ${{ inputs.step != 'quran' && inputs.step != 'verify-only' }}
+        env:
+          SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://nnfziizfwyicqfddckyk.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/seed_02_categories.mjs --category=${{ inputs.step }}
+
+      - name: Step 4 — Final Public Anon-Key Verification Report
+        env:
+          SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://nnfziizfwyicqfddckyk.supabase.co' }}
+        run: node scripts/verify_public_catalog.mjs
+
+      - name: Upload dead URLs & manual review audit artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lawaih-seeding-audit-logs
+          path: |
+            backups/dead_audio_urls.json
+            backups/needs_manual_review.json
+          if-no-files-found: ignore

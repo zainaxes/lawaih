@@ -279,28 +279,73 @@ Deno.serve(async (req: Request) => {
 
     // 5. Insert Database Record
     if (kind === 'audio') {
-      const categorySlug = String(form.get('categorySlug') || 'naats').trim().toLowerCase();
+      const CANONICAL_SLUGS = new Set([
+        'quran',
+        'naats',
+        'bayans',
+        'azkar',
+        'nasheeds',
+        'tafsir-dars',
+        'radios',
+      ]);
+      const LEGACY_TO_CANONICAL: Record<string, string> = {
+        'quran-tilawat': 'quran',
+        'naat-sharif': 'naats',
+        bayan: 'bayans',
+        'bayan-lectures': 'bayans',
+        nasheed: 'nasheeds',
+        'vocals-only-nasheed': 'nasheeds',
+      };
+      const rawSlug = String(form.get('categorySlug') || 'naats').trim().toLowerCase();
+      const categorySlug = LEGACY_TO_CANONICAL[rawSlug] || rawSlug;
+      if (!CANONICAL_SLUGS.has(categorySlug)) {
+        return jsonResponse(
+          { error: `Invalid category "${categorySlug}". Must be one of the 7 canonical Lawaih categories.` },
+          400,
+          cors
+        );
+      }
+
       const durationSec = Math.max(0, Math.round(Number(form.get('durationSec') || 0)));
+      if (categorySlug !== 'radios' && durationSec <= 0) {
+        return jsonResponse(
+          { error: 'Audio duration could not be verified (duration must be greater than 0 seconds).' },
+          400,
+          cors
+        );
+      }
+
       const collection = String(form.get('collection') || '').trim() || 'Single Release';
       const surahNumberRaw = Number(form.get('surahNumber') || 0);
-      const surahNumber =
+      const parsedSurah =
         Number.isInteger(surahNumberRaw) && surahNumberRaw >= 1 && surahNumberRaw <= 114
           ? surahNumberRaw
           : null;
+
+      if (categorySlug === 'quran' && parsedSurah === null) {
+        return jsonResponse(
+          { error: 'Quran Tilawat uploads MUST specify a valid Surah number (1–114).' },
+          400,
+          cors
+        );
+      }
+      // Strict isolation: non-Quran tracks ALWAYS store surah_number = null
+      const surahNumber = categorySlug === 'quran' ? parsedSurah : null;
+
       const poetName = String(form.get('poetName') || '').trim() || null;
       const kalamText = String(form.get('kalamText') || '').trim();
       const kalamLang = String(form.get('kalamLang') || 'ur').trim().toLowerCase();
       const scholarIdParam = String(form.get('reciterId') || '').trim();
 
-      // Resolve category ID
-      const { data: catRows } = await adminClient
+      // Resolve exact canonical category ID (no fallback cross-category guessing!)
+      const { data: matchedCat } = await adminClient
         .from('categories')
         .select('id, slug')
-        .in('slug', [categorySlug, 'naats', 'bayans', 'quran']);
-      const matchedCat =
-        (catRows || []).find((c: any) => c.slug === categorySlug) || (catRows || [])[0];
+        .eq('slug', categorySlug)
+        .eq('is_active', true)
+        .maybeSingle();
       if (!matchedCat) {
-        return jsonResponse({ error: 'Category not found in catalog.' }, 400, cors);
+        return jsonResponse({ error: `Category "${categorySlug}" not found in catalog.` }, 400, cors);
       }
 
       // Resolve reciter ID (self profile vs existing verified scholar)
@@ -327,16 +372,19 @@ Deno.serve(async (req: Request) => {
           native_title: nativeTitle,
           reciter_id: reciterId,
           category_id: matchedCat.id,
+          category_slug: categorySlug,
           album_or_collection: collection,
           cover_url: coverUrl,
           audio_320k_url: publicArchiveUrl,
           audio_64k_url: publicArchiveUrl,
-          duration_sec: durationSec,
+          duration_sec: categorySlug === 'radios' ? 0 : durationSec,
+          is_live_stream: categorySlug === 'radios',
           genre_tags: [language, categorySlug],
           language,
           surah_number: surahNumber,
           poet_name: poetName,
           uploaded_by: userId,
+          created_by: userId,
           ia_identifier: iaIdentifier,
           ia_filename: iaFilename,
           status: 'live',
@@ -355,17 +403,34 @@ Deno.serve(async (req: Request) => {
         );
       }
 
-      // Optional Naat Kalam / Lyrics entry
-      if (kalamText.length > 0) {
+      // HARD ZERO-AI / ZERO-USER-EDIT QURAN POLICY:
+      // NEVER write to track_lyrics when category_slug === 'quran' or surah_number != null!
+      if (categorySlug !== 'quran' && surahNumber === null && kalamText.length > 0) {
         const safeLang = ['ur', 'ar', 'en', 'hi', 'fa'].includes(kalamLang) ? kalamLang : 'ur';
+        const plainLines = kalamText
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .map((text, idx) => ({
+            start_ms: idx * 4000,
+            end_ms: (idx + 1) * 4000,
+            text,
+            translations: {},
+            words: [],
+          }));
+
         await adminClient.from('track_lyrics').upsert(
           {
             track_id: insertedTrack.id,
             poet_name: poetName,
             language: safeLang,
+            primary_lang: safeLang,
             is_rtl: safeLang === 'ur' || safeLang === 'ar' || safeLang === 'fa',
+            is_verified: profile.role === 'admin',
+            sync_type: kalamText.includes('[0') ? 'line' : 'static',
             plain_text: kalamText,
             lrc_content: kalamText.includes('[0') ? kalamText : null,
+            lines_json: plainLines,
             created_by: userId,
           },
           { onConflict: 'track_id' }

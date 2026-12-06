@@ -1,26 +1,25 @@
-name: Sync Lawaih Halal Catalog
+name: Verify Lawaih Public Audio Catalog
 
 on:
   schedule:
-    # Runs daily at 03:00 UTC
+    # Daily public anon-key catalog integrity check at 03:00 UTC
+    # (Legacy mixed-scraper sync_catalog.py disabled to preserve clean-slate 7-category lock)
     - cron: '0 3 * * *'
   workflow_dispatch:
 
 jobs:
-  sync:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
         with:
-          python-version: '3.12'
+          node-version: '22'
 
-      - name: Run Ahl-us-Sunnah & Halal catalog sync
+      - name: Run public anon-key catalog verification
         env:
-          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          R2_MANIFEST_URL: ${{ secrets.R2_MANIFEST_URL }}
-        run: python3 scripts/sync_catalog.py
+          SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://nnfziizfwyicqfddckyk.supabase.co' }}
+        run: node scripts/verify_public_catalog.mjs

@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { Track } from '../types/catalog';
 import { supabase } from './supabaseClient';
+import { fetchVerifiedQuranVerses } from './quranSyncService';
 
 export interface SyncedWord {
   start: number;
@@ -8,6 +9,13 @@ export interface SyncedWord {
   startMs?: number;
   endMs?: number;
   word: string;
+}
+
+export interface LineTranslations {
+  ur?: string;
+  en?: string;
+  ar?: string;
+  hi?: string;
 }
 
 export interface SyncedLyricLine {
@@ -19,16 +27,19 @@ export interface SyncedLyricLine {
   text: string;
   translation?: string;
   translationEn?: string;
+  translations?: LineTranslations;
   words?: SyncedWord[];
 }
 
 export interface LyricsPayload {
-  source: 'quran_api' | 'lrclib' | 'r2_whisper' | 'track_lyrics';
+  source: 'quran_api' | 'quran_verses' | 'track_lyrics' | 'r2_whisper';
   status?: 'ready' | 'generating' | 'unavailable';
   is_rtl: boolean;
   language?: 'ar' | 'ur' | 'en' | 'hi' | 'fa';
+  syncType?: 'word' | 'line' | 'static';
   poetName?: string | null;
   isStaticKalam?: boolean;
+  isQuranFollowAlong?: boolean;
   surahNumber?: number;
   quranComReciterId?: number | null;
   matchedAudioUrl?: string | null;
@@ -36,7 +47,7 @@ export interface LyricsPayload {
   lines: SyncedLyricLine[];
 }
 
-const IDB_NAME = 'lawaih_lyrics_cache_v3';
+const IDB_NAME = 'lawaih_lyrics_cache_v4';
 const IDB_STORE = 'tracks';
 const MEMORY_CACHE = new Map<string, LyricsPayload>();
 const IN_FLIGHT = new Map<string, Promise<LyricsPayload>>();
@@ -73,62 +84,42 @@ const SURAH_ALIASES: Record<string, number> = {
   lahab: 111,
 };
 
-// Direct verified Quran.com v4 audio mirrors matching exact chapter_recitations/{id}/{surah}?segments=true
-const QURAN_COM_AUDIO_MIRRORS: Array<{
-  match: RegExp;
-  reciterId: number;
-  basePath: string;
-  mujawwadBasePath?: string;
-}> = [
-  {
-    match: /afasy|alafasi|mishar[iy]/i,
-    reciterId: 7,
-    basePath: 'https://download.quranicaudio.com/qdc/mishari_al_afasy/murattal',
-  },
-  {
-    match: /sudais|sudaes/i,
-    reciterId: 3,
-    basePath: 'https://download.quranicaudio.com/qdc/abdurrahmaan_as_sudais/murattal',
-  },
-  {
-    match: /shuraim|shuraym/i,
-    reciterId: 10,
-    basePath: 'https://download.quranicaudio.com/qdc/saud_ash-shuraym/murattal',
-  },
-  {
-    match: /abdul\s*bas[ie]t|abdulsamad/i,
-    reciterId: 2,
-    basePath: 'https://download.quranicaudio.com/qdc/abdul_baset/murattal',
-    mujawwadBasePath: 'https://download.quranicaudio.com/qdc/abdul_baset/mujawwad',
-  },
-  {
-    match: /hussary|husary/i,
-    reciterId: 6,
-    basePath: 'https://download.quranicaudio.com/qdc/khalil_al_husary/murattal',
-  },
-  {
-    match: /minshawi/i,
-    reciterId: 9,
-    basePath: 'https://download.quranicaudio.com/qdc/siddiq_minshawi/murattal',
-    mujawwadBasePath: 'https://download.quranicaudio.com/qdc/siddiq_minshawi/mujawwad',
-  },
-  {
-    match: /shatri/i,
-    reciterId: 4,
-    basePath: 'https://download.quranicaudio.com/qdc/abu_bakr_shatri/murattal',
-  },
-  {
-    match: /rifai|hani/i,
-    reciterId: 5,
-    basePath: 'https://download.quranicaudio.com/qdc/hani_ar_rifai/murattal',
-  },
-];
+const QURAN_COM_AUDIO_BY_RECITER_ID: Record<number, string> = {
+  2: 'https://download.quranicaudio.com/qdc/abdul_baset/murattal',
+  3: 'https://download.quranicaudio.com/qdc/abdurrahmaan_as_sudais/murattal',
+  4: 'https://download.quranicaudio.com/qdc/abu_bakr_shatri/murattal',
+  5: 'https://download.quranicaudio.com/qdc/hani_ar_rifai/murattal',
+  6: 'https://download.quranicaudio.com/qdc/khalil_al_husary/murattal',
+  7: 'https://download.quranicaudio.com/qdc/mishari_al_afasy/murattal',
+  9: 'https://download.quranicaudio.com/qdc/siddiq_minshawi/murattal',
+  10: 'https://download.quranicaudio.com/qdc/saud_ash-shuraym/murattal',
+};
+
+/**
+ * Strict Quran detection — relies on locked `category_slug === 'quran'` or `surah_number != null`.
+ * Never misclassifies a Bayan, Naat, or Tafsir as Quran Tilawat.
+ */
+export function isQuranTilawatTrack(track: Track | null | undefined): boolean {
+  if (!track || track.is_live_stream) return false;
+  const slug = (track.category_slug || track.category?.slug || '').toLowerCase().trim();
+  if (slug === 'quran' || slug === 'quran-tilawat' || slug === 'quran_tilawat') {
+    return true;
+  }
+  if (typeof track.surah_number === 'number' && track.surah_number >= 1 && track.surah_number <= 114) {
+    return true;
+  }
+  return false;
+}
 
 export function detectTrackSurahNumber(track: Track | null | undefined): number | null {
-  if (!track) return null;
-  const catHint = `${track.category?.slug || ''} ${track.category?.name || ''}`.toLowerCase();
-  if (catHint.includes('bayan') || catHint.includes('naat') || catHint.includes('nasheed')) {
-    return null;
+  if (!track || !isQuranTilawatTrack(track)) return null;
+  if (
+    typeof track.surah_number === 'number' &&
+    Number.isInteger(track.surah_number) &&
+    track.surah_number >= 1 &&
+    track.surah_number <= 114
+  ) {
+    return track.surah_number;
   }
   const clean = String(track.title || '').trim();
   if (!clean) return null;
@@ -152,42 +143,23 @@ export function detectTrackSurahNumber(track: Track | null | undefined): number 
   return null;
 }
 
-export function isQuranTilawatTrack(track: Track | null | undefined): boolean {
-  if (!track || track.is_live_stream) return false;
-  const catHint = `${track.category?.slug || ''} ${track.category?.name || ''}`.toLowerCase();
-  if (catHint.includes('quran') || catHint.includes('tilawat')) return true;
-  if (catHint.includes('bayan') || catHint.includes('naat') || catHint.includes('nasheed')) {
-    return false;
-  }
-  return detectTrackSurahNumber(track) !== null;
-}
-
 /**
- * Resolves the exact Quran.com v4 paired MP3 URL for supported reciters so
- * audio playback and millisecond word `segments` are guaranteed 100% in lockstep.
- * Returns null for non-Quran.com reciters (NEVER pairs Reciter A audio with Reciter B).
+ * STRICT RECITER LOCK:
+ * Only returns a paired Quran.com MP3 URL when the track explicitly stores a matching
+ * `quran_com_reciter_id`. NEVER substitutes Reciter A audio for Reciter B!
  */
 export function resolveQuranComMatchedAudio(track: Track | null | undefined): string | null {
   if (!track || !isQuranTilawatTrack(track)) return null;
   const surahNum = detectTrackSurahNumber(track);
-  if (!surahNum) return null;
-
-  // Prefer matchedAudioUrl already returned by Quran.com v4 API if cached in memory
+  const reciterId = track.quran_com_reciter_id;
+  if (!surahNum || typeof reciterId !== 'number' || !Number.isInteger(reciterId)) {
+    return null;
+  }
   const cached = MEMORY_CACHE.get(track.id);
   if (cached?.matchedAudioUrl) return cached.matchedAudioUrl;
 
-  const reciterName = track.reciter?.name || '';
-  const full = `${reciterName} ${track.title || ''}`;
-  for (const entry of QURAN_COM_AUDIO_MIRRORS) {
-    if (entry.match.test(reciterName)) {
-      const base =
-        entry.mujawwadBasePath && /mujawwad/i.test(full)
-          ? entry.mujawwadBasePath
-          : entry.basePath;
-      return `${base}/${surahNum}.mp3`;
-    }
-  }
-  return null;
+  const base = QURAN_COM_AUDIO_BY_RECITER_ID[reciterId];
+  return base ? `${base}/${surahNum}.mp3` : null;
 }
 
 export function getCachedLyricsSync(trackId?: string | null): LyricsPayload | null {
@@ -293,12 +265,14 @@ function normalizePayload(data: LyricsPayload): LyricsPayload {
     };
   });
   return {
-    source: data.source || 'quran_api',
+    source: data.source || 'quran_verses',
     status: 'ready',
     is_rtl: Boolean(data.is_rtl),
     language: data.language,
+    syncType: data.syncType,
     poetName: data.poetName ?? null,
     isStaticKalam: Boolean(data.isStaticKalam),
+    isQuranFollowAlong: Boolean(data.isQuranFollowAlong),
     surahNumber: data.surahNumber,
     quranComReciterId: data.quranComReciterId ?? null,
     matchedAudioUrl: data.matchedAudioUrl ?? null,
@@ -335,49 +309,133 @@ function parseLrcToLines(lrcText: string, durationSec = 0): SyncedLyricLine[] {
   });
 }
 
+function parseStructuredLinesJson(rawLines: any[]): SyncedLyricLine[] {
+  const out: SyncedLyricLine[] = [];
+  for (const row of rawLines) {
+    if (!row || typeof row !== 'object') continue;
+    const text = String(row.text || '').trim();
+    if (!text) continue;
+    const startMs = Math.max(0, Math.round(Number(row.start_ms ?? row.startMs ?? (row.start || 0) * 1000)));
+    const endMs = Math.max(startMs + 200, Math.round(Number(row.end_ms ?? row.endMs ?? (row.end || 0) * 1000)));
+    const rawTranslations = row.translations && typeof row.translations === 'object' ? row.translations : {};
+    const translations: LineTranslations = {
+      en: typeof rawTranslations.en === 'string' && rawTranslations.en.trim() ? rawTranslations.en.trim() : undefined,
+      ar: typeof rawTranslations.ar === 'string' && rawTranslations.ar.trim() ? rawTranslations.ar.trim() : undefined,
+      hi: typeof rawTranslations.hi === 'string' && rawTranslations.hi.trim() ? rawTranslations.hi.trim() : undefined,
+      ur: typeof rawTranslations.ur === 'string' && rawTranslations.ur.trim() ? rawTranslations.ur.trim() : undefined,
+    };
+    const rawWords = Array.isArray(row.words) ? row.words : [];
+    const words: SyncedWord[] = rawWords
+      .map((w: any) => {
+        const wordStr = String(w?.w ?? w?.word ?? '').trim();
+        if (!wordStr) return null;
+        const ws = Math.max(0, Math.round(Number(w.s ?? w.startMs ?? (w.start || 0) * 1000)));
+        const we = Math.max(ws + 40, Math.round(Number(w.e ?? w.endMs ?? (w.end || 0) * 1000)));
+        return {
+          word: wordStr,
+          startMs: ws,
+          endMs: we,
+          start: Number((ws / 1000).toFixed(3)),
+          end: Number((we / 1000).toFixed(3)),
+        };
+      })
+      .filter(Boolean) as SyncedWord[];
+
+    out.push({
+      startMs,
+      endMs,
+      start: Number((startMs / 1000).toFixed(3)),
+      end: Number((endMs / 1000).toFixed(3)),
+      text,
+      translation: translations.ur || translations.en,
+      translationEn: translations.en,
+      translations,
+      words: words.length > 0 ? words : undefined,
+    });
+  }
+  return out;
+}
+
+/**
+ * NON-QURAN ONLY: Fetches human-verified (`is_verified = true`) word/line-synced lyrics
+ * from `public.track_lyrics`. Hard-blocked if track is Quran!
+ */
 async function fetchSupabaseTrackLyrics(
   track: Track,
   durationSec = 0
 ): Promise<LyricsPayload | null> {
+  // HARD AI / USER-LYRICS KILL-SWITCH FOR QURAN
+  if (isQuranTilawatTrack(track) || track.surah_number != null) {
+    return null;
+  }
+
   try {
     const { data, error } = await supabase
       .from('track_lyrics')
-      .select('poet_name, language, is_rtl, plain_text, lrc_content')
+      .select('poet_name, language, primary_lang, is_rtl, is_verified, sync_type, lines_json, plain_text, lrc_content')
       .eq('track_id', track.id)
+      .eq('is_verified', true)
       .maybeSingle();
 
     if (error || !data) return null;
 
-    const lrcLines = data.lrc_content ? parseLrcToLines(data.lrc_content, durationSec) : [];
-    const hasSyncedLrc = lrcLines.length > 0;
-    const lines: SyncedLyricLine[] = hasSyncedLrc
-      ? lrcLines
-      : String(data.plain_text || '')
-          .split(/\r?\n/)
-          .map((l) => l.trim())
-          .filter(Boolean)
-          .map((text, idx) => ({
-            start: idx * 4,
-            end: (idx + 1) * 4,
-            startMs: idx * 4000,
-            endMs: (idx + 1) * 4000,
-            text,
-          }));
+    const structuredLines = Array.isArray(data.lines_json)
+      ? parseStructuredLinesJson(data.lines_json)
+      : [];
+    const lrcLines =
+      structuredLines.length === 0 && data.lrc_content
+        ? parseLrcToLines(data.lrc_content, durationSec)
+        : [];
+    const plainLines: SyncedLyricLine[] =
+      structuredLines.length === 0 && lrcLines.length === 0
+        ? String(data.plain_text || '')
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .map((text, idx) => ({
+              start: idx * 4,
+              end: (idx + 1) * 4,
+              startMs: idx * 4000,
+              endMs: (idx + 1) * 4000,
+              text,
+            }))
+        : [];
 
+    const lines =
+      structuredLines.length > 0
+        ? structuredLines
+        : lrcLines.length > 0
+        ? lrcLines
+        : plainLines;
     if (lines.length === 0) return null;
-    const lang = (['ar', 'ur', 'en', 'hi', 'fa'].includes(data.language)
-      ? data.language
+
+    const rawLang = (data.primary_lang || data.language || '').toLowerCase();
+    const lang = (['ar', 'ur', 'en', 'hi', 'fa'].includes(rawLang)
+      ? rawLang
       : data.is_rtl
       ? 'ur'
       : 'en') as LyricsPayload['language'];
 
+    const syncType: LyricsPayload['syncType'] =
+      data.sync_type === 'word' || data.sync_type === 'line' || data.sync_type === 'static'
+        ? data.sync_type
+        : structuredLines.some((l) => (l.words?.length || 0) > 0)
+        ? 'word'
+        : lrcLines.length > 0
+        ? 'line'
+        : 'static';
+
+    const hasExactWords = lines.some((l) => Array.isArray(l.words) && l.words.length > 0);
+
     return {
       source: 'track_lyrics',
       status: 'ready',
-      is_rtl: Boolean(data.is_rtl),
+      is_rtl: Boolean(data.is_rtl || lang === 'ur' || lang === 'ar' || lang === 'fa'),
       language: lang,
+      syncType,
       poetName: data.poet_name || null,
-      isStaticKalam: !hasSyncedLrc,
+      isStaticKalam: syncType === 'static',
+      wordSyncExact: syncType === 'word' && hasExactWords,
       lines,
     };
   } catch {
@@ -385,183 +443,231 @@ async function fetchSupabaseTrackLyrics(
   }
 }
 
-const LIVE_LYRICS_ORIGIN = 'https://lawaih.zainaxes.com';
-
-function pickClientQuranReciterId(scholar = '', title = ''): number | null {
-  const hay = String(scholar || '').trim();
-  if (!hay) return null;
-  const full = `${hay} ${title || ''}`;
-  if (/afasy|alafasi|mishar[iy]/i.test(hay)) return 7;
-  if (/sudais|sudaes/i.test(hay)) return 3;
-  if (/shuraim|shuraym/i.test(hay)) return 10;
-  if (/abdul\s*bas[ie]t|abdulsamad/i.test(hay)) return /mujawwad/i.test(full) ? 1 : 2;
-  if (/hussary|husary/i.test(hay)) return /muallim/i.test(full) ? 12 : 6;
-  if (/minshawi/i.test(hay)) return /mujawwad/i.test(full) ? 8 : 9;
-  if (/shatri/i.test(hay)) return 4;
-  if (/rifai|hani/i.test(hay)) return 5;
-  if (/tablawi/i.test(hay)) return 11;
-  return null;
-}
-
-async function fetchQuranLyricsDirectly(
-  track: Track,
-  durationSec = 0
-): Promise<LyricsPayload | null> {
-  if (!isQuranTilawatTrack(track)) return null;
+/**
+ * VERIFIED QURAN ENGINE (ZERO AI, STRICT RECITER LOCK):
+ * 1. Loads immutable Uthmani Arabic + Kanz-ul-Iman (Urdu + English) from `public.quran_verses`
+ *    (falling back to read-only AlQuran.cloud editions).
+ * 2. If and ONLY if the track has an exact `quran_com_reciter_id` (or pre-stored `ayah_timestamps`
+ *    recorded for THAT exact audio file), applies millisecond word/ayah timings.
+ * 3. For creator-uploaded Quran tracks without `quran_com_reciter_id`, renders immutable
+ *    Quran text + Kanz-ul-Iman in clean scrollable follow-along mode (`isQuranFollowAlong: true`).
+ *    NEVER loads Reciter A's timestamps while playing Reciter B!
+ */
+async function fetchVerifiedQuranLyrics(track: Track): Promise<LyricsPayload | null> {
   const surahNum = detectTrackSurahNumber(track);
   if (!surahNum) return null;
 
-  const reciterId = pickClientQuranReciterId(track.reciter?.name || '', track.title || '');
-  const [versesRes, transRes, timingRes] = await Promise.all([
+  const verifiedVerses = await fetchVerifiedQuranVerses(surahNum).catch(() => []);
+  const reciterId =
+    typeof track.quran_com_reciter_id === 'number' && Number.isInteger(track.quran_com_reciter_id)
+      ? track.quran_com_reciter_id
+      : null;
+
+  // Case A: Track has NO matched Quran.com reciter ID and NO embedded ayah_timestamps ->
+  // Clean scrollable follow-along mode ("Verified Quran Text — Kanz-ul-Iman"). Zero fake timing!
+  const storedTimestamps: any[] = Array.isArray(track.ayah_timestamps) ? track.ayah_timestamps : [];
+  if (reciterId === null && storedTimestamps.length === 0) {
+    if (verifiedVerses.length === 0) return null;
+    return {
+      source: 'quran_verses',
+      status: 'ready',
+      is_rtl: true,
+      language: 'ar',
+      syncType: 'static',
+      isStaticKalam: true,
+      isQuranFollowAlong: true,
+      surahNumber: surahNum,
+      quranComReciterId: null,
+      matchedAudioUrl: null,
+      wordSyncExact: false,
+      lines: verifiedVerses.map((v, idx) => ({
+        ayahNumber: v.numberInSurah,
+        start: idx,
+        end: idx + 1,
+        startMs: idx * 1000,
+        endMs: (idx + 1) * 1000,
+        text: v.arabic,
+        translation: v.urduKanz || undefined,
+        translationEn: v.englishKanz || undefined,
+        translations: {
+          ur: v.urduKanz || undefined,
+          en: v.englishKanz || undefined,
+        },
+      })),
+    };
+  }
+
+  // Case B: Track has a locked `quran_com_reciter_id` (or pre-stored `ayah_timestamps`)
+  const [versesWordRes, timingRes] = await Promise.all([
     fetch(
       `https://api.quran.com/api/v4/verses/by_chapter/${surahNum}?words=true&word_fields=text_uthmani&per_page=300`
     ).catch(() => null),
-    fetch(
-      `https://api.alquran.cloud/v1/surah/${surahNum}/editions/ur.kanzuliman,en.ahmedraza`
-    ).catch(() => null),
-    reciterId !== null
-      ? fetch(
+    storedTimestamps.length > 0
+      ? Promise.resolve(null)
+      : fetch(
           `https://api.quran.com/api/v4/chapter_recitations/${reciterId}/${surahNum}?segments=true`
-        ).catch(() => null)
-      : Promise.resolve(null),
+        ).catch(() => null),
   ]);
 
-  const versesData = versesRes && versesRes.ok ? await versesRes.json().catch(() => null) : null;
-  const transData = transRes && transRes.ok ? await transRes.json().catch(() => null) : null;
-  const timingData = timingRes && timingRes.ok ? await timingRes.json().catch(() => null) : null;
+  const versesWordData =
+    versesWordRes && versesWordRes.ok ? await versesWordRes.json().catch(() => null) : null;
+  const timingData =
+    timingRes && timingRes.ok ? await timingRes.json().catch(() => null) : null;
 
-  const verses: any[] = Array.isArray(versesData?.verses) ? versesData.verses : [];
-  if (verses.length === 0) return null;
-
-  const transEditions = Array.isArray(transData?.data) ? transData.data : [];
-  const urAyahs = transEditions[0]?.ayahs || [];
-  const enAyahs = transEditions[1]?.ayahs || [];
+  const quranComVerses: any[] = Array.isArray(versesWordData?.verses) ? versesWordData.verses : [];
+  const timestampsList: any[] =
+    storedTimestamps.length > 0
+      ? storedTimestamps
+      : Array.isArray(timingData?.audio_file?.timestamps)
+      ? timingData.audio_file.timestamps
+      : [];
 
   const matchedAudioUrl =
     typeof timingData?.audio_file?.audio_url === 'string' &&
     timingData.audio_file.audio_url.startsWith('http')
       ? timingData.audio_file.audio_url
-      : null;
+      : resolveQuranComMatchedAudio(track);
 
   const tsMap = new Map<string, any>();
-  for (const ts of timingData?.audio_file?.timestamps || []) {
-    if (ts?.verse_key) tsMap.set(ts.verse_key, ts);
+  for (const ts of timestampsList) {
+    if (ts?.verse_key) tsMap.set(String(ts.verse_key), ts);
   }
 
-  const totalWords = verses.reduce((s, v) => {
-    const wc = Array.isArray(v.words)
-      ? v.words.filter((w: any) => w.char_type_name === 'word').length
-      : 4;
-    return s + Math.max(1, wc);
-  }, 0);
-  const fallbackDurMs =
-    durationSec > 0 ? Math.round(durationSec * 1000) : Math.max(30000, verses.length * 6000);
-  let cursorMs = 0;
-  let exactWordCount = 0;
+  // If timing API returned nothing at all, degrade safely to clean follow-along (never fake timings)
+  if (tsMap.size === 0 && verifiedVerses.length > 0) {
+    return {
+      source: 'quran_verses',
+      status: 'ready',
+      is_rtl: true,
+      language: 'ar',
+      syncType: 'static',
+      isStaticKalam: true,
+      isQuranFollowAlong: true,
+      surahNumber: surahNum,
+      quranComReciterId: reciterId,
+      matchedAudioUrl,
+      wordSyncExact: false,
+      lines: verifiedVerses.map((v, idx) => ({
+        ayahNumber: v.numberInSurah,
+        start: idx,
+        end: idx + 1,
+        startMs: idx * 1000,
+        endMs: (idx + 1) * 1000,
+        text: v.arabic,
+        translation: v.urduKanz || undefined,
+        translationEn: v.englishKanz || undefined,
+        translations: {
+          ur: v.urduKanz || undefined,
+          en: v.englishKanz || undefined,
+        },
+      })),
+    };
+  }
 
-  const lines: SyncedLyricLine[] = verses.map((verse, idx) => {
-    const num = Number(verse.verse_number) || idx + 1;
-    const qTs = tsMap.get(verse.verse_key || `${surahNum}:${num}`);
-    const qWords: any[] = Array.isArray(verse.words)
-      ? verse.words.filter((w: any) => w && w.char_type_name === 'word' && w.text_uthmani)
+  const verseCount = Math.max(verifiedVerses.length, quranComVerses.length);
+  if (verseCount === 0) return null;
+
+  let exactWordCount = 0;
+  const lines: SyncedLyricLine[] = [];
+
+  for (let idx = 0; idx < verseCount; idx += 1) {
+    const vStatic = verifiedVerses[idx];
+    const vWordsObj = quranComVerses[idx];
+    const ayahNum = vStatic?.numberInSurah || Number(vWordsObj?.verse_number) || idx + 1;
+    const verseKey = vStatic?.verseKey || String(vWordsObj?.verse_key || `${surahNum}:${ayahNum}`);
+    const qTs = tsMap.get(verseKey);
+
+    const qWords: any[] = Array.isArray(vWordsObj?.words)
+      ? vWordsObj.words.filter((w: any) => w && w.char_type_name === 'word' && w.text_uthmani)
       : [];
     const wordByPos = new Map<number, string>();
     for (const w of qWords) wordByPos.set(Number(w.position), String(w.text_uthmani).trim());
-    const fullArabic = qWords.map((w) => String(w.text_uthmani).trim()).join(' ');
 
-    let startMs = 0;
-    let endMs = 0;
+    // Canonical Uthmani text comes strictly from verified `quran_verses` or Quran.com words
+    const fullArabic =
+      vStatic?.arabic || qWords.map((w) => String(w.text_uthmani).trim()).join(' ');
+
+    const startMs =
+      qTs && Number.isFinite(Number(qTs.timestamp_from))
+        ? Math.max(0, Math.round(Number(qTs.timestamp_from)))
+        : 0;
+    const endMs =
+      qTs && Number.isFinite(Number(qTs.timestamp_to))
+        ? Math.max(startMs + 250, Math.round(Number(qTs.timestamp_to)))
+        : startMs + 3000;
+
     let words: SyncedWord[] = [];
-
-    if (qTs && Number.isFinite(qTs.timestamp_from) && Number.isFinite(qTs.timestamp_to)) {
-      startMs = Math.max(0, Math.round(Number(qTs.timestamp_from)));
-      endMs = Math.max(startMs + 250, Math.round(Number(qTs.timestamp_to)));
-      if (Array.isArray(qTs.segments) && qTs.segments.length > 0) {
-        const segByPos = new Map<number, { startMs: number; endMs: number; word: string }>();
-        for (const seg of qTs.segments) {
-          if (!Array.isArray(seg) || seg.length < 3) continue;
-          const pos = Number(seg[0]);
-          const ws = Math.round(Number(seg[1]));
-          const we = Math.round(Number(seg[2]));
-          if (!wordByPos.has(pos) || !Number.isFinite(ws) || !Number.isFinite(we)) continue;
-          const prev = segByPos.get(pos);
-          if (prev) {
-            prev.startMs = Math.min(prev.startMs, ws);
-            prev.endMs = Math.max(prev.endMs, we);
-          } else {
-            segByPos.set(pos, {
-              startMs: ws,
-              endMs: Math.max(ws + 60, we),
-              word: wordByPos.get(pos)!,
-            });
-          }
+    if (qTs && Array.isArray(qTs.segments) && qTs.segments.length > 0 && qWords.length > 0) {
+      const segByPos = new Map<number, { startMs: number; endMs: number; word: string }>();
+      for (const seg of qTs.segments) {
+        if (!Array.isArray(seg) || seg.length < 3) continue;
+        const pos = Number(seg[0]);
+        const ws = Math.round(Number(seg[1]));
+        const we = Math.round(Number(seg[2]));
+        if (!wordByPos.has(pos) || !Number.isFinite(ws) || !Number.isFinite(we)) continue;
+        const prev = segByPos.get(pos);
+        if (prev) {
+          prev.startMs = Math.min(prev.startMs, ws);
+          prev.endMs = Math.max(prev.endMs, we);
+        } else {
+          segByPos.set(pos, {
+            startMs: ws,
+            endMs: Math.max(ws + 60, we),
+            word: wordByPos.get(pos)!,
+          });
         }
-        words = qWords.map((qw, wi) => {
-          const hit = segByPos.get(Number(qw.position));
-          if (hit) {
-            exactWordCount += 1;
-            return {
-              startMs: hit.startMs,
-              endMs: hit.endMs,
-              start: Number((hit.startMs / 1000).toFixed(3)),
-              end: Number((hit.endMs / 1000).toFixed(3)),
-              word: hit.word,
-            };
-          }
-          const stepMs = Math.max(250, endMs - startMs) / Math.max(1, qWords.length);
-          const es = Math.round(startMs + wi * stepMs);
-          const ee = Math.max(es + 60, Math.round(startMs + (wi + 1) * stepMs));
-          return {
-            startMs: es,
-            endMs: ee,
-            start: Number((es / 1000).toFixed(3)),
-            end: Number((ee / 1000).toFixed(3)),
-            word: String(qw.text_uthmani).trim(),
-          };
-        });
       }
-    } else {
-      const spanMs = Math.max(
-        1500,
-        Math.round(fallbackDurMs * (Math.max(1, qWords.length) / Math.max(1, totalWords)))
-      );
-      startMs = cursorMs;
-      endMs = cursorMs + spanMs;
-      cursorMs = endMs;
-    }
 
-    if (words.length === 0 && qWords.length > 0) {
-      const stepMs = Math.max(300, endMs - startMs) / qWords.length;
       words = qWords.map((qw, wi) => {
-        const ws = Math.round(startMs + wi * stepMs);
-        const we = Math.max(ws + 60, Math.round(startMs + (wi + 1) * stepMs));
+        const hit = segByPos.get(Number(qw.position));
+        if (hit) {
+          exactWordCount += 1;
+          return {
+            startMs: hit.startMs,
+            endMs: hit.endMs,
+            start: Number((hit.startMs / 1000).toFixed(3)),
+            end: Number((hit.endMs / 1000).toFixed(3)),
+            word: hit.word,
+          };
+        }
+        const stepMs = Math.max(250, endMs - startMs) / Math.max(1, qWords.length);
+        const es = Math.round(startMs + wi * stepMs);
+        const ee = Math.max(es + 60, Math.round(startMs + (wi + 1) * stepMs));
         return {
-          startMs: ws,
-          endMs: we,
-          start: Number((ws / 1000).toFixed(3)),
-          end: Number((we / 1000).toFixed(3)),
+          startMs: es,
+          endMs: ee,
+          start: Number((es / 1000).toFixed(3)),
+          end: Number((ee / 1000).toFixed(3)),
           word: String(qw.text_uthmani).trim(),
         };
       });
     }
 
-    return {
-      ayahNumber: num,
+    lines.push({
+      ayahNumber: ayahNum,
       startMs,
       endMs,
       start: Number((startMs / 1000).toFixed(3)),
       end: Number((endMs / 1000).toFixed(3)),
       text: fullArabic,
-      translation: String(urAyahs[idx]?.text || '').trim() || undefined,
-      translationEn: String(enAyahs[idx]?.text || '').trim() || undefined,
-      words,
-    };
-  });
+      translation: vStatic?.urduKanz || undefined,
+      translationEn: vStatic?.englishKanz || undefined,
+      translations: {
+        ur: vStatic?.urduKanz || undefined,
+        en: vStatic?.englishKanz || undefined,
+      },
+      words: words.length > 0 ? words : undefined,
+    });
+  }
 
   return {
     source: 'quran_api',
     status: 'ready',
     is_rtl: true,
+    language: 'ar',
+    syncType: exactWordCount > 0 ? 'word' : 'line',
+    isStaticKalam: false,
+    isQuranFollowAlong: false,
     surahNumber: surahNum,
     quranComReciterId: reciterId,
     matchedAudioUrl,
@@ -571,22 +677,24 @@ async function fetchQuranLyricsDirectly(
 }
 
 /**
- * Fetches word/line-synced lyrics from `GET /api/lyrics/:trackId` with
- * in-flight deduplication, direct Quran.com v4 fallback, and 30-day IndexedDB caching.
+ * Fetches synced text/lyrics with strict Quran vs Non-Quran isolation:
+ *  - QURAN (`category_slug === 'quran'` or `surah_number != null`):
+ *      HARD AI-KILL-SWITCH. Uses ONLY immutable `public.quran_verses` + exact reciter-locked
+ *      `quran_com_reciter_id` timings. NEVER touches `track_lyrics`, LRCLIB, or Whisper AI.
+ *  - NON-QURAN (`naats`, `nasheeds`, `azkar`, `bayans`, `tafsir-dars`):
+ *      Uses ONLY human-verified (`is_verified = true`) rows from `public.track_lyrics`.
  */
 export async function fetchSyncedLyrics(
   track: Track,
   durationSec = 0
 ): Promise<LyricsPayload> {
-  const key = track.id;
+  const key = `${track.id}::${track.quran_com_reciter_id ?? 'none'}`;
 
-  // 1. In-memory cache (< 1ms)
   const mem = MEMORY_CACHE.get(key);
   if (mem && mem.lines.length > 0) {
     return mem;
   }
 
-  // 2. Deduplicate concurrent requests (e.g. background prefetch + user opening LyricsView)
   const existingFlight = IN_FLIGHT.get(key);
   if (existingFlight) {
     return existingFlight;
@@ -594,7 +702,6 @@ export async function fetchSyncedLyrics(
 
   const job = (async (): Promise<LyricsPayload> => {
     try {
-      // 3. Persistent browser IndexedDB cache (< 10ms, 0 bytes egress)
       const idbCached = await readFromIdb(key);
       if (idbCached && idbCached.lines.length > 0) {
         const normalized = normalizePayload(idbCached);
@@ -602,63 +709,37 @@ export async function fetchSyncedLyrics(
         return normalized;
       }
 
-      // 3b. Dedicated Supabase track_lyrics table (Naat Sharif & Urdu/Arabic Kalam)
-      if (!isQuranTilawatTrack(track)) {
-        const kalam = await fetchSupabaseTrackLyrics(track, durationSec);
-        if (kalam && kalam.lines.length > 0) {
-          const normalized = normalizePayload(kalam);
+      // PATH 1: QURAN TILAWAT (HARD ZERO-AI ISOLATION)
+      if (isQuranTilawatTrack(track) || track.surah_number != null) {
+        const quranPayload = await fetchVerifiedQuranLyrics(track).catch(() => null);
+        if (quranPayload && quranPayload.lines.length > 0) {
+          const normalized = normalizePayload(quranPayload);
           MEMORY_CACHE.set(key, normalized);
           writeToIdb(key, normalized).catch(() => {});
           return normalized;
         }
+        return {
+          source: 'quran_verses',
+          status: 'unavailable',
+          is_rtl: true,
+          language: 'ar',
+          lines: [],
+        };
       }
 
-      // 4. Edge API (`GET /api/lyrics/:trackId` with 30-day Cache-Control)
-      const params = new URLSearchParams();
-      if (track.title) params.set('title', track.title);
-      if (track.reciter?.name) params.set('scholar', track.reciter.name);
-      const catHint = track.category?.slug || track.category?.name || '';
-      if (catHint) params.set('category', catHint);
-      const dur = Math.round(durationSec || track.duration_sec || 0);
-      if (dur > 0) params.set('duration', String(dur));
-      const audioUrl = track.audio_320k_url || track.audio_64k_url || '';
-      if (audioUrl) params.set('audioUrl', audioUrl);
-
-      const apiBase = Platform.OS === 'web' ? '' : LIVE_LYRICS_ORIGIN;
-      const apiUrl = `${apiBase}/api/lyrics/${encodeURIComponent(track.id)}?${params.toString()}`;
-      let data: LyricsPayload | null = null;
-      try {
-        const res = await fetch(apiUrl, { headers: { Accept: 'application/json' } });
-        const ct = (res.headers.get('content-type') || '').toLowerCase();
-        if (res.ok && ct.includes('application/json')) {
-          data = (await res.json()) as LyricsPayload;
-        }
-      } catch {
-        data = null;
-      }
-
-      if (data && Array.isArray(data.lines) && data.lines.length > 0) {
-        const normalized = normalizePayload(data);
+      // PATH 2: NON-QURAN (HUMAN-VERIFIED `public.track_lyrics` ONLY)
+      const verifiedKalam = await fetchSupabaseTrackLyrics(track, durationSec);
+      if (verifiedKalam && verifiedKalam.lines.length > 0) {
+        const normalized = normalizePayload(verifiedKalam);
         MEMORY_CACHE.set(key, normalized);
         writeToIdb(key, normalized).catch(() => {});
         return normalized;
       }
 
-      // 5. Direct Quran.com v4 + AlQuran.cloud client fallback (works even if edge function is unreachable)
-      if (isQuranTilawatTrack(track)) {
-        const direct = await fetchQuranLyricsDirectly(track, durationSec).catch(() => null);
-        if (direct && direct.lines.length > 0) {
-          const normalized = normalizePayload(direct);
-          MEMORY_CACHE.set(key, normalized);
-          writeToIdb(key, normalized).catch(() => {});
-          return normalized;
-        }
-      }
-
       return {
-        source: data?.source || 'r2_whisper',
-        status: data?.status === 'generating' ? 'generating' : 'unavailable',
-        is_rtl: Boolean(data?.is_rtl),
+        source: 'track_lyrics',
+        status: 'unavailable',
+        is_rtl: false,
         lines: [],
       };
     } finally {
@@ -670,22 +751,13 @@ export async function fetchSyncedLyrics(
   return job;
 }
 
-/**
- * Silently preloads synced lyrics + word-level segments in the background
- * without blocking playback or UI.
- */
 export function prefetchSyncedLyrics(track: Track | null | undefined): void {
   if (Platform.OS !== 'web' || !track || track.is_live_stream) return;
-  if (MEMORY_CACHE.has(track.id) || IN_FLIGHT.has(track.id)) return;
+  const key = `${track.id}::${track.quran_com_reciter_id ?? 'none'}`;
+  if (MEMORY_CACHE.has(key) || IN_FLIGHT.has(key)) return;
   fetchSyncedLyrics(track, track.duration_sec || 0).catch(() => {});
 }
 
-/**
- * Background Preloading (Zero Lag):
- * As soon as a Surah is played or selected (BEFORE clicking Lyrics),
- * silently preload the current Surah AND the next Surah in queue (or surah + 1)
- * into browser IndexedDB + memory cache.
- */
 export function prefetchSurahQueue(
   currentTrack: Track | null | undefined,
   queue: Track[] = [],
@@ -693,10 +765,8 @@ export function prefetchSurahQueue(
 ): void {
   if (Platform.OS !== 'web' || !currentTrack || currentTrack.is_live_stream) return;
 
-  // Immediately preload current track (especially Quran Tilawat & Nasheeds)
   prefetchSyncedLyrics(currentTrack);
 
-  // Preload next track in queue
   const nextTrack =
     currentIndex >= 0 && currentIndex + 1 < queue.length
       ? queue[currentIndex + 1]
@@ -706,22 +776,5 @@ export function prefetchSurahQueue(
     setTimeout(() => {
       prefetchSyncedLyrics(nextTrack);
     }, 350);
-    return;
-  }
-
-  // If queue only has current Surah, warm the edge/IDB cache for surah + 1
-  if (isQuranTilawatTrack(currentTrack)) {
-    const surahNum = detectTrackSurahNumber(currentTrack);
-    if (surahNum && surahNum < 114) {
-      const nextSurah = surahNum + 1;
-      const syntheticNext: Track = {
-        ...currentTrack,
-        id: `quran-preload-${currentTrack.reciter?.slug || 'qari'}-${nextSurah}`,
-        title: `Surah ${nextSurah}`,
-      };
-      setTimeout(() => {
-        prefetchSyncedLyrics(syntheticNext);
-      }, 600);
-    }
   }
 }

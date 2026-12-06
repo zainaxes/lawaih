@@ -10,8 +10,10 @@ import {
 } from './artworkResolver';
 import { resolveVerifiedDurationSec } from '../utils/formatDuration';
 import { getCategoryThumbnail, isGarbageTrack } from '../data/categoryThumbnails';
-import khadimRizviCatalogData from '../data/khadimRizviCatalog.json';
-import zainaxesArchiveBayansData from '../data/zainaxesArchiveBayans.json';
+import {
+  isCanonicalCategorySlug,
+  normalizeRouteCategorySlug,
+} from '../constants/canonicalCategories';
 import dedupRulesData from '../data/dedupRules.json';
 import bookMetadataFixesData from '../data/bookMetadataFixes.json';
 import {
@@ -27,7 +29,7 @@ import {
   Track,
 } from '../types/catalog';
 
-const CACHE_KEY = 'lawaih_remote_catalog_v12';
+const CACHE_KEY = 'lawaih_remote_catalog_v14';
 
 function withTimeout<T>(promise: PromiseLike<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -245,202 +247,7 @@ export function deduplicateBooksList(books: Book[]): Book[] {
   return enforceUniqueCovers(deduped);
 }
 
-type LocalScholarBundle = {
-  scholar: {
-    id: string;
-    name: string;
-    slug: string;
-    bio: string;
-    avatar_url: string;
-    track_count: number;
-    monthly_listeners_display: string;
-  };
-  tracks: Array<{
-    id: string;
-    title: string;
-    slug: string;
-    media_url: string;
-    duration_sec: number;
-  }>;
-};
-
-type ArchiveBayanBundleData = {
-  scholars: Array<{
-    id: string;
-    name: string;
-    slug: string;
-    altSlugs?: string[];
-    bio: string;
-    avatar_url: string | null;
-    track_count: number;
-    monthly_listeners_display: string;
-  }>;
-  tracks: Array<{
-    id: string;
-    title: string;
-    slug: string;
-    scholar_id: string;
-    scholar_name: string;
-    scholar_slug: string;
-    media_url: string;
-    duration_sec: number;
-  }>;
-};
-
-const KHR_DATA = khadimRizviCatalogData as LocalScholarBundle;
-const ARCHIVE_BAYANS_DATA = zainaxesArchiveBayansData as ArchiveBayanBundleData;
-
-function buildLocalBayanBundles(categories: Category[]): {
-  reciters: Reciter[];
-  tracks: Track[];
-  tracksByReciterId: Map<string, Track[]>;
-  reciterBySlugOrId: Map<string, Reciter>;
-  slugByTrackId: Map<string, string>;
-} {
-  const bayanCat =
-    categories.find((c) => c.slug === 'bayans' || c.slug === 'bayan') || {
-      id: 'bayan-category-local',
-      name: 'Bayans',
-      slug: 'bayans',
-      gradient_colors: ['#0D6E4C', '#062E20'],
-      sort_order: 2,
-      is_active: true,
-    };
-
-  const recitersMap = new Map<string, Reciter>();
-  const reciterBySlugOrId = new Map<string, Reciter>();
-  const tracksByReciterId = new Map<string, Track[]>();
-  const slugByTrackId = new Map<string, string>();
-  const seenMediaUrls = new Set<string>();
-  const allTracks: Track[] = [];
-
-  const registerReciter = (r: Reciter, altSlugs: string[] = []) => {
-    recitersMap.set(r.id, r);
-    reciterBySlugOrId.set(r.id, r);
-    reciterBySlugOrId.set(r.slug.toLowerCase(), r);
-    for (const alt of altSlugs) {
-      reciterBySlugOrId.set(alt.toLowerCase(), r);
-    }
-  };
-
-  // 1. Allama Khadim Hussain Rizvi (rehmani.net + Archive.org bayans combined cleanly)
-  const khrArchiveCount = (ARCHIVE_BAYANS_DATA.tracks || []).filter(
-    (t) => t.scholar_id === KHR_DATA.scholar.id
-  ).length;
-  const khrTotalCount = (KHR_DATA.tracks || []).length + khrArchiveCount;
-  const khrReciter: Reciter = {
-    id: KHR_DATA.scholar.id,
-    name: KHR_DATA.scholar.name,
-    slug: KHR_DATA.scholar.slug,
-    bio: KHR_DATA.scholar.bio,
-    avatar_url: sanitizeAvatarUrl(
-      KHR_DATA.scholar.avatar_url,
-      KHR_DATA.scholar.id,
-      KHR_DATA.scholar.slug
-    ),
-    banner_url: null,
-    verified_badge: true,
-    is_verified_sunni: true,
-    monthly_listeners_display: `${khrTotalCount} Bayans · Verified Ahl-us-Sunnah`,
-  };
-  registerReciter(khrReciter);
-
-  // 2. Register all active scholars from audiobayansbyzainaxes Archive.org collection
-  for (const s of ARCHIVE_BAYANS_DATA.scholars || []) {
-    if (s.track_count <= 0) continue;
-    if (recitersMap.has(s.id)) continue;
-    const rec: Reciter = {
-      id: s.id,
-      name: s.name,
-      slug: s.slug,
-      bio: s.bio,
-      avatar_url: sanitizeAvatarUrl(s.avatar_url, s.id, s.slug),
-      banner_url: null,
-      verified_badge: true,
-      is_verified_sunni: true,
-      monthly_listeners_display:
-        s.monthly_listeners_display || `${s.track_count} Bayans · Verified Ahl-us-Sunnah`,
-    };
-    registerReciter(rec, s.altSlugs || []);
-  }
-
-  const pushTrack = (t: Track, slug?: string) => {
-    const key = (t.audio_320k_url || t.audio_64k_url || t.id).toLowerCase();
-    if (seenMediaUrls.has(key)) return;
-    seenMediaUrls.add(key);
-    allTracks.push(t);
-    if (slug) slugByTrackId.set(t.id, slug);
-    const list = tracksByReciterId.get(t.reciter_id);
-    if (list) list.push(t);
-    else tracksByReciterId.set(t.reciter_id, [t]);
-  };
-
-  // Add Archive.org audiobayansbyzainaxes tracks first (176 verified bayans across 6 scholars)
-  for (const item of ARCHIVE_BAYANS_DATA.tracks || []) {
-    const reciter = recitersMap.get(item.scholar_id);
-    if (!reciter) continue;
-    pushTrack(
-      {
-        id: item.id,
-        title: cleanTrackTitle(item.title, 'Bayan'),
-        reciter_id: reciter.id,
-        category_id: bayanCat.id,
-        genre_tags: ['Bayan', 'Urdu', 'Ahl-us-Sunnah'],
-        album_or_collection: `${reciter.name} Bayans`,
-        cover_url: null,
-        audio_64k_url: item.media_url,
-        audio_320k_url: item.media_url,
-        video_480p_url: null,
-        video_720p_url: null,
-        duration_sec: resolveVerifiedDurationSec(item.id, item.duration_sec),
-        lyrics_or_translation: null,
-        is_featured: false,
-        is_verified_sunni: true,
-        is_verified_partner: true,
-        related_book_id: null,
-        reciter,
-        category: bayanCat,
-      },
-      item.slug
-    );
-  }
-
-  // Add rehmani.net Allama Khadim Hussain Rizvi bayans
-  for (const item of KHR_DATA.tracks || []) {
-    pushTrack(
-      {
-        id: item.id,
-        title: cleanTrackTitle(item.title, 'Bayan'),
-        reciter_id: khrReciter.id,
-        category_id: bayanCat.id,
-        genre_tags: ['Bayan', 'Urdu', 'Pakistan', 'Ahl-us-Sunnah'],
-        album_or_collection: 'Allama Khadim Hussain Rizvi Bayans',
-        cover_url: null,
-        audio_64k_url: item.media_url,
-        audio_320k_url: item.media_url,
-        video_480p_url: null,
-        video_720p_url: null,
-        duration_sec: resolveVerifiedDurationSec(item.id, item.duration_sec),
-        lyrics_or_translation: null,
-        is_featured: false,
-        is_verified_sunni: true,
-        is_verified_partner: true,
-        related_book_id: null,
-        reciter: khrReciter,
-        category: bayanCat,
-      },
-      item.slug
-    );
-  }
-
-  return {
-    reciters: Array.from(recitersMap.values()),
-    tracks: allTracks,
-    tracksByReciterId,
-    reciterBySlugOrId,
-    slugByTrackId,
-  };
-}
+// All audio tracks and scholars are sourced strictly from Supabase (zero hardcoded audio arrays).
 
 export interface CatalogSnapshot {
   categories: Category[];
@@ -497,33 +304,8 @@ function cleanLabel(val?: string | null, fallback = 'Lawaih Selection') {
   return cleanTrackTitle(val, fallback);
 }
 
-
-function inferCanonicalCategorySlug(title: string, currentSlug?: string | null): string | null {
-  const t = (title || '').toLowerCase();
-  const s = (currentSlug || '').toLowerCase();
-
-  if (/\b(surah|surat|tilawat|qirat|recitation|juz\s*\d+|para\s*\d+|al-fatiha|al-baqarah|al-mulk|al-kahf|al-ikhlas|al-waqiah|ar-rahman|ash-shu|ya-?sin)\b/i.test(t)) {
-    return 'quran';
-  }
-  if (/\b(tadabbur|tafsir|tafseer|dars[-\s]?e[-\s]?quran)\b/i.test(t)) {
-    return 'tafsir-dars';
-  }
-  if (/\b(naat|kalam|kalaam|sabz\s*gumbad|ya\s*nabi|mustafa|madina|madinah|sarkar\s*ki|bul\s*hawas|owais\s*qadri|nasheed|hamd|salam|durood|qasida|manqabat)\b/i.test(t) &&
-      !/\b(bayan|speech|khutbah|lecture|dars|sawal\s*o\s*jawab)\b/i.test(t)) {
-    return 'naats';
-  }
-  if (/\b(bahar[-\s]?e[-\s]?shariat|dars[-\s]?e[-\s]?fiqah|fiqh|masail|fatawa|sawal\s*o\s*jawab)\b/i.test(t)) {
-    return 'dars-e-fiqah';
-  }
-  if (/\b(dars[-\s]?e[-\s]?hadees|hadith|bukhari|muslim\s*sharif)\b/i.test(t)) {
-    return 'dars-e-hadees';
-  }
-  if (/\b(dua|azkar|wazaif|manajaat|wazifa)\b/i.test(t) && !/\b(bayan|speech|lecture)\b/i.test(t)) {
-    return 'azkar';
-  }
-  if (s) return s;
-  return 'bayans';
-}
+// Strict category isolation: NEVER guess or mutate a track's category on the client.
+// Every track trusts its database category_slug exclusively.
 
 function normalizeCollectionName(
   rawAlbum: string | null | undefined,
@@ -613,26 +395,15 @@ export function sanitizeTrack(
       : null);
 
   const cleanedTitle = cleanTrackTitle(raw.title, 'Untitled Recitation');
-  const inferredSlug = inferCanonicalCategorySlug(
-    cleanedTitle,
-    baseCategory?.slug || raw.category_slug
-  );
-  let matchedBySlug: Category | undefined;
-  if (inferredSlug) {
-    for (const cat of categoriesById.values()) {
-      const cs = (cat.slug || '').toLowerCase();
-      if (
-        cs === inferredSlug ||
-        (inferredSlug === 'quran' && cs.includes('quran')) ||
-        (inferredSlug === 'naats' && (cs === 'naats' || cs === 'naat-sharif' || cs === 'naat')) ||
-        (inferredSlug === 'bayans' && (cs === 'bayans' || cs === 'bayan-lectures' || cs === 'bayan'))
-      ) {
-        matchedBySlug = cat;
-        break;
-      }
-    }
-  }
-  const category = matchedBySlug || baseCategory;
+  const dbCategorySlug = (raw.category_slug || baseCategory?.slug || '').toLowerCase().trim();
+  const category =
+    baseCategory ||
+    (dbCategorySlug
+      ? Array.from(categoriesById.values()).find(
+          (c) => (c.slug || '').toLowerCase() === dbCategorySlug
+        ) || null
+      : null);
+  const resolvedSlug = dbCategorySlug || (category?.slug || '').toLowerCase();
 
   const resolvedCover = resolveTrackCoverUrl(
     raw.cover_url,
@@ -650,11 +421,22 @@ export function sanitizeTrack(
     title: cleanedTitle,
     reciter_id: raw.reciter_id,
     category_id: category?.id || raw.category_id,
+    category_slug: resolvedSlug || null,
+    surah_number:
+      typeof raw.surah_number === 'number' && Number.isFinite(raw.surah_number)
+        ? raw.surah_number
+        : null,
+    quran_com_reciter_id:
+      typeof raw.quran_com_reciter_id === 'number' && Number.isFinite(raw.quran_com_reciter_id)
+        ? raw.quran_com_reciter_id
+        : null,
+    ayah_timestamps: raw.ayah_timestamps ?? null,
+    status: raw.status || 'live',
     genre_tags: Array.isArray(raw.genre_tags) ? raw.genre_tags : [],
     album_or_collection: normalizeCollectionName(
       cleanTrackTitle(raw.album_or_collection, ''),
       cleanedTitle,
-      category?.slug || inferredSlug || 'bayans',
+      resolvedSlug || 'bayans',
       reciter?.name
     ),
     cover_url: resolvedCover,
@@ -662,12 +444,13 @@ export function sanitizeTrack(
     audio_320k_url: raw.audio_320k_url || raw.audio_64k_url || null,
     video_480p_url: raw.video_480p_url || null,
     video_720p_url: raw.video_720p_url || null,
-    duration_sec: resolveVerifiedDurationSec(raw.id, raw.duration_sec, cleanTrackTitle(raw.title), category?.slug || raw.category_slug),
+    duration_sec: resolveVerifiedDurationSec(raw.id, raw.duration_sec, cleanedTitle, resolvedSlug),
     lyrics_or_translation: raw.lyrics_or_translation || null,
     is_featured: Boolean(raw.is_featured),
     is_verified_sunni: Boolean(raw.is_verified_sunni ?? true),
     is_verified_partner: Boolean(raw.is_verified_partner ?? false),
     related_book_id: raw.related_book_id || null,
+    is_live_stream: Boolean(raw.is_live_stream ?? resolvedSlug === 'radios'),
     created_at: raw.created_at,
     reciter,
     category,
@@ -834,29 +617,7 @@ export async function fetchRemoteCatalog(): Promise<CatalogSnapshot> {
     banner_url: sanitizeAvatarUrl(r.banner_url),
   }));
 
-  const localBundle = buildLocalBayanBundles(categories);
-  const localById = new Map(localBundle.reciters.map((r) => [r.id, r]));
-  const mergedReciterIds = new Set<string>();
-
-  const updatedRemoteReciters: Reciter[] = rawReciters.map((r) => {
-    const localMatch =
-      localById.get(r.id) || localBundle.reciterBySlugOrId.get(r.slug.toLowerCase());
-    if (!localMatch) return r;
-    mergedReciterIds.add(localMatch.id);
-    return {
-      ...r,
-      name: localMatch.name,
-      avatar_url: r.avatar_url || localMatch.avatar_url,
-      bio: r.bio || localMatch.bio,
-      monthly_listeners_display: localMatch.monthly_listeners_display,
-    };
-  });
-
-  const newLocalReciters = localBundle.reciters.filter((r) => !mergedReciterIds.has(r.id));
-  const { reciters, redirectMap } = deduplicateRecitersList([
-    ...newLocalReciters,
-    ...updatedRemoteReciters,
-  ]);
+  const { reciters, redirectMap } = deduplicateRecitersList(rawReciters);
 
   const authors: Author[] = (authorsRes.data || []).map((a: any) => ({
     ...a,
@@ -872,7 +633,7 @@ export async function fetchRemoteCatalog(): Promise<CatalogSnapshot> {
     .filter((t) => passesModerationRules(t, moderationRules) && !isGarbageTrack(t));
 
   const tracks: Track[] = deduplicateTracksList(
-    [...remoteTracks, ...localBundle.tracks],
+    remoteTracks,
     recitersById,
     redirectMap
   );
@@ -961,58 +722,25 @@ export async function searchTracksPaginated(params: {
     (params.snapshot?.reciters || []).map((r) => [r.id, r])
   );
   const cleanQuery = (params.query || '').trim();
-  const localBundle = buildLocalBayanBundles(params.snapshot?.categories || []);
+  const normalizedCategorySlug =
+    params.categorySlug && params.categorySlug !== 'all'
+      ? normalizeRouteCategorySlug(params.categorySlug) || params.categorySlug.trim().toLowerCase()
+      : null;
 
-  // Direct fast-path for dedicated synced bayan scholar pages (e.g. KHR, Saqib Raza, Ajmal Raza, Imran Attari, Suleman Misbahi, Ilyas Qadri)
-  if (params.reciterId && localBundle.tracksByReciterId.has(params.reciterId)) {
-    const scholarTracks = localBundle.tracksByReciterId.get(params.reciterId) || [];
-    const qLower = cleanQuery.toLowerCase();
-    const filtered = qLower
-      ? scholarTracks.filter((t) => t.title.toLowerCase().includes(qLower))
-      : scholarTracks;
-    const slice = filtered.slice(offset, offset + limit);
-    return {
-      tracks: slice,
-      hasMore: offset + limit < filtered.length,
-    };
-  }
-
-  const getLocalBayanMatches = (): Track[] => {
-    if (params.reciterId && !localBundle.tracksByReciterId.has(params.reciterId)) return [];
-    const catSlug = (params.categorySlug || '').toLowerCase();
-    if (catSlug && catSlug !== 'all' && catSlug !== 'bayans' && catSlug !== 'bayan') {
-      return [];
-    }
-    if (!cleanQuery) {
-      return catSlug === 'bayans' || catSlug === 'bayan' ? localBundle.tracks.slice(0, 36) : [];
-    }
-    const qLower = cleanQuery.toLowerCase();
-    return localBundle.tracks.filter(
-      (t) =>
-        t.title.toLowerCase().includes(qLower) ||
-        (t.reciter?.name || '').toLowerCase().includes(qLower) ||
-        (t.reciter?.slug || '').toLowerCase().includes(qLower)
-    );
+  const enforceExactCategory = (items: Track[]): Track[] => {
+    if (!normalizedCategorySlug) return items;
+    return items.filter((t) => {
+      const tSlug = (t.category_slug || t.category?.slug || '').toLowerCase();
+      return tSlug === normalizedCategorySlug;
+    });
   };
 
-  const mergeKhrIfOffsetZero = (base: Track[]): Track[] => {
-    if (offset > 0) return base;
-    const extra = getLocalBayanMatches();
-    if (extra.length === 0) return base;
-    const seen = new Set(base.map((t) => (t.audio_320k_url || t.id).toLowerCase()));
-    const fresh = extra.filter((t) => !seen.has((t.audio_320k_url || t.id).toLowerCase()));
-    return [...fresh.slice(0, 36), ...base];
-  };
-
-  // Tier 1: Fast PostgreSQL RPC
+  // Tier 1: Fast PostgreSQL RPC (strict category_slug lock)
   try {
     const { data, error } = await withTimeout(
       supabase.rpc('search_tracks_paginated', {
         p_query: cleanQuery,
-        p_category_slug:
-          params.categorySlug && params.categorySlug !== 'all'
-            ? params.categorySlug
-            : null,
+        p_category_slug: normalizedCategorySlug,
         p_reciter_id: params.reciterId || null,
         p_limit: limit,
         p_offset: offset,
@@ -1021,20 +749,20 @@ export async function searchTracksPaginated(params: {
     );
     if (error) throw error;
     const rows = Array.isArray(data) ? data : [];
-    const tracks = deduplicateTracksList(
-      mergeKhrIfOffsetZero(
+    const tracks = enforceExactCategory(
+      deduplicateTracksList(
         rows
           .map((r: any) => sanitizeTrack(r, recitersById, categoriesById))
-          .filter((t) => passesModerationRules(t, rules))
-      ),
-      recitersById
+          .filter((t) => passesModerationRules(t, rules)),
+        recitersById
+      )
     );
     return {
       tracks,
       hasMore: rows.length >= limit,
     };
   } catch {
-    // Tier 2: Direct indexed PostgREST query across all 33,246+ tracks
+    // Tier 2: Direct indexed PostgREST query with strict category_slug equality
     try {
       let qb = supabase
         .from('public_verified_tracks')
@@ -1043,8 +771,8 @@ export async function searchTracksPaginated(params: {
         .order('created_at', { ascending: false })
         .range(offset, offset + limit - 1);
 
-      if (params.categorySlug && params.categorySlug !== 'all') {
-        qb = qb.eq('category_slug', params.categorySlug);
+      if (normalizedCategorySlug) {
+        qb = qb.eq('category_slug', normalizedCategorySlug);
       }
       if (params.reciterId && UUID_REGEX.test(params.reciterId)) {
         qb = qb.eq('reciter_id', params.reciterId);
@@ -1060,13 +788,13 @@ export async function searchTracksPaginated(params: {
 
       const { data, error } = await withTimeout(qb, 4500);
       if (!error && Array.isArray(data)) {
-        const tracks = deduplicateTracksList(
-          mergeKhrIfOffsetZero(
+        const tracks = enforceExactCategory(
+          deduplicateTracksList(
             data
               .map((r: any) => sanitizeTrack(r, recitersById, categoriesById))
-              .filter((t) => passesModerationRules(t, rules))
-          ),
-          recitersById
+              .filter((t) => passesModerationRules(t, rules)),
+            recitersById
+          )
         );
         return { tracks, hasMore: data.length >= limit };
       }
@@ -1202,14 +930,6 @@ export async function fetchReciterBySlug(
   const clean = slugOrId.trim();
   if (!clean) return null;
 
-  const localBundle = buildLocalBayanBundles(snapshot?.categories || []);
-  const localReciter =
-    localBundle.reciterBySlugOrId.get(clean) ||
-    localBundle.reciterBySlugOrId.get(clean.toLowerCase());
-  if (localReciter) {
-    return localReciter;
-  }
-
   try {
     let qb = supabase
       .from('public_verified_reciters')
@@ -1243,12 +963,6 @@ export async function fetchTrackByIdOrSlug(
 ): Promise<Track | null> {
   const clean = idOrSlug.trim();
   if (!clean) return null;
-
-  const localBundle = buildLocalBayanBundles(snapshot?.categories || []);
-  const localMatch = localBundle.tracks.find(
-    (t) => t.id === clean || localBundle.slugByTrackId.get(t.id) === clean
-  );
-  if (localMatch) return localMatch;
 
   const categoriesById = new Map((snapshot?.categories || []).map((c) => [c.id, c]));
   const recitersById = new Map((snapshot?.reciters || []).map((r) => [r.id, r]));
@@ -1355,7 +1069,10 @@ export function searchCatalogLocal(
     passesModerationRules(t, snapshot.moderationRules || [])
   );
   if (categorySlug && categorySlug !== 'all') {
-    tracks = tracks.filter((t) => catSlugById.get(t.category_id) === categorySlug);
+    const target = normalizeRouteCategorySlug(categorySlug) || categorySlug.toLowerCase();
+    tracks = tracks.filter(
+      (t) => (t.category_slug || catSlugById.get(t.category_id) || '').toLowerCase() === target
+    );
   }
   if (reciterId) {
     tracks = tracks.filter((t) => t.reciter_id === reciterId);

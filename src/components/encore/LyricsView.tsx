@@ -404,7 +404,8 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
   } = useSyncedLyricsEngine(track, Boolean(track));
 
   const [showTranslation, setShowTranslation] = useState<boolean>(true);
-  const [translationLang, setTranslationLang] = useState<'ur' | 'en'>('ur');
+  const [quranTranslationMode, setQuranTranslationMode] = useState<'ur' | 'en' | 'both'>('ur');
+  const [nonQuranLangMode, setNonQuranLangMode] = useState<'original' | 'en' | 'ar' | 'hi'>('original');
   const [shareMode, setShareMode] = useState<boolean>(false);
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [exportingQuote, setExportingQuote] = useState<boolean>(false);
@@ -420,6 +421,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
     setShareMode(false);
     setSelectedIndices([]);
     setManualScrollPaused(false);
+    setNonQuranLangMode('original');
     lastScrolledIdxRef.current = -1;
   }, [track?.id]);
 
@@ -502,7 +504,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
         bgColor,
         payload.is_rtl,
         showTranslation,
-        translationLang
+        quranTranslationMode === 'en' ? 'en' : 'ur'
       );
       if (ok) {
         showToast('Quote card PNG downloaded');
@@ -535,8 +537,12 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
 
   const lines = payload?.lines || [];
   const isRtl = Boolean(payload?.is_rtl);
+  const isQuranPayload = payload?.source === 'quran_api' || payload?.source === 'quran_verses';
   const hasTranslation = lines.some((l) => Boolean(l.translation || l.translationEn));
   const hasBothTranslations = lines.some((l) => Boolean(l.translation && l.translationEn));
+  const hasNonQuranTranslations =
+    !isQuranPayload &&
+    lines.some((l) => Boolean(l.translations?.en || l.translations?.ar || l.translations?.hi));
   const isGenerating = loading || payload?.status === 'generating';
 
   const durationSec =
@@ -636,28 +642,137 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
             <span
               style={{
-                color: 'rgba(255,255,255,0.88)',
+                color: 'rgba(255,255,255,0.92)',
                 fontSize: 13,
-                fontWeight: 600,
+                fontWeight: 700,
                 whiteSpace: 'nowrap',
               }}
             >
-              {payload?.source === 'quran_api'
-                ? 'Synced Mushaf · Kanz-ul-Iman'
+              {isQuranPayload
+                ? payload?.isQuranFollowAlong
+                  ? 'Verified Quran Text — Kanz-ul-Iman'
+                  : 'Synced Mushaf · Kanz-ul-Iman'
                 : payload?.source === 'track_lyrics'
                 ? payload.poetName
-                  ? `Naat Kalam · ${payload.poetName}`
-                  : 'Naat Sharif Kalam'
-                : payload?.source === 'lrclib'
-                ? 'Synced Lyrics'
-                : 'Synced Transcript'}
+                  ? `Verified Kalam · ${payload.poetName}`
+                  : 'Verified Kalam & Lyrics'
+                : 'Synced Lyrics'}
             </span>
           </div>
         )}
 
         {/* Top-Right Utility Controls (rgba(0,0,0,0.35), height 32px, pill) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          {hasTranslation ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {isQuranPayload && hasTranslation ? (
+            <div
+              role="group"
+              aria-label="Kanz-ul-Iman translation language"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                backgroundColor: 'rgba(0,0,0,0.38)',
+                borderRadius: 9999,
+                padding: 2,
+                gap: 2,
+              }}
+            >
+              {(['ur', 'en', 'both'] as const).map((mode) => {
+                const active = showTranslation && quranTranslationMode === mode;
+                const label = mode === 'ur' ? 'Urdu' : mode === 'en' ? 'English' : 'Both';
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => {
+                      setShowTranslation(true);
+                      setQuranTranslationMode(mode);
+                    }}
+                    style={{
+                      height: 28,
+                      padding: '0 11px',
+                      borderRadius: 9999,
+                      border: 'none',
+                      backgroundColor: active ? '#FFFFFF' : 'transparent',
+                      color: active ? '#000000' : '#FFFFFF',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => setShowTranslation((v) => !v)}
+                style={{
+                  height: 28,
+                  padding: '0 10px',
+                  borderRadius: 9999,
+                  border: 'none',
+                  backgroundColor: !showTranslation ? '#FFFFFF' : 'transparent',
+                  color: !showTranslation ? '#000000' : 'rgba(255,255,255,0.78)',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Off
+              </button>
+            </div>
+          ) : null}
+
+          {!isQuranPayload && hasNonQuranTranslations ? (
+            <div
+              role="group"
+              aria-label="Lyrics translation language"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                backgroundColor: 'rgba(0,0,0,0.38)',
+                borderRadius: 9999,
+                padding: 2,
+                gap: 2,
+              }}
+            >
+              {(
+                [
+                  ['original', 'Original'],
+                  ['en', 'English'],
+                  ['ar', 'Arabic'],
+                  ['hi', 'Hindi'],
+                ] as const
+              ).map(([mode, label]) => {
+                const active = nonQuranLangMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setNonQuranLangMode(mode)}
+                    style={{
+                      height: 28,
+                      padding: '0 10px',
+                      borderRadius: 9999,
+                      border: 'none',
+                      backgroundColor: active ? '#FFFFFF' : 'transparent',
+                      color: active ? '#000000' : '#FFFFFF',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {!isQuranPayload && !hasNonQuranTranslations && hasTranslation ? (
             <button
               type="button"
               onClick={() => setShowTranslation((v) => !v)}
@@ -677,27 +792,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               Translation: {showTranslation ? 'ON' : 'OFF'}
             </button>
           ) : null}
-
-          {hasBothTranslations && showTranslation ? (
-            <button
-              type="button"
-              onClick={() => setTranslationLang((l) => (l === 'ur' ? 'en' : 'ur'))}
-              style={{
-                height: 32,
-                padding: '0 12px',
-                borderRadius: 9999,
-                border: 'none',
-                backgroundColor: 'rgba(0,0,0,0.35)',
-                color: '#FFFFFF',
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {translationLang === 'ur' ? 'اردو' : 'EN'}
-            </button>
-          ) : null}
+          {void hasBothTranslations}
 
           {lines.length > 0 ? (
             <button
@@ -838,7 +933,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                   lineHeight: 1.6,
                 }}
               >
-                Quran Tilawat Surahs sync automatically with Kanz-ul-Iman translation, and Nasheeds sync via LRCLIB.
+                Quran Tilawat displays verified Uthmani script with Kanz-ul-Iman translation, and non-Quran kalam appears once human-verified.
               </div>
             </div>
           ) : (
@@ -858,14 +953,19 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                 ? 'rgba(255, 255, 255, 0.78)'
                 : 'rgba(255, 255, 255, 0.72)';
 
-              const isUrduKalam = payload?.language === 'ur' || (payload?.source === 'track_lyrics' && isRtl && payload?.language !== 'ar');
-              const isQuranArabic = payload?.source === 'quran_api' || (isRtl && !isUrduKalam);
-              const lineLang = payload?.language || (isRtl ? 'ar' : 'en');
+              const isUrduKalam =
+                !isQuranPayload &&
+                (payload?.language === 'ur' ||
+                  (payload?.source === 'track_lyrics' && isRtl && payload?.language !== 'ar'));
+              const isQuranArabic = isQuranPayload || (isRtl && !isUrduKalam);
+              const lineLang = isQuranPayload ? 'ar' : payload?.language || (isRtl ? 'ar' : 'en');
 
-              const translationText =
-                translationLang === 'en'
-                  ? line.translationEn || line.translation
-                  : line.translation || line.translationEn;
+              const urduKanzText = line.translations?.ur || line.translation || '';
+              const englishKanzText = line.translations?.en || line.translationEn || '';
+              const nonQuranAltText =
+                !isQuranPayload && nonQuranLangMode !== 'original'
+                  ? line.translations?.[nonQuranLangMode] || ''
+                  : '';
 
               return (
                 <div
@@ -900,13 +1000,13 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                       : isRtl
                       ? 'clamp(26px, 3.2vw, 38px)'
                       : 'clamp(24px, 3vw, 36px)',
-                    // Amiri Quran only ships weight 400 — never apply faux-bold 700
+                    // Amiri Quran & Noto Nastaliq Urdu render authentically at weight 400 — never faux-bold
                     fontWeight: isQuranArabic ? 400 : isUrduKalam ? 400 : 700,
-                    lineHeight: isUrduKalam ? 2.35 : isRtl ? 2.05 : 1.5,
+                    lineHeight: isUrduKalam ? 2.35 : isQuranArabic ? 2.1 : 1.5,
                     letterSpacing: isRtl ? 0 : '-0.02em',
-                    marginBottom: isUrduKalam ? 28 : 24,
-                    paddingTop: isUrduKalam ? 6 : 2,
-                    paddingBottom: isUrduKalam ? 6 : 2,
+                    marginBottom: isUrduKalam ? 28 : 26,
+                    paddingTop: isUrduKalam ? 8 : 3,
+                    paddingBottom: isUrduKalam ? 8 : 3,
                     color: baseColor,
                     cursor: 'pointer',
                     userSelect: 'text',
@@ -949,8 +1049,8 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                                 ? ENCORE.accentGreen
                                 : isSpoken
                                 ? '#FFFFFF'
-                                : 'rgba(255, 255, 255, 0.76)',
-                              fontWeight: isQuranArabic ? 400 : isCurrentWord ? 800 : 700,
+                                : 'rgba(255, 255, 255, 0.72)',
+                              fontWeight: isQuranArabic || isUrduKalam ? 400 : isCurrentWord ? 800 : 700,
                               textShadow: isCurrentWord
                                 ? '0 0 18px rgba(30, 215, 96, 0.35)'
                                 : 'none',
@@ -968,22 +1068,73 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                     <span>{line.text}</span>
                   )}
 
-                  {showTranslation && translationText ? (
+                  {/* QURAN TRANSLATIONS: Kanz-ul-Iman Urdu (Noto Nastaliq Urdu 400) & English (Plus Jakarta Sans) */}
+                  {isQuranPayload && showTranslation && (quranTranslationMode === 'ur' || quranTranslationMode === 'both') && urduKanzText ? (
                     <div
-                      dir="auto"
+                      dir="rtl"
+                      lang="ur"
                       style={{
-                        fontFamily: ENCORE.fontSans,
-                        fontSize: 16,
-                        fontWeight: 500,
-                        lineHeight: 1.6,
+                        textAlign: 'right',
+                        fontFamily: "'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif",
+                        fontSize: compactMobileFullscreen ? 16 : 18,
+                        fontWeight: 400,
+                        lineHeight: 2.3,
                         letterSpacing: 0,
+                        paddingTop: 4,
+                        paddingBottom: 4,
                         color: isActive
-                          ? 'rgba(255, 255, 255, 0.85)'
-                          : 'rgba(255, 255, 255, 0.56)',
-                        marginTop: 6,
+                          ? 'rgba(255, 255, 255, 0.92)'
+                          : 'rgba(255, 255, 255, 0.72)',
+                        marginTop: 8,
                       }}
                     >
-                      {translationText}
+                      {urduKanzText}
+                    </div>
+                  ) : null}
+
+                  {isQuranPayload && showTranslation && (quranTranslationMode === 'en' || quranTranslationMode === 'both') && englishKanzText ? (
+                    <div
+                      dir="ltr"
+                      lang="en"
+                      style={{
+                        textAlign: 'left',
+                        fontFamily: ENCORE.fontSans,
+                        fontSize: 15.5,
+                        fontWeight: 500,
+                        lineHeight: 1.65,
+                        letterSpacing: 0,
+                        color: isActive
+                          ? 'rgba(255, 255, 255, 0.88)'
+                          : 'rgba(255, 255, 255, 0.72)',
+                        marginTop: 8,
+                      }}
+                    >
+                      {englishKanzText}
+                    </div>
+                  ) : null}
+
+                  {/* NON-QURAN MULTI-LANGUAGE TRANSLATION OVERLAY (English | Arabic | Hindi) */}
+                  {!isQuranPayload && nonQuranAltText ? (
+                    <div
+                      dir={nonQuranLangMode === 'ar' ? 'rtl' : 'ltr'}
+                      lang={nonQuranLangMode}
+                      style={{
+                        textAlign: nonQuranLangMode === 'ar' ? 'right' : 'left',
+                        fontFamily:
+                          nonQuranLangMode === 'ar'
+                            ? "'Noto Naskh Arabic', serif"
+                            : ENCORE.fontSans,
+                        fontSize: nonQuranLangMode === 'ar' ? 19 : 16,
+                        fontWeight: nonQuranLangMode === 'ar' ? 400 : 500,
+                        lineHeight: nonQuranLangMode === 'ar' ? 2.0 : 1.6,
+                        letterSpacing: 0,
+                        color: isActive
+                          ? 'rgba(255, 255, 255, 0.90)'
+                          : 'rgba(255, 255, 255, 0.72)',
+                        marginTop: 8,
+                      }}
+                    >
+                      {nonQuranAltText}
                     </div>
                   ) : null}
                 </div>

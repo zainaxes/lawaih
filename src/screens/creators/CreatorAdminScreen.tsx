@@ -8,8 +8,12 @@ import {
   CreatorProfile,
   CreatorUploadedBook,
   CreatorUploadedTrack,
+  PendingTrackLyrics,
+  adminApproveLyrics,
   adminFetchAllCreators,
   adminFetchCommunityUploads,
+  adminFetchPendingLyrics,
+  adminRejectLyrics,
   adminUpdateCreatorFlags,
   buildMainSiteHref,
   deleteMediaViaEdgeFunction,
@@ -52,18 +56,46 @@ export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
   const [uploadStatusFilter, setUploadStatusFilter] = useState<'all' | 'live' | 'pending_ia_delete'>('all');
   const [uploadAccountFilter, setUploadAccountFilter] = useState<string>('all');
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
+  const [pendingLyrics, setPendingLyrics] = useState<PendingTrackLyrics[]>([]);
+  const [busyLyricsId, setBusyLyricsId] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
-    const [cList, uploads] = await Promise.all([
+    const [cList, uploads, lyricsDrafts] = await Promise.all([
       adminFetchAllCreators(),
       adminFetchCommunityUploads(),
+      adminFetchPendingLyrics(),
     ]);
     setCreators(cList);
     setTracks(uploads.tracks);
     setBooks(uploads.books);
+    setPendingLyrics(lyricsDrafts);
     setLoading(false);
   }, []);
+
+  const handleApproveLyrics = async (id: string) => {
+    setBusyLyricsId(id);
+    const res = await adminApproveLyrics(id, adminProfile.id);
+    setBusyLyricsId(null);
+    if (res.error) {
+      setNotice(`Could not approve lyrics: ${res.error}`);
+      return;
+    }
+    setPendingLyrics((prev) => prev.filter((l) => l.id !== id));
+    setNotice('Lyrics verified and published to listeners.');
+  };
+
+  const handleRejectLyrics = async (id: string) => {
+    setBusyLyricsId(id);
+    const res = await adminRejectLyrics(id);
+    setBusyLyricsId(null);
+    if (res.error) {
+      setNotice(`Could not reject lyrics: ${res.error}`);
+      return;
+    }
+    setPendingLyrics((prev) => prev.filter((l) => l.id !== id));
+    setNotice('Unverified lyrics draft rejected and removed.');
+  };
 
   useEffect(() => {
     if (adminProfile.role === 'admin') {
@@ -771,6 +803,127 @@ export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
                   </div>
                 );
               })}
+            </div>
+
+            {/* Pending Non-Quran Lyrics Verification Queue */}
+            <div style={{ marginTop: 28 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, letterSpacing: '-0.02em' }}>
+                  Pending Lyrics Verification ({pendingLyrics.length})
+                </h2>
+                <span style={{ fontSize: 12.5, color: ENCORE.textSecondary }}>
+                  Non-Quran only · Hidden from listeners until approved
+                </span>
+              </div>
+
+              {pendingLyrics.length === 0 ? (
+                <div
+                  style={{
+                    padding: 20,
+                    borderRadius: 10,
+                    backgroundColor: '#181818',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    color: ENCORE.textSecondary,
+                    fontSize: 13.5,
+                  }}
+                >
+                  No unverified lyrics drafts awaiting review.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {pendingLyrics.map((draft) => {
+                    const isBusy = busyLyricsId === draft.id;
+                    const previewLines = Array.isArray(draft.lines_json) && draft.lines_json.length > 0
+                      ? draft.lines_json.slice(0, 4).map((l: any) => l.text).join('\n')
+                      : String(draft.plain_text || '').split('\n').slice(0, 4).join('\n');
+                    const isUrdu = draft.primary_lang === 'ur';
+                    return (
+                      <div
+                        key={draft.id}
+                        style={{
+                          backgroundColor: '#181818',
+                          borderRadius: 10,
+                          border: '1px solid rgba(255,255,255,0.08)',
+                          padding: 16,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 10,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                          <div>
+                            <div style={{ fontSize: 15, fontWeight: 700 }}>
+                              {draft.track_title || draft.track_id}
+                            </div>
+                            <div style={{ fontSize: 12, color: ENCORE.textSecondary, marginTop: 2 }}>
+                              Lang: {(draft.primary_lang || 'ur').toUpperCase()} · Sync: {draft.sync_type}
+                              {draft.poet_name ? ` · Poet: ${draft.poet_name}` : ''}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', gap: 8 }}>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleApproveLyrics(draft.id)}
+                              style={{
+                                height: 34,
+                                padding: '0 16px',
+                                borderRadius: 9999,
+                                border: 'none',
+                                backgroundColor: ENCORE.accentGreen,
+                                color: '#000000',
+                                fontSize: 12.5,
+                                fontWeight: 800,
+                                cursor: isBusy ? 'wait' : 'pointer',
+                              }}
+                            >
+                              {isBusy ? 'Saving...' : 'Approve & Publish'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleRejectLyrics(draft.id)}
+                              style={{
+                                height: 34,
+                                padding: '0 14px',
+                                borderRadius: 9999,
+                                border: 'none',
+                                backgroundColor: ENCORE.accentLive,
+                                color: '#FFFFFF',
+                                fontSize: 12.5,
+                                fontWeight: 800,
+                                cursor: isBusy ? 'wait' : 'pointer',
+                              }}
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        </div>
+                        <pre
+                          dir={isUrdu || draft.primary_lang === 'ar' ? 'rtl' : 'ltr'}
+                          lang={draft.primary_lang}
+                          style={{
+                            margin: 0,
+                            padding: 12,
+                            borderRadius: 8,
+                            backgroundColor: '#121212',
+                            color: '#FFFFFF',
+                            whiteSpace: 'pre-wrap',
+                            fontFamily: isUrdu
+                              ? "'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif"
+                              : ENCORE.fontSans,
+                            fontSize: isUrdu ? 16 : 13.5,
+                            fontWeight: 400,
+                            lineHeight: isUrdu ? 2.3 : 1.6,
+                          }}
+                        >
+                          {previewLines || '(No preview text)'}
+                        </pre>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         )}

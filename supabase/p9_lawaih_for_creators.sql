@@ -439,17 +439,55 @@ CREATE POLICY "Admin read content_reports" ON public.content_reports
   USING (public.is_lawaih_admin());
 
 -- 8. Unified Public Views (exclude unavailable/deleted items & banned creators)
-DROP VIEW IF EXISTS public.public_verified_tracks;
+DROP FUNCTION IF EXISTS public.search_tracks_paginated(TEXT, TEXT, UUID, INTEGER, INTEGER);
+DROP VIEW IF EXISTS public.public_verified_tracks CASCADE;
+
+ALTER TABLE public.tracks
+  ADD COLUMN IF NOT EXISTS category_slug TEXT,
+  ADD COLUMN IF NOT EXISTS quran_com_reciter_id INTEGER,
+  ADD COLUMN IF NOT EXISTS ayah_timestamps JSONB,
+  ADD COLUMN IF NOT EXISTS is_live_stream BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS is_verified_partner BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS related_book_id UUID;
+
 CREATE VIEW public.public_verified_tracks AS
 SELECT
-  t.*,
+  t.id,
+  t.title,
+  t.reciter_id,
+  t.category_id,
+  coalesce(t.category_slug, c.slug) AS category_slug,
+  t.surah_number,
+  t.quran_com_reciter_id,
+  t.ayah_timestamps,
+  t.is_live_stream,
+  t.status,
+  t.genre_tags,
+  t.album_or_collection,
+  t.cover_url,
+  t.audio_64k_url,
+  t.audio_320k_url,
+  t.video_480p_url,
+  t.video_720p_url,
+  t.duration_sec,
+  t.lyrics_or_translation,
+  t.is_featured,
+  t.is_verified_sunni,
+  t.is_verified_partner,
+  t.related_book_id,
+  t.uploaded_by,
+  t.ia_identifier,
+  t.ia_filename,
+  t.native_title,
+  t.poet_name,
+  t.language,
+  t.created_at,
   r.name AS reciter_name,
   r.slug AS reciter_slug,
   r.avatar_url AS reciter_avatar_url,
   r.verified_badge AS reciter_verified,
   r.monthly_listeners_display AS reciter_listeners,
-  c.name AS category_name,
-  c.slug AS category_slug
+  c.name AS category_name
 FROM public.tracks t
 JOIN public.reciters r ON r.id = t.reciter_id
 JOIN public.categories c ON c.id = t.category_id
@@ -461,7 +499,45 @@ WHERE t.is_quarantined = false
   AND c.is_active = true
   AND coalesce(cp.is_banned, false) = false;
 
-DROP VIEW IF EXISTS public.public_verified_books;
+CREATE OR REPLACE FUNCTION public.search_tracks_paginated(
+  p_query TEXT DEFAULT '',
+  p_category_slug TEXT DEFAULT NULL,
+  p_reciter_id UUID DEFAULT NULL,
+  p_limit INTEGER DEFAULT 30,
+  p_offset INTEGER DEFAULT 0
+)
+RETURNS SETOF public.public_verified_tracks
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+AS $$
+  SELECT t.*
+  FROM public.public_verified_tracks t
+  WHERE (
+      p_category_slug IS NULL
+      OR btrim(p_category_slug) = ''
+      OR t.category_slug = lower(btrim(p_category_slug))
+    )
+    AND (
+      p_reciter_id IS NULL
+      OR t.reciter_id = p_reciter_id
+    )
+    AND (
+      p_query IS NULL
+      OR btrim(p_query) = ''
+      OR t.title ILIKE '%' || btrim(p_query) || '%'
+      OR COALESCE(t.reciter_name, '') ILIKE '%' || btrim(p_query) || '%'
+      OR COALESCE(t.album_or_collection, '') ILIKE '%' || btrim(p_query) || '%'
+    )
+  ORDER BY
+    CASE WHEN t.category_slug = 'quran' THEN COALESCE(t.surah_number, 999) ELSE 999 END ASC,
+    t.is_featured DESC,
+    t.created_at DESC
+  LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 30), 100))
+  OFFSET GREATEST(0, COALESCE(p_offset, 0));
+$$;
+
+DROP VIEW IF EXISTS public.public_verified_books CASCADE;
 CREATE VIEW public.public_verified_books AS
 SELECT
   b.*,
@@ -478,7 +554,7 @@ WHERE b.is_quarantined = false
   AND a.is_verified_sunni = true
   AND coalesce(cp.is_banned, false) = false;
 
-DROP VIEW IF EXISTS public.public_verified_reciters;
+DROP VIEW IF EXISTS public.public_verified_reciters CASCADE;
 CREATE VIEW public.public_verified_reciters AS
 SELECT r.*
 FROM public.reciters r
@@ -489,6 +565,9 @@ WHERE r.is_verified_sunni = true
       AND mr.rule_type IN ('BLOCK_SPEAKER', 'BLOCK_KEYWORD')
       AND lower(r.name) LIKE '%' || mr.pattern || '%'
   );
+
+GRANT SELECT ON public.public_verified_tracks, public.public_verified_books, public.public_verified_reciters TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.search_tracks_paginated(TEXT, TEXT, UUID, INTEGER, INTEGER) TO anon, authenticated;
 
 -- 9. Supabase Storage Buckets for Avatars, Banners & Cover Artwork
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

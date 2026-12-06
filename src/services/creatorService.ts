@@ -633,3 +633,60 @@ export async function adminFetchCommunityUploads(): Promise<{
     books: (books as CreatorUploadedBook[]) || [],
   };
 }
+
+export interface PendingTrackLyrics {
+  id: string;
+  track_id: string;
+  poet_name?: string | null;
+  primary_lang: string;
+  sync_type: 'word' | 'line' | 'static';
+  is_verified: boolean;
+  plain_text?: string | null;
+  lines_json?: any[];
+  created_at: string;
+  track_title?: string;
+}
+
+export async function adminFetchPendingLyrics(): Promise<PendingTrackLyrics[]> {
+  const { data } = await creatorSupabase
+    .from('track_lyrics')
+    .select('id, track_id, poet_name, primary_lang, sync_type, is_verified, plain_text, lines_json, created_at')
+    .eq('is_verified', false)
+    .order('created_at', { ascending: false })
+    .limit(100);
+  const rows = (data as PendingTrackLyrics[]) || [];
+  if (rows.length === 0) return [];
+  const trackIds = Array.from(new Set(rows.map((r) => r.track_id)));
+  const { data: trackRows } = await creatorSupabase
+    .from('tracks')
+    .select('id, title')
+    .in('id', trackIds);
+  const titleById = new Map<string, string>(
+    ((trackRows as Array<{ id: string; title: string }>) || []).map((t) => [t.id, t.title])
+  );
+  return rows.map((r) => ({
+    ...r,
+    track_title: titleById.get(r.track_id) || r.track_id,
+  }));
+}
+
+export async function adminApproveLyrics(
+  lyricsId: string,
+  adminUserId: string
+): Promise<{ error?: string }> {
+  const { error } = await creatorSupabase
+    .from('track_lyrics')
+    .update({
+      is_verified: true,
+      approved_by: adminUserId,
+      approved_at: new Date().toISOString(),
+    })
+    .eq('id', lyricsId);
+  return error ? { error: error.message } : {};
+}
+
+export async function adminRejectLyrics(lyricsId: string): Promise<{ error?: string }> {
+  const { error } = await creatorSupabase.from('track_lyrics').delete().eq('id', lyricsId);
+  return error ? { error: error.message } : {};
+}
+

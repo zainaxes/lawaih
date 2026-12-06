@@ -34,11 +34,12 @@ interface CreatorStudioScreenProps {
 }
 
 const AUDIO_CATEGORIES = [
-  { slug: 'quran-tilawat', label: 'Quran Tilawat' },
-  { slug: 'naat-sharif', label: 'Naat Sharif' },
-  { slug: 'bayan', label: 'Bayan / Lecture' },
-  { slug: 'nasheed', label: 'Nasheed / Hamd' },
-  { slug: 'azkar', label: 'Azkar & Durood' },
+  { slug: 'quran', label: 'Quran Tilawat' },
+  { slug: 'naats', label: 'Naat Sharif' },
+  { slug: 'bayans', label: 'Bayans & Lectures' },
+  { slug: 'azkar', label: 'Dua & Azkar' },
+  { slug: 'nasheeds', label: 'Nasheeds & Qasidah' },
+  { slug: 'tafsir-dars', label: 'Tafsir & Dars' },
 ];
 
 const LANGUAGES = ['Arabic', 'Urdu', 'English', 'Punjabi', 'Farsi', 'Turkish'];
@@ -122,7 +123,7 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
   const [durationSec, setDurationSec] = useState<number>(0);
   const [title, setTitle] = useState('');
   const [nativeTitle, setNativeTitle] = useState('');
-  const [categorySlug, setCategorySlug] = useState('naat-sharif');
+  const [categorySlug, setCategorySlug] = useState('naats');
   const [bookSubject, setBookSubject] = useState('Fiqh & Fatawa');
   const [language, setLanguage] = useState('Urdu');
   const [attributionMode, setAttributionMode] = useState<'self' | 'scholar'>('self');
@@ -240,6 +241,11 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
       }
     }
 
+    if (uploadTab === 'audio' && categorySlug === 'quran' && !surahNumber) {
+      setUploadError('Quran Tilawat uploads must select a Surah number (1–114).');
+      return;
+    }
+
     setUploading(true);
     setUploadProgress(4);
 
@@ -264,15 +270,15 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
         description: description.trim() || undefined,
         durationSec: uploadTab === 'audio' ? durationSec || undefined : undefined,
         surahNumber:
-          uploadTab === 'audio' && categorySlug === 'quran-tilawat' && surahNumber
+          uploadTab === 'audio' && categorySlug === 'quran' && surahNumber
             ? parseInt(surahNumber, 10)
             : undefined,
         poetName:
-          uploadTab === 'audio' && (categorySlug === 'naat-sharif' || categorySlug === 'nasheed')
+          uploadTab === 'audio' && (categorySlug === 'naats' || categorySlug === 'nasheeds')
             ? poetName.trim() || undefined
             : undefined,
         kalamText:
-          uploadTab === 'audio' && (categorySlug === 'naat-sharif' || categorySlug === 'nasheed')
+          uploadTab === 'audio' && (categorySlug === 'naats' || categorySlug === 'nasheeds')
             ? kalamText.trim() || undefined
             : undefined,
         kalamLang,
@@ -1396,14 +1402,15 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                 ) : null}
               </div>
 
-              {/* Conditional Quran Surah Selector */}
-              {uploadTab === 'audio' && categorySlug === 'quran-tilawat' ? (
+              {/* Conditional Quran Surah Selector (Required for Quran Tilawat) */}
+              {uploadTab === 'audio' && categorySlug === 'quran' ? (
                 <div>
                   <label htmlFor="upload-surah" style={{ display: 'block', marginBottom: 6, fontSize: 13.5, fontWeight: 700 }}>
-                    Surah Number (enables live Mushaf & Kanz-ul-Iman sync)
+                    Surah Number * (loads authentic Mushaf & Kanz-ul-Iman follow-along)
                   </label>
                   <select
                     id="upload-surah"
+                    required
                     value={surahNumber}
                     onChange={(e) => setSurahNumber(e.target.value)}
                     style={{
@@ -1417,7 +1424,7 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                       fontSize: 14,
                     }}
                   >
-                    <option value="">— Optional Surah (1–114) —</option>
+                    <option value="">— Select Surah (1–114) —</option>
                     {SURAH_NAMES.map((sName, idx) => (
                       <option key={idx + 1} value={String(idx + 1)}>
                         {idx + 1}. Surah {sName}
@@ -1427,8 +1434,8 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                 </div>
               ) : null}
 
-              {/* Conditional Naat Kalam & Poet */}
-              {uploadTab === 'audio' && (categorySlug === 'naat-sharif' || categorySlug === 'nasheed') ? (
+              {/* Conditional Naat Kalam & Poet (Non-Quran only — reviewed before public display) */}
+              {uploadTab === 'audio' && (categorySlug === 'naats' || categorySlug === 'nasheeds') ? (
                 <div
                   style={{
                     padding: 16,

@@ -21,6 +21,11 @@ import { Category, Track } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
 import { EncoreTrackRow } from '../components/encore/EncoreTrackRow';
 import { RadioMixCard } from '../components/encore/RadioMixCard';
+import {
+  CANONICAL_CATEGORIES,
+  CanonicalCategorySlug,
+  normalizeRouteCategorySlug,
+} from '../constants/canonicalCategories';
 
 interface CategoryScreenProps {
   slug: string;
@@ -28,74 +33,47 @@ interface CategoryScreenProps {
   onOpenMenu: (track: Track, coords?: { x: number; y: number }) => void;
 }
 
-const FRIENDLY_CATEGORY_META: Record<
-  string,
-  { title: string; subtitle: string; matchSlugs: string[] }
-> = {
-  quran: {
-    title: 'Quran Tilawat',
-    subtitle: 'Complete Surah recitations by renowned Sunni Qaris',
-    matchSlugs: ['quran', 'tilawat', 'quran-tilawat', 'quran_tilawat'],
-  },
-  bayans: {
-    title: 'Bayans & Lectures',
-    subtitle: 'Authentic Ahl-us-Sunnah wal-Jama’ah discourses and dars',
-    matchSlugs: ['bayan', 'bayans', 'bayan-lectures', 'lecture', 'dars'],
-  },
-  naats: {
-    title: 'Naat & Nasheed',
-    subtitle: 'Pure vocal Naat Sharif, Hamd, and Manqabat without instruments',
-    matchSlugs: ['naat', 'naats', 'naat-sharif', 'nasheed', 'nasheeds', 'nasheed_naat', 'hamd', 'manqabat'],
-  },
-  nasheeds: {
-    title: 'Nasheeds & Qasidah',
-    subtitle: 'Classical Arabic, Urdu, and English vocal nasheeds',
-    matchSlugs: ['nasheed', 'nasheeds', 'nasheed_naat', 'qasidah', 'naat'],
-  },
-  azkar: {
-    title: 'Dua & Azkar',
-    subtitle: 'Morning, evening, and prophetic supplications',
-    matchSlugs: ['azkar', 'dua', 'dua-azkar', 'wazaif', 'durood'],
-  },
-  radios: {
-    title: '24/7 Haramain & Islamic Radios',
-    subtitle: 'Continuous live Makkah, Madinah, and Ahl-us-Sunnah broadcasts',
-    matchSlugs: ['radio', 'radios', 'live', 'live-radios'],
-  },
-};
-
 export function resolveCategoryForSlug(
   slug: string,
   categories: Category[]
-): { category: Category | null; title: string; subtitle: string; isRadio: boolean } {
+): {
+  category: Category | null;
+  canonicalSlug: CanonicalCategorySlug | null;
+  title: string;
+  subtitle: string;
+  isRadio: boolean;
+} {
   const clean = slug.toLowerCase().trim();
+  const canonicalSlug = normalizeRouteCategorySlug(clean);
+
+  if (canonicalSlug) {
+    const meta = CANONICAL_CATEGORIES[canonicalSlug];
+    const matched = categories.find((c) => c.slug.toLowerCase() === canonicalSlug) || null;
+    return {
+      category: matched,
+      canonicalSlug,
+      title: matched?.name || meta.name,
+      subtitle: meta.subtitle,
+      isRadio: canonicalSlug === 'radios',
+    };
+  }
+
   const exact = categories.find(
     (c) => c.slug.toLowerCase() === clean || slugifyLabel(c.name) === clean
   );
   if (exact) {
     return {
       category: exact,
+      canonicalSlug: null,
       title: exact.name,
       subtitle: `Verified Ahl-us-Sunnah ${exact.name} collection`,
-      isRadio: clean.includes('radio') || exact.slug.toLowerCase().includes('radio'),
-    };
-  }
-
-  const meta = FRIENDLY_CATEGORY_META[clean];
-  if (meta) {
-    const matched = categories.find((c) =>
-      meta.matchSlugs.some((m) => c.slug.toLowerCase().includes(m) || c.name.toLowerCase().includes(m))
-    );
-    return {
-      category: matched || null,
-      title: meta.title,
-      subtitle: meta.subtitle,
-      isRadio: clean === 'radios' || clean === 'radio',
+      isRadio: exact.slug.toLowerCase() === 'radios',
     };
   }
 
   return {
     category: null,
+    canonicalSlug: null,
     title: clean
       .split(/[-_]+/)
       .filter(Boolean)
@@ -140,32 +118,21 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
     [slug, categories]
   );
 
+  const strictCategorySlug = resolved.canonicalSlug || resolved.category?.slug || null;
+
+  // Strict category_slug lock: NEVER match by substring or secondary tags.
   const localTracks = useMemo(() => {
     const all = catalog?.tracks || [];
-    if (resolved.category) {
-      return all.filter((t) => t.category_id === resolved.category!.id);
-    }
-    const clean = slug.toLowerCase();
-    const meta = FRIENDLY_CATEGORY_META[clean];
-    const hints = meta ? meta.matchSlugs : [clean];
+    if (!strictCategorySlug) return [];
     return all.filter((t) => {
-      const cSlug = (t.category?.slug || '').toLowerCase();
-      const cName = (t.category?.name || '').toLowerCase();
-      return hints.some((h) => cSlug.includes(h) || cName.includes(h));
+      const tSlug = (t.category_slug || t.category?.slug || '').toLowerCase();
+      return tSlug === strictCategorySlug;
     });
-  }, [catalog, resolved.category, slug]);
+  }, [catalog, strictCategorySlug]);
 
   useEffect(() => {
     let active = true;
-    if (resolved.isRadio) {
-      setRemoteTracks([]);
-      setHasMore(false);
-      setOffset(0);
-      setLoading(false);
-      return;
-    }
-    const querySlug = resolved.category?.slug;
-    if (!querySlug) {
+    if (resolved.isRadio || !strictCategorySlug) {
       setRemoteTracks([]);
       setHasMore(false);
       setOffset(0);
@@ -174,7 +141,7 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
     }
     setLoading(true);
     searchTracksPaginated({
-      categorySlug: querySlug,
+      categorySlug: strictCategorySlug,
       limit: PAGE_SIZE,
       offset: 0,
       snapshot: catalog,
@@ -198,15 +165,14 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
     return () => {
       active = false;
     };
-  }, [resolved.category?.slug, resolved.isRadio, catalog]);
+  }, [strictCategorySlug, resolved.isRadio, catalog]);
 
   const handleLoadMore = async () => {
-    const querySlug = resolved.category?.slug;
-    if (!querySlug || loadingMore || !hasMore) return;
+    if (!strictCategorySlug || loadingMore || !hasMore) return;
     setLoadingMore(true);
     try {
       const res = await searchTracksPaginated({
-        categorySlug: querySlug,
+        categorySlug: strictCategorySlug,
         limit: PAGE_SIZE,
         offset,
         snapshot: catalog,

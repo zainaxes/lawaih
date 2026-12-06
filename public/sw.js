@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'lawaih-shell-v5';
+const SHELL_CACHE = 'lawaih-shell-v6';
 const FONT_CACHE = 'lawaih-fonts-v2';
 const STATIC_ASSETS = [
   '/',

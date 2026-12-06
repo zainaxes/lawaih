@@ -25,6 +25,11 @@ export interface Track {
   title: string;
   reciter_id: string;
   category_id: string;
+  category_slug?: string | null;
+  surah_number?: number | null;
+  quran_com_reciter_id?: number | null;
+  ayah_timestamps?: any;
+  status?: string | null;
   genre_tags: string[];
   album_or_collection: string;
   cover_url?: string | null;
