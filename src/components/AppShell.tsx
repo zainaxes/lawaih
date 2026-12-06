@@ -31,6 +31,17 @@ import { ReportModal } from './ReportModal';
 import { SettingsModal } from './SettingsModal';
 import { SyncedMushafSheet } from './SyncedMushafSheet';
 import { OnboardingFlow } from './onboarding/OnboardingFlow';
+import { LamhatPlayer } from './LamhatPlayer';
+import { HalqahRoom } from './HalqahRoom';
+import { BlendView } from './BlendView';
+import { RecapStories } from './RecapStories';
+import { CreatorStudio } from './CreatorStudio';
+import { DevicePickerPopover } from './DevicePickerPopover';
+import { DriveModeOverlay } from './DriveModeOverlay';
+import { connectService } from '../services/connectService';
+import { mediaSessionController } from '../services/mediaSessionController';
+import { offlineAutoCache } from '../services/offlineAutoCache';
+import { prewarmLamhatFirstClip } from '../services/phase2Service';
 
 import { HomeScreen } from '../screens/HomeScreen';
 import { CategoryScreen } from '../screens/CategoryScreen';
@@ -53,8 +64,8 @@ const MOBILE_TOP_CHIPS = [
   { key: 'all', label: 'All', path: '/' },
   { key: 'quran', label: 'Quran', path: '/quran' },
   { key: 'bayans', label: 'Bayans', path: '/bayans' },
-  { key: 'naats', label: 'Naats', path: '/naats' },
-  { key: 'books', label: 'Kutub', path: '/books' },
+  { key: 'naats', label: 'Naat & Nasheed', path: '/naats' },
+  { key: 'books', label: 'Sunni Kutub', path: '/books' },
 ];
 
 export const AppShell: React.FC = () => {
@@ -77,6 +88,10 @@ export const AppShell: React.FC = () => {
     togglePlayPause,
     seekTo,
     toggleMute,
+    setVolume,
+    setPlaybackRate,
+    recentTrackIds,
+    homeRecFeed,
     sharedPlaylist,
     dismissSharedPlaylist,
     createPlaylist,
@@ -90,6 +105,8 @@ export const AppShell: React.FC = () => {
   useSilentAutoUpdate(playback.isPlaying);
   const [iosInstallModalOpen, setIosInstallModalOpen] = useState<boolean>(false);
   const [shortcutsModalVisible, setShortcutsModalVisible] = useState<boolean>(false);
+  const [connectOpen, setConnectOpen] = useState<boolean>(false);
+  const [driveModeOpen, setDriveModeOpen] = useState<boolean>(false);
   const [rightPanelOpen, setRightPanelOpen] = useState<boolean>(false);
   const [rightPanelTouched, setRightPanelTouched] = useState<boolean>(false);
   const [rightPanelMode, setRightPanelMode] = useState<'now-playing' | 'queue'>('now-playing');
@@ -116,6 +133,171 @@ export const AppShell: React.FC = () => {
     }
   }, [isWideDesktop, playback.currentTrack, rightPanelTouched]);
 
+  // Phase 4: Bind OS MediaSession lock-screen controls, headphone disconnect & cursor persistence
+  const playbackRef = useRef(playback);
+  playbackRef.current = playback;
+  const catalogRef = useRef(catalog);
+  catalogRef.current = catalog;
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    return mediaSessionController.bind({
+      onPlay: () => {
+        if (!playbackRef.current.isPlaying) togglePlayPause();
+      },
+      onPause: () => {
+        if (playbackRef.current.isPlaying) togglePlayPause();
+      },
+      onNext: () => playNext(),
+      onPrevious: () => playPrevious(),
+      onSeekTo: (ms) => seekTo(ms),
+      getCurrentTrack: () => playbackRef.current.currentTrack,
+      getCurrentPositionMillis: () => playbackRef.current.positionMillis,
+      getCurrentDurationMillis: () => playbackRef.current.durationMillis,
+      persistCursorNow: (tr, posMs) => {
+        connectService.reportPlaybackState({
+          trackId: tr.id,
+          positionMs: posMs,
+          isPlaying: playbackRef.current.isPlaying,
+          playbackRate: playbackRef.current.playbackRate,
+          queueIds: playbackRef.current.queue.map((q) => q.id),
+        });
+      },
+    });
+  }, [togglePlayPause, playNext, playPrevious, seekTo]);
+
+  useEffect(() => {
+    mediaSessionController.updateMetadata(playback.currentTrack);
+  }, [playback.currentTrack]);
+
+  useEffect(() => {
+    mediaSessionController.updatePlaybackState(
+      playback.isPlaying,
+      playback.positionMillis,
+      playback.durationMillis,
+      playback.playbackRate
+    );
+  }, [playback.isPlaying, playback.positionMillis, playback.durationMillis, playback.playbackRate]);
+
+  // Phase 4: Lawaih Connect atomic cross-device handoff & remote commands
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    connectService.setHandlers({
+      onPauseLocal: () => {
+        if (playbackRef.current.isPlaying) {
+          togglePlayPause();
+        }
+      },
+      onStartAtPosition: (payload) => {
+        const all = catalogRef.current?.tracks || [];
+        const target = payload.track_id ? all.find((t) => t.id === payload.track_id) : null;
+        if (target) {
+          const queueMap = new Map(all.map((t) => [t.id, t]));
+          const hydratedQueue = (payload.queue_ids || [])
+            .map((id) => queueMap.get(id))
+            .filter((t): t is Track => Boolean(t));
+          playTrack(target, hydratedQueue.length > 0 ? hydratedQueue : [target]);
+          setTimeout(() => {
+            if (payload.position_ms > 0) seekTo(payload.position_ms);
+            if (!payload.is_playing && playbackRef.current.isPlaying) togglePlayPause();
+          }, 120);
+        }
+      },
+      onRemoteCommand: (cmd, value) => {
+        if (cmd === 'play' && !playbackRef.current.isPlaying) togglePlayPause();
+        else if (cmd === 'pause' && playbackRef.current.isPlaying) togglePlayPause();
+        else if (cmd === 'next') playNext();
+        else if (cmd === 'prev') playPrevious();
+        else if (cmd === 'seek' && typeof value === 'number') seekTo(value);
+        else if (cmd === 'volume' && typeof value === 'number') setVolume(value);
+        else if (cmd === 'playback_rate' && typeof value === 'number') setPlaybackRate(value);
+      },
+    });
+  }, [togglePlayPause, playTrack, playNext, playPrevious, seekTo, setVolume, setPlaybackRate]);
+
+  // Report local playback transitions to Lawaih Connect
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !playback.currentTrack) return;
+    connectService.reportPlaybackState({
+      trackId: playback.currentTrack.id,
+      trackMeta: { title: playback.currentTrack.title, reciter: playback.currentTrack.reciter?.name },
+      positionMs: playback.positionMillis,
+      isPlaying: playback.isPlaying,
+      playbackRate: playback.playbackRate,
+      queueIds: playback.queue.map((q) => q.id),
+      claimActive: playback.isPlaying,
+    });
+  }, [playback.currentTrack?.id, playback.isPlaying, playback.playbackRate]);
+
+  // Phase 4: Quiet Wi-Fi background auto-caching (Jumu'ah Surah Al-Kahf + Continue Listening + Daily Mix)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !catalog?.tracks?.length || !isOnline) return;
+    const timer = setTimeout(() => {
+      const byId = new Map(catalog.tracks.map((t) => [t.id, t]));
+      const continueTracks = recentTrackIds
+        .map((id) => byId.get(id))
+        .filter((t): t is Track => Boolean(t));
+      const dailyMixTracks = homeRecFeed?.shelves?.[0]?.tracks || catalog.tracks.slice(0, 10);
+      void offlineAutoCache.runWifiBackgroundCycle({
+        surahKahfTrack: homeRecFeed?.surahKahfTrack || null,
+        continueListeningTracks: continueTracks,
+        dailyMixTracks,
+      });
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [catalog?.tracks?.length, isOnline, recentTrackIds.length, homeRecFeed?.surahKahfTrack?.id]);
+
+  // Phase 2 Addendum: Idle pre-warming for Lamhat Clip #1 (<50ms tab launch)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !catalog?.tracks?.length || !isOnline) return;
+    if (router.route.name === 'lamhat') return;
+    const timer = setTimeout(() => {
+      void prewarmLamhatFirstClip(catalog.tracks);
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [catalog?.tracks?.length, isOnline, router.route.name]);
+
+  // Phase 2 Addendum: Atomic main-player save/pause on entering Lamhat & restore on exit (unless promoted)
+  const prevRouteNameRef = useRef<string>(router.route.name);
+  const lamhatSavedMainRef = useRef<{
+    wasPlaying: boolean;
+    trackId: string | null;
+    positionMillis: number;
+    promotedFullTrack: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    const prevName = prevRouteNameRef.current;
+    const nextName = router.route.name;
+    prevRouteNameRef.current = nextName;
+
+    if (prevName !== 'lamhat' && nextName === 'lamhat') {
+      const snap = {
+        wasPlaying: playbackRef.current.isPlaying,
+        trackId: playbackRef.current.currentTrack?.id || null,
+        positionMillis: playbackRef.current.positionMillis,
+        promotedFullTrack: false,
+      };
+      lamhatSavedMainRef.current = snap;
+      if (snap.wasPlaying) {
+        togglePlayPause().catch(() => {});
+      }
+    } else if (prevName === 'lamhat' && nextName !== 'lamhat') {
+      const saved = lamhatSavedMainRef.current;
+      lamhatSavedMainRef.current = null;
+      if (
+        saved &&
+        !saved.promotedFullTrack &&
+        saved.wasPlaying &&
+        saved.trackId &&
+        playbackRef.current.currentTrack?.id === saved.trackId &&
+        !playbackRef.current.isPlaying
+      ) {
+        togglePlayPause().catch(() => {});
+      }
+    }
+  }, [router.route.name, togglePlayPause]);
+
   // Reset center stage scroll & close lyrics overlay on route change
   useEffect(() => {
     setLyricsOpen(false);
@@ -129,7 +311,9 @@ export const AppShell: React.FC = () => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (shortcutsModalVisible) setShortcutsModalVisible(false);
+        if (driveModeOpen) setDriveModeOpen(false);
+        else if (connectOpen) setConnectOpen(false);
+        else if (shortcutsModalVisible) setShortcutsModalVisible(false);
         else if (iosInstallModalOpen) setIosInstallModalOpen(false);
         else if (contextMenu) setContextMenu(null);
         else if (mushafModalVisible) setMushafModalVisible(false);
@@ -185,6 +369,8 @@ export const AppShell: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    driveModeOpen,
+    connectOpen,
     shortcutsModalVisible,
     iosInstallModalOpen,
     contextMenu,
@@ -351,6 +537,14 @@ export const AppShell: React.FC = () => {
       title = 'Your Library · Lawaih';
     } else if (route.name === 'offline') {
       title = 'Offline Downloads · Lawaih';
+    } else if (route.name === 'halqah') {
+      title = route.code ? `Halqah #${route.code} · Live Listening Room · Lawaih` : 'Lawaih Halqah · Live Synced Rooms';
+    } else if (route.name === 'blend') {
+      title = 'Lawaih Blend · Shared Spiritual Taste Mix';
+    } else if (route.name === 'recap') {
+      title = 'Lawaih Reflection Recap · Your Journey';
+    } else if (route.name === 'studio') {
+      title = 'Lawaih Scholar & Creator Studio';
     } else if (route.name === 'tool') {
       const toolTitles = {
         salah: 'Salah Times & Qibla · Lawaih',
@@ -606,6 +800,14 @@ export const AppShell: React.FC = () => {
           />
         );
       }
+      case 'halqah':
+        return <HalqahRoom roomCode={route.code} onNavigate={router.navigate} />;
+      case 'blend':
+        return <BlendView inviteToken={route.token} onNavigate={router.navigate} />;
+      case 'recap':
+        return <RecapStories initialPeriod={route.period} onNavigate={router.navigate} />;
+      case 'studio':
+        return <CreatorStudio onNavigate={router.navigate} />;
       case 'legal':
         return (
           <LegalPageScreen
@@ -642,15 +844,17 @@ export const AppShell: React.FC = () => {
         />
       );
     }
-    const mobileTabActive = (tab: 'home' | 'search' | 'books' | 'library') => {
+    const mobileTabActive = (tab: 'home' | 'lamhat' | 'search' | 'library') => {
       if (tab === 'home') return router.route.name === 'home';
+      if (tab === 'lamhat') return router.route.name === 'lamhat';
       if (tab === 'search') return router.route.name === 'search';
-      if (tab === 'books') return router.route.name === 'books' || router.route.name === 'book';
       return (
         router.route.name === 'library' ||
         router.route.name === 'offline' ||
         router.route.name === 'playlist' ||
-        router.route.name === 'tool'
+        router.route.name === 'tool' ||
+        router.route.name === 'books' ||
+        router.route.name === 'book'
       );
     };
 
@@ -748,6 +952,7 @@ export const AppShell: React.FC = () => {
         {isDesktop ? (
           <GlobalTopBar
             isHome={router.route.name === 'home'}
+            isLamhat={router.route.name === 'lamhat'}
             searchQuery={searchQuery}
             canGoBack={router.canGoBack}
             canGoForward={router.canGoForward}
@@ -756,6 +961,7 @@ export const AppShell: React.FC = () => {
             onGoForward={router.goForward}
             onSearchChange={handleSearchChange}
             onOpenBrowse={() => router.navigate('/search')}
+            onOpenLamhat={() => router.navigate('/lamhat')}
             onOpenSettings={openSettings}
             onInstallApp={handleInstallApp}
             isInstalled={pwa.isInstalled}
@@ -768,12 +974,13 @@ export const AppShell: React.FC = () => {
               paddingTop: 'var(--sat)',
               paddingLeft: 12,
               paddingRight: 12,
-              backgroundColor: ENCORE.bgBase,
+              backgroundColor: 'rgba(18, 18, 18, 0.96)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
               display: 'flex',
               alignItems: 'center',
               gap: 10,
               flexShrink: 0,
-              borderBottom: `1px solid ${ENCORE.borderSubtle}`,
             }}
           >
             <button
@@ -818,10 +1025,10 @@ export const AppShell: React.FC = () => {
                       padding: '0 12px',
                       borderRadius: 9999,
                       border: 'none',
-                      backgroundColor: active ? ENCORE.accentGreen : ENCORE.bgChip,
-                      color: active ? '#000000' : ENCORE.textPrimary,
+                      backgroundColor: active ? '#FFFFFF' : 'rgba(255, 255, 255, 0.08)',
+                      color: active ? '#000000' : '#FFFFFF',
                       fontSize: 12.5,
-                      fontWeight: 600,
+                      fontWeight: active ? 700 : 500,
                       whiteSpace: 'nowrap',
                       flexShrink: 0,
                       cursor: 'pointer',
@@ -922,6 +1129,7 @@ export const AppShell: React.FC = () => {
           rightPanelMode={rightPanelMode}
           lyricsOpen={isDesktop && lyricsOpen && Boolean(playback.currentTrack)}
           keyboardOpen={keyboardOpen}
+          hideMobileMini={router.route.name === 'lamhat'}
           onToggleRightPanel={handleToggleRightPanel}
           onToggleLyrics={() => {
             if (!playback.currentTrack) return;
@@ -934,9 +1142,12 @@ export const AppShell: React.FC = () => {
           onOpenFullPlayer={() => setFullPlayerVisible(true)}
           onOpenMushaf={() => setMushafModalVisible(true)}
           onNavigate={router.navigate}
+          connectOpen={connectOpen}
+          onToggleConnect={() => setConnectOpen((v) => !v)}
+          onOpenDriveMode={() => setDriveModeOpen(true)}
         />
 
-        {/* Mobile Bottom Tab Bar (60px + --sab, hidden when virtual keyboard opens) */}
+        {/* Mobile Bottom Tab Bar (Home | Lamhat | Search | Library — hidden when keyboard opens) */}
         {!isDesktop && !keyboardOpen ? (
           <nav
             aria-label="Primary navigation"
@@ -948,8 +1159,7 @@ export const AppShell: React.FC = () => {
               height: 'calc(60px + var(--sab))',
               paddingBottom: 'var(--sab)',
               background:
-                'linear-gradient(180deg, rgba(18, 18, 18, 0.92) 0%, #000000 100%)',
-              borderTop: `1px solid ${ENCORE.borderSubtle}`,
+                'linear-gradient(180deg, rgba(18, 18, 18, 0.94) 0%, #000000 100%)',
               display: 'grid',
               gridTemplateColumns: 'repeat(4, 1fr)',
               alignItems: 'center',
@@ -966,18 +1176,18 @@ export const AppShell: React.FC = () => {
                   iconActive: 'home' as const,
                 },
                 {
+                  key: 'lamhat',
+                  label: 'Lamhat',
+                  path: '/lamhat',
+                  icon: 'play-circle-outline' as const,
+                  iconActive: 'play-circle' as const,
+                },
+                {
                   key: 'search',
                   label: 'Search',
                   path: '/search',
                   icon: 'search-outline' as const,
                   iconActive: 'search' as const,
-                },
-                {
-                  key: 'books',
-                  label: 'Kutub',
-                  path: '/books',
-                  icon: 'book-outline' as const,
-                  iconActive: 'book' as const,
                 },
                 {
                   key: 'library',
@@ -1105,7 +1315,42 @@ export const AppShell: React.FC = () => {
           onClose={() => setFullPlayerVisible(false)}
           onNavigate={router.navigate}
         />
-        {onboardingOpen ? <OnboardingFlow onNavigate={router.navigate} /> : null}
+        {onboardingOpen &&
+        !(
+          (router.route.name === 'halqah' && Boolean(router.route.code)) ||
+          (router.route.name === 'blend' && Boolean(router.route.token))
+        ) ? (
+          <OnboardingFlow onNavigate={router.navigate} />
+        ) : null}
+        {router.route.name === 'lamhat' ? (
+          <LamhatPlayer
+            seedTrackId={router.route.clipId}
+            manageMainAudioInShell
+            onClose={() => (router.canGoBack ? router.goBack() : router.navigate('/'))}
+            onHandoffToFullTrack={(_track, _ms, openMushaf) => {
+              if (lamhatSavedMainRef.current) {
+                lamhatSavedMainRef.current.promotedFullTrack = true;
+              }
+              router.navigate('/');
+              if (openMushaf) {
+                if (isDesktop) setLyricsOpen(true);
+                else setMushafModalVisible(true);
+              }
+            }}
+          />
+        ) : null}
+
+        {/* Phase 4: Lawaih Connect Device Picker & Car / Drive Mode */}
+        <DevicePickerPopover
+          open={connectOpen}
+          onClose={() => setConnectOpen(false)}
+          onOpenDriveMode={() => setDriveModeOpen(true)}
+          onShowToast={showToast}
+        />
+        <DriveModeOverlay
+          visible={driveModeOpen}
+          onClose={() => setDriveModeOpen(false)}
+        />
 
         {/* Desktop Keyboard Shortcuts Overlay (?) */}
         {shortcutsModalVisible ? (
@@ -1271,9 +1516,8 @@ export const AppShell: React.FC = () => {
               position: 'fixed',
               right: 20,
               bottom: isDesktop ? 92 : 132,
-              backgroundColor: ENCORE.bgElevated,
+              backgroundColor: '#242424',
               color: ENCORE.textPrimary,
-              border: `1px solid ${ENCORE.borderSubtle}`,
               padding: '8px 14px',
               borderRadius: 9999,
               fontSize: 12.5,
@@ -1282,6 +1526,7 @@ export const AppShell: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               gap: 8,
+              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
             }}
           >
             <span
@@ -1289,10 +1534,10 @@ export const AppShell: React.FC = () => {
                 width: 8,
                 height: 8,
                 borderRadius: '50%',
-                backgroundColor: '#F59E0B',
+                backgroundColor: '#1DB954',
               }}
             />
-            Offline Mode — Saved library available
+            Offline Mode • Playing from Your Library
           </div>
         ) : null}
 
@@ -1347,8 +1592,8 @@ export const AppShell: React.FC = () => {
           {(
             [
               { key: '/', label: 'Home', icon: 'home-outline' as const, activeIcon: 'home' as const },
+              { key: '/lamhat', label: 'Lamhat', icon: 'play-circle-outline' as const, activeIcon: 'play-circle' as const },
               { key: '/search', label: 'Search', icon: 'search-outline' as const, activeIcon: 'search' as const },
-              { key: '/books', label: 'Kutub', icon: 'book-outline' as const, activeIcon: 'book' as const },
               { key: '/library', label: 'Library', icon: 'library-outline' as const, activeIcon: 'library' as const },
             ] as const
           ).map((t) => {

@@ -7,6 +7,7 @@ const LAWAIH_MARK_NATIVE = require('../../assets/images/lawaih-logo.png');
 
 interface GlobalTopBarProps {
   isHome: boolean;
+  isLamhat?: boolean;
   searchQuery: string;
   canGoBack: boolean;
   canGoForward: boolean;
@@ -16,6 +17,7 @@ interface GlobalTopBarProps {
   onSearchChange: (q: string) => void;
   onOpenBrowse: () => void;
   onOpenSettings: () => void;
+  onOpenLamhat?: () => void;
   onInstallApp: () => void;
   isInstalled?: boolean;
   searchInputRef?: React.RefObject<HTMLInputElement | null>;
@@ -55,6 +57,7 @@ export const LawaihMarkSvg: React.FC<{ size?: number }> = ({ size = 36 }) => {
 
 export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
   isHome,
+  isLamhat = false,
   searchQuery,
   canGoBack,
   canGoForward,
@@ -64,6 +67,7 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
   onSearchChange,
   onOpenBrowse,
   onOpenSettings,
+  onOpenLamhat,
   onInstallApp,
   isInstalled = false,
   searchInputRef,
@@ -220,6 +224,35 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
           />
         </button>
 
+        {onOpenLamhat ? (
+          <button
+            type="button"
+            aria-label="Lamhat Clips"
+            title="Lamhat · Vertical Clips"
+            onClick={onOpenLamhat}
+            className="encore-home-btn"
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: '50%',
+              backgroundColor: ENCORE.bgElevated,
+              border: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              cursor: 'pointer',
+              transition: 'background-color 150ms ease, transform 150ms ease',
+            }}
+          >
+            <Ionicons
+              name={isLamhat ? 'play-circle' : 'play-circle-outline'}
+              size={24}
+              color={isLamhat ? ENCORE.textPrimary : ENCORE.textSecondary}
+            />
+          </button>
+        ) : null}
+
         <div
           className="encore-search-pill"
           style={{
@@ -317,7 +350,7 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'flex-end',
-          gap: 14,
+          gap: 10,
           width: 280,
           flexShrink: 0,
         }}

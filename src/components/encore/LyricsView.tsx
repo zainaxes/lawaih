@@ -13,6 +13,12 @@ import {
 } from '../../services/lyricsService';
 import { Track } from '../../types/catalog';
 import { SmartArtwork } from '../SmartArtwork';
+import {
+  buildDeepClipLink,
+  downloadOrShareCardPng,
+  generateQuoteShareCard,
+  ShareCardAspect,
+} from '../../services/shareCardGenerator';
 
 // Curated WCAG AA mid-dark tones (guaranteed >= 7:1 contrast with #FFFFFF)
 const LYRICS_CANVAS_PALETTE = [
@@ -407,6 +413,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
   const [quranTranslationMode, setQuranTranslationMode] = useState<'ur' | 'en' | 'both'>('ur');
   const [nonQuranLangMode, setNonQuranLangMode] = useState<'original' | 'en' | 'ar' | 'hi'>('original');
   const [shareMode, setShareMode] = useState<boolean>(false);
+  const [shareAspect, setShareAspect] = useState<ShareCardAspect>('story');
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [exportingQuote, setExportingQuote] = useState<boolean>(false);
   const [manualScrollPaused, setManualScrollPaused] = useState<boolean>(false);
@@ -498,6 +505,52 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
     if (chosen.length === 0) return;
     setExportingQuote(true);
     try {
+      const startSec = Math.max(0, Math.floor(chosen[0].start || 0));
+      const lang = quranTranslationMode === 'en' ? 'en' : 'ur';
+      const arabicText = payload.is_rtl ? chosen.map((l) => l.text).join(' ') : undefined;
+      const translationText = showTranslation
+        ? chosen
+            .map((l) => (lang === 'en' ? l.translationEn || l.translation : l.translation || l.translationEn))
+            .filter(Boolean)
+            .join(' ')
+        : undefined;
+      const quoteLines = !payload.is_rtl ? chosen.map((l) => l.text) : undefined;
+      const surahRef = track.surah_number
+        ? `Surah ${track.surah_number}${chosen[0].ayahNumber ? ` · Ayah ${chosen[0].ayahNumber}` : ''}`
+        : `${track.category?.name || 'Lawaih'} · ${formatDuration(startSec)}`;
+
+      const { dataUrl, blob, deepLink } = await generateQuoteShareCard({
+        arabicText,
+        translationText,
+        quoteLines,
+        title: track.title,
+        subtitle: track.reciter?.name || 'Verified Ahl-us-Sunnah Scholar',
+        surahOrReference: surahRef,
+        artworkUrl: track.cover_url || track.reciter?.avatar_url || null,
+        trackId: track.id,
+        startSec,
+        aspect: shareAspect,
+      });
+
+      const outcome = await downloadOrShareCardPng(
+        dataUrl,
+        blob,
+        `lawaih-${shareAspect}-${track.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32)}.png`,
+        `${track.title} — ${track.reciter?.name || 'Lawaih'} (${deepLink})`,
+        deepLink
+      );
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        navigator.clipboard.writeText(deepLink).catch(() => {});
+      }
+      showToast(
+        outcome === 'shared'
+          ? 'Quote card shared & deep clip link copied'
+          : 'Quote card PNG saved & deep link copied'
+      );
+      setShareMode(false);
+      setSelectedIndices([]);
+    } catch {
+      // Fallback to legacy canvas if needed
       const ok = await exportSpotifyQuotePng(
         track,
         chosen,
@@ -1190,16 +1243,60 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
             transform: 'translateX(-50%)',
             zIndex: 25,
             display: 'flex',
+            flexWrap: 'wrap',
             alignItems: 'center',
-            gap: 12,
-            backgroundColor: 'rgba(0,0,0,0.82)',
+            justifyContent: 'center',
+            gap: 10,
+            backgroundColor: 'rgba(0,0,0,0.88)',
+            border: '1px solid rgba(255,255,255,0.14)',
             padding: '8px 16px',
             borderRadius: 9999,
+            maxWidth: '94%',
           }}
         >
-          <span style={{ color: '#FFFFFF', fontSize: 13, fontWeight: 600 }}>
-            {selectedIndices.length} of 4 lines selected
+          <span style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: 600 }}>
+            {selectedIndices.length}/4 lines
           </span>
+          <button
+            type="button"
+            onClick={() => setShareAspect((a) => (a === 'story' ? 'square' : 'story'))}
+            style={{
+              height: 30,
+              padding: '0 10px',
+              borderRadius: 9999,
+              border: '1px solid rgba(255,255,255,0.22)',
+              backgroundColor: 'transparent',
+              color: '#FFFFFF',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {shareAspect === 'story' ? '9:16 Story' : '1:1 Square'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const firstIdx = selectedIndices[0] ?? Math.max(0, activeLineIndex);
+              const startSec = Math.floor(lines[firstIdx]?.start || 0);
+              const link = buildDeepClipLink(track.id, startSec);
+              navigator.clipboard?.writeText(link).catch(() => {});
+              showToast('Clip deep link copied');
+            }}
+            style={{
+              height: 30,
+              padding: '0 10px',
+              borderRadius: 9999,
+              border: 'none',
+              backgroundColor: 'rgba(255,255,255,0.14)',
+              color: '#FFFFFF',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Copy Clip Link
+          </button>
           <button
             type="button"
             disabled={selectedIndices.length === 0 || exportingQuote}
@@ -1217,7 +1314,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               opacity: selectedIndices.length > 0 ? 1 : 0.45,
             }}
           >
-            {exportingQuote ? 'Exporting...' : 'Download PNG Card'}
+            {exportingQuote ? 'Rendering…' : 'Share Card PNG'}
           </button>
         </div>
       ) : null}

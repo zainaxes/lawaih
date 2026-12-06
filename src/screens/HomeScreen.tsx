@@ -26,13 +26,8 @@ import { SmartArtwork } from '../components/SmartArtwork';
 import { EncoreCard } from '../components/encore/EncoreCard';
 import { HorizontalShelf } from '../components/encore/HorizontalShelf';
 import { RadioCircleItem, RadioMixCard } from '../components/encore/RadioMixCard';
-import { ReflectionClipsModal } from '../components/encore/ReflectionClipsModal';
-import {
-  MOOD_CHIPS,
-  buildReflectionClips,
-  resolveLocalTemporalContext,
-} from '../services/recommendationService';
 import { observeShelfImpression } from '../services/telemetryService';
+import { getPinnedQuickPickIds } from '../services/phase2Service';
 
 const ObservedShelfSlot: React.FC<{
   track: Track;
@@ -99,6 +94,28 @@ function matchesCategoryHint(track: Track, keywords: string[]): boolean {
   return keywords.some((k) => slug.includes(k) || name.includes(k) || album.includes(k));
 }
 
+/**
+ * Strict Per-Shelf Visual Diversity:
+ * Max 1 card per scholar AND max 1 card per artwork URI in any horizontal Home row.
+ */
+function dedupeShelfTracks(tracks: Track[], max = 10): Track[] {
+  const seenScholars = new Set<string>();
+  const seenCovers = new Set<string>();
+  const out: Track[] = [];
+  for (const t of tracks) {
+    if (!t || !t.id) continue;
+    const scholarKey = (t.reciter_id || t.reciter?.slug || t.reciter?.name || t.id).toLowerCase();
+    const coverKey = (t.cover_url || t.reciter?.avatar_url || '').trim().toLowerCase();
+    if (seenScholars.has(scholarKey)) continue;
+    if (coverKey && seenCovers.has(coverKey)) continue;
+    seenScholars.add(scholarKey);
+    if (coverKey) seenCovers.add(coverKey);
+    out.push(t);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   onNavigate,
   onOpenMenu,
@@ -118,22 +135,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     recentTrackIds,
     onboarding,
     personalizedFeed,
-    activeMood,
-    setActiveMood,
     homeRecFeed,
-    setSleepTimer,
-    showToast,
   } = useLawaih();
 
   const [activePill, setActivePill] = useState<string>('all');
   const [hoveredSeed, setHoveredSeed] = useState<string>('lawaih-home');
-  const [clipsModalOpen, setClipsModalOpen] = useState(false);
-  const [clipsInitialIdx, setClipsInitialIdx] = useState(0);
+  const [isScrolled, setIsScrolled] = useState<boolean>(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
-  const temporalContext = useMemo(
-    () => homeRecFeed?.temporal || resolveLocalTemporalContext(),
-    [homeRecFeed?.temporal]
-  );
+  // Smooth scroll-triggered sticky header background when parent <main> scrolls > 32px
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const scroller = containerRef.current?.closest('main') || null;
+    if (!scroller) return;
+    const onScroll = () => {
+      setIsScrolled(scroller.scrollTop > 32);
+    };
+    onScroll();
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    return () => scroller.removeEventListener('scroll', onScroll);
+  }, []);
 
   // Filter out any garbage/test filenames ("n1", "Track 2", "Greentech", <= 3 chars) globally on Home
   const allTracks = useMemo(
@@ -150,27 +171,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const allBooks = catalog?.books || [];
   const allStreams = catalog?.liveStreams || [];
 
-  const reflectionClips = useMemo(
-    () => buildReflectionClips(allTracks),
-    [allTracks]
-  );
-
-  const primaryRecShelf = useMemo(
-    () => homeRecFeed?.shelves?.[0] || null,
-    [homeRecFeed]
-  );
-
-  const surahKahfTrack = useMemo(
-    () =>
-      homeRecFeed?.surahKahfTrack ||
-      allTracks.find(
-        (t) =>
-          t.surah_number === 18 ||
-          ((t.category?.slug || '').toLowerCase() === 'quran' && /kahf/i.test(t.title))
-      ) ||
-      null,
-    [homeRecFeed?.surahKahfTrack, allTracks]
-  );
+  const primaryRecShelf = useMemo(() => {
+    const raw = homeRecFeed?.shelves?.[0] || null;
+    if (!raw) return null;
+    const diverse = dedupeShelfTracks(raw.tracks || [], 10);
+    return { ...raw, tracks: diverse };
+  }, [homeRecFeed]);
 
   // Prioritize user's chosen onboarding scholars & verified scholars with real portraits
   const featuredReciters = useMemo(() => {
@@ -219,10 +225,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       seen.add(t.id);
       combined.push(t);
     }
-    return selectDiverseByScholar(
-      combined,
-      (t) => t.reciter_id || t.reciter?.slug || t.id,
-      (t) => Boolean(t.cover_url || t.reciter?.avatar_url),
+    return dedupeShelfTracks(
+      selectDiverseByScholar(
+        combined,
+        (t) => t.reciter_id || t.reciter?.slug || t.id,
+        (t) => Boolean(t.cover_url || t.reciter?.avatar_url),
+        16
+      ),
       10
     );
   }, [allTracks, onboarding.scholarIds, onboarding.languages, personalizedFeed]);
@@ -267,10 +276,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     const raw = recentTrackIds
       .map((id) => map.get(id))
       .filter((t): t is Track => Boolean(t));
-    return selectDiverseByScholar(
-      raw,
-      (t) => t.reciter_id || t.reciter?.slug || t.id,
-      (t) => Boolean(t.cover_url || t.reciter?.avatar_url),
+    return dedupeShelfTracks(
+      selectDiverseByScholar(
+        raw,
+        (t) => t.reciter_id || t.reciter?.slug || t.id,
+        (t) => Boolean(t.cover_url || t.reciter?.avatar_url),
+        16
+      ),
       10
     );
   }, [allTracks, recentTrackIds]);
@@ -302,23 +314,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       (t) => Boolean(t.cover_url || t.reciter?.avatar_url),
       10
     );
-    if (diverseBayans.length < 10) {
-      const usedScholars = new Set(
-        diverseBayans.map((t) => t.reciter_id || t.reciter?.slug || t.id)
-      );
-      const extras = selectDiverseByScholar(
-        allTracks.filter(
-          (t) =>
-            !pickedIds.has(t.id) &&
-            !usedScholars.has(t.reciter_id || t.reciter?.slug || t.id)
-        ),
-        (t) => t.reciter_id || t.reciter?.slug || t.id,
-        (t) => Boolean(t.cover_url || t.reciter?.avatar_url),
-        10 - diverseBayans.length
-      );
-      return [...diverseBayans, ...extras];
-    }
-    return diverseBayans;
+    const merged = diverseBayans.length < 10
+      ? [
+          ...diverseBayans,
+          ...selectDiverseByScholar(
+            allTracks.filter(
+              (t) =>
+                !pickedIds.has(t.id) &&
+                !diverseBayans.some(
+                  (d) => (d.reciter_id || d.reciter?.slug || d.id) === (t.reciter_id || t.reciter?.slug || t.id)
+                )
+            ),
+            (t) => t.reciter_id || t.reciter?.slug || t.id,
+            (t) => Boolean(t.cover_url || t.reciter?.avatar_url),
+            14 - diverseBayans.length
+          ),
+        ]
+      : diverseBayans;
+    return dedupeShelfTracks(merged, 10);
   }, [allTracks, pickedForYouTracks]);
 
   // Popular Series & Complete Quran (strict 1 per scholar/collection, diverse covers)
@@ -542,6 +555,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         playTracks: (tracksByReciter.get(rec.id) || pickedForYouTracks).slice(0, 20),
       }));
 
+    const pinnedIds = getPinnedQuickPickIds();
+    const lamhatPinnedTiles: QuickPickItem[] = pinnedIds
+      .map((id) => allTracks.find((t) => t.id === id))
+      .filter((t): t is Track => Boolean(t))
+      .slice(0, 2)
+      .map((track) => ({
+        id: `qp-lamhat-pin-${track.id}`,
+        title: track.title,
+        subtitle: 'Replayed on Lamhat',
+        imageUri: track.cover_url || track.reciter?.avatar_url || null,
+        categoryHint: track.category_slug || 'quran',
+        accentSeed: track.title,
+        targetPath: `/track/${encodeURIComponent(track.id)}`,
+        playTracks: [track, ...allTracks.filter((x) => x.id !== track.id).slice(0, 12)],
+      }));
+
     const baseItems: QuickPickItem[] = [
       {
         id: 'qp-liked',
@@ -552,6 +581,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         playTracks: likedTracks.length > 0 ? likedTracks : allTracks.slice(0, 12),
         isLikedTile: true,
       },
+      ...lamhatPinnedTiles,
       ...chosenScholarTiles,
       allStreams[0]
         ? {
@@ -696,15 +726,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   };
 
   if (Platform.OS === 'web') {
+    const minShelfItems = isDesktop ? 5 : 1;
+
     return (
       <div
+        ref={containerRef}
         style={{
           position: 'relative',
           minHeight: '100%',
           backgroundColor: ENCORE.bgBase,
         }}
       >
-        {/* Dynamic Top Ambient Wash (240px height, shifts on Quick-Pick hover) */}
+        {/* Dynamic Top Ambient Wash (300px height, smoothly shifts on 2x4 tile hover) */}
         <div
           aria-hidden="true"
           style={{
@@ -712,30 +745,32 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             top: 0,
             left: 0,
             right: 0,
-            height: 240,
+            height: 300,
             pointerEvents: 'none',
-            background: `linear-gradient(180deg, rgba(${ambientAccent.rgb}, 0.28) 0%, #121212 100%)`,
+            background: `linear-gradient(180deg, rgba(${ambientAccent.rgb}, 0.32) 0%, #121212 300px)`,
             transition: 'background 320ms ease',
             zIndex: 0,
           }}
         />
 
-        {/* Desktop Calm 5-Pill Top Bar (56px) */}
+        {/* Single Borderless Spotify Pill Row (Sticky + Scroll-Solid #121212) */}
         {isDesktop ? (
           <div
             className="encore-no-scrollbar"
             style={{
               position: 'sticky',
               top: 0,
-              zIndex: 20,
+              zIndex: 25,
               height: 56,
               padding: '0 24px',
               display: 'flex',
               alignItems: 'center',
               gap: 8,
               overflowX: 'auto',
-              backgroundColor: 'rgba(18, 18, 18, 0.85)',
-              backdropFilter: 'blur(8px)',
+              backgroundColor: isScrolled ? 'rgba(18, 18, 18, 0.95)' : 'transparent',
+              backdropFilter: isScrolled ? 'blur(12px)' : 'none',
+              WebkitBackdropFilter: isScrolled ? 'blur(12px)' : 'none',
+              transition: 'background-color 200ms ease',
             }}
           >
             {PRIMARY_CHIPS.map((chip) => {
@@ -755,14 +790,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     padding: '0 14px',
                     borderRadius: ENCORE.radiusPill,
                     border: 'none',
-                    backgroundColor: active ? ENCORE.textPrimary : ENCORE.bgChip,
-                    color: active ? ENCORE.bgBlack : ENCORE.textPrimary,
+                    backgroundColor: active ? '#FFFFFF' : 'rgba(255, 255, 255, 0.08)',
+                    color: active ? '#000000' : '#FFFFFF',
                     fontSize: 13,
-                    fontWeight: 500,
+                    fontWeight: active ? 700 : 500,
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
                     cursor: 'pointer',
-                    transition: 'background-color 150ms ease',
+                    transition: 'background-color 150ms ease, color 150ms ease',
                   }}
                 >
                   {chip.label}
@@ -772,211 +807,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         ) : null}
 
-        {/* Main Content Stack (Spotify Alternating Visual Rhythm) */}
+        {/* Main Content Stack — 2x4 Quick-Access Shortcut Grid immediately below top pills */}
         <div
           style={{
             position: 'relative',
             zIndex: 1,
-            padding: isDesktop ? '14px 24px 48px' : '12px 16px 144px',
+            padding: isDesktop ? '12px 24px 48px' : '12px 16px 144px',
             display: 'flex',
             flexDirection: 'column',
             gap: isDesktop ? 32 : 24,
           }}
         >
-          {/* 0. Islamic Temporal Greeting Banner + Instant Mood Pivot Chips */}
-          <section
-            aria-label="Spiritual context and mood selector"
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 12,
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-                padding: isDesktop ? '14px 18px' : '12px 14px',
-                borderRadius: 10,
-                background:
-                  temporalContext.bucket === 'friday_jummah'
-                    ? 'linear-gradient(135deg, rgba(20, 92, 58, 0.42) 0%, rgba(24, 24, 24, 0.92) 72%)'
-                    : temporalContext.bucket === 'night_tahajjud'
-                    ? 'linear-gradient(135deg, rgba(28, 42, 74, 0.45) 0%, rgba(24, 24, 24, 0.92) 72%)'
-                    : 'rgba(255, 255, 255, 0.045)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-              }}
-            >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 200, flex: 1 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <span
-                    style={{
-                      fontSize: isDesktop ? 22 : 18,
-                      fontWeight: 800,
-                      letterSpacing: '-0.02em',
-                      color: ENCORE.textPrimary,
-                    }}
-                  >
-                    {temporalContext.greeting}
-                  </span>
-                  <span
-                    dir="rtl"
-                    style={{
-                      fontFamily: "'Noto Naskh Arabic', serif",
-                      fontSize: isDesktop ? 16 : 14,
-                      color: ENCORE.accentGreen,
-                      fontWeight: 600,
-                    }}
-                  >
-                    {temporalContext.arabicGreeting}
-                  </span>
-                </div>
-                <span style={{ fontSize: 13, color: ENCORE.textSecondary, lineHeight: 1.4 }}>
-                  {temporalContext.subtitle}
-                </span>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                {surahKahfTrack &&
-                (temporalContext.isFriday || temporalContext.promptAction === 'surah_kahf') ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playTrack(surahKahfTrack, [surahKahfTrack]);
-                      onNavigate(`/track/${encodeURIComponent(surahKahfTrack.id)}`);
-                    }}
-                    style={{
-                      height: 36,
-                      padding: '0 14px',
-                      borderRadius: 9999,
-                      border: 'none',
-                      backgroundColor: ENCORE.accentGreen,
-                      color: '#000000',
-                      fontSize: 12.5,
-                      fontWeight: 800,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Ionicons name="book-outline" size={14} color="#000000" />
-                    <span>Play Surah Al-Kahf + Mushaf</span>
-                  </button>
-                ) : null}
-
-                {temporalContext.bucket === 'night_tahajjud' || activeMood === 'sleep' ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSleepTimer(30);
-                      showToast('Sleep timer set for 30 minutes');
-                    }}
-                    style={{
-                      height: 36,
-                      padding: '0 14px',
-                      borderRadius: 9999,
-                      border: '1px solid rgba(255,255,255,0.18)',
-                      backgroundColor: 'rgba(255,255,255,0.08)',
-                      color: '#FFFFFF',
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Ionicons name="moon-outline" size={14} color={ENCORE.accentGreen} />
-                    <span>30m Sleep Timer</span>
-                  </button>
-                ) : null}
-
-                {reflectionClips.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setClipsInitialIdx(0);
-                      setClipsModalOpen(true);
-                    }}
-                    style={{
-                      height: 36,
-                      padding: '0 14px',
-                      borderRadius: 9999,
-                      border: '1px solid rgba(30, 215, 96, 0.35)',
-                      backgroundColor: 'rgba(30, 215, 96, 0.12)',
-                      color: ENCORE.accentGreen,
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Ionicons name="flash-outline" size={14} color={ENCORE.accentGreen} />
-                    <span>30s Reflection Clips</span>
-                  </button>
-                ) : null}
-              </div>
-            </div>
-
-            {/* Instant Mood Chips — immediately pivot session_vector without leaving Home */}
-            <div
-              className="encore-no-scrollbar"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                overflowX: 'auto',
-                paddingBottom: 2,
-              }}
-            >
-              {MOOD_CHIPS.map((chip) => {
-                const isSelected = activeMood === chip.id;
-                return (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => setActiveMood(chip.id)}
-                    style={{
-                      height: 32,
-                      padding: '0 13px',
-                      borderRadius: ENCORE.radiusPill,
-                      border: isSelected
-                        ? `1px solid ${ENCORE.accentGreen}`
-                        : '1px solid rgba(255,255,255,0.1)',
-                      backgroundColor: isSelected
-                        ? 'rgba(30, 215, 96, 0.18)'
-                        : ENCORE.bgCardSolid,
-                      color: isSelected ? ENCORE.accentGreen : ENCORE.textSecondary,
-                      fontSize: 12.5,
-                      fontWeight: isSelected ? 700 : 600,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0,
-                      cursor: 'pointer',
-                      transition: 'all 150ms ease',
-                    }}
-                  >
-                    <Ionicons
-                      name={chip.icon as any}
-                      size={13}
-                      color={isSelected ? ENCORE.accentGreen : ENCORE.textSecondary}
-                    />
-                    <span>{chip.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
           {/* 1. Quick-Pick Grid (8 Compact 52px Tiles, Hover-Only Play Buttons) */}
           {isCatalogLoading && allTracks.length === 0 ? (
             <div
@@ -1105,13 +946,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                             width: 36,
                             height: 36,
                             borderRadius: '50%',
-                            backgroundColor: ENCORE.accentGreen,
+                            backgroundColor: '#1DB954',
                             border: 'none',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             cursor: 'pointer',
-                            boxShadow: '0 6px 14px rgba(0, 0, 0, 0.35)',
+                            boxShadow: '0 8px 18px rgba(0, 0, 0, 0.45)',
                             padding: 0,
                           }}
                         >
@@ -1130,8 +971,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </section>
           )}
 
-          {/* Dynamic Temporal / Mood-Pivoted Shelf (with Impression Fatigue tracking) */}
-          {primaryRecShelf && primaryRecShelf.tracks.length > 0 ? (
+          {/* Dynamic Temporal / Personalized Shelf (strictly >=5 items on desktop, 1 per scholar/artwork) */}
+          {primaryRecShelf && primaryRecShelf.tracks.length >= minShelfItems ? (
             <HorizontalShelf
               title={primaryRecShelf.title}
               onShowAll={() => onNavigate('/search')}
@@ -1166,95 +1007,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </HorizontalShelf>
           ) : null}
 
-          {/* Reflection Clips Shelf — Cross-Surface 30s Discovery Flywheel */}
-          {reflectionClips.length > 0 ? (
-            <HorizontalShelf
-              title="Reflection Clips · 30s Highlights"
-              onShowAll={() => {
-                setClipsInitialIdx(0);
-                setClipsModalOpen(true);
-              }}
-            >
-              {reflectionClips.slice(0, 10).map((clip, idx) => (
-                <button
-                  key={clip.id}
-                  type="button"
-                  onClick={() => {
-                    setClipsInitialIdx(idx);
-                    setClipsModalOpen(true);
-                  }}
-                  style={{
-                    width: isDesktop ? 168 : 144,
-                    flexShrink: 0,
-                    padding: 10,
-                    borderRadius: 8,
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    backgroundColor: ENCORE.bgCardSolid,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 8,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    transition: 'background-color 150ms ease',
-                  }}
-                >
-                  <div style={{ position: 'relative', borderRadius: 6, overflow: 'hidden' }}>
-                    <SmartArtwork
-                      uri={clip.track.cover_url || clip.track.reciter?.avatar_url}
-                      title={clip.track.title}
-                      categoryHint={clip.track.category?.slug || 'quran'}
-                      size={isDesktop ? 148 : 124}
-                      borderRadius={6}
-                    />
-                    <span
-                      style={{
-                        position: 'absolute',
-                        top: 6,
-                        left: 6,
-                        fontSize: 10,
-                        fontWeight: 800,
-                        color: '#000000',
-                        backgroundColor: ENCORE.accentGreen,
-                        padding: '2px 7px',
-                        borderRadius: 9999,
-                      }}
-                    >
-                      30s
-                    </span>
-                  </div>
-                  <div
-                    dir="auto"
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 700,
-                      color: ENCORE.textPrimary,
-                      display: '-webkit-box',
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden',
-                      lineHeight: 1.3,
-                    }}
-                  >
-                    {clip.track.title}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 11.5,
-                      color: ENCORE.textSecondary,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    {clip.track.reciter?.name || clip.categoryLabel}
-                  </div>
-                </button>
-              ))}
-            </HorizontalShelf>
-          ) : null}
-
-          {/* Personalized "Picked For You" shelf (populated immediately from onboarding picks) */}
-          {pickedForYouTracks.length > 0 ? (
+          {/* Personalized "Picked For You" shelf (hidden if < 5 items on desktop) */}
+          {pickedForYouTracks.length >= minShelfItems ? (
             <HorizontalShelf
               title="Picked For You"
               onShowAll={() => onNavigate('/library')}
@@ -1320,7 +1074,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           ) : null}
 
           {/* 2. Row 1: Trending Bayans & Recitations (10 Distinct Square Covers, Max 1 Per Scholar) */}
-          {bayanAndTrending.length > 0 ? (
+          {bayanAndTrending.length >= minShelfItems ? (
             <HorizontalShelf
               title="Trending Bayans & Recitations"
               onShowAll={() => onNavigate('/bayans')}
@@ -1350,7 +1104,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           ) : null}
 
           {/* 3. Row 2: Popular Scholars & Qaris (10 CIRCULAR Portraits — Breaks Visual Monotony) */}
-          {featuredReciters.length > 0 ? (
+          {featuredReciters.length >= minShelfItems ? (
             <HorizontalShelf
               title="Popular Scholars & Qaris"
               onShowAll={() => onNavigate('/scholars')}
@@ -1384,7 +1138,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           ) : null}
 
           {/* 4. Row 3: Popular Series & Complete Quran (10 Distinct Square Covers) */}
-          {quranAndSeries.length > 0 ? (
+          {quranAndSeries.length >= minShelfItems ? (
             <HorizontalShelf
               title="Popular Series & Complete Quran"
               onShowAll={() => onNavigate('/quran')}
@@ -1416,7 +1170,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           ) : null}
 
           {/* 5. Row 4: 24/7 Haramain & Scholar Radios (10 Colorful Spotify-Style Radio Cards) */}
-          {radioShelfItems.length > 0 ? (
+          {radioShelfItems.length >= minShelfItems ? (
             <HorizontalShelf
               title="24/7 Haramain & Scholar Radios"
               onShowAll={() => onNavigate('/radios')}
@@ -1455,7 +1209,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           ) : null}
 
           {/* 6. Row 5: Sunni Kutub · Classical Books (2:3 Portrait Covers) */}
-          {personalizedBooks.length > 0 ? (
+          {personalizedBooks.length >= minShelfItems ? (
             <HorizontalShelf
               title="Sunni Kutub · Classical Books"
               onShowAll={() => onNavigate('/books')}
@@ -1478,14 +1232,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </HorizontalShelf>
           ) : null}
         </div>
-
-        <ReflectionClipsModal
-          visible={clipsModalOpen}
-          clips={reflectionClips}
-          initialIndex={clipsInitialIdx}
-          onClose={() => setClipsModalOpen(false)}
-          onNavigate={onNavigate}
-        />
       </div>
     );
   }

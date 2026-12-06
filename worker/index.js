@@ -7,6 +7,31 @@ import {
   handleImportTasteApi,
   handleSeedTasteApi,
 } from './recEngine.js';
+import {
+  handleImportCommitApi,
+  handleImportMatchApi,
+  handleImportParseApi,
+  handleLamhatEventsApi,
+  handleLamhatFeedApi,
+} from './lamhatAndImport.js';
+import {
+  handleBlendApi,
+  handleCreatorStudioApi,
+  handleHalqahApi,
+  handleRecapApi,
+} from './socialRoutes.js';
+import { handleV1Preflight, v1Json } from './authMiddleware.js';
+import { handleStreamV1 } from './streamProxy.js';
+import {
+  handleAdminModerateTrack,
+  handleCreateReport,
+  handleCreatorSyncDerive,
+  handleCreatorUpload,
+} from './creatorUpload.js';
+import { handleLibraryV1Route } from './libraryRoutes.js';
+export { HalqahRoomDO } from './halqahRoomDO.js';
+export { UserConnectDO } from './userConnectDO.js';
+
 
 const SITE_ORIGIN = 'https://lawaih.zainaxes.com';
 
@@ -1156,7 +1181,7 @@ async function handleSitemaps(pathname, env) {
   return null;
 }
 
-async function resolveRouteSeo(pathname, env) {
+async function resolveRouteSeo(pathname, env, searchParams = null) {
   const cleanPath = pathname.replace(/\/+$/, '') || '/';
   const canonical = `${SITE_ORIGIN}${cleanPath === '/' ? '/' : cleanPath}`;
   const defaultImage = `${SITE_ORIGIN}/pwa-512x512.png`;
@@ -1358,12 +1383,16 @@ async function resolveRouteSeo(pathname, env) {
     }
   }
 
-  if (cleanPath.startsWith('/track/')) {
-    const id = decodeURIComponent(cleanPath.slice('/track/'.length));
+  if (cleanPath.startsWith('/track/') || cleanPath.startsWith('/t/')) {
+    const prefix = cleanPath.startsWith('/t/') ? '/t/' : '/track/';
+    const id = decodeURIComponent(cleanPath.slice(prefix.length));
+    const rawT = searchParams ? Number.parseInt(searchParams.get('t') || '0', 10) : 0;
+    const startSec = Number.isFinite(rawT) && rawT > 0 ? rawT : 0;
+    const isClip = searchParams ? searchParams.get('clip') === '1' : false;
     if (UUID_REGEX.test(id)) {
       const rows = await querySupabaseRest(
         env,
-        `public_verified_tracks?select=id,title,reciter_name,category_name,duration_sec,cover_url&id=eq.${encodeURIComponent(id)}&limit=1`
+        `public_verified_tracks?select=id,title,reciter_name,category_name,duration_sec,cover_url,reciter_avatar_url&id=eq.${encodeURIComponent(id)}&limit=1`
       );
       if (Array.isArray(rows) && rows.length === 0) {
         return {
@@ -1375,11 +1404,16 @@ async function resolveRouteSeo(pathname, env) {
       }
       const tr = rows && rows[0];
       if (tr) {
-        const img = toSocialImage(tr.cover_url);
+        const img = toSocialImage(tr.cover_url || tr.reciter_avatar_url);
+        const mins = Math.floor(startSec / 60);
+        const secs = String(startSec % 60).padStart(2, '0');
+        const tsLabel = startSec > 0 ? ` (${mins}:${secs})` : '';
         return {
           ...defaultMeta,
-          title: `${tr.title} — ${tr.reciter_name || 'Lawaih'} | Free Audio`,
-          description: `Listen free to ${tr.title} by ${tr.reciter_name || 'Lawaih'} (${tr.category_name || 'Islamic Audio'}) with zero ads.`,
+          title: `${tr.title}${tsLabel} — ${tr.reciter_name || 'Lawaih'} | Free Audio`,
+          description: isClip
+            ? `Tap to hear this ${startSec > 0 ? `${mins}:${secs} ` : ''}reflection highlight from ${tr.title} by ${tr.reciter_name || 'Lawaih'} — 100% free and ad-free on Lawaih.`
+            : `Listen free to ${tr.title} by ${tr.reciter_name || 'Lawaih'} (${tr.category_name || 'Islamic Audio'}) with zero ads.`,
           image: img,
           jsonLd: {
             '@context': 'https://schema.org',
@@ -1394,6 +1428,42 @@ async function resolveRouteSeo(pathname, env) {
         };
       }
     }
+  }
+
+  if (cleanPath === '/halqah' || cleanPath.startsWith('/halqah/')) {
+    return {
+      ...defaultMeta,
+      title: 'Lawaih Halqah — Live Synced Listening Room',
+      description: 'Join a live synchronized Quran, Bayan, or Naat listening circle with friends and family — 100% free and ad-free on Lawaih.',
+      noindex: true,
+    };
+  }
+
+  if (cleanPath === '/blend' || cleanPath.startsWith('/blend/')) {
+    return {
+      ...defaultMeta,
+      title: 'Lawaih Blend — Shared Spiritual Taste Mix',
+      description: 'Fuse your favorite Sunni Qaris, scholars, and Naat Khawans into a shared 50/50 Lawaih Blend playlist.',
+      noindex: true,
+    };
+  }
+
+  if (cleanPath === '/recap' || cleanPath.startsWith('/recap/')) {
+    return {
+      ...defaultMeta,
+      title: 'Lawaih Reflection Recap — Your Listening Journey',
+      description: 'Explore your Monthly, Ramadan, and Annual Quran, Bayan, and Naat listening recap on Lawaih.',
+      noindex: true,
+    };
+  }
+
+  if (cleanPath === '/studio') {
+    return {
+      ...defaultMeta,
+      title: 'Lawaih Scholar & Creator Studio — Algorithmic Health & Clips',
+      description: 'Transparent algorithmic distribution tiers, rewind heatmaps, and one-tap Lamhat clip publishing for verified Ahl-us-Sunnah scholars.',
+      noindex: true,
+    };
   }
 
   return defaultMeta;
@@ -1624,15 +1694,170 @@ async function handleOtaManifestApi(request, env) {
 
 export default {
   async fetch(request, env, ctx) {
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
-    }
-
     const url = new URL(request.url);
     const { pathname } = url;
 
+    if (request.method === 'OPTIONS') {
+      if (pathname.startsWith('/api/v1/')) {
+        return handleV1Preflight(request);
+      }
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
     if (pathname === '/api/health') {
       return jsonResponse({ ok: true, app: 'Lawaih', r2Connected: Boolean(env.LAWAIH_R2) });
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 0: Locked /api/v1/* Backend Foundation Contract
+    // -------------------------------------------------------------------------
+    if (pathname.startsWith('/api/v1/')) {
+      // Module 3: Storage-agnostic 3-tier audio streaming proxy
+      if (pathname.startsWith('/api/v1/stream/')) {
+        const trackId = decodeURIComponent(
+          pathname.slice('/api/v1/stream/'.length).split('/')[0] || ''
+        ).trim();
+        return handleStreamV1(request, env, ctx, trackId);
+      }
+
+      // Module 2: Internet Archive IAS3 Creator Upload & Derive Sync
+      if (pathname === '/api/v1/creator/upload') {
+        return handleCreatorUpload(request, env);
+      }
+      const syncDeriveMatch = pathname.match(
+        /^\/api\/v1\/creator\/uploads\/([^/]+)\/sync-derive$/
+      );
+      if (syncDeriveMatch) {
+        const trackId = decodeURIComponent(syncDeriveMatch[1] || '').trim();
+        return handleCreatorSyncDerive(request, env, ctx, trackId);
+      }
+
+      // Module 2: Content Reports & Admin Moderation
+      if (pathname === '/api/v1/reports') {
+        return handleCreateReport(request, env);
+      }
+      const modMatch = pathname.match(/^\/api\/v1\/admin\/moderate\/([^/]+)$/);
+      if (modMatch) {
+        const trackId = decodeURIComponent(modMatch[1] || '').trim();
+        return handleAdminModerateTrack(request, env, trackId);
+      }
+
+      // Module 4: Authenticated User Library, Preferences, Playback State & Account Deletion
+      if (pathname === '/api/v1/account' || pathname.startsWith('/api/v1/me/')) {
+        return handleLibraryV1Route(request, env, pathname, url);
+      }
+
+      return v1Json(request, { ok: false, error: 'Unknown /api/v1 endpoint' }, 404);
+    }
+
+    if (pathname === '/api/connect/ws' || pathname === '/api/connect/state') {
+      const userId = String(url.searchParams.get('userId') || request.headers.get('X-Lawaih-User') || '').trim();
+      if (!userId || !/^[a-zA-Z0-9_-]{4,80}$/.test(userId)) {
+        return jsonResponse({ error: 'Valid userId is required' }, 400, 0);
+      }
+      if (!env.USER_CONNECT_DO) {
+        return jsonResponse({ error: 'USER_CONNECT_DO binding unavailable' }, 503, 0);
+      }
+      const id = env.USER_CONNECT_DO.idFromName(userId);
+      const stub = env.USER_CONNECT_DO.get(id);
+      if (pathname === '/api/connect/ws') {
+        return stub.fetch(request);
+      }
+      const doRes = await stub.fetch(new Request(`https://connect.internal/state?userId=${encodeURIComponent(userId)}`));
+      const liveState = doRes.ok ? await doRes.json() : null;
+      if (liveState && liveState.track_id) {
+        return jsonResponse({ ok: true, source: 'durable_object', state: liveState }, 200, 0);
+      }
+      // Cold-start fallback from Supabase user_playback_state
+      const sbRows = await querySupabaseRest(
+        env,
+        `user_playback_state?user_id=eq.${encodeURIComponent(userId)}&limit=1`
+      );
+      const persisted = Array.isArray(sbRows) ? sbRows[0] : null;
+      return jsonResponse(
+        { ok: true, source: persisted ? 'supabase' : 'empty', state: persisted || liveState },
+        200,
+        0
+      );
+    }
+
+    if (pathname.startsWith('/api/stream/')) {
+      const trackId = decodeURIComponent(pathname.slice('/api/stream/'.length).split('/')[0] || '').trim();
+      if (!UUID_REGEX.test(trackId)) {
+        return jsonResponse({ error: 'Valid UUID trackId is required' }, 400, 0);
+      }
+      const rawTier = (url.searchParams.get('tier') || 'medium').toLowerCase();
+      const tier = rawTier === 'low' || rawTier === 'high' ? rawTier : 'medium';
+
+      // 1. Try tier-specific R2 object (`audio/<tier>/<trackId>.opus|m4a|mp3`) with full HTTP 206 Range support
+      if (env.LAWAIH_R2) {
+        const candidateKeys = [
+          `audio/${tier}/${trackId}.opus`,
+          `audio/${tier}/${trackId}.m4a`,
+          `audio/${tier}/${trackId}.mp3`,
+          `audio/master/${trackId}.mp3`,
+          `audio/${trackId}.mp3`,
+        ];
+        const rangeHeader = request.headers.get('range');
+        for (const r2Key of candidateKeys) {
+          let r2Range;
+          if (rangeHeader) {
+            const m = rangeHeader.match(/^bytes=(\d+)-(\d*)$/);
+            if (m) {
+              const offset = Number.parseInt(m[1], 10);
+              const end = m[2] ? Number.parseInt(m[2], 10) : undefined;
+              if (Number.isFinite(offset) && (end === undefined || end >= offset)) {
+                r2Range = end !== undefined ? { offset, length: end - offset + 1 } : { offset };
+              }
+            }
+          }
+          const obj = await env.LAWAIH_R2.get(r2Key, r2Range ? { range: r2Range } : undefined);
+          if (obj) {
+            const headers = new Headers({
+              ...CORS_HEADERS,
+              ...SECURITY_HEADERS,
+              'Accept-Ranges': 'bytes',
+              'Cache-Control': 'public, max-age=86400',
+              'X-Lawaih-Stream-Tier': r2Key.includes(`/${tier}/`) ? tier : 'master',
+            });
+            obj.writeHttpMetadata(headers);
+            if (!headers.get('Content-Type')) {
+              headers.set(
+                'Content-Type',
+                r2Key.endsWith('.opus') ? 'audio/ogg; codecs=opus' : r2Key.endsWith('.m4a') ? 'audio/mp4' : 'audio/mpeg'
+              );
+            }
+            if (r2Range && obj.size) {
+              const start = r2Range.offset || 0;
+              const end = r2Range.length ? Math.min(obj.size - 1, start + r2Range.length - 1) : obj.size - 1;
+              headers.set('Content-Range', `bytes ${start}-${end}/${obj.size}`);
+              headers.set('Content-Length', String(end - start + 1));
+              return new Response(obj.body, { status: 206, headers });
+            }
+            if (obj.size) headers.set('Content-Length', String(obj.size));
+            return new Response(obj.body, { status: 200, headers });
+          }
+        }
+      }
+
+      // 2. Graceful fallback to canonical Supabase catalog audio URL via safe media proxy
+      const rows = await querySupabaseRest(
+        env,
+        `public_verified_tracks?id=eq.${encodeURIComponent(trackId)}&select=audio_64k_url,audio_320k_url&limit=1`
+      );
+      const tr = Array.isArray(rows) ? rows[0] : null;
+      const fallbackUrl =
+        tier === 'low'
+          ? tr?.audio_64k_url || tr?.audio_320k_url
+          : tr?.audio_320k_url || tr?.audio_64k_url;
+      if (!fallbackUrl) {
+        return jsonResponse({ error: 'Track audio not found' }, 404, 30);
+      }
+      const proxyUrl = new URL(`/api/media?url=${encodeURIComponent(fallbackUrl)}`, url.origin);
+      const proxyHeaders = new Headers();
+      const range = request.headers.get('range');
+      if (range) proxyHeaders.set('range', range);
+      return handleMediaProxy(new Request(proxyUrl.toString(), { method: request.method, headers: proxyHeaders }));
     }
 
     if (pathname === '/api/img') {
@@ -1691,6 +1916,42 @@ export default {
 
     if (pathname === '/api/search') {
       return handleHybridSearchApi(request, env);
+    }
+
+    if (pathname === '/api/lamhat/feed') {
+      return handleLamhatFeedApi(request, env, ctx);
+    }
+
+    if (pathname === '/api/lamhat/events') {
+      return handleLamhatEventsApi(request, env, ctx);
+    }
+
+    if (pathname === '/api/import/parse') {
+      return handleImportParseApi(request);
+    }
+
+    if (pathname === '/api/import/match') {
+      return handleImportMatchApi(request, env);
+    }
+
+    if (pathname === '/api/import/commit') {
+      return handleImportCommitApi(request, env, ctx);
+    }
+
+    if (pathname.startsWith('/api/halqah/')) {
+      return handleHalqahApi(request, env, pathname);
+    }
+
+    if (pathname.startsWith('/api/blend/')) {
+      return handleBlendApi(request, env, pathname);
+    }
+
+    if (pathname.startsWith('/api/recap/')) {
+      return handleRecapApi(request, env, pathname);
+    }
+
+    if (pathname.startsWith('/api/studio/')) {
+      return handleCreatorStudioApi(request, env, pathname);
     }
 
     if (pathname === '/api/book-cover') {
@@ -1765,7 +2026,7 @@ export default {
     if (request.method === 'GET' && ct.includes('text/html')) {
       try {
         const html = await assetResponse.text();
-        const seo = await resolveRouteSeo(pathname, env);
+        const seo = await resolveRouteSeo(pathname, env, url.searchParams);
         const enrichedHtml = injectSeoIntoHtml(html, seo);
         const headers = new Headers(assetResponse.headers);
         Object.entries(SECURITY_HEADERS).forEach(([k, v]) => headers.set(k, v));

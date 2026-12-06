@@ -19,6 +19,7 @@ import { useLawaih } from '../../context/LawaihContext';
 import { useKeyboardOpen } from '../../hooks/useKeyboardOpen';
 import { toDisplayImageUri } from '../../services/artworkResolver';
 import { LawaihMarkSvg } from '../encore/GlobalTopBar';
+import { MigrationImporter } from '../MigrationImporter';
 import {
   ImportTasteResult,
   importTasteFromInput,
@@ -1037,19 +1038,17 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
               ) : null}
             </div>
 
-            {/* Smart Spotify / YouTube Taste Importer */}
+            {/* Zero-Friction Spotify / YouTube Fast-Track Migration Card */}
             <div style={{ marginTop: 10 }}>
               <button
                 type="button"
-                onClick={() => setImporterOpen((v) => !v)}
+                onClick={() => setImporterOpen(true)}
                 style={{
                   width: '100%',
-                  height: 36,
-                  borderRadius: 8,
-                  border: '1px solid rgba(30, 215, 96, 0.28)',
-                  backgroundColor: importerOpen
-                    ? 'rgba(30, 215, 96, 0.14)'
-                    : 'rgba(255, 255, 255, 0.04)',
+                  height: 40,
+                  borderRadius: 10,
+                  border: '1px solid rgba(30, 215, 96, 0.36)',
+                  backgroundColor: 'rgba(30, 215, 96, 0.12)',
                   color: ENCORE.accentGreen,
                   fontSize: 12.5,
                   fontWeight: 700,
@@ -1060,76 +1059,22 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                   cursor: 'pointer',
                 }}
               >
-                <Ionicons name="swap-horizontal-outline" size={15} color={ENCORE.accentGreen} />
-                <span>
-                  {importerOpen
-                    ? 'Hide Spotify / YouTube Importer'
-                    : 'Coming from Spotify or YouTube? Import your favorites'}
-                </span>
+                <Ionicons name="swap-horizontal-outline" size={16} color={ENCORE.accentGreen} />
+                <span>Coming from Spotify or YouTube? Bring your vibe in 15s</span>
               </button>
 
-              {importerOpen ? (
-                <div
-                  style={{
-                    marginTop: 8,
-                    padding: 12,
-                    borderRadius: 10,
-                    backgroundColor: '#181818',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 8,
-                  }}
-                >
-                  <span style={{ fontSize: 12, color: '#B3B3B3', lineHeight: 1.4 }}>
-                    Paste a playlist link or type scholar/Qari names (e.g. Mishary, Owais Raza Qadri, Saqib Raza):
-                  </span>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <input
-                      type="text"
-                      value={importInput}
-                      onChange={(e) => setImportInput(e.target.value)}
-                      placeholder="Paste link or comma-separated names…"
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        height: 38,
-                        borderRadius: 8,
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        backgroundColor: '#121212',
-                        color: '#FFFFFF',
-                        fontSize: 13.5,
-                        padding: '0 10px',
-                        outline: 'none',
-                      }}
-                    />
-                    <button
-                      type="button"
-                      disabled={importing || !importInput.trim()}
-                      onClick={handleRunImport}
-                      style={{
-                        height: 38,
-                        padding: '0 14px',
-                        borderRadius: 8,
-                        border: 'none',
-                        backgroundColor: ENCORE.accentGreen,
-                        color: '#000000',
-                        fontSize: 12.5,
-                        fontWeight: 800,
-                        cursor: importing ? 'wait' : 'pointer',
-                        opacity: importing || !importInput.trim() ? 0.5 : 1,
-                      }}
-                    >
-                      {importing ? 'Matching…' : 'Match'}
-                    </button>
-                  </div>
-                  {importResult ? (
-                    <span style={{ fontSize: 12, color: ENCORE.accentGreen, fontWeight: 600 }}>
-                      {importResult.message}
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
+              <MigrationImporter
+                visible={importerOpen}
+                onClose={() => setImporterOpen(false)}
+                onComplete={async ({ playlistId }) => {
+                  await completeOnboarding({
+                    scholarIds: selectedScholarIds,
+                    languages: selectedLanguages,
+                    intents: selectedIntents,
+                  });
+                  onNavigate(`/playlist/${encodeURIComponent(playlistId)}`);
+                }}
+              />
             </div>
           </div>
 

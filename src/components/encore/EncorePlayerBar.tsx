@@ -23,11 +23,15 @@ interface EncorePlayerBarProps {
   rightPanelMode: 'now-playing' | 'queue';
   lyricsOpen: boolean;
   keyboardOpen: boolean;
+  hideMobileMini?: boolean;
   onToggleRightPanel: (mode: 'now-playing' | 'queue') => void;
   onToggleLyrics: () => void;
   onOpenFullPlayer: () => void;
   onOpenMushaf: () => void;
   onNavigate: (path: string) => void;
+  connectOpen?: boolean;
+  onToggleConnect?: () => void;
+  onOpenDriveMode?: () => void;
 }
 
 const SPEED_STEPS = [0.75, 1, 1.25, 1.5, 2];
@@ -37,10 +41,14 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
   rightPanelMode,
   lyricsOpen,
   keyboardOpen,
+  hideMobileMini = false,
   onToggleRightPanel,
   onToggleLyrics,
   onOpenFullPlayer,
   onNavigate,
+  connectOpen = false,
+  onToggleConnect,
+  onOpenDriveMode,
 }) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
@@ -127,7 +135,7 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
 
   // MOBILE FLOATING MINI PLAYER (< 768px)
   if (!isDesktop) {
-    if (!track || keyboardOpen) return null;
+    if (!track || keyboardOpen || hideMobileMini) return null;
     const accent = getDominantAccent(track.title + (track.reciter?.name || ''));
 
     if (Platform.OS === 'web') {
@@ -787,8 +795,8 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
               height: 32,
               padding: '0 8px 0 4px',
               borderRadius: 6,
-              border: '1px solid rgba(255,255,255,0.08)',
-              backgroundColor: 'rgba(255,255,255,0.05)',
+              border: 'none',
+              backgroundColor: 'rgba(255,255,255,0.06)',
               display: 'flex',
               alignItems: 'center',
               gap: 6,
@@ -974,6 +982,46 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
         >
           A-B
         </button>
+
+        {onToggleConnect ? (
+          <button
+            type="button"
+            title="Lawaih Connect · Switch Device & Quality"
+            aria-label="Open Lawaih Connect device picker"
+            onClick={onToggleConnect}
+            className="encore-icon-hover"
+            style={{
+              background: 'transparent',
+              border: 'none',
+              padding: 4,
+              cursor: 'pointer',
+              color: connectOpen ? ENCORE.accentGreen : ENCORE.textSecondary,
+              display: 'flex',
+            }}
+          >
+            <Ionicons name="phone-portrait-outline" size={16} color="currentColor" />
+          </button>
+        ) : null}
+
+        {onOpenDriveMode ? (
+          <button
+            type="button"
+            title="Car / Drive Mode"
+            aria-label="Open Drive Mode"
+            onClick={onOpenDriveMode}
+            className="encore-icon-hover"
+            style={{
+              background: 'transparent',
+              border: 'none',
+              padding: 4,
+              cursor: 'pointer',
+              color: ENCORE.textSecondary,
+              display: 'flex',
+            }}
+          >
+            <Ionicons name="car-outline" size={17} color="currentColor" />
+          </button>
+        ) : null}
 
         <button
           type="button"

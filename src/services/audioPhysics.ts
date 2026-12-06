@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { Track } from '../types/catalog';
 import { prefetchSyncedLyrics } from './lyricsService';
+import { adaptiveStreamService } from './adaptiveStreamService';
 
 export const TARGET_LUFS = -14.0;
 export const LIMITER_THRESHOLD_DB = -1.0;
@@ -160,14 +161,18 @@ class AudioPhysicsEngine {
         // ignore
       }
 
-      // 2. Speculatively pre-buffer opening audio chunks on web (respecting Save-Data)
+      // 2. Speculatively pre-buffer opening audio chunks on web (network-aware adaptive tier)
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
         const conn = (navigator as any)?.connection;
         if (conn?.saveData) continue;
 
         if (this.prefetchedAudioPool.has(track.id)) continue;
-        const url = track.audio_64k_url || track.audio_320k_url;
-        if (!url || !/^https?:\/\//i.test(url)) continue;
+        const prefetchTier = adaptiveStreamService.getPrefetchTier();
+        const url =
+          adaptiveStreamService.resolveTrackStreamUrl(track, prefetchTier) ||
+          track.audio_64k_url ||
+          track.audio_320k_url;
+        if (!url || !(/^(https?:\/\/|\/api\/)/i.test(url))) continue;
 
         try {
           const warmAudio = new window.Audio();

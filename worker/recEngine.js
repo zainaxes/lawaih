@@ -814,6 +814,7 @@ export async function handleEventsBatchApi(request, env, ctx) {
       local_hour: ev.local_hour != null ? clampInt(ev.local_hour, 0, 23, 12) : null,
       day_of_week: ev.day_of_week != null ? clampInt(ev.day_of_week, 0, 6, 1) : null,
       metadata: ev.metadata && typeof ev.metadata === 'object' ? ev.metadata : {},
+      event_uuid: typeof ev.event_uuid === 'string' ? ev.event_uuid.trim().slice(0, 64) : null,
     });
 
     if (ev.event_type === 'rewind_10s' && rewindTs !== null) {
@@ -869,11 +870,12 @@ export async function handleEventsBatchApi(request, env, ctx) {
 
   const persistTask = async () => {
     if (enrichedEvents.length > 0) {
-      await sbFetch(env, 'user_events', {
+      const hasUuids = enrichedEvents.some((e) => Boolean(e.event_uuid));
+      await sbFetch(env, hasUuids ? 'user_events?on_conflict=event_uuid' : 'user_events', {
         method: 'POST',
         body: enrichedEvents,
         useService: true,
-        prefer: 'return=minimal',
+        prefer: hasUuids ? 'resolution=ignore-duplicates,return=minimal' : 'return=minimal',
       });
       await sbFetch(env, 'rpc/update_user_vectors_v2', {
         method: 'POST',

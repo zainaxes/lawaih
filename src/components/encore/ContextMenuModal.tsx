@@ -4,6 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { ENCORE } from '../../constants/encoreTheme';
 import { useLawaih } from '../../context/LawaihContext';
 import { Track } from '../../types/catalog';
+import { createHalqahRoom } from '../../services/phase3Service';
+import {
+  downloadOrShareCardPng,
+  generateQuoteShareCard,
+} from '../../services/shareCardGenerator';
 
 interface ContextMenuModalProps {
   track: Track | null;
@@ -121,6 +126,50 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
           },
         ]
       : []),
+    {
+      label: 'Start Live Halqah',
+      icon: 'radio-outline',
+      action: async () => {
+        onClose();
+        const res = await createHalqahRoom({
+          templateType: 'custom',
+          track,
+        });
+        if (res.ok && res.room_code) {
+          showToast('Halqah room ready — invite link available');
+          onNavigate(`/halqah/${encodeURIComponent(res.room_code)}`);
+        } else {
+          onNavigate('/halqah');
+        }
+      },
+    },
+    {
+      label: 'Share Quote Card',
+      icon: 'image-outline',
+      action: async () => {
+        onClose();
+        const { dataUrl, blob, deepLink } = await generateQuoteShareCard({
+          quoteLines: [track.title],
+          title: track.title,
+          subtitle: track.reciter?.name || 'Verified Ahl-us-Sunnah Scholar',
+          surahOrReference: track.category?.name || 'Lawaih Reflection',
+          artworkUrl: track.cover_url || track.reciter?.avatar_url || null,
+          trackId: track.id,
+          aspect: 'story',
+        });
+        await downloadOrShareCardPng(
+          dataUrl,
+          blob,
+          `lawaih-card-${track.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32)}.png`,
+          `Listen to ${track.title} free on Lawaih`,
+          deepLink
+        );
+        if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+          navigator.clipboard.writeText(deepLink).catch(() => {});
+        }
+        showToast('Share card saved & clip link copied');
+      },
+    },
     {
       label: 'Copy Link',
       icon: 'link-outline',

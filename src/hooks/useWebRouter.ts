@@ -16,6 +16,11 @@ export type ParsedRoute =
   | { name: 'tool'; tool: 'salah' | 'tasbih' | 'hijri' }
   | { name: 'legal'; page: 'about' | 'privacy' | 'terms' | 'dmca' | 'contact' }
   | { name: 'category'; slug: string }
+  | { name: 'lamhat'; clipId?: string }
+  | { name: 'halqah'; code?: string }
+  | { name: 'blend'; token?: string }
+  | { name: 'recap'; period?: string }
+  | { name: 'studio' }
   | { name: 'creators'; subPath: string }
   | { name: 'notfound'; path: string };
 
@@ -66,6 +71,10 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   }
 
   if (normalized === '/') return { name: 'home' };
+  if (normalized === '/lamhat' || normalized === '/clips') {
+    const clipId = params.get('clip') || undefined;
+    return { name: 'lamhat', clipId };
+  }
   if (normalized === '/search') {
     return { name: 'search', query: params.get('q') || '' };
   }
@@ -83,11 +92,25 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   if (normalized.startsWith('/collection/')) {
     return { name: 'collection', slug: decodeURIComponent(normalized.slice(12)) };
   }
-  if (normalized.startsWith('/track/')) {
+  if (normalized === '/halqah') return { name: 'halqah' };
+  if (normalized.startsWith('/halqah/')) {
+    return { name: 'halqah', code: decodeURIComponent(normalized.slice(8)) };
+  }
+  if (normalized === '/blend') return { name: 'blend' };
+  if (normalized.startsWith('/blend/')) {
+    return { name: 'blend', token: decodeURIComponent(normalized.slice(7)) };
+  }
+  if (normalized === '/recap') return { name: 'recap', period: 'monthly' };
+  if (normalized.startsWith('/recap/')) {
+    return { name: 'recap', period: decodeURIComponent(normalized.slice(7)) };
+  }
+  if (normalized === '/studio') return { name: 'studio' };
+  if (normalized.startsWith('/track/') || normalized.startsWith('/t/')) {
+    const prefixLen = normalized.startsWith('/t/') ? 3 : 7;
     const rawT = params.get('t');
     const parsedT = rawT ? Number.parseInt(rawT, 10) : NaN;
     const startSec = Number.isFinite(parsedT) && parsedT > 0 ? parsedT : undefined;
-    return { name: 'track', slug: decodeURIComponent(normalized.slice(7)), startSec };
+    return { name: 'track', slug: decodeURIComponent(normalized.slice(prefixLen)), startSec };
   }
   if (normalized.startsWith('/playlist/')) {
     return { name: 'playlist', id: decodeURIComponent(normalized.slice(10)) };

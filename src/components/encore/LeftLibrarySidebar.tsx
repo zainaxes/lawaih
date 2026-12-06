@@ -335,6 +335,57 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
           gap: 2,
         }}
       >
+        {/* Primary Nav: Lamhat (Vertical 15–45s Reflection Clips) */}
+        {matchesQ('Lamhat') ? (
+          <SidebarRow
+            collapsed={collapsed}
+            active={currentPath === '/lamhat' || currentPath.startsWith('/lamhat?')}
+            title="Lamhat"
+            subtitle="15–45s reflection clips"
+            onClick={() => onNavigate('/lamhat')}
+            thumb={
+              <div
+                style={{
+                  position: 'relative',
+                  width: 48,
+                  height: 48,
+                  borderRadius: 4,
+                  background: 'linear-gradient(135deg, #1ED760 0%, #0E4D2A 100%)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Ionicons
+                  name={
+                    currentPath === '/lamhat' || currentPath.startsWith('/lamhat?')
+                      ? 'play-circle'
+                      : 'play-circle-outline'
+                  }
+                  size={24}
+                  color="#FFFFFF"
+                />
+                {followedScholarIds.length > 0 && currentPath !== '/lamhat' ? (
+                  <span
+                    aria-label="New clips from followed scholars"
+                    style={{
+                      position: 'absolute',
+                      top: 5,
+                      right: 5,
+                      width: 7,
+                      height: 7,
+                      borderRadius: '50%',
+                      backgroundColor: ENCORE.accentGreen,
+                      boxShadow: '0 0 0 2px #121212',
+                    }}
+                  />
+                ) : null}
+              </div>
+            }
+          />
+        ) : null}
+
         {/* Pinned: Liked Reflections */}
         {(filter === 'all' || filter === 'playlists') && matchesQ('Liked Reflections') ? (
           <SidebarRow
@@ -528,10 +579,130 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
             />
           ))}
 
-        {/* Clean Bottom Group: Companion Tools */}
+        {/* Phase 3: Community, Social & Studio */}
         <div
           style={{
             marginTop: 'auto',
+            paddingTop: 12,
+            borderTop: `1px solid ${ENCORE.borderSubtle}`,
+          }}
+        >
+          {!collapsed ? (
+            <div
+              style={{
+                padding: '4px 10px 6px',
+                color: ENCORE.textSubdued,
+                fontSize: 11,
+                fontWeight: 700,
+                letterSpacing: 0.6,
+              }}
+            >
+              Community &amp; Insights
+            </div>
+          ) : null}
+
+          <SidebarRow
+            collapsed={collapsed}
+            active={currentPath === '/halqah' || currentPath.startsWith('/halqah/')}
+            title="Live Halqah"
+            subtitle="Synced listening rooms"
+            onClick={() => onNavigate('/halqah')}
+            compact
+            thumb={
+              <div
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 4,
+                  backgroundColor: 'rgba(30,215,96,0.16)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Ionicons name="radio-outline" size={18} color={ENCORE.accentGreen} />
+              </div>
+            }
+          />
+          <SidebarRow
+            collapsed={collapsed}
+            active={currentPath === '/blend' || currentPath.startsWith('/blend/')}
+            title="Lawaih Blend"
+            subtitle="Fuse taste with a friend"
+            onClick={() => onNavigate('/blend')}
+            compact
+            thumb={
+              <div
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 4,
+                  backgroundColor: 'rgba(61,145,244,0.16)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Ionicons name="sparkles-outline" size={18} color="#7CC4FF" />
+              </div>
+            }
+          />
+          <SidebarRow
+            collapsed={collapsed}
+            active={currentPath === '/recap' || currentPath.startsWith('/recap/')}
+            title="Reflection Recap"
+            subtitle="Monthly & Ramadan stats"
+            onClick={() => onNavigate('/recap')}
+            compact
+            thumb={
+              <div
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 4,
+                  backgroundColor: 'rgba(245,158,11,0.16)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Ionicons name="bar-chart-outline" size={18} color="#F59E0B" />
+              </div>
+            }
+          />
+          <SidebarRow
+            collapsed={collapsed}
+            active={currentPath === '/studio'}
+            title="Creator Studio"
+            subtitle="Algo tiers & Lamhat clips"
+            onClick={() => onNavigate('/studio')}
+            compact
+            thumb={
+              <div
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 4,
+                  backgroundColor: ENCORE.bgElevated,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Ionicons name="analytics-outline" size={18} color={ENCORE.textPrimary} />
+              </div>
+            }
+          />
+        </div>
+
+        {/* Clean Bottom Group: Companion Tools */}
+        <div
+          style={{
+            marginTop: 8,
             paddingTop: 12,
             borderTop: `1px solid ${ENCORE.borderSubtle}`,
           }}

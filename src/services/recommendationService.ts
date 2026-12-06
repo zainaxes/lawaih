@@ -3,6 +3,7 @@ import { Track, Reciter } from '../types/catalog';
 import { CatalogSnapshot, sanitizeTrack } from './catalogService';
 import { telemetryService } from './telemetryService';
 import { prefetchSyncedLyrics } from './lyricsService';
+import { getOfflineRankedQueue } from './offlineRanker';
 
 export type MoodSlug =
   | 'all'
@@ -409,6 +410,34 @@ export async function fetchDynamicHomeFeed(params: {
   const followedSet = new Set(params.followedScholarIds);
   const clipBoostSet = new Set(telemetryService.getClipBoostedTrackIds());
 
+  // 0. Phase 4 On-Device Offline Fallback Ranker (instant zero-network playback from cached library)
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    const offlineRanked = await getOfflineRankedQueue({
+      likedTrackIds: params.likedTrackIds,
+      localHour: temporal.localHour,
+      dayOfWeek: temporal.dayOfWeek,
+      limit: 24,
+    });
+    if (offlineRanked.length > 0) {
+      return {
+        temporal,
+        mood: params.mood,
+        skipGuardRemaining,
+        shelves: [
+          {
+            id: 'offline-library-ranked',
+            title: 'Offline Ready · Your Library',
+            subtitle: 'Ranked locally for your listening flow with zero network required',
+            tracks: offlineRanked,
+          },
+        ],
+        quickPicks: offlineRanked.slice(0, 8),
+        surahKahfTrack: findSurahKahfTrack(offlineRanked) || surahKahfTrack,
+        source: 'local_fallback',
+      };
+    }
+  }
+
   // 1. Try live Cloudflare Worker recommendation endpoint
   try {
     const qs = new URLSearchParams({
@@ -599,6 +628,20 @@ export async function fetchAutoplayQueue(params: {
   const activeMood = (params.mood || telemetryService.getActiveMood() || 'all') as MoodSlug;
   const exitRescue = Boolean(params.exitRescue) || telemetryService.isExitRescueActive();
   const skipGuardRemaining = exitRescue ? 3 : telemetryService.getSkipGuardRemaining();
+
+  // 0. Phase 4 On-Device Offline Autoplay Queue
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    const offlineRanked = (
+      await getOfflineRankedQueue({
+        likedTrackIds: params.likedTrackIds,
+        currentTrack: params.seedTrack,
+        limit: limit + excludeSet.size,
+      })
+    ).filter((t) => !excludeSet.has(t.id));
+    if (offlineRanked.length > 0) {
+      return offlineRanked.slice(0, limit);
+    }
+  }
 
   // 1. Try Cloudflare Worker Autoplay Queue endpoint
   try {

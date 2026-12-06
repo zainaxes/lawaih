@@ -160,7 +160,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
   opacity: 0;
   pointer-events: none;
   transform: translateY(8px);
-  transition: opacity 150ms ease, transform 180ms cubic-bezier(0.3, 0, 1, 1), background-color 150ms ease;
+  transition: opacity 150ms ease, transform 150ms ease, background-color 150ms ease;
 }
 .encore-card-fab.is-playing {
   opacity: 1;
@@ -171,14 +171,14 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
 .encore-quick-fab {
   opacity: 0;
   pointer-events: none;
-  transform: scale(0.92);
+  transform: translateY(6px);
   transition: opacity 150ms ease, transform 150ms ease, background-color 150ms ease;
 }
 .encore-qp-fab.is-playing,
 .encore-quick-fab.is-playing {
   opacity: 1;
   pointer-events: auto;
-  transform: scale(1);
+  transform: translateY(0);
 }
 .encore-row-play-hover {
   display: none;
@@ -226,7 +226,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
 .encore-qp-tile:focus-within .encore-qp-fab {
   opacity: 1;
   pointer-events: auto;
-  transform: scale(1);
+  transform: translateY(0);
 }
 
 @media (hover: hover) {
@@ -239,7 +239,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
     transform: translateY(0);
   }
   .encore-card-fab:hover {
-    background-color: #3BE477 !important;
+    background-color: #1ED760 !important;
     transform: translateY(0) scale(1.05);
   }
   .encore-qp-tile:hover,
@@ -250,11 +250,11 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
   .encore-quick-tile:hover .encore-quick-fab {
     opacity: 1;
     pointer-events: auto;
-    transform: scale(1);
+    transform: translateY(0);
   }
   .encore-quick-fab:hover {
-    background-color: #3BE477 !important;
-    transform: scale(1.05);
+    background-color: #1ED760 !important;
+    transform: translateY(0) scale(1.05);
   }
   .encore-track-row:hover {
     background-color: rgba(255, 255, 255, 0.08) !important;

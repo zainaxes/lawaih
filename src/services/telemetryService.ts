@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Track } from '../types/catalog';
+import { createEventUuid, offlineEventSync } from './offlineEventSync';
 
 export type TelemetryEventType =
   | 'play_start'
@@ -41,6 +42,7 @@ export interface TelemetryEventPayload {
   session_id?: string;
   metadata?: Record<string, unknown>;
   created_at?: string;
+  event_uuid?: string;
 }
 
 export interface LocalTrackMemoryEntry {
@@ -161,6 +163,7 @@ class TelemetryService {
       if (typeof document !== 'undefined') {
         document.addEventListener('visibilitychange', handleVis);
       }
+      offlineEventSync.init(() => this.getUserId());
     } else {
       this.userId = generateUuidV4();
       AsyncStorage.getItem(USER_ID_STORAGE_KEY)
@@ -292,6 +295,7 @@ class TelemetryService {
       day_of_week: event.day_of_week ?? now.getDay(),
       session_id: event.session_id || this.sessionId,
       created_at: event.created_at || now.toISOString(),
+      event_uuid: event.event_uuid || createEventUuid(),
     };
 
     // Update local reactive signals immediately (0ms latency)
@@ -433,6 +437,8 @@ class TelemetryService {
       day_of_week: ev.day_of_week,
       session_id: ev.session_id || this.sessionId,
       metadata: ev.metadata || {},
+      event_uuid: ev.event_uuid || createEventUuid(),
+      created_at: ev.created_at || new Date().toISOString(),
     }));
 
     const impressionsToSend = this.impressionQueue.splice(0, 60).map((imp) => ({
@@ -460,6 +466,31 @@ class TelemetryService {
       impressions: impressionsToSend,
     });
 
+    const bufferEventsOffline = () => {
+      for (const ev of eventsToSend) {
+        if (!ev.item_id) continue;
+        void offlineEventSync.enqueue({
+          event_uuid: ev.event_uuid,
+          event_type: ev.event_type,
+          item_id: ev.item_id,
+          item_type: ev.item_type,
+          listen_sec: ev.listen_sec,
+          duration_sec: ev.duration_sec,
+          rewind_timestamp_sec: ev.rewind_timestamp_sec,
+          local_hour: ev.local_hour,
+          day_of_week: ev.day_of_week,
+          session_id: ev.session_id,
+          metadata: ev.metadata,
+          created_at: ev.created_at,
+        });
+      }
+    };
+
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      bufferEventsOffline();
+      return;
+    }
+
     if (
       useBeacon &&
       Platform.OS === 'web' &&
@@ -486,7 +517,10 @@ class TelemetryService {
       keepalive: useBeacon,
     })
       .then((res) => {
-        if (!res.ok) return null;
+        if (!res.ok) {
+          bufferEventsOffline();
+          return null;
+        }
         return res.json().catch(() => null);
       })
       .then((data) => {
@@ -495,7 +529,8 @@ class TelemetryService {
         }
       })
       .catch(() => {
-        // Non-blocking: silently drop if offline/dev without Worker running
+        // Persist into IndexedDB offline queue for idempotent replay on reconnect
+        bufferEventsOffline();
       })
       .finally(() => {
         this.isFlushing = false;

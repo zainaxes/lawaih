@@ -16,6 +16,7 @@ import { SmartArtwork } from '../components/SmartArtwork';
 import { CoverMosaic } from '../components/encore/CoverMosaic';
 import { EncoreCard } from '../components/encore/EncoreCard';
 import { EncoreTrackRow } from '../components/encore/EncoreTrackRow';
+import { MigrationImporter } from '../components/MigrationImporter';
 
 export type CompanionRoute = 'salah' | 'tasbih' | 'hijri';
 
@@ -59,6 +60,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
   const [filter, setFilter] = useState<LibraryFilter>(
     initialTab === 'offline' ? 'offline' : 'all'
   );
+  const [migrationOpen, setMigrationOpen] = useState<boolean>(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -179,6 +181,96 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
             />
             <button
               type="button"
+              onClick={() => onNavigate('/halqah')}
+              style={{
+                height: 36,
+                padding: '0 13px',
+                borderRadius: 9999,
+                border: `1px solid ${ENCORE.borderSubtle}`,
+                backgroundColor: ENCORE.bgElevated,
+                color: ENCORE.textPrimary,
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Halqah
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('/blend')}
+              style={{
+                height: 36,
+                padding: '0 13px',
+                borderRadius: 9999,
+                border: `1px solid ${ENCORE.borderSubtle}`,
+                backgroundColor: ENCORE.bgElevated,
+                color: ENCORE.textPrimary,
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Blend
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('/recap')}
+              style={{
+                height: 36,
+                padding: '0 13px',
+                borderRadius: 9999,
+                border: `1px solid ${ENCORE.borderSubtle}`,
+                backgroundColor: ENCORE.bgElevated,
+                color: ENCORE.textPrimary,
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Recap
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('/studio')}
+              style={{
+                height: 36,
+                padding: '0 13px',
+                borderRadius: 9999,
+                border: `1px solid ${ENCORE.borderSubtle}`,
+                backgroundColor: ENCORE.bgElevated,
+                color: ENCORE.textPrimary,
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Studio
+            </button>
+            <button
+              type="button"
+              onClick={() => setMigrationOpen(true)}
+              title="Import playlists or favorite reciters from Spotify or YouTube"
+              style={{
+                height: 36,
+                padding: '0 14px',
+                borderRadius: 9999,
+                border: '1px solid rgba(30,215,96,0.45)',
+                backgroundColor: 'rgba(30,215,96,0.14)',
+                color: ENCORE.accentGreen,
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Ionicons name="swap-horizontal" size={14} color={ENCORE.accentGreen} />
+              <span>Import Spotify / YT</span>
+            </button>
+            <button
+              type="button"
               onClick={handleExportBackup}
               title="Download library backup JSON"
               style={{
@@ -213,6 +305,13 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
             >
               Restore
             </button>
+            <MigrationImporter
+              visible={migrationOpen}
+              onClose={() => setMigrationOpen(false)}
+              onComplete={({ playlistId }) => {
+                onNavigate(`/playlist/${encodeURIComponent(playlistId)}`);
+              }}
+            />
             <button
               type="button"
               onClick={handleCreatePlaylist}
