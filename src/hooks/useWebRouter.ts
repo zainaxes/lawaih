@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
+import { isCapacitorNative, isTauriDesktop } from '../platform/detect';
 
 export type ParsedRoute =
+  | { name: 'landing'; page: 'home' | 'about' | 'events' | 'legal' }
   | { name: 'home' }
   | { name: 'search'; query: string }
   | { name: 'books'; subject?: string }
@@ -72,7 +74,18 @@ export function parseAppPath(rawPath: string): ParsedRoute {
     return { name: 'creators', subPath: sub };
   }
 
-  if (normalized === '/') return { name: 'home' };
+  if (normalized === '/') {
+    if (Platform.OS === 'web' && !isCapacitorNative() && !isTauriDesktop()) {
+      return { name: 'landing', page: 'home' };
+    }
+    return { name: 'home' };
+  }
+  if (normalized === '/listen' || normalized === '/player' || normalized === '/explore') {
+    return { name: 'home' };
+  }
+  if (normalized === '/about-us') return { name: 'landing', page: 'about' };
+  if (normalized === '/events') return { name: 'landing', page: 'events' };
+  if (normalized === '/legal-notice') return { name: 'landing', page: 'legal' };
   if (normalized === '/lamhat' || normalized === '/clips') {
     const clipId = params.get('clip') || undefined;
     return { name: 'lamhat', clipId };

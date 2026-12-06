@@ -13,11 +13,11 @@ import {
   submitModerationReport,
 } from '../../services/creatorService';
 import { CreatorLandingScreen } from './CreatorLandingScreen';
-import { CreatorSitelinkPages, CreatorSitelinkSlug } from './CreatorSitelinkPages';
 import { CreatorLoginScreen } from './CreatorLoginScreen';
 import { CreatorOnboardingScreen } from './CreatorOnboardingScreen';
 import { CreatorStudioScreen, StudioSection } from './CreatorStudioScreen';
 import { CreatorAdminScreen } from './CreatorAdminScreen';
+import { MarketingPageKey } from '../../components/marketing/marketingData';
 import { bindNativeOAuthListeners } from '../../platform/authAdapter';
 
 interface CreatorPortalAppProps {
@@ -25,18 +25,34 @@ interface CreatorPortalAppProps {
   onNavigateAppPath: (path: string) => void;
 }
 
-const SITELINK_SLUGS: Set<string> = new Set([
-  'get-started',
-  'access',
-  'publishing',
-  'guide',
-  'support',
-]);
+const EDITORIAL_PAGE_MAP: Record<string, MarketingPageKey> = {
+  '/': 'home',
+  '/about-us': 'about',
+  '/events': 'events',
+  '/legal-notice': 'legal',
+  '/get-started': 'get-started',
+  '/access': 'access',
+  '/publishing': 'publishing',
+  '/guide': 'guide',
+  '/support': 'support',
+};
 
 const ROUTE_META: Record<string, { title: string; desc: string }> = {
   '/': {
     title: 'Lawaih for Creators — Publish Quran, Naat, Bayans & Sunni Kutub',
     desc: '100% free, zero-ads Ahl-us-Sunnah wal-Jama’ah creator portal. Claim your verified scholar profile and publish audio & PDF Kutub permanently.',
+  },
+  '/about-us': {
+    title: 'About Lawaih for Creators — ZainAxes',
+    desc: 'Preserving authentic Ahl-us-Sunnah voices and classical Sunni Kutub permanently without ads or paywalls.',
+  },
+  '/events': {
+    title: 'Contributor Halqahs & Gatherings — Lawaih for Creators',
+    desc: 'Collaborate on structured Mushaf word syncing, Nastaliq kalam, and classical Sunni archive curation.',
+  },
+  '/legal-notice': {
+    title: 'Legal & Publishing Notice — Lawaih for Creators',
+    desc: 'Creator publishing terms, Ahl-us-Sunnah editorial standards, and copyright notice for Lawaih Creators.',
   },
   '/get-started': {
     title: 'Get Started — Lawaih for Creators',
@@ -200,24 +216,19 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
     normalizedSub === '/admin/accounts' ||
     normalizedSub === '/admin/uploads';
 
+  const isEditorialPage =
+    Boolean(EDITORIAL_PAGE_MAP[normalizedSub]) ||
+    (!isStudioRoute && !isAdminRoute && normalizedSub !== '/login');
+
   const renderContent = () => {
-    // Public landing & sitelink routes
-    if (normalizedSub === '/') {
+    // Public editorial landing, about, events, legal, and creator doc pages
+    const editorialPageKey = EDITORIAL_PAGE_MAP[normalizedSub];
+    if (editorialPageKey) {
       return (
         <CreatorLandingScreen
           isSignedIn={Boolean(session)}
-          onNavigateCreator={navigateCreator}
-        />
-      );
-    }
-
-    const stripped = normalizedSub.replace(/^\//, '');
-    if (SITELINK_SLUGS.has(stripped)) {
-      return (
-        <CreatorSitelinkPages
-          page={stripped as CreatorSitelinkSlug}
-          isSignedIn={Boolean(session)}
-          onNavigateCreator={navigateCreator}
+          page={editorialPageKey}
+          onNavigateCreator={onNavigateAppPath}
         />
       );
     }
@@ -547,10 +558,14 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
     return (
       <CreatorLandingScreen
         isSignedIn={Boolean(session)}
-        onNavigateCreator={navigateCreator}
+        onNavigateCreator={onNavigateAppPath}
       />
     );
   };
+
+  if (isEditorialPage) {
+    return <>{renderContent()}</>;
+  }
 
   return (
     <div

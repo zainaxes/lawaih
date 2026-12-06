@@ -36,6 +36,7 @@ jobs:
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
             npx wrangler pages deploy dist --project-name=lawaih --branch=main
+            npx wrangler pages deploy dist --project-name=lawaih-creators --branch=main
           else
             echo "CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID not set; skipping Wrangler deploy."
           fi
@@ -68,7 +69,24 @@ jobs:
           java-version: '21'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          if [ ! -d "$SDK_ROOT" ]; then
+            echo "Android SDK directory missing at $SDK_ROOT" >&2
+            exit 1
+          fi
+          if [ ! -w "$SDK_ROOT" ]; then
+            sudo chown -R "$(id -un):$(id -gn)" "$SDK_ROOT"
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          SDKMGR="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
+          if [ -n "$SDKMGR" ]; then
+            (yes || true) | "$SDKMGR" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+            "$SDKMGR" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          fi
+          ls -d "$SDK_ROOT/platforms/android-36" "$SDK_ROOT/build-tools/36.0.0"
 
       - name: Install dependencies
         run: npm install --legacy-peer-deps
@@ -108,6 +126,7 @@ jobs:
           mkdir -p artifacts-android
           cp android/app/build/outputs/apk/release/*.apk artifacts-android/Lawaih-Android.apk
           cp android/app/build/outputs/bundle/release/*.aab artifacts-android/Lawaih-Android.aab
+          ls -lh artifacts-android/
 
       - name: Upload Android Artifacts
         uses: actions/upload-artifact@v4
@@ -253,22 +272,46 @@ jobs:
               conf.plugins.updater.pubkey = process.env.TAURI_SIGNING_PUBLIC_KEY;
             } else {
               conf.bundle.createUpdaterArtifacts = false;
+              if (conf.plugins) delete conf.plugins.updater;
             }
             fs.writeFileSync(p, JSON.stringify(conf, null, 2));
           '
 
-      - name: Build Tauri Desktop Bundles
+      - name: Build Tauri Desktop Bundles (non-Windows)
+        if: matrix.platform != 'windows'
         shell: bash
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npx tauri build ${{ matrix.tauri_args }}
 
+      - name: Build Tauri Desktop Bundles (Windows NSIS + MSI)
+        if: matrix.platform == 'windows'
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          npx tauri build --bundles nsis
+          powershell -NoProfile -Command "try { DISM /Online /Add-Capability /CapabilityName:VBSCRIPT~~~~ | Out-Null } catch {}" || true
+          npx tauri build --bundles msi || echo "MSI bundle skipped cleanly on runner without VBScript capability."
+
       - name: Collect Desktop Installers
         shell: bash
         run: |
           mkdir -p artifacts-desktop
-          find src-tauri/target -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.AppImage" -o -name "*.deb" -o -name "*.tar.gz" -o -name "*.zip" -o -name "*.sig" \) -exec cp {} artifacts-desktop/ \; || true
+          find src-tauri/target \
+            \( -path "*/bundle/nsis/*" -o -path "*/bundle/msi/*" -o -path "*/bundle/dmg/*" -o -path "*/bundle/macos/*" -o -path "*/bundle/deb/*" -o -path "*/bundle/appimage/*" \) \
+            -not -path "*/AppDir/*" \
+            -type f \
+            \( -iname "Lawaih*.exe" -o -iname "Lawaih*.msi" -o -iname "Lawaih*.dmg" -o -iname "Lawaih*.AppImage" -o -iname "Lawaih*.deb" -o -iname "Lawaih*.app.tar.gz" -o -iname "Lawaih*.nsis.zip" -o -iname "Lawaih*.AppImage.tar.gz" -o -iname "Lawaih*.sig" \) \
+            ! -name "*linuxdeploy*" \
+            -exec cp {} artifacts-desktop/ \;
+          ls -lh artifacts-desktop/
+          if [ -z "$(ls -A artifacts-desktop)" ]; then
+            echo "No desktop installers collected!" >&2
+            exit 1
+          fi
 
       - name: Upload Desktop Artifacts
         uses: actions/upload-artifact@v4
@@ -279,19 +322,42 @@ jobs:
 
   publish-release:
     name: Publish Multi-Platform GitHub Release
-    needs: [build-android, build-ios-ipados, build-desktop-matrix]
-    if: always() && (needs.build-android.result == 'success' || needs.build-ios-ipados.result == 'success' || needs.build-desktop-matrix.result == 'success')
+    needs: [web-and-mobile-ota, build-android, build-ios-ipados, build-desktop-matrix]
+    if: always() && needs.web-and-mobile-ota.result == 'success'
     runs-on: ubuntu-latest
     steps:
-      - name: Download all platform artifacts
+      - name: Download Android artifact
         uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
-          path: release-files/
+          name: lawaih-android
+          path: release-files/android/
 
-      - name: Flatten release assets, generate latest.json & SHA256SUMS
+      - name: Download iOS/iPadOS artifact
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: lawaih-ios-ipados
+          path: release-files/ios/
+
+      - name: Download Desktop artifacts
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: lawaih-desktop-*
+          path: release-files/desktop/
+
+      - name: Collect clean binary installers, generate latest.json & SHA256SUMS
         run: |
           mkdir -p final-release
-          find release-files -type f -exec cp {} final-release/ \;
+          find release-files -type f \
+            \( -iname "*.apk" -o -iname "*.aab" -o -iname "*.ipa" -o -iname "*.exe" -o -iname "*.msi" -o -iname "*.dmg" -o -iname "*.AppImage" -o -iname "*.deb" -o -iname "*.app.tar.gz" -o -iname "*.nsis.zip" -o -iname "*.AppImage.tar.gz" -o -iname "*.sig" \) \
+            ! -name "*linuxdeploy*" \
+            -exec cp {} final-release/ \;
+          if [ -z "$(ls -A final-release)" ]; then
+            echo "No platform binary installers were built!" >&2
+            exit 1
+          fi
           node -e '
             const fs = require("fs");
             const path = require("path");
@@ -337,4 +403,5 @@ jobs:
           draft: false
           prerelease: false
           make_latest: true
+          fail_on_unmatched_files: true
           files: final-release/*

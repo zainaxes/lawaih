@@ -30,6 +30,30 @@ const CREATOR_PUBLIC_META = {
       'Share Quran Tilawat, Naat Sharif, Bayans, and classical Sunni PDF Kutub with listeners worldwide. 100% free, zero ads, verified scholar profiles.',
     breadcrumbs: [{ name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' }],
   },
+  '/about-us': {
+    title: 'About Lawaih for Creators — ZainAxes',
+    description: 'Preserving authentic Ahl-us-Sunnah voices and classical Sunni Kutub permanently without ads or paywalls.',
+    breadcrumbs: [
+      { name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' },
+      { name: 'About Us', url: 'https://creators.lawaih.zainaxes.com/about-us' },
+    ],
+  },
+  '/events': {
+    title: 'Contributor Halqahs & Gatherings — Lawaih for Creators',
+    description: 'Collaborate on structured Mushaf word syncing, Nastaliq kalam, and classical Sunni archive curation.',
+    breadcrumbs: [
+      { name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' },
+      { name: 'Events', url: 'https://creators.lawaih.zainaxes.com/events' },
+    ],
+  },
+  '/legal-notice': {
+    title: 'Legal & Publishing Notice — Lawaih for Creators',
+    description: 'Creator publishing terms, Ahl-us-Sunnah editorial standards, and copyright notice for Lawaih Creators.',
+    breadcrumbs: [
+      { name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' },
+      { name: 'Legal Notice', url: 'https://creators.lawaih.zainaxes.com/legal-notice' },
+    ],
+  },
   '/get-started': {
     title: 'Get Started — Lawaih for Creators',
     description:
@@ -84,6 +108,31 @@ const MAIN_STATIC_META = {
     title: 'Lawaih — Ahl-us-Sunnah Audio, Quran & Kutub',
     description:
       "Free, zero-ads Ahl-us-Sunnah wal-Jama'ah Islamic Audio, Quran Tilawat, Bayans, Naats, and Classical Sunni Kutub streaming platform.",
+  },
+  '/listen': {
+    title: 'Web Player · Lawaih — Quran, Naat & Sunni Kutub',
+    description:
+      "Listen to free, zero-ads Ahl-us-Sunnah Quran Tilawat, Bayans, Naats, and Classical Sunni Kutub in the Lawaih Web Player.",
+  },
+  '/player': {
+    title: 'Web Player · Lawaih',
+    description: 'Stream Quran Tilawat, Naats, Bayans, and Classical Sunni Kutub.',
+  },
+  '/explore': {
+    title: 'Explore · Lawaih',
+    description: 'Browse curated Islamic audio, Quran recitation, and classical Sunni Kutub.',
+  },
+  '/about-us': {
+    title: 'About Lawaih · ZainAxes',
+    description: 'Lawaih by ZainAxes — free, ad-free Ahl-us-Sunnah Islamic audio and books.',
+  },
+  '/events': {
+    title: 'Halqah & Gatherings · Lawaih',
+    description: 'Join live synchronized Quran and remembrance circles on Lawaih.',
+  },
+  '/legal-notice': {
+    title: 'Legal Notice · Lawaih',
+    description: 'Terms, privacy, and content removal notice for Lawaih.',
   },
   '/search': {
     title: 'Search · Lawaih',

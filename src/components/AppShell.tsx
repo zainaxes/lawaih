@@ -62,6 +62,7 @@ import { LegalPageScreen } from '../screens/LegalPageScreen';
 import { NotFoundScreen } from '../screens/NotFoundScreen';
 import { DownloadScreen } from '../screens/DownloadScreen';
 import { CreatorPortalApp } from '../screens/creators/CreatorPortalApp';
+import { LawaihEditorialSite } from './marketing/LawaihEditorialSite';
 import { App as CapApp } from '@capacitor/app';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { SplashScreen } from '@capacitor/splash-screen';
@@ -616,7 +617,28 @@ export const AppShell: React.FC = () => {
       '100% Free, Zero-Ads Ahl-us-Sunnah wal-Jama’ah Quran Tilawat, Bayans, Naats, and Classical Sunni Kutub.';
     const isNotFound = route.name === 'notfound';
 
-    if (isNotFound) {
+    if (route.name === 'landing') {
+      const landingMeta = {
+        home: {
+          title: 'Lawaih — Ahl-us-Sunnah Audio, Quran & Kutub',
+          desc: 'Free, zero-ads Ahl-us-Sunnah wal-Jama’ah Quran Tilawat, Naat Sharif, Bayans, and Classical Sunni PDF Kutub.',
+        },
+        about: {
+          title: 'About Lawaih · ZainAxes',
+          desc: 'Preserving authentic Ahl-us-Sunnah audio and classical Sunni Kutub with zero ads.',
+        },
+        events: {
+          title: 'Halqah & Gatherings · Lawaih',
+          desc: 'Synchronized Quran and remembrance circles across the Ummah.',
+        },
+        legal: {
+          title: 'Legal & Publishing Notice · Lawaih',
+          desc: 'Lawaih privacy, terms, and copyright removal policies.',
+        },
+      }[route.page];
+      title = landingMeta.title;
+      desc = landingMeta.desc;
+    } else if (isNotFound) {
       title = 'Page Not Found · Lawaih';
       desc = 'The requested Lawaih page could not be found.';
     } else if (route.name === 'search') {
@@ -950,8 +972,21 @@ export const AppShell: React.FC = () => {
 
   const showRightPanel = isDesktop && rightPanelOpen && (isWideDesktop || rightPanelTouched);
 
-  // WEB SHELL (Desktop 4-Region & Mobile Touch Shell + Lawaih for Creators Portal)
+  // WEB SHELL (Desktop 4-Region & Mobile Touch Shell + Editorial Landing + Creators Portal)
   if (Platform.OS === 'web') {
+    const isWebBrowser = !isCapacitorNative() && !isTauriDesktop();
+    const webPlayerHome = isWebBrowser ? '/listen' : '/';
+
+    if (router.route.name === 'landing') {
+      return (
+        <LawaihEditorialSite
+          variant="main"
+          page={router.route.page}
+          onNavigateAppPath={router.navigate}
+        />
+      );
+    }
+
     if (router.route.name === 'creators') {
       return (
         <CreatorPortalApp
@@ -1072,7 +1107,7 @@ export const AppShell: React.FC = () => {
             searchQuery={searchQuery}
             canGoBack={router.canGoBack}
             canGoForward={router.canGoForward}
-            onGoHome={() => router.navigate('/')}
+            onGoHome={() => router.navigate(webPlayerHome)}
             onGoBack={router.goBack}
             onGoForward={router.goForward}
             onSearchChange={handleSearchChange}
@@ -1131,14 +1166,15 @@ export const AppShell: React.FC = () => {
               }}
             >
               {MOBILE_TOP_CHIPS.map((chip) => {
+                const targetPath = chip.path === '/' ? webPlayerHome : chip.path;
                 const active =
                   (chip.path === '/' && router.route.name === 'home') ||
-                  router.path === chip.path;
+                  router.path === targetPath;
                 return (
                   <button
                     key={chip.key}
                     type="button"
-                    onClick={() => router.navigate(chip.path)}
+                    onClick={() => router.navigate(targetPath)}
                     style={{
                       height: 30,
                       padding: '0 12px',
@@ -1291,7 +1327,7 @@ export const AppShell: React.FC = () => {
                 {
                   key: 'home',
                   label: 'Home',
-                  path: '/',
+                  path: webPlayerHome,
                   icon: 'home-outline' as const,
                   iconActive: 'home' as const,
                 },
@@ -1446,12 +1482,12 @@ export const AppShell: React.FC = () => {
           <LamhatPlayer
             seedTrackId={router.route.clipId}
             manageMainAudioInShell
-            onClose={() => (router.canGoBack ? router.goBack() : router.navigate('/'))}
+            onClose={() => (router.canGoBack ? router.goBack() : router.navigate(webPlayerHome))}
             onHandoffToFullTrack={(_track, _ms, openMushaf) => {
               if (lamhatSavedMainRef.current) {
                 lamhatSavedMainRef.current.promotedFullTrack = true;
               }
-              router.navigate('/');
+              router.navigate(webPlayerHome);
               if (openMushaf) {
                 if (isDesktop) setLyricsOpen(true);
                 else setMushafModalVisible(true);

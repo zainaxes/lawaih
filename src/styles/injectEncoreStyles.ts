@@ -70,7 +70,9 @@ export function injectEncoreStyles(): void {
   --font-sans: 'Plus Jakarta Sans', 'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif;
 }
 
-html, body, #root {
+html:not(.is-marketing-route),
+html:not(.is-marketing-route) body,
+html:not(.is-marketing-route) #root {
   height: 100dvh !important;
   max-height: 100dvh !important;
   overflow: hidden !important;

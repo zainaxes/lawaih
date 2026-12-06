@@ -90,12 +90,13 @@ fn setup_media_controls(app: &AppHandle) -> Option<MediaControls> {
     #[cfg(target_os = "windows")]
     let hwnd = {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-        app.get_webview_window("main")
-            .and_then(|win| win.window_handle().ok())
-            .and_then(|h| match h.as_raw() {
+        app.get_webview_window("main").and_then(|win| {
+            let handle = win.window_handle().ok()?;
+            match handle.as_raw() {
                 RawWindowHandle::Win32(w) => Some(w.hwnd.get() as *mut std::ffi::c_void),
                 _ => None,
-            })
+            }
+        })
     };
 
     #[cfg(not(target_os = "windows"))]
