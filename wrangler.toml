@@ -11,3 +11,6 @@ not_found_handling = "single-page-application"
 [[r2_buckets]]
 binding = "LAWAIH_R2"
 bucket_name = "lawaih-updates"
+
+[ai]
+binding = "AI"

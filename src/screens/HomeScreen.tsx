@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   ScrollView,
@@ -26,6 +26,26 @@ import { SmartArtwork } from '../components/SmartArtwork';
 import { EncoreCard } from '../components/encore/EncoreCard';
 import { HorizontalShelf } from '../components/encore/HorizontalShelf';
 import { RadioCircleItem, RadioMixCard } from '../components/encore/RadioMixCard';
+import { ReflectionClipsModal } from '../components/encore/ReflectionClipsModal';
+import {
+  MOOD_CHIPS,
+  buildReflectionClips,
+  resolveLocalTemporalContext,
+} from '../services/recommendationService';
+import { observeShelfImpression } from '../services/telemetryService';
+
+const ObservedShelfSlot: React.FC<{
+  track: Track;
+  shelfId: string;
+  position: number;
+  children: React.ReactNode;
+}> = ({ track, shelfId, position, children }) => {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    return observeShelfImpression(ref.current, track, shelfId, position);
+  }, [track, shelfId, position]);
+  return <div ref={ref}>{children}</div>;
+};
 
 interface HomeScreenProps {
   onNavigate: (path: string) => void;
@@ -98,10 +118,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     recentTrackIds,
     onboarding,
     personalizedFeed,
+    activeMood,
+    setActiveMood,
+    homeRecFeed,
+    setSleepTimer,
+    showToast,
   } = useLawaih();
 
   const [activePill, setActivePill] = useState<string>('all');
   const [hoveredSeed, setHoveredSeed] = useState<string>('lawaih-home');
+  const [clipsModalOpen, setClipsModalOpen] = useState(false);
+  const [clipsInitialIdx, setClipsInitialIdx] = useState(0);
+
+  const temporalContext = useMemo(
+    () => homeRecFeed?.temporal || resolveLocalTemporalContext(),
+    [homeRecFeed?.temporal]
+  );
 
   // Filter out any garbage/test filenames ("n1", "Track 2", "Greentech", <= 3 chars) globally on Home
   const allTracks = useMemo(
@@ -117,6 +149,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   );
   const allBooks = catalog?.books || [];
   const allStreams = catalog?.liveStreams || [];
+
+  const reflectionClips = useMemo(
+    () => buildReflectionClips(allTracks),
+    [allTracks]
+  );
+
+  const primaryRecShelf = useMemo(
+    () => homeRecFeed?.shelves?.[0] || null,
+    [homeRecFeed]
+  );
+
+  const surahKahfTrack = useMemo(
+    () =>
+      homeRecFeed?.surahKahfTrack ||
+      allTracks.find(
+        (t) =>
+          t.surah_number === 18 ||
+          ((t.category?.slug || '').toLowerCase() === 'quran' && /kahf/i.test(t.title))
+      ) ||
+      null,
+    [homeRecFeed?.surahKahfTrack, allTracks]
+  );
 
   // Prioritize user's chosen onboarding scholars & verified scholars with real portraits
   const featuredReciters = useMemo(() => {
@@ -729,6 +783,200 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             gap: isDesktop ? 32 : 24,
           }}
         >
+          {/* 0. Islamic Temporal Greeting Banner + Instant Mood Pivot Chips */}
+          <section
+            aria-label="Spiritual context and mood selector"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                padding: isDesktop ? '14px 18px' : '12px 14px',
+                borderRadius: 10,
+                background:
+                  temporalContext.bucket === 'friday_jummah'
+                    ? 'linear-gradient(135deg, rgba(20, 92, 58, 0.42) 0%, rgba(24, 24, 24, 0.92) 72%)'
+                    : temporalContext.bucket === 'night_tahajjud'
+                    ? 'linear-gradient(135deg, rgba(28, 42, 74, 0.45) 0%, rgba(24, 24, 24, 0.92) 72%)'
+                    : 'rgba(255, 255, 255, 0.045)',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 200, flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <span
+                    style={{
+                      fontSize: isDesktop ? 22 : 18,
+                      fontWeight: 800,
+                      letterSpacing: '-0.02em',
+                      color: ENCORE.textPrimary,
+                    }}
+                  >
+                    {temporalContext.greeting}
+                  </span>
+                  <span
+                    dir="rtl"
+                    style={{
+                      fontFamily: "'Noto Naskh Arabic', serif",
+                      fontSize: isDesktop ? 16 : 14,
+                      color: ENCORE.accentGreen,
+                      fontWeight: 600,
+                    }}
+                  >
+                    {temporalContext.arabicGreeting}
+                  </span>
+                </div>
+                <span style={{ fontSize: 13, color: ENCORE.textSecondary, lineHeight: 1.4 }}>
+                  {temporalContext.subtitle}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                {surahKahfTrack &&
+                (temporalContext.isFriday || temporalContext.promptAction === 'surah_kahf') ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTrack(surahKahfTrack, [surahKahfTrack]);
+                      onNavigate(`/track/${encodeURIComponent(surahKahfTrack.id)}`);
+                    }}
+                    style={{
+                      height: 36,
+                      padding: '0 14px',
+                      borderRadius: 9999,
+                      border: 'none',
+                      backgroundColor: ENCORE.accentGreen,
+                      color: '#000000',
+                      fontSize: 12.5,
+                      fontWeight: 800,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Ionicons name="book-outline" size={14} color="#000000" />
+                    <span>Play Surah Al-Kahf + Mushaf</span>
+                  </button>
+                ) : null}
+
+                {temporalContext.bucket === 'night_tahajjud' || activeMood === 'sleep' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSleepTimer(30);
+                      showToast('Sleep timer set for 30 minutes');
+                    }}
+                    style={{
+                      height: 36,
+                      padding: '0 14px',
+                      borderRadius: 9999,
+                      border: '1px solid rgba(255,255,255,0.18)',
+                      backgroundColor: 'rgba(255,255,255,0.08)',
+                      color: '#FFFFFF',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Ionicons name="moon-outline" size={14} color={ENCORE.accentGreen} />
+                    <span>30m Sleep Timer</span>
+                  </button>
+                ) : null}
+
+                {reflectionClips.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setClipsInitialIdx(0);
+                      setClipsModalOpen(true);
+                    }}
+                    style={{
+                      height: 36,
+                      padding: '0 14px',
+                      borderRadius: 9999,
+                      border: '1px solid rgba(30, 215, 96, 0.35)',
+                      backgroundColor: 'rgba(30, 215, 96, 0.12)',
+                      color: ENCORE.accentGreen,
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Ionicons name="flash-outline" size={14} color={ENCORE.accentGreen} />
+                    <span>30s Reflection Clips</span>
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            {/* Instant Mood Chips — immediately pivot session_vector without leaving Home */}
+            <div
+              className="encore-no-scrollbar"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                overflowX: 'auto',
+                paddingBottom: 2,
+              }}
+            >
+              {MOOD_CHIPS.map((chip) => {
+                const isSelected = activeMood === chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setActiveMood(chip.id)}
+                    style={{
+                      height: 32,
+                      padding: '0 13px',
+                      borderRadius: ENCORE.radiusPill,
+                      border: isSelected
+                        ? `1px solid ${ENCORE.accentGreen}`
+                        : '1px solid rgba(255,255,255,0.1)',
+                      backgroundColor: isSelected
+                        ? 'rgba(30, 215, 96, 0.18)'
+                        : ENCORE.bgCardSolid,
+                      color: isSelected ? ENCORE.accentGreen : ENCORE.textSecondary,
+                      fontSize: 12.5,
+                      fontWeight: isSelected ? 700 : 600,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                      cursor: 'pointer',
+                      transition: 'all 150ms ease',
+                    }}
+                  >
+                    <Ionicons
+                      name={chip.icon as any}
+                      size={13}
+                      color={isSelected ? ENCORE.accentGreen : ENCORE.textSecondary}
+                    />
+                    <span>{chip.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
           {/* 1. Quick-Pick Grid (8 Compact 52px Tiles, Hover-Only Play Buttons) */}
           {isCatalogLoading && allTracks.length === 0 ? (
             <div
@@ -882,32 +1130,161 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </section>
           )}
 
+          {/* Dynamic Temporal / Mood-Pivoted Shelf (with Impression Fatigue tracking) */}
+          {primaryRecShelf && primaryRecShelf.tracks.length > 0 ? (
+            <HorizontalShelf
+              title={primaryRecShelf.title}
+              onShowAll={() => onNavigate('/search')}
+            >
+              {primaryRecShelf.tracks.map((track, idx) => (
+                <ObservedShelfSlot
+                  key={`rec-${primaryRecShelf.id}-${track.id}`}
+                  track={track}
+                  shelfId={primaryRecShelf.id}
+                  position={idx}
+                >
+                  <EncoreCard
+                    seedId={track.id}
+                    variant="track"
+                    title={track.title}
+                    subtitle={track.reciter?.name || track.category?.name}
+                    imageUri={track.cover_url}
+                    scholarAvatarUri={track.reciter?.avatar_url}
+                    categoryHint={track.category?.slug || track.category?.name}
+                    compact={!isDesktop}
+                    isPlaying={
+                      playback.currentTrack?.id === track.id && playback.isPlaying
+                    }
+                    onPress={() => onNavigate(`/track/${encodeURIComponent(track.id)}`)}
+                    onPlayPress={() => handleTrackPlay(track, primaryRecShelf.tracks)}
+                    onContextMenu={(e) =>
+                      onOpenMenu(track, { x: e.clientX, y: e.clientY })
+                    }
+                  />
+                </ObservedShelfSlot>
+              ))}
+            </HorizontalShelf>
+          ) : null}
+
+          {/* Reflection Clips Shelf — Cross-Surface 30s Discovery Flywheel */}
+          {reflectionClips.length > 0 ? (
+            <HorizontalShelf
+              title="Reflection Clips · 30s Highlights"
+              onShowAll={() => {
+                setClipsInitialIdx(0);
+                setClipsModalOpen(true);
+              }}
+            >
+              {reflectionClips.slice(0, 10).map((clip, idx) => (
+                <button
+                  key={clip.id}
+                  type="button"
+                  onClick={() => {
+                    setClipsInitialIdx(idx);
+                    setClipsModalOpen(true);
+                  }}
+                  style={{
+                    width: isDesktop ? 168 : 144,
+                    flexShrink: 0,
+                    padding: 10,
+                    borderRadius: 8,
+                    border: '1px solid rgba(255,255,255,0.06)',
+                    backgroundColor: ENCORE.bgCardSolid,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    transition: 'background-color 150ms ease',
+                  }}
+                >
+                  <div style={{ position: 'relative', borderRadius: 6, overflow: 'hidden' }}>
+                    <SmartArtwork
+                      uri={clip.track.cover_url || clip.track.reciter?.avatar_url}
+                      title={clip.track.title}
+                      categoryHint={clip.track.category?.slug || 'quran'}
+                      size={isDesktop ? 148 : 124}
+                      borderRadius={6}
+                    />
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: 6,
+                        left: 6,
+                        fontSize: 10,
+                        fontWeight: 800,
+                        color: '#000000',
+                        backgroundColor: ENCORE.accentGreen,
+                        padding: '2px 7px',
+                        borderRadius: 9999,
+                      }}
+                    >
+                      30s
+                    </span>
+                  </div>
+                  <div
+                    dir="auto"
+                    style={{
+                      fontSize: 13,
+                      fontWeight: 700,
+                      color: ENCORE.textPrimary,
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                      lineHeight: 1.3,
+                    }}
+                  >
+                    {clip.track.title}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 11.5,
+                      color: ENCORE.textSecondary,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {clip.track.reciter?.name || clip.categoryLabel}
+                  </div>
+                </button>
+              ))}
+            </HorizontalShelf>
+          ) : null}
+
           {/* Personalized "Picked For You" shelf (populated immediately from onboarding picks) */}
           {pickedForYouTracks.length > 0 ? (
             <HorizontalShelf
               title="Picked For You"
               onShowAll={() => onNavigate('/library')}
             >
-              {pickedForYouTracks.map((track) => (
-                <EncoreCard
+              {pickedForYouTracks.map((track, idx) => (
+                <ObservedShelfSlot
                   key={`picked-${track.id}`}
-                  seedId={track.id}
-                  variant="track"
-                  title={track.title}
-                  subtitle={track.reciter?.name || track.category?.name}
-                  imageUri={track.cover_url}
-                  scholarAvatarUri={track.reciter?.avatar_url}
-                  categoryHint={track.category?.slug || track.category?.name}
-                  compact={!isDesktop}
-                  isPlaying={
-                    playback.currentTrack?.id === track.id && playback.isPlaying
-                  }
-                  onPress={() => onNavigate(`/track/${encodeURIComponent(track.id)}`)}
-                  onPlayPress={() => handleTrackPlay(track, pickedForYouTracks)}
-                  onContextMenu={(e) =>
-                    onOpenMenu(track, { x: e.clientX, y: e.clientY })
-                  }
-                />
+                  track={track}
+                  shelfId="picked-for-you"
+                  position={idx}
+                >
+                  <EncoreCard
+                    seedId={track.id}
+                    variant="track"
+                    title={track.title}
+                    subtitle={track.reciter?.name || track.category?.name}
+                    imageUri={track.cover_url}
+                    scholarAvatarUri={track.reciter?.avatar_url}
+                    categoryHint={track.category?.slug || track.category?.name}
+                    compact={!isDesktop}
+                    isPlaying={
+                      playback.currentTrack?.id === track.id && playback.isPlaying
+                    }
+                    onPress={() => onNavigate(`/track/${encodeURIComponent(track.id)}`)}
+                    onPlayPress={() => handleTrackPlay(track, pickedForYouTracks)}
+                    onContextMenu={(e) =>
+                      onOpenMenu(track, { x: e.clientX, y: e.clientY })
+                    }
+                  />
+                </ObservedShelfSlot>
               ))}
             </HorizontalShelf>
           ) : null}
@@ -1101,6 +1478,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </HorizontalShelf>
           ) : null}
         </div>
+
+        <ReflectionClipsModal
+          visible={clipsModalOpen}
+          clips={reflectionClips}
+          initialIndex={clipsInitialIdx}
+          onClose={() => setClipsModalOpen(false)}
+          onNavigate={onNavigate}
+        />
       </div>
     );
   }

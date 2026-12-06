@@ -72,6 +72,10 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
   } = useLawaih();
 
   const track = playback.currentTrack;
+  const upNextTrack =
+    playback.queueIndex >= 0 && playback.queueIndex + 1 < playback.queue.length
+      ? playback.queue[playback.queueIndex + 1]
+      : null;
 
   const isLiked = track ? likedTrackIds.includes(track.id) : false;
   const isDownloaded = track ? downloads.some((d) => d.trackId === track.id) : false;
@@ -194,6 +198,7 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
               >
                 {isLive ? 'LIVE · ' : ''}
                 {track.reciter?.name || 'Lawaih'}
+                {!isLive && upNextTrack ? ` · Up Next: ${upNextTrack.title}` : ''}
               </div>
             </div>
 
@@ -763,7 +768,7 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
         )}
       </div>
 
-      {/* Right: Utility Controls + Mute + 93px Volume Slider + Fullscreen */}
+      {/* Right: Zeigarnik Up Next Teaser + Utility Controls + Volume */}
       <div
         style={{
           display: 'flex',
@@ -772,6 +777,63 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
           gap: 10,
         }}
       >
+        {!isLive && upNextTrack && width >= 1120 ? (
+          <button
+            type="button"
+            title={`Up Next: ${upNextTrack.title}`}
+            onClick={() => onToggleRightPanel('queue')}
+            style={{
+              maxWidth: 185,
+              height: 32,
+              padding: '0 8px 0 4px',
+              borderRadius: 6,
+              border: '1px solid rgba(255,255,255,0.08)',
+              backgroundColor: 'rgba(255,255,255,0.05)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              cursor: 'pointer',
+              overflow: 'hidden',
+            }}
+          >
+            <SmartArtwork
+              uri={upNextTrack.cover_url || upNextTrack.reciter?.avatar_url}
+              title={upNextTrack.title}
+              categoryHint={upNextTrack.category?.slug || 'quran'}
+              size={22}
+              borderRadius={3}
+            />
+            <div style={{ minWidth: 0, textAlign: 'left' }}>
+              <div
+                style={{
+                  fontSize: 9.5,
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                  color: ENCORE.accentGreen,
+                  lineHeight: 1.1,
+                }}
+              >
+                Up Next
+              </div>
+              <div
+                dir="auto"
+                style={{
+                  fontSize: 11,
+                  fontWeight: 600,
+                  color: ENCORE.textSecondary,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  lineHeight: 1.2,
+                }}
+              >
+                {upNextTrack.title}
+              </div>
+            </div>
+          </button>
+        ) : null}
+
         <button
           type="button"
           title="Now Playing View"

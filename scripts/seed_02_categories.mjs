@@ -38,6 +38,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -49,8 +50,13 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 
 const FULL_BACKUP_PATH = path.join(ROOT, 'backups', 'audio_sources_backup.json');
+const GZ_BACKUP_PATH = path.join(ROOT, 'backups', 'audio_sources_backup.json.gz');
 const SLIM_BACKUP_PATH = path.join(ROOT, 'backups', 'non_quran_audio_backup.json');
-const BACKUP_PATH = fs.existsSync(FULL_BACKUP_PATH) ? FULL_BACKUP_PATH : SLIM_BACKUP_PATH;
+const BACKUP_PATH = fs.existsSync(SLIM_BACKUP_PATH)
+  ? SLIM_BACKUP_PATH
+  : fs.existsSync(FULL_BACKUP_PATH)
+    ? FULL_BACKUP_PATH
+    : GZ_BACKUP_PATH;
 const REVIEW_PATH = path.join(ROOT, 'backups', 'needs_manual_review.json');
 const DEAD_URLS_PATH = path.join(ROOT, 'backups', 'dead_audio_urls.json');
 
@@ -1512,7 +1518,10 @@ async function main() {
     console.warn('[Step 3] SUPABASE_SERVICE_ROLE_KEY not set — running in --dry-run classification mode.');
   }
 
-  const backup = JSON.parse(fs.readFileSync(BACKUP_PATH, 'utf8'));
+  const rawBuf = fs.readFileSync(BACKUP_PATH);
+  const backup = JSON.parse(
+    BACKUP_PATH.endsWith('.gz') ? zlib.gunzipSync(rawBuf).toString('utf8') : rawBuf.toString('utf8')
+  );
   const categoriesToRun = target === 'all' ? SEED_ORDER : [target];
 
   for (const cat of categoriesToRun) {

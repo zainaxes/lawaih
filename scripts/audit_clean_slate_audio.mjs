@@ -84,12 +84,14 @@ async function main() {
   console.log('=== LAWAIH STEP 5 CLEAN-SLATE AUDIO AUDIT ===\n');
 
   // 1. Local Frontend & Cache Checks
-  const backupPath = path.join(ROOT, 'backups', 'audio_sources_backup.json');
+  const backupPath = fs.existsSync(path.join(ROOT, 'backups', 'audio_sources_backup.json'))
+    ? path.join(ROOT, 'backups', 'audio_sources_backup.json')
+    : path.join(ROOT, 'backups', 'audio_sources_backup.json.gz');
   if (!fs.existsSync(backupPath)) {
-    failures.push('Missing backups/audio_sources_backup.json');
+    failures.push('Missing backups/audio_sources_backup.json(.gz)');
   } else {
     const stat = fs.statSync(backupPath);
-    console.log(`[PASS] Backup file verified: backups/audio_sources_backup.json (${(stat.size / (1024 * 1024)).toFixed(2)} MB)`);
+    console.log(`[PASS] Backup file verified: ${path.relative(ROOT, backupPath)} (${(stat.size / (1024 * 1024)).toFixed(2)} MB)`);
   }
 
   const forbiddenFiles = [

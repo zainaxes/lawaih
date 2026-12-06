@@ -19,8 +19,16 @@ import {
   prefetchSurahQueue,
   resolveQuranComMatchedAudio,
 } from './lyricsService';
+import { telemetryService } from './telemetryService';
+import { prefetchNextTrackAndLyrics } from './recommendationService';
+import { audioPhysics } from './audioPhysics';
 
 type Listener = (state: PlaybackState) => void;
+type AutoplayProvider = (
+  seedTrack: Track,
+  excludeIds: string[],
+  options?: { exitRescue?: boolean }
+) => Promise<Track[]>;
 
 const INITIAL_STATE: PlaybackState = {
   currentTrack: null,
@@ -63,9 +71,208 @@ class MediaEngine {
   private lastResumeSaveAt = 0;
   private healedTrackIds = new Set<string>();
 
+  // Recommendation telemetry + 15s pre-fetch + infinite Autoplay state
+  private autoplayProvider: AutoplayProvider | null = null;
+  private isRefillingAutoplay = false;
+  private trackStartedAtMs = 0;
+  private trackListenedSec = 0;
+  private lastTickAtMs = 0;
+  private heartbeatSentForTrackId: string | null = null;
+  private completeSentForTrackId: string | null = null;
+  private bgSurvivalSentForTrackId: string | null = null;
+  private prefetchedForTrackId: string | null = null;
+  private lastPlayedTrack: Track | null = null;
+
   constructor() {
     this.initAudioSession();
     this.startAdhanWatcher();
+  }
+
+  public setAutoplayProvider(provider: AutoplayProvider | null) {
+    this.autoplayProvider = provider;
+  }
+
+  private evaluatePreviousTrackTelemetry(reason: 'switch' | 'ended') {
+    const prev = this.state.currentTrack;
+    if (!prev || prev.is_live_stream) return;
+    const durSec = Math.max(1, (this.state.durationMillis || (prev.duration_sec || 0) * 1000) / 1000);
+    const listenedSec = Math.max(
+      this.trackListenedSec,
+      Math.round((this.state.positionMillis || 0) / 1000)
+    );
+    const ratio = Math.min(1, listenedSec / durSec);
+
+    if (reason === 'ended' || ratio >= 0.8 || listenedSec >= 900) {
+      if (this.completeSentForTrackId !== prev.id) {
+        this.completeSentForTrackId = prev.id;
+        telemetryService.trackEvent({
+          event_type: 'complete',
+          item_id: prev.id,
+          duration_listened_sec: listenedSec,
+          completion_ratio: Number(ratio.toFixed(3)),
+          playback_rate: this.state.playbackRate,
+          volume_level: this.state.volume,
+          is_muted: this.state.isMuted,
+          source_surface: this.state.sourceLabel || 'player',
+        });
+      }
+      return;
+    }
+
+    // Dynamic Skip Guard + Live Exit-Rescue: explicit early skip (< 30s listened and < 35% of track)
+    if (reason === 'switch' && listenedSec > 1 && listenedSec < 30 && ratio < 0.35) {
+      telemetryService.trackEvent({
+        event_type: 'skip_early',
+        item_id: prev.id,
+        duration_listened_sec: listenedSec,
+        completion_ratio: Number(ratio.toFixed(3)),
+        playback_rate: this.state.playbackRate,
+        volume_level: this.state.volume,
+        is_muted: this.state.isMuted,
+        source_surface: this.state.sourceLabel || 'player',
+      });
+
+      // Sub-second Edge Loop: if Exit-Rescue triggered (2 rapid skips <20s), hot-swap Up Next #1!
+      if (telemetryService.isExitRescueActive() && this.autoplayProvider) {
+        const excludeIds = this.state.queue.map((t) => t.id);
+        this.autoplayProvider(prev, excludeIds, { exitRescue: true })
+          .then((rescueTracks) => {
+            if (rescueTracks.length > 0) {
+              this.injectNextInQueue(rescueTracks[0]);
+              audioPhysics.speculativePrefetchUpcoming(this.state.queue, this.state.queueIndex);
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  }
+
+  private updateTelemetryAndPrefetch(posMillis: number, durMillis: number, isPlaying: boolean) {
+    const track = this.state.currentTrack;
+    if (!track || track.is_live_stream) return;
+
+    const now = Date.now();
+    if (isPlaying) {
+      if (this.lastTickAtMs > 0) {
+        const deltaSec = Math.min(2, Math.max(0, (now - this.lastTickAtMs) / 1000));
+        this.trackListenedSec += deltaSec;
+      }
+      this.lastTickAtMs = now;
+    } else {
+      this.lastTickAtMs = 0;
+    }
+
+    const durSec = Math.max(1, (durMillis || (track.duration_sec || 0) * 1000) / 1000);
+    const listenedSec = Math.round(this.trackListenedSec);
+    const ratio = Math.min(1, posMillis / (durSec * 1000));
+    const isSleepOrAmbient =
+      telemetryService.getActiveMood() === 'sleep' ||
+      (track.category?.slug || '').toLowerCase() === 'azkar';
+    const heartbeatThreshold = isSleepOrAmbient ? 120 : 30;
+
+    if (
+      this.heartbeatSentForTrackId !== track.id &&
+      (listenedSec >= heartbeatThreshold || posMillis >= heartbeatThreshold * 1000)
+    ) {
+      this.heartbeatSentForTrackId = track.id;
+      telemetryService.trackEvent({
+        event_type: 'heartbeat_30s',
+        item_id: track.id,
+        duration_listened_sec: Math.max(listenedSec, heartbeatThreshold),
+        completion_ratio: Number(ratio.toFixed(3)),
+        playback_rate: this.state.playbackRate,
+        volume_level: this.state.volume,
+        is_muted: this.state.isMuted,
+        source_surface: this.state.sourceLabel || 'player',
+      });
+    }
+
+    if (
+      this.completeSentForTrackId !== track.id &&
+      (ratio >= 0.8 || listenedSec >= 900)
+    ) {
+      this.completeSentForTrackId = track.id;
+      telemetryService.trackEvent({
+        event_type: 'complete',
+        item_id: track.id,
+        duration_listened_sec: listenedSec,
+        completion_ratio: Number(ratio.toFixed(3)),
+        playback_rate: this.state.playbackRate,
+        volume_level: this.state.volume,
+        is_muted: this.state.isMuted,
+        source_surface: this.state.sourceLabel || 'player',
+      });
+    }
+
+    // Lock-Screen / Background Survival micro-signal (> 5 min flow state)
+    const isHiddenBg =
+      Platform.OS === 'web' &&
+      typeof document !== 'undefined' &&
+      document.visibilityState === 'hidden';
+    if (
+      isPlaying &&
+      isHiddenBg &&
+      listenedSec >= 300 &&
+      this.bgSurvivalSentForTrackId !== track.id
+    ) {
+      this.bgSurvivalSentForTrackId = track.id;
+      telemetryService.trackEvent({
+        event_type: 'background_survival',
+        item_id: track.id,
+        duration_listened_sec: listenedSec,
+        is_background: true,
+        volume_level: this.state.volume,
+        is_muted: this.state.isMuted,
+        source_surface: 'background_lockscreen',
+      });
+    }
+
+    // 15-Second Multi-Track Speculative Prefetch Engine (Track B & Track C audio + lyrics)
+    const remainingMs = durMillis > 0 ? durMillis - posMillis : Infinity;
+    if (
+      isPlaying &&
+      remainingMs <= 15000 &&
+      remainingMs > 0 &&
+      this.prefetchedForTrackId !== track.id
+    ) {
+      this.prefetchedForTrackId = track.id;
+      const nextTrack = this.state.queue[this.state.queueIndex + 1];
+      if (nextTrack) {
+        audioPhysics.speculativePrefetchUpcoming(this.state.queue, this.state.queueIndex);
+      } else if (this.state.repeatMode === 'off') {
+        this.refillAutoplayQueue(track).catch(() => {});
+      }
+    }
+  }
+
+  private async refillAutoplayQueue(seedTrack: Track): Promise<Track[]> {
+    if (!this.autoplayProvider || this.isRefillingAutoplay || seedTrack.is_live_stream) {
+      return [];
+    }
+    this.isRefillingAutoplay = true;
+    try {
+      const excludeIds = this.state.queue.map((t) => t.id);
+      const added = await this.autoplayProvider(seedTrack, excludeIds, {
+        exitRescue: telemetryService.isExitRescueActive(),
+      });
+      if (added.length > 0) {
+        const existingSet = new Set(this.state.queue.map((t) => t.id));
+        const uniqueAdded = added.filter((t) => !existingSet.has(t.id));
+        if (uniqueAdded.length > 0) {
+          const nextQueue = [...this.state.queue, ...uniqueAdded];
+          this.emit({ queue: nextQueue });
+          prefetchNextTrackAndLyrics(uniqueAdded[0]);
+          audioPhysics.speculativePrefetchUpcoming(nextQueue, this.state.queueIndex);
+          this.persistResumeIfNeeded(true);
+          return uniqueAdded;
+        }
+      }
+      return [];
+    } catch {
+      return [];
+    } finally {
+      this.isRefillingAutoplay = false;
+    }
   }
 
   private async initAudioSession() {
@@ -451,6 +658,12 @@ class MediaEngine {
     forcedMode?: PlaybackMode,
     autoPlay = true
   ): Promise<void> {
+    const prevTrackBeforeSwitch = this.state.currentTrack;
+    if (prevTrackBeforeSwitch && prevTrackBeforeSwitch.id !== track.id) {
+      this.evaluatePreviousTrackTelemetry('switch');
+    }
+    this.lastPlayedTrack = prevTrackBeforeSwitch;
+
     const seq = ++this.playSeq;
     const nextQueue = queue && queue.length > 0 ? queue : [track];
     const nextIndex = Math.max(
@@ -462,6 +675,25 @@ class MediaEngine {
       (this.state.mode === 'video' && (track.video_480p_url || track.video_720p_url)
         ? 'video'
         : 'audio');
+
+    this.trackStartedAtMs = Date.now();
+    this.trackListenedSec = 0;
+    this.lastTickAtMs = autoPlay ? Date.now() : 0;
+    this.heartbeatSentForTrackId = null;
+    this.completeSentForTrackId = null;
+    this.bgSurvivalSentForTrackId = null;
+    this.prefetchedForTrackId = null;
+
+    if (autoPlay && !track.is_live_stream) {
+      telemetryService.trackEvent({
+        event_type: 'play_start',
+        item_id: track.id,
+        playback_rate: this.state.playbackRate,
+        volume_level: this.state.volume,
+        is_muted: this.state.isMuted,
+        source_surface: this.state.sourceLabel || 'player',
+      });
+    }
 
     await this.unloadCurrent();
     if (seq !== this.playSeq) return;
@@ -497,8 +729,9 @@ class MediaEngine {
     this.persistResumeIfNeeded(true);
 
     if (Platform.OS === 'web') {
-      // Silently preload current Surah & next Surah word-level segments into IndexedDB immediately
+      // Silently preload current Surah + speculative 2-track audio & synced Mushaf/lyrics (Track B & C)
       prefetchSurahQueue(track, nextQueue, nextIndex);
+      audioPhysics.speculativePrefetchUpcoming(nextQueue, nextIndex);
       this.updateWebMediaSession(track);
       const candidates = this.buildWebMediaCandidates(track, targetMode, uri, isOffline);
       let candidateIdx = 0;
@@ -573,6 +806,14 @@ class MediaEngine {
         audioEl.volume = this.state.isMuted ? 0 : this.state.volume;
         audioEl.muted = this.state.isMuted;
         audioEl.playbackRate = track.is_live_stream ? 1 : this.state.playbackRate;
+        audioPhysics.applyLoudnessNormalization(audioEl, track, this.state.volume, this.state.isMuted);
+        audioPhysics.applySmoothTransitionFadeIn(
+          audioEl,
+          this.lastPlayedTrack,
+          track,
+          audioEl.volume,
+          this.state.isMuted
+        );
 
         if (autoPlay) {
           this.emit({ isBuffering: true, error: null });
@@ -765,16 +1006,19 @@ class MediaEngine {
       if (!mediaEl) return;
       const isLive = Boolean(this.state.currentTrack?.is_live_stream);
       const posMillis = (mediaEl.currentTime || 0) * 1000;
+      const durMillis = isLive
+        ? 0
+        : Number.isFinite(mediaEl.duration)
+        ? mediaEl.duration * 1000
+        : this.state.durationMillis;
+      const isPlaying = !mediaEl.paused;
       this.emit({
         positionMillis: posMillis,
-        durationMillis: isLive
-          ? 0
-          : Number.isFinite(mediaEl.duration)
-          ? mediaEl.duration * 1000
-          : this.state.durationMillis,
-        isPlaying: !mediaEl.paused,
+        durationMillis: durMillis,
+        isPlaying,
       });
       this.checkABLoopAndSleep(posMillis);
+      this.updateTelemetryAndPrefetch(posMillis, durMillis, isPlaying);
       this.persistResumeIfNeeded(false);
     }, 450);
   }
@@ -784,13 +1028,15 @@ class MediaEngine {
     const isLive = Boolean(this.state.currentTrack?.is_live_stream);
     const pos = (status.currentTime || 0) * 1000;
     const dur = (status.duration || 0) * 1000;
+    const effectiveDur = isLive ? 0 : dur || this.state.durationMillis;
     this.emit({
       isPlaying: status.playing,
       isBuffering: status.isBuffering,
       positionMillis: pos,
-      durationMillis: isLive ? 0 : dur || this.state.durationMillis,
+      durationMillis: effectiveDur,
     });
     this.checkABLoopAndSleep(pos);
+    this.updateTelemetryAndPrefetch(pos, effectiveDur, status.playing);
     this.persistResumeIfNeeded(false);
     if (status.didJustFinish && !isLive) {
       this.handleTrackEnded();
@@ -798,6 +1044,7 @@ class MediaEngine {
   }
 
   private async handleTrackEnded() {
+    this.evaluatePreviousTrackTelemetry('ended');
     if (this.state.sleepTimerEndOfTrack) {
       this.setSleepTimer(null);
       this.emit({ isPlaying: false });
@@ -870,7 +1117,25 @@ class MediaEngine {
 
   public async seekTo(positionMillis: number) {
     if (this.state.currentTrack?.is_live_stream) return;
+    const prevPosMillis = this.state.positionMillis || 0;
     const clamped = Math.max(0, positionMillis);
+
+    // Subconscious Micro-Signal Radar: Rewind / Scrub-Back (-5s to -45s) -> 10x signal + heatmap!
+    const backwardSec = (prevPosMillis - clamped) / 1000;
+    if (this.state.currentTrack && backwardSec >= 5 && backwardSec <= 45) {
+      telemetryService.trackEvent(
+        {
+          event_type: 'rewind_10s',
+          item_id: this.state.currentTrack.id,
+          rewind_timestamp_sec: Math.round(clamped / 1000),
+          duration_listened_sec: Math.round(this.trackListenedSec),
+          volume_level: this.state.volume,
+          source_surface: 'player_scrubber',
+        },
+        true
+      );
+    }
+
     this.emit({ positionMillis: clamped });
 
     if (Platform.OS === 'web') {
@@ -973,7 +1238,7 @@ class MediaEngine {
   }
 
   public async playNext() {
-    const { queue, queueIndex, isShuffle, repeatMode } = this.state;
+    const { queue, queueIndex, isShuffle, repeatMode, currentTrack } = this.state;
     if (queue.length === 0) return;
 
     let nextIdx = queueIndex + 1;
@@ -982,6 +1247,17 @@ class MediaEngine {
     } else if (nextIdx >= queue.length) {
       if (repeatMode === 'all') {
         nextIdx = 0;
+      } else if (currentTrack && !currentTrack.is_live_stream) {
+        // Zero Dead Ends: seamlessly refill infinite Autoplay queue
+        const added = await this.refillAutoplayQueue(currentTrack);
+        if (added.length > 0) {
+          const updatedQueue = this.state.queue;
+          const playIdx = Math.max(0, updatedQueue.findIndex((t) => t.id === added[0].id));
+          await this.playTrack(updatedQueue[playIdx], updatedQueue, 0);
+          return;
+        }
+        this.emit({ isPlaying: false });
+        return;
       } else {
         this.emit({ isPlaying: false });
         return;
@@ -1012,13 +1288,31 @@ class MediaEngine {
   }
 
   public setVolume(nextVolume: number) {
+    const prevVolume = this.state.volume;
     const clamped = Math.max(0, Math.min(1, nextVolume));
     const nextMuted = clamped === 0;
+    const delta = clamped - prevVolume;
+
+    // Subconscious Micro-Signal Radar: Volume-Up endorsement / Volume-Down soft rejection
+    if (this.state.currentTrack && !this.state.currentTrack.is_live_stream && Math.abs(delta) >= 0.15) {
+      telemetryService.trackEvent({
+        event_type: delta > 0 ? 'volume_up' : 'volume_down',
+        item_id: this.state.currentTrack.id,
+        volume_level: clamped,
+        volume_delta: Number(delta.toFixed(2)),
+        source_surface: 'player_volume',
+      });
+    }
+
     this.emit({ volume: clamped, isMuted: nextMuted });
     if (Platform.OS === 'web') {
       if (this.webAudio) {
-        this.webAudio.volume = clamped;
-        this.webAudio.muted = nextMuted;
+        audioPhysics.applyLoudnessNormalization(
+          this.webAudio,
+          this.state.currentTrack,
+          clamped,
+          nextMuted
+        );
       }
       if (this.webVideo) {
         this.webVideo.volume = clamped;
@@ -1050,6 +1344,26 @@ class MediaEngine {
       this.emit({ queue: nextQueue });
       this.persistResumeIfNeeded(true);
     }
+  }
+
+  /**
+   * Injects a track right after the currently playing item (used by Reflection Clips flywheel).
+   */
+  public injectNextInQueue(track: Track) {
+    const { queue, queueIndex } = this.state;
+    const filtered = queue.filter((t, idx) => t.id !== track.id || idx === queueIndex);
+    if (filtered.some((t, idx) => t.id === track.id && idx === queueIndex)) {
+      return;
+    }
+    const insertAt = Math.min(filtered.length, Math.max(0, queueIndex + 1));
+    const nextQueue = [
+      ...filtered.slice(0, insertAt),
+      track,
+      ...filtered.slice(insertAt),
+    ];
+    this.emit({ queue: nextQueue });
+    prefetchNextTrackAndLyrics(track);
+    this.persistResumeIfNeeded(true);
   }
 
   public removeFromQueue(index: number) {

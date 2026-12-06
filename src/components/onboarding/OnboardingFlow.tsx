@@ -19,8 +19,20 @@ import { useLawaih } from '../../context/LawaihContext';
 import { useKeyboardOpen } from '../../hooks/useKeyboardOpen';
 import { toDisplayImageUri } from '../../services/artworkResolver';
 import { LawaihMarkSvg } from '../encore/GlobalTopBar';
+import {
+  ImportTasteResult,
+  importTasteFromInput,
+} from '../../services/recommendationService';
 
 const API_BASE = Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
+
+const ONBOARDING_INTENTS = [
+  { id: 'quran', label: 'Quran', icon: 'book-outline' },
+  { id: 'lectures', label: 'Lectures', icon: 'mic-outline' },
+  { id: 'naats', label: 'Naats', icon: 'musical-notes-outline' },
+  { id: 'focus', label: 'Focus', icon: 'headset-outline' },
+  { id: 'sleep', label: 'Sleep', icon: 'moon-outline' },
+] as const;
 
 interface OnboardingScholar {
   id: string;
@@ -83,7 +95,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
   const isDesktop = width >= 768;
   const keyboardOpen = useKeyboardOpen();
 
-  const { catalog, onboarding, completeOnboarding, skipOnboarding } = useLawaih();
+  const { catalog, onboarding, completeOnboarding, skipOnboarding, createPlaylist, showToast } = useLawaih();
 
   const [step, setStep] = useState<StepNum>(1);
   const [exitingStep, setExitingStep] = useState<StepNum | null>(null);
@@ -104,6 +116,15 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
       ? onboarding.languages
       : ['Urdu', 'Arabic']
   );
+  const [selectedIntents, setSelectedIntents] = useState<string[]>(() =>
+    Array.isArray(onboarding.intents) && onboarding.intents.length > 0
+      ? onboarding.intents
+      : ['quran', 'lectures']
+  );
+  const [importerOpen, setImporterOpen] = useState(false);
+  const [importInput, setImportInput] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<ImportTasteResult | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
   const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -243,6 +264,36 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
     );
   }, []);
 
+  const toggleIntent = useCallback((intentId: string) => {
+    setSelectedIntents((prev) =>
+      prev.includes(intentId) ? prev.filter((item) => item !== intentId) : [...prev, intentId]
+    );
+  }, []);
+
+  const handleRunImport = useCallback(async () => {
+    if (!importInput.trim() || importing) return;
+    setImporting(true);
+    try {
+      const res = await importTasteFromInput(importInput, catalog);
+      setImportResult(res);
+      if (res.matchedScholars.length > 0) {
+        setSelectedScholarIds((prev) =>
+          Array.from(new Set([...prev, ...res.matchedScholars.map((s) => s.id)]))
+        );
+      }
+      if (res.starterTracks.length > 0) {
+        await createPlaylist(
+          'Imported Favorites',
+          undefined,
+          res.starterTracks.map((t) => t.id)
+        );
+      }
+      showToast(res.message);
+    } finally {
+      setImporting(false);
+    }
+  }, [importInput, importing, catalog, createPlaylist, showToast]);
+
   const handleFinish = useCallback(async () => {
     if (submitting) return;
     setSubmitting(true);
@@ -250,12 +301,20 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
       await completeOnboarding({
         scholarIds: selectedScholarIds,
         languages: selectedLanguages,
+        intents: selectedIntents,
       });
       onNavigate('/');
     } finally {
       setSubmitting(false);
     }
-  }, [submitting, completeOnboarding, selectedScholarIds, selectedLanguages, onNavigate]);
+  }, [
+    submitting,
+    completeOnboarding,
+    selectedScholarIds,
+    selectedLanguages,
+    selectedIntents,
+    onNavigate,
+  ]);
 
   // Build 3 live columns for Screen 1's tilted opposite-flow marquee (real photography + DB scholar/book art)
   const marqueeColumns = useMemo(() => {
@@ -977,6 +1036,101 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                 </button>
               ) : null}
             </div>
+
+            {/* Smart Spotify / YouTube Taste Importer */}
+            <div style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                onClick={() => setImporterOpen((v) => !v)}
+                style={{
+                  width: '100%',
+                  height: 36,
+                  borderRadius: 8,
+                  border: '1px solid rgba(30, 215, 96, 0.28)',
+                  backgroundColor: importerOpen
+                    ? 'rgba(30, 215, 96, 0.14)'
+                    : 'rgba(255, 255, 255, 0.04)',
+                  color: ENCORE.accentGreen,
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  cursor: 'pointer',
+                }}
+              >
+                <Ionicons name="swap-horizontal-outline" size={15} color={ENCORE.accentGreen} />
+                <span>
+                  {importerOpen
+                    ? 'Hide Spotify / YouTube Importer'
+                    : 'Coming from Spotify or YouTube? Import your favorites'}
+                </span>
+              </button>
+
+              {importerOpen ? (
+                <div
+                  style={{
+                    marginTop: 8,
+                    padding: 12,
+                    borderRadius: 10,
+                    backgroundColor: '#181818',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <span style={{ fontSize: 12, color: '#B3B3B3', lineHeight: 1.4 }}>
+                    Paste a playlist link or type scholar/Qari names (e.g. Mishary, Owais Raza Qadri, Saqib Raza):
+                  </span>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      type="text"
+                      value={importInput}
+                      onChange={(e) => setImportInput(e.target.value)}
+                      placeholder="Paste link or comma-separated names…"
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        height: 38,
+                        borderRadius: 8,
+                        border: '1px solid rgba(255,255,255,0.12)',
+                        backgroundColor: '#121212',
+                        color: '#FFFFFF',
+                        fontSize: 13.5,
+                        padding: '0 10px',
+                        outline: 'none',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={importing || !importInput.trim()}
+                      onClick={handleRunImport}
+                      style={{
+                        height: 38,
+                        padding: '0 14px',
+                        borderRadius: 8,
+                        border: 'none',
+                        backgroundColor: ENCORE.accentGreen,
+                        color: '#000000',
+                        fontSize: 12.5,
+                        fontWeight: 800,
+                        cursor: importing ? 'wait' : 'pointer',
+                        opacity: importing || !importInput.trim() ? 0.5 : 1,
+                      }}
+                    >
+                      {importing ? 'Matching…' : 'Match'}
+                    </button>
+                  </div>
+                  {importResult ? (
+                    <span style={{ fontSize: 12, color: ENCORE.accentGreen, fontWeight: 600 }}>
+                      {importResult.message}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           </div>
 
           {/* 3-Column Scrollable Circular Scholar Grid */}
@@ -1317,7 +1471,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
             </p>
           </div>
 
-          {/* 2-Column Editorial Language Card Grid */}
+          {/* Intent Chips + 2-Column Editorial Language Card Grid */}
           <div
             className="encore-no-scrollbar"
             style={{
@@ -1327,6 +1481,59 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
               padding: '4px 20px 104px',
             }}
           >
+            {/* Spiritual Listening Intent Selector */}
+            <div style={{ marginBottom: 18 }}>
+              <div
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  color: '#B3B3B3',
+                  marginBottom: 8,
+                  letterSpacing: '0.02em',
+                }}
+              >
+                What brings you to Lawaih today?
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {ONBOARDING_INTENTS.map((intent) => {
+                  const active = selectedIntents.includes(intent.id);
+                  return (
+                    <button
+                      key={intent.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleIntent(intent.id)}
+                      style={{
+                        height: 36,
+                        padding: '0 14px',
+                        borderRadius: 9999,
+                        border: active
+                          ? '1.5px solid #1ED760'
+                          : '1.5px solid rgba(255,255,255,0.12)',
+                        backgroundColor: active
+                          ? 'rgba(30, 215, 96, 0.18)'
+                          : '#1E1E1E',
+                        color: active ? '#1ED760' : '#FFFFFF',
+                        fontSize: 13,
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Ionicons
+                        name={intent.icon as any}
+                        size={14}
+                        color={active ? '#1ED760' : '#B3B3B3'}
+                      />
+                      <span>{intent.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div
               style={{
                 display: 'grid',

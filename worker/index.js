@@ -1,9 +1,19 @@
+import {
+  handleAutoplayQueueApi,
+  handleEmbedItemApi,
+  handleEventsBatchApi,
+  handleHomeFeedApi,
+  handleHybridSearchApi,
+  handleImportTasteApi,
+  handleSeedTasteApi,
+} from './recEngine.js';
+
 const SITE_ORIGIN = 'https://lawaih.zainaxes.com';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, HEAD, PATCH, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Range',
+  'Access-Control-Allow-Methods': 'GET, POST, HEAD, PATCH, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Range, Authorization, X-Lawaih-User',
   'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges, Content-Type',
 };
 
@@ -1653,6 +1663,34 @@ export default {
 
     if (pathname === '/api/feed/personalized') {
       return handlePersonalizedFeedApi(request, env);
+    }
+
+    if (pathname === '/api/events/batch') {
+      return handleEventsBatchApi(request, env, ctx);
+    }
+
+    if (pathname === '/api/embed/item') {
+      return handleEmbedItemApi(request, env);
+    }
+
+    if (pathname === '/api/feed/home') {
+      return handleHomeFeedApi(request, env, ctx);
+    }
+
+    if (pathname === '/api/queue/autoplay') {
+      return handleAutoplayQueueApi(request, env, ctx);
+    }
+
+    if (pathname === '/api/onboarding/seed-taste') {
+      return handleSeedTasteApi(request, env);
+    }
+
+    if (pathname === '/api/onboarding/import-taste') {
+      return handleImportTasteApi(request, env);
+    }
+
+    if (pathname === '/api/search') {
+      return handleHybridSearchApi(request, env);
     }
 
     if (pathname === '/api/book-cover') {

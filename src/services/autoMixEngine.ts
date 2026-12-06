@@ -17,14 +17,14 @@ export function buildAutoMixes(
   const hour = now.getHours();
   const isFriday = now.getDay() === 5;
 
-  const bySlug = (slug: string) =>
-    allTracks.filter((t) => t.category?.slug === slug);
+  const bySlugs = (...slugs: string[]) =>
+    allTracks.filter((t) => slugs.includes((t.category?.slug || '').toLowerCase()));
 
   // 1. Time-of-day Mix
   if (hour >= 5 && hour < 12) {
     const morning = [
-      ...bySlug('morning-evening-azkar').slice(0, 6),
-      ...bySlug('quran-tilawat').slice(0, 8),
+      ...bySlugs('azkar', 'morning-evening-azkar').slice(0, 6),
+      ...bySlugs('quran', 'quran-tilawat').slice(0, 8),
     ];
     if (morning.length > 0) {
       mixes.push({
@@ -36,11 +36,11 @@ export function buildAutoMixes(
     }
   } else if (hour >= 21 || hour < 5) {
     const nightKeywords = ['mulk', 'yaseen', 'ya-sin', 'muzzammil', 'waqiah', 'rahman'];
-    const soothing = bySlug('quran-tilawat').filter((t) =>
+    const quranPool = bySlugs('quran', 'quran-tilawat');
+    const soothing = quranPool.filter((t) =>
       nightKeywords.some((k) => t.title.toLowerCase().includes(k))
     );
-    const nightTracks =
-      soothing.length >= 4 ? soothing : bySlug('quran-tilawat').slice(0, 10);
+    const nightTracks = soothing.length >= 4 ? soothing : quranPool.slice(0, 10);
     if (nightTracks.length > 0) {
       mixes.push({
         id: 'mix-night',
@@ -55,10 +55,13 @@ export function buildAutoMixes(
   if (isFriday) {
     const jummah = allTracks.filter((t) => {
       const s = `${t.title} ${t.album_or_collection}`.toLowerCase();
+      const slug = (t.category?.slug || '').toLowerCase();
       return (
         s.includes('kahf') ||
-        t.category?.slug === 'naat-sharif' ||
-        t.category?.slug === 'bayan-lectures'
+        t.surah_number === 18 ||
+        slug === 'naats' ||
+        slug === 'bayans' ||
+        slug === 'tafsir-dars'
       );
     });
     if (jummah.length > 0) {
@@ -76,12 +79,7 @@ export function buildAutoMixes(
   const favReciterIds = new Set(
     allTracks.filter((t) => recentSet.has(t.id)).map((t) => t.reciter_id)
   );
-  const naatTracks = allTracks.filter(
-    (t) =>
-      t.category?.slug === 'naat-sharif' ||
-      t.category?.slug === 'hamd' ||
-      t.category?.slug === 'manqabat'
-  );
+  const naatTracks = bySlugs('naats', 'nasheeds', 'naat-sharif', 'hamd', 'manqabat');
   const sortedNaats = [...naatTracks].sort((a, b) => {
     const aFav = favReciterIds.has(a.reciter_id) ? 1 : 0;
     const bFav = favReciterIds.has(b.reciter_id) ? 1 : 0;

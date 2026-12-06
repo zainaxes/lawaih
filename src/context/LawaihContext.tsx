@@ -51,6 +51,15 @@ import {
 } from '../services/localUserData';
 import { decodeSharedPlaylist } from '../services/playlistShare';
 import { ensureCacheVersionFresh } from '../utils/cacheVersionGuard';
+import { telemetryService } from '../services/telemetryService';
+import {
+  DynamicHomeFeedResponse,
+  MoodSlug,
+  fetchAutoplayQueue,
+  fetchDynamicHomeFeed,
+  seedTasteFromOnboarding,
+  smartPrecacheDailyMix,
+} from '../services/recommendationService';
 
 interface SharedPlaylistView {
   name: string;
@@ -61,6 +70,7 @@ export interface OnboardingState {
   completed: boolean;
   scholarIds: string[];
   languages: string[];
+  intents?: string[];
   updatedAt?: number;
 }
 
@@ -83,6 +93,7 @@ function readInitialOnboarding(): OnboardingState {
           completed: Boolean(parsed?.completed),
           scholarIds: Array.isArray(parsed?.scholarIds) ? parsed.scholarIds : [],
           languages: Array.isArray(parsed?.languages) ? parsed.languages : [],
+          intents: Array.isArray(parsed?.intents) ? parsed.intents : [],
           updatedAt: parsed?.updatedAt,
         };
       }
@@ -90,7 +101,7 @@ function readInitialOnboarding(): OnboardingState {
       // ignore storage errors
     }
   }
-  return { completed: false, scholarIds: [], languages: [] };
+  return { completed: false, scholarIds: [], languages: [], intents: [] };
 }
 
 interface LawaihContextValue {
@@ -169,9 +180,20 @@ interface LawaihContextValue {
   onboarding: OnboardingState;
   onboardingOpen: boolean;
   openOnboarding: () => void;
-  completeOnboarding: (picks: { scholarIds: string[]; languages: string[] }) => Promise<void>;
+  completeOnboarding: (picks: {
+    scholarIds: string[];
+    languages: string[];
+    intents?: string[];
+  }) => Promise<void>;
   skipOnboarding: () => void;
   personalizedFeed: PersonalizedFeedData | null;
+
+  activeMood: MoodSlug;
+  setActiveMood: (mood: MoodSlug) => void;
+  homeRecFeed: DynamicHomeFeedResponse | null;
+  isHomeRecLoading: boolean;
+  refreshHomeRecFeed: (overrideMood?: MoodSlug) => Promise<void>;
+  injectClipTrackIntoAutoplay: (track: Track, playImmediately?: boolean) => Promise<void>;
 
   toastMessage: string | null;
   showToast: (msg: string) => void;
@@ -218,10 +240,21 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
   // Auto-open onboarding cleanly on first visit (web & native) until completed or skipped.
   const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() => !readInitialOnboarding().completed);
   const [personalizedFeed, setPersonalizedFeed] = useState<PersonalizedFeedData | null>(null);
+  const [activeMood, setActiveMoodState] = useState<MoodSlug>('all');
+  const [homeRecFeed, setHomeRecFeed] = useState<DynamicHomeFeedResponse | null>(null);
+  const [isHomeRecLoading, setIsHomeRecLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<any>(null);
   const restoredResumeRef = useRef(false);
   const lastPlaybackErrorRef = useRef<string | null>(null);
+  const precachedOnceRef = useRef(false);
+  const latestRecContextRef = useRef({
+    catalog: null as CatalogSnapshot | null,
+    mood: 'all' as MoodSlug,
+    likedTrackIds: [] as string[],
+    recentTrackIds: [] as string[],
+    followedScholarIds: [] as string[],
+  });
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -343,14 +376,139 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [onboarding.completed, onboarding.scholarIds, onboarding.languages, fetchPersonalizedFeed]);
 
+  const refreshHomeRecFeed = useCallback(
+    async (overrideMood?: MoodSlug) => {
+      const effectiveMood = overrideMood ?? activeMood;
+      setIsHomeRecLoading(true);
+      try {
+        const res = await fetchDynamicHomeFeed({
+          catalog,
+          mood: effectiveMood,
+          likedTrackIds,
+          recentTrackIds,
+          followedScholarIds,
+        });
+        setHomeRecFeed(res);
+
+        // Smart offline pre-caching of Surah Al-Kahf / top Daily Mix when online
+        if (!precachedOnceRef.current && isOnline && res.quickPicks.length > 0) {
+          precachedOnceRef.current = true;
+          const precacheTargets = res.surahKahfTrack
+            ? [res.surahKahfTrack, ...res.quickPicks.slice(0, 2)]
+            : res.quickPicks.slice(0, 3);
+          smartPrecacheDailyMix(precacheTargets);
+        }
+      } finally {
+        setIsHomeRecLoading(false);
+      }
+    },
+    [activeMood, catalog, likedTrackIds, recentTrackIds, followedScholarIds, isOnline]
+  );
+
+  const setActiveMood = useCallback(
+    (mood: MoodSlug) => {
+      setActiveMoodState(mood);
+      telemetryService.setActiveMood(mood);
+      telemetryService.trackEvent(
+        {
+          event_type: 'mood_tap',
+          source_surface: 'home_mood_bar',
+          metadata: { mood },
+        },
+        true
+      );
+      refreshHomeRecFeed(mood);
+    },
+    [refreshHomeRecFeed]
+  );
+
+  const injectClipTrackIntoAutoplay = useCallback(
+    async (track: Track, playImmediately = false) => {
+      telemetryService.trackEvent(
+        {
+          event_type: 'clip_replay',
+          item_id: track.id,
+          source_surface: 'reflection_clips',
+        },
+        true
+      );
+      if (playImmediately) {
+        setRecentTrackIds((prev) => [track.id, ...prev.filter((id) => id !== track.id)].slice(0, 40));
+        const upcoming = await fetchAutoplayQueue({
+          seedTrack: track,
+          catalog,
+          excludeIds: [track.id],
+          mood: activeMood,
+          likedTrackIds,
+          recentTrackIds,
+          followedScholarIds,
+          limit: 10,
+        });
+        await mediaEngine.playTrack(track, [track, ...upcoming], 0);
+        showToast(`Playing full track: ${track.title}`);
+      } else {
+        mediaEngine.injectNextInQueue(track);
+        showToast(`Up next in Autoplay: ${track.title}`);
+      }
+      refreshHomeRecFeed();
+    },
+    [
+      catalog,
+      activeMood,
+      likedTrackIds,
+      recentTrackIds,
+      followedScholarIds,
+      showToast,
+      refreshHomeRecFeed,
+    ]
+  );
+
+  useEffect(() => {
+    latestRecContextRef.current = {
+      catalog,
+      mood: activeMood,
+      likedTrackIds,
+      recentTrackIds,
+      followedScholarIds,
+    };
+  }, [catalog, activeMood, likedTrackIds, recentTrackIds, followedScholarIds]);
+
+  useEffect(() => {
+    mediaEngine.setAutoplayProvider(async (seedTrack, excludeIds, options) => {
+      const ctx = latestRecContextRef.current;
+      return fetchAutoplayQueue({
+        seedTrack,
+        catalog: ctx.catalog,
+        excludeIds,
+        mood: ctx.mood,
+        likedTrackIds: ctx.likedTrackIds,
+        recentTrackIds: ctx.recentTrackIds,
+        followedScholarIds: ctx.followedScholarIds,
+        exitRescue: Boolean(options?.exitRescue),
+        limit: 10,
+      });
+    });
+    return () => {
+      mediaEngine.setAutoplayProvider(null);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (catalog && catalog.tracks.length > 0) {
+      refreshHomeRecFeed();
+    }
+  }, [catalog, refreshHomeRecFeed]);
+
   const completeOnboarding = useCallback(
-    async (picks: { scholarIds: string[]; languages: string[] }) => {
+    async (picks: { scholarIds: string[]; languages: string[]; intents?: string[] }) => {
       const uniqueScholars = Array.from(new Set(picks.scholarIds.filter(Boolean)));
       const uniqueLangs = Array.from(new Set(picks.languages.filter(Boolean)));
+      const uniqueIntents = Array.from(new Set((picks.intents || []).filter(Boolean)));
       const nextState: OnboardingState = {
         completed: true,
         scholarIds: uniqueScholars,
         languages: uniqueLangs,
+        intents: uniqueIntents,
         updatedAt: Date.now(),
       };
       setOnboarding(nextState);
@@ -382,15 +540,23 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         });
       }
 
-      // Prefetch personalized feed before closing into Home
+      // Second-1 Taste Seeder: seed initial taste vector + prefetch personalized & Home feed
       await Promise.race([
-        fetchPersonalizedFeed(uniqueScholars, uniqueLangs),
+        Promise.allSettled([
+          seedTasteFromOnboarding({
+            scholarIds: uniqueScholars,
+            languages: uniqueLangs,
+            intents: uniqueIntents,
+          }),
+          fetchPersonalizedFeed(uniqueScholars, uniqueLangs),
+        ]),
         new Promise((resolve) => setTimeout(resolve, 900)),
       ]);
 
       setOnboardingOpen(false);
+      refreshHomeRecFeed();
     },
-    [fetchPersonalizedFeed]
+    [fetchPersonalizedFeed, refreshHomeRecFeed]
   );
 
   const skipOnboarding = useCallback(() => {
@@ -561,6 +727,11 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         const exists = prev.includes(trackId);
         const next = exists ? prev.filter((id) => id !== trackId) : [trackId, ...prev];
         saveLikedTrackIds(next).catch(() => {});
+        telemetryService.trackEvent({
+          event_type: exists ? 'unsave' : 'save',
+          item_id: trackId,
+          source_surface: 'library_like',
+        });
         showToast(exists ? 'Removed from Liked Reflections' : 'Added to Liked Reflections');
         return next;
       });
@@ -586,6 +757,14 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         saveCustomPlaylists(next).catch(() => {});
         return next;
       });
+      if (ids.length > 0) {
+        telemetryService.trackEvent({
+          event_type: 'playlist_add',
+          item_id: ids[0],
+          source_surface: 'playlist_create',
+          metadata: { playlist_title: pl.name, track_count: ids.length },
+        });
+      }
       showToast(`Created "${pl.name}"`);
       return pl;
     },
@@ -617,7 +796,15 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
           return { ...p, trackIds: [...p.trackIds, trackId] };
         });
         saveCustomPlaylists(next).catch(() => {});
-        if (target) showToast(`Added to "${target.name}"`);
+        if (target) {
+          telemetryService.trackEvent({
+            event_type: 'playlist_add',
+            item_id: trackId,
+            source_surface: 'playlist_add',
+            metadata: { playlist_title: target.name },
+          });
+          showToast(`Added to "${target.name}"`);
+        }
         return next;
       });
     },
@@ -759,6 +946,13 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         completeOnboarding,
         skipOnboarding,
         personalizedFeed,
+
+        activeMood,
+        setActiveMood,
+        homeRecFeed,
+        isHomeRecLoading,
+        refreshHomeRecFeed,
+        injectClipTrackIntoAutoplay,
 
         toastMessage,
         showToast,

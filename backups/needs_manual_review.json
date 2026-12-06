@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-06T10:21:20.722Z",
-  "count": 1908,
+  "generated_at": "2026-12-06T10:42:54.808Z",
+  "count": 1913,
   "items": [
     {
       "id": "0068cb67-2e63-4260-8534-18f97d305876",
@@ -17173,6 +17173,51 @@
       "audio_url": "https://archive.org/download/audiobayansbyzainaxes/Allama%20iqbal%E2%9D%A4%20Bayan%202023%20SAQIB%20Raza%20Msutafai%20with%20Peer%20Ajmal%20Raza%20Qadri.mp3",
       "duration_sec": 1075,
       "reason": "cross_scholar_mismatch:url=saqib-raza-mustafai,title=peer-ajmal-raza-qadri"
+    },
+    {
+      "id": "20f72e11-9297-4505-863b-a5093684277d",
+      "title": "Abu Talib (A.S) Ka Gharana",
+      "legacy_category_slug": "manqabat",
+      "legacy_scholar": "hycindia",
+      "audio_url": "https://archive.org/download/NadeemSarwarManqabat2009/09-Abutaliba.s.KaGharana.mp3",
+      "duration_sec": 0,
+      "reason": "archive_org_unverified_collection:nadeemsarwarmanqabat2009"
+    },
+    {
+      "id": "b48b779c-2369-42b9-9ebb-605e9fd67e1e",
+      "title": "Omar Esa - Alhamdulillah (Lyric Nasheed Video)",
+      "legacy_category_slug": "vocals-only-nasheed",
+      "legacy_scholar": "srg",
+      "audio_url": "https://archive.org/download/yt-2mp-3.info-omar-esa-tala-al-badru-official-nasheed-video-vocals-only-64kbps/%5BYT2mp3.info%5D%20-%20Omar%20Esa%20-%20Alhamdulillah%20%28Lyric%20Nasheed%20Video%29%20%2864kbps%29.mp3",
+      "duration_sec": 208,
+      "reason": "archive_org_unverified_collection:yt-2mp-3.info-omar-esa-tala-al-badru-official-nasheed-video-vocals-only-64kbps"
+    },
+    {
+      "id": "ca1216c5-3978-4844-aa45-7aa6d87462ca",
+      "title": "Wo Ba Kammal Hai",
+      "legacy_category_slug": "manqabat",
+      "legacy_scholar": "hycindia",
+      "audio_url": "https://archive.org/download/NadeemSarwarManqabat2009/03-WohBakamaalHai.mp3",
+      "duration_sec": 594,
+      "reason": "archive_org_unverified_collection:nadeemsarwarmanqabat2009"
+    },
+    {
+      "id": "ea01cf61-f856-4d1c-b9fa-6a40c4f01a73",
+      "title": "Allahoo-Allahoo",
+      "legacy_category_slug": "manqabat",
+      "legacy_scholar": "hycindia",
+      "audio_url": "https://archive.org/download/NadeemSarwarManqabat2009/01-Allahoo-allahoo.mp3",
+      "duration_sec": 372,
+      "reason": "archive_org_unverified_collection:nadeemsarwarmanqabat2009"
+    },
+    {
+      "id": "ffca87d8-d21c-4e77-a79e-26623b08fb0b",
+      "title": "Zameenen NABI(saww) Ki",
+      "legacy_category_slug": "manqabat",
+      "legacy_scholar": "hycindia",
+      "audio_url": "https://archive.org/download/NadeemSarwarManqabat2009/02-ZameenenNabisawwKi.mp3",
+      "duration_sec": 435,
+      "reason": "archive_org_unverified_collection:nadeemsarwarmanqabat2009"
     }
   ]
 }
