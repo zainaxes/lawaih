@@ -3,11 +3,14 @@ import type { Session } from '@supabase/supabase-js';
 import { ENCORE } from '../../constants/encoreTheme';
 import {
   CreatorProfile,
+  UserModerationNotification,
   buildCreatorHref,
   creatorSupabase,
   fetchOrEnsureCreatorProfile,
+  fetchUserModerationAlerts,
   getCreatorSession,
   signOutCreator,
+  submitModerationReport,
 } from '../../services/creatorService';
 import { CreatorLandingScreen } from './CreatorLandingScreen';
 import { CreatorSitelinkPages, CreatorSitelinkSlug } from './CreatorSitelinkPages';
@@ -96,6 +99,12 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<CreatorProfile | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [banAlerts, setBanAlerts] = useState<UserModerationNotification[]>([]);
+  const [appealDetails, setAppealDetails] = useState('');
+  const [appealEmail, setAppealEmail] = useState('');
+  const [appealSending, setAppealSending] = useState(false);
+  const [appealSent, setAppealSent] = useState(false);
+  const [appealError, setAppealError] = useState<string | null>(null);
 
   const navigateCreator = useCallback(
     (targetSubPath: string) => {
@@ -109,11 +118,19 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
     setSession(nextSession);
     if (!nextSession) {
       setProfile(null);
+      setBanAlerts([]);
       setAuthReady(true);
       return;
     }
     const p = await fetchOrEnsureCreatorProfile(nextSession);
     setProfile(p);
+    if (p) {
+      setAppealEmail(p.email || nextSession.user.email || '');
+      if (p.is_banned) {
+        const alerts = await fetchUserModerationAlerts(p.id);
+        setBanAlerts(alerts);
+      }
+    }
     setAuthReady(true);
   }, []);
 
@@ -269,6 +286,27 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
       }
 
       if (profile.is_banned) {
+        const handleAppealSubmit = async (e: React.FormEvent) => {
+          e.preventDefault();
+          if (appealSending) return;
+          setAppealSending(true);
+          setAppealError(null);
+          const res = await submitModerationReport({
+            reason: 'Banned Profile Appeal / Report',
+            details: appealDetails.trim() || 'Requesting review of banned account status.',
+            reporterEmail: appealEmail.trim() || profile.email,
+            profileSlug: profile.slug || undefined,
+            profileName: profile.display_name,
+          });
+          setAppealSending(false);
+          if (!res.ok) {
+            setAppealError(res.error || 'Unable to submit report right now.');
+            return;
+          }
+          setAppealSent(true);
+          setAppealDetails('');
+        };
+
         return (
           <div
             style={{
@@ -283,19 +321,149 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
           >
             <div
               style={{
-                maxWidth: 460,
+                width: '100%',
+                maxWidth: 520,
                 backgroundColor: '#181818',
-                borderRadius: 12,
+                borderRadius: 14,
                 border: '1px solid rgba(233,20,41,0.45)',
                 padding: 28,
               }}
             >
-              <h1 style={{ margin: '0 0 10px', fontSize: 24, fontWeight: 800 }}>
-                Creator account suspended
+              <span
+                style={{
+                  display: 'inline-block',
+                  backgroundColor: 'rgba(233,20,41,0.16)',
+                  color: '#FF5A65',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  padding: '4px 10px',
+                  borderRadius: 9999,
+                  marginBottom: 12,
+                }}
+              >
+                Account Banned
+              </span>
+
+              <h1 style={{ margin: '0 0 8px', fontSize: 24, fontWeight: 800 }}>
+                Profile banned due to violations
               </h1>
-              <p style={{ margin: '0 0 20px', color: ENCORE.textSecondary, fontSize: 14.5, lineHeight: 1.6 }}>
-                Uploading and public creator visibility are currently disabled for this account. To request a review, contact <strong style={{ color: '#FFFFFF' }}>report@zainaxes.com</strong>.
+              <p style={{ margin: '0 0 16px', color: ENCORE.textSecondary, fontSize: 14, lineHeight: 1.55 }}>
+                Your profile has been banned due to policy violations. Uploads and public profile visibility are disabled.
               </p>
+
+              {profile.ban_reason ? (
+                <div
+                  style={{
+                    backgroundColor: 'rgba(233,20,41,0.1)',
+                    borderRadius: 8,
+                    padding: '10px 14px',
+                    marginBottom: 16,
+                    fontSize: 13,
+                    color: '#FFB4B9',
+                  }}
+                >
+                  <strong>Violation Reason:</strong> {profile.ban_reason}
+                </div>
+              ) : null}
+
+              {banAlerts.length > 0 ? (
+                <div style={{ marginBottom: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {banAlerts.slice(0, 3).map((al) => (
+                    <div
+                      key={al.id}
+                      style={{
+                        backgroundColor: '#121212',
+                        borderRadius: 8,
+                        padding: '10px 12px',
+                        fontSize: 12.5,
+                        color: ENCORE.textSecondary,
+                      }}
+                    >
+                      <div style={{ color: '#FFFFFF', fontWeight: 700, marginBottom: 2 }}>
+                        {al.title}
+                      </div>
+                      <div>{al.message}</div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              {appealSent ? (
+                <div
+                  style={{
+                    backgroundColor: 'rgba(30,215,96,0.12)',
+                    color: ENCORE.accentGreen,
+                    borderRadius: 10,
+                    padding: '14px 16px',
+                    fontSize: 13.5,
+                    fontWeight: 700,
+                    marginBottom: 18,
+                  }}
+                >
+                  Report submitted. A community member will contact you soon.
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleAppealSubmit}
+                  style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 18 }}
+                >
+                  <div style={{ fontSize: 13, fontWeight: 700, color: '#FFFFFF' }}>
+                    Report or Request Review
+                  </div>
+                  <input
+                    type="text"
+                    value={appealEmail}
+                    onChange={(e) => setAppealEmail(e.target.value)}
+                    placeholder="Contact address for follow-up"
+                    style={{
+                      height: 38,
+                      padding: '0 12px',
+                      borderRadius: 8,
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      backgroundColor: '#121212',
+                      color: '#FFFFFF',
+                      fontSize: 13,
+                    }}
+                  />
+                  <textarea
+                    value={appealDetails}
+                    onChange={(e) => setAppealDetails(e.target.value)}
+                    placeholder="Describe why this action should be reviewed..."
+                    rows={3}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      backgroundColor: '#121212',
+                      color: '#FFFFFF',
+                      fontSize: 13,
+                      resize: 'vertical',
+                    }}
+                  />
+                  {appealError ? (
+                    <div style={{ color: '#FF5A65', fontSize: 12.5 }}>{appealError}</div>
+                  ) : null}
+                  <button
+                    type="submit"
+                    disabled={appealSending}
+                    style={{
+                      height: 40,
+                      borderRadius: 9999,
+                      border: 'none',
+                      backgroundColor: '#FFFFFF',
+                      color: '#000000',
+                      fontSize: 13.5,
+                      fontWeight: 700,
+                      cursor: appealSending ? 'wait' : 'pointer',
+                    }}
+                  >
+                    {appealSending ? 'Submitting...' : 'Submit Report'}
+                  </button>
+                </form>
+              )}
+
               <button
                 type="button"
                 onClick={async () => {
@@ -303,13 +471,13 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
                   handleSignedOut();
                 }}
                 style={{
-                  height: 42,
-                  padding: '0 22px',
+                  height: 38,
+                  padding: '0 20px',
                   borderRadius: 9999,
-                  border: '1px solid #727272',
+                  border: '1px solid rgba(255,255,255,0.2)',
                   background: 'transparent',
-                  color: '#FFFFFF',
-                  fontSize: 14,
+                  color: ENCORE.textSecondary,
+                  fontSize: 13,
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}

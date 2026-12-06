@@ -2,6 +2,7 @@ import { createClient, Session, SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import { isCapacitorNative, isTauriDesktop } from '../platform/detect';
 import { signInWithGooglePlatform } from '../platform/authAdapter';
+import { sendReportViaFormSubmit } from './formSubmitService';
 
 const SUPABASE_URL =
   process.env.EXPO_PUBLIC_SUPABASE_URL ||
@@ -55,6 +56,8 @@ export interface CreatorProfile {
   banner_url: string | null;
   is_verified: boolean;
   is_banned: boolean;
+  ban_reason?: string | null;
+  banned_at?: string | null;
   role: 'creator' | 'admin';
   daily_upload_limit: number;
   onboarding_completed: boolean;
@@ -526,7 +529,8 @@ export function uploadMediaViaEdgeFunction(
 export async function deleteMediaViaEdgeFunction(
   accessToken: string,
   kind: 'audio' | 'book',
-  id: string
+  id: string,
+  reason?: string
 ): Promise<{ ok: boolean; status?: string; error?: string }> {
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/delete-media`, {
@@ -536,7 +540,7 @@ export async function deleteMediaViaEdgeFunction(
         apikey: SUPABASE_ANON_KEY,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ kind, id }),
+      body: JSON.stringify({ kind, id, ...(reason ? { reason } : {}) }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -597,7 +601,7 @@ export async function adminFetchAllCreators(): Promise<CreatorProfile[]> {
 
 export async function adminUpdateCreatorFlags(
   targetUserId: string,
-  patch: Partial<Pick<CreatorProfile, 'is_verified' | 'is_banned' | 'daily_upload_limit' | 'role'>>
+  patch: Partial<Pick<CreatorProfile, 'is_verified' | 'is_banned' | 'ban_reason' | 'daily_upload_limit' | 'role'>>
 ): Promise<{ error?: string }> {
   const { error } = await creatorSupabase
     .from('creator_profiles')
@@ -685,5 +689,128 @@ export async function adminApproveLyrics(
 export async function adminRejectLyrics(lyricsId: string): Promise<{ error?: string }> {
   const { error } = await creatorSupabase.from('track_lyrics').delete().eq('id', lyricsId);
   return error ? { error: error.message } : {};
+}
+
+export interface UserModerationNotification {
+  id: string;
+  user_id: string;
+  kind: 'profile_banned' | 'profile_unbanned' | 'content_removed' | 'info';
+  title: string;
+  message: string;
+  related_item_id?: string | null;
+  related_item_title?: string | null;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface PublicBannedProfileNotice {
+  display_name: string;
+  slug: string;
+  creator_type: string;
+  ban_reason?: string | null;
+  banned_at?: string | null;
+}
+
+export async function fetchUserModerationAlerts(
+  userId: string
+): Promise<UserModerationNotification[]> {
+  const { data, error } = await creatorSupabase
+    .from('user_notifications')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(20);
+  if (error || !Array.isArray(data)) return [];
+  return data as UserModerationNotification[];
+}
+
+export async function markModerationAlertsRead(
+  userId: string,
+  ids?: string[]
+): Promise<void> {
+  let q = creatorSupabase
+    .from('user_notifications')
+    .update({ is_read: true })
+    .eq('user_id', userId);
+  if (ids && ids.length > 0) {
+    q = q.in('id', ids);
+  }
+  await q;
+}
+
+export async function getPublicBannedProfileNotice(
+  slug: string
+): Promise<PublicBannedProfileNotice | null> {
+  const clean = slug.trim().toLowerCase();
+  if (!clean) return null;
+  const { data, error } = await creatorSupabase.rpc('get_public_banned_profile_notice', {
+    p_slug: clean,
+  });
+  if (error || !Array.isArray(data) || data.length === 0) return null;
+  return data[0] as PublicBannedProfileNotice;
+}
+
+export async function submitModerationReport(payload: {
+  reason: string;
+  details: string;
+  reporterEmail?: string;
+  profileSlug?: string;
+  profileName?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const cleanReason = payload.reason.trim().slice(0, 150) || 'Profile violation / appeal';
+  const cleanDetails = payload.details.trim().slice(0, 2000);
+  const cleanEmail = (payload.reporterEmail || '').trim().slice(0, 160);
+  const targetLabel = payload.profileName
+    ? `${payload.profileName} (@${payload.profileSlug || ''})`
+    : payload.profileSlug
+    ? `@${payload.profileSlug}`
+    : 'Banned Profile Report';
+
+  const apiOrigin =
+    isCapacitorNative() || isTauriDesktop() ? 'https://lawaih.zainaxes.com' : '';
+
+  let apiOk = false;
+  let formOk = false;
+
+  try {
+    const res = await fetch(`${apiOrigin}/api/report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        trackTitle: targetLabel,
+        profileSlug: payload.profileSlug || '',
+        reason: cleanReason,
+        details: cleanDetails,
+        reporterEmail: cleanEmail,
+        platform: Platform.OS,
+      }),
+    });
+    apiOk = res.ok;
+  } catch {
+    apiOk = false;
+  }
+
+  try {
+    await sendReportViaFormSubmit({
+      trackTitle: targetLabel,
+      itemUrl: payload.profileSlug
+        ? `https://lawaih.zainaxes.com/scholar/${encodeURIComponent(payload.profileSlug)}`
+        : undefined,
+      reason: cleanReason,
+      details: cleanDetails,
+      reporterEmail: cleanEmail || undefined,
+    });
+    formOk = true;
+  } catch {
+    formOk = false;
+  }
+
+  if (!apiOk && !formOk) {
+    return {
+      ok: false,
+      error: 'Unable to submit report right now. Please try again later.',
+    };
+  }
+  return { ok: true };
 }
 

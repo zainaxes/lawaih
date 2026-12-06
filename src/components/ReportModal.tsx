@@ -108,9 +108,9 @@ export const ReportModal: React.FC = () => {
                 size={40}
                 color={colors.brandPrimary}
               />
-              <Text style={styles.successTitle}>Report Sent</Text>
+              <Text style={styles.successTitle}>Report Submitted</Text>
               <Text style={styles.successText}>
-                Your report has been sent to report@zainaxes.com and will be reviewed promptly.
+                Report submitted. A community member will contact you soon.
               </Text>
               <TouchableOpacity style={styles.doneBtn} onPress={handleClose}>
                 <Text style={styles.doneBtnText}>Close</Text>
@@ -170,10 +170,6 @@ export const ReportModal: React.FC = () => {
                   <Text style={styles.submitText}>Submit Report</Text>
                 )}
               </TouchableOpacity>
-
-              <Text style={styles.directEmailNote}>
-                Direct email: report@zainaxes.com
-              </Text>
             </>
           )}
         </Pressable>

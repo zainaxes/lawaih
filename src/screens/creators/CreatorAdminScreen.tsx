@@ -213,21 +213,42 @@ export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
       setNotice('You cannot ban your own administrator account.');
       return;
     }
+    const nextVal = !target.is_banned;
+    let banReason: string | null = null;
+    if (nextVal) {
+      const entered =
+        typeof window !== 'undefined'
+          ? window.prompt(
+              `Enter policy violation reason for banning ${target.display_name}:`,
+              target.ban_reason || 'Violation of platform guidelines'
+            )
+          : 'Violation of platform guidelines';
+      if (entered === null) return;
+      banReason = entered.trim() || 'Violation of platform guidelines';
+    }
     setBusyUserId(target.id);
     setNotice(null);
-    const nextVal = !target.is_banned;
-    const res = await adminUpdateCreatorFlags(target.id, { is_banned: nextVal });
+    const res = await adminUpdateCreatorFlags(target.id, {
+      is_banned: nextVal,
+      ban_reason: nextVal ? banReason : null,
+    });
     setBusyUserId(null);
     if (res.error) {
       setNotice(`Error: ${res.error}`);
       return;
     }
-    setCreators((prev) => prev.map((c) => (c.id === target.id ? { ...c, is_banned: nextVal } : c)));
-    if (drawerUser?.id === target.id) setDrawerUser({ ...drawerUser, is_banned: nextVal });
+    setCreators((prev) =>
+      prev.map((c) =>
+        c.id === target.id ? { ...c, is_banned: nextVal, ban_reason: nextVal ? banReason : null } : c
+      )
+    );
+    if (drawerUser?.id === target.id) {
+      setDrawerUser({ ...drawerUser, is_banned: nextVal, ban_reason: nextVal ? banReason : null });
+    }
     setNotice(
       nextVal
-        ? `Banned ${target.display_name}. Their uploads are now hidden from public views.`
-        : `Unbanned ${target.display_name}.`
+        ? `Banned ${target.display_name} and dispatched account alert.`
+        : `Reinstated ${target.display_name}.`
     );
   };
 
@@ -250,10 +271,20 @@ export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
   };
 
   const handleDeleteUpload = async (kind: 'audio' | 'book', id: string) => {
+    const removalReason =
+      typeof window !== 'undefined'
+        ? window.prompt('Optional removal reason (alerts the uploader):', 'Policy violation')
+        : 'Policy violation';
+    if (removalReason === null) return;
     const key = `${kind}:${id}`;
     setDeletingKey(key);
     setNotice(null);
-    const res = await deleteMediaViaEdgeFunction(session.access_token, kind, id);
+    const res = await deleteMediaViaEdgeFunction(
+      session.access_token,
+      kind,
+      id,
+      removalReason.trim() || undefined
+    );
     setDeletingKey(null);
     if (!res.ok) {
       setNotice(`Delete error: ${res.error}`);
@@ -261,8 +292,8 @@ export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
     }
     setNotice(
       res.status === 'pending_ia_delete'
-        ? 'Hidden immediately; Internet Archive returned a transient error — marked pending_ia_delete for 1-click retry.'
-        : 'Permanently removed from Supabase and Internet Archive.'
+        ? 'Removed from public catalog and uploader alerted; archive deletion queued.'
+        : 'Removed permanently and uploader notified.'
     );
     loadAll();
   };

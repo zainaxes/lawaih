@@ -18,6 +18,11 @@ import {
 } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { fetchReciterBySlug, searchTracksPaginated } from '../services/catalogService';
+import {
+  PublicBannedProfileNotice,
+  getPublicBannedProfileNotice,
+  submitModerationReport,
+} from '../services/creatorService';
 import { Reciter, Track } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
 import { EncoreCard } from '../components/encore/EncoreCard';
@@ -61,11 +66,23 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
   const [tracksOffset, setTracksOffset] = useState(0);
   const [remoteReciter, setRemoteReciter] = useState<Reciter | null>(null);
   const [hydratingReciter, setHydratingReciter] = useState(false);
+  const [bannedNotice, setBannedNotice] = useState<PublicBannedProfileNotice | null>(null);
+  const [banReportOpen, setBanReportOpen] = useState(false);
+  const [banReportReason, setBanReportReason] = useState('Profile violation report');
+  const [banReportDetails, setBanReportDetails] = useState('');
+  const [banReportContact, setBanReportContact] = useState('');
+  const [banReportSubmitting, setBanReportSubmitting] = useState(false);
+  const [banReportSubmitted, setBanReportSubmitted] = useState(false);
+  const [banReportError, setBanReportError] = useState<string | null>(null);
 
   useEffect(() => {
     setTab('popular');
     setShowAllTracks(false);
     setFilterQuery('');
+    setBannedNotice(null);
+    setBanReportOpen(false);
+    setBanReportSubmitted(false);
+    setBanReportError(null);
   }, [reciterSlug]);
 
   const cachedReciter: Reciter | null = useMemo(() => {
@@ -89,12 +106,20 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
       return;
     }
     setHydratingReciter(true);
-    fetchReciterBySlug(reciterSlug, catalog)
-      .then((found) => {
-        if (active) setRemoteReciter(found);
+    Promise.all([
+      fetchReciterBySlug(reciterSlug, catalog),
+      getPublicBannedProfileNotice(reciterSlug),
+    ])
+      .then(([found, banned]) => {
+        if (!active) return;
+        setRemoteReciter(found);
+        setBannedNotice(!found ? banned : null);
       })
       .catch(() => {
-        if (active) setRemoteReciter(null);
+        if (active) {
+          setRemoteReciter(null);
+          setBannedNotice(null);
+        }
       })
       .finally(() => {
         if (active) setHydratingReciter(false);
@@ -234,6 +259,236 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
     }
 
     if (Platform.OS === 'web') {
+      if (bannedNotice) {
+        const handleBannedReport = async (e: React.FormEvent) => {
+          e.preventDefault();
+          if (banReportSubmitting) return;
+          setBanReportSubmitting(true);
+          setBanReportError(null);
+          const res = await submitModerationReport({
+            reason: banReportReason,
+            details: banReportDetails,
+            reporterEmail: banReportContact,
+            profileSlug: bannedNotice.slug,
+            profileName: bannedNotice.display_name,
+          });
+          setBanReportSubmitting(false);
+          if (!res.ok) {
+            setBanReportError(res.error || 'Unable to submit report right now.');
+            return;
+          }
+          setBanReportSubmitted(true);
+          setBanReportDetails('');
+        };
+
+        return (
+          <div
+            style={{
+              minHeight: '100%',
+              backgroundColor: ENCORE.bgBase,
+              padding: isDesktop ? 40 : 20,
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'flex-start',
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                maxWidth: 520,
+                backgroundColor: '#181818',
+                borderRadius: 14,
+                border: '1px solid rgba(233,20,41,0.4)',
+                padding: 28,
+              }}
+            >
+              <span
+                style={{
+                  display: 'inline-block',
+                  backgroundColor: 'rgba(233,20,41,0.16)',
+                  color: '#FF5A65',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  padding: '4px 10px',
+                  borderRadius: 9999,
+                  marginBottom: 12,
+                }}
+              >
+                Profile Banned
+              </span>
+              <h1 style={{ color: '#FFFFFF', fontSize: 24, fontWeight: 800, margin: '0 0 6px' }}>
+                {bannedNotice.display_name}
+              </h1>
+              <div style={{ color: ENCORE.textSecondary, fontSize: 13.5, marginBottom: 14 }}>
+                @{bannedNotice.slug} · {bannedNotice.creator_type}
+              </div>
+              <p style={{ color: ENCORE.textSecondary, fontSize: 14, lineHeight: 1.55, margin: '0 0 14px' }}>
+                This profile has been banned due to policy violations.
+              </p>
+              {bannedNotice.ban_reason ? (
+                <div
+                  style={{
+                    backgroundColor: 'rgba(233,20,41,0.1)',
+                    borderRadius: 8,
+                    padding: '10px 14px',
+                    fontSize: 13,
+                    color: '#FFB4B9',
+                    marginBottom: 18,
+                  }}
+                >
+                  Violation: {bannedNotice.ban_reason}
+                </div>
+              ) : null}
+
+              {banReportSubmitted ? (
+                <div
+                  style={{
+                    backgroundColor: 'rgba(30,215,96,0.12)',
+                    color: ENCORE.accentGreen,
+                    borderRadius: 10,
+                    padding: '14px 16px',
+                    fontSize: 13.5,
+                    fontWeight: 700,
+                    marginBottom: 16,
+                  }}
+                >
+                  Report submitted. A community member will contact you soon.
+                </div>
+              ) : banReportOpen ? (
+                <form
+                  onSubmit={handleBannedReport}
+                  style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}
+                >
+                  <input
+                    type="text"
+                    value={banReportReason}
+                    onChange={(e) => setBanReportReason(e.target.value)}
+                    placeholder="Reason"
+                    style={{
+                      height: 38,
+                      padding: '0 12px',
+                      borderRadius: 8,
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      backgroundColor: '#121212',
+                      color: '#FFFFFF',
+                      fontSize: 13,
+                    }}
+                  />
+                  <textarea
+                    value={banReportDetails}
+                    onChange={(e) => setBanReportDetails(e.target.value)}
+                    placeholder="Provide details for our team..."
+                    rows={3}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      backgroundColor: '#121212',
+                      color: '#FFFFFF',
+                      fontSize: 13,
+                      resize: 'vertical',
+                    }}
+                  />
+                  <input
+                    type="text"
+                    value={banReportContact}
+                    onChange={(e) => setBanReportContact(e.target.value)}
+                    placeholder="Your contact details (optional)"
+                    style={{
+                      height: 38,
+                      padding: '0 12px',
+                      borderRadius: 8,
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      backgroundColor: '#121212',
+                      color: '#FFFFFF',
+                      fontSize: 13,
+                    }}
+                  />
+                  {banReportError ? (
+                    <div style={{ color: '#FF5A65', fontSize: 12.5 }}>{banReportError}</div>
+                  ) : null}
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="submit"
+                      disabled={banReportSubmitting}
+                      style={{
+                        height: 38,
+                        padding: '0 18px',
+                        borderRadius: 9999,
+                        border: 'none',
+                        backgroundColor: '#FFFFFF',
+                        color: '#000000',
+                        fontSize: 13,
+                        fontWeight: 700,
+                        cursor: banReportSubmitting ? 'wait' : 'pointer',
+                      }}
+                    >
+                      {banReportSubmitting ? 'Submitting...' : 'Submit Report'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBanReportOpen(false)}
+                      style={{
+                        height: 38,
+                        padding: '0 16px',
+                        borderRadius: 9999,
+                        border: 'none',
+                        backgroundColor: 'rgba(255,255,255,0.08)',
+                        color: '#FFFFFF',
+                        fontSize: 13,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  <button
+                    type="button"
+                    onClick={() => setBanReportOpen(true)}
+                    style={{
+                      height: 38,
+                      padding: '0 18px',
+                      borderRadius: 9999,
+                      border: 'none',
+                      backgroundColor: '#FFFFFF',
+                      color: '#000000',
+                      fontSize: 13,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Report Profile
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('/')}
+                    style={{
+                      height: 38,
+                      padding: '0 18px',
+                      borderRadius: 9999,
+                      border: 'none',
+                      backgroundColor: 'rgba(255,255,255,0.08)',
+                      color: '#FFFFFF',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Back to Home
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      }
+
       return (
         <div
           style={{

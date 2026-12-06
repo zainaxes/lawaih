@@ -11,10 +11,14 @@ import {
   CreatorType,
   CreatorUploadedBook,
   CreatorUploadedTrack,
+  UserModerationNotification,
   buildMainSiteHref,
+  creatorSupabase,
   deleteMediaViaEdgeFunction,
   extractAudioDurationSec,
   fetchCreatorUploads,
+  fetchUserModerationAlerts,
+  markModerationAlertsRead,
   signOutCreator,
   updateCreatorProfile,
   updateUploadedItemMetadata,
@@ -91,6 +95,7 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
   const [tracks, setTracks] = useState<CreatorUploadedTrack[]>([]);
   const [books, setBooks] = useState<CreatorUploadedBook[]>([]);
   const [loadingUploads, setLoadingUploads] = useState(true);
+  const [moderationAlerts, setModerationAlerts] = useState<UserModerationNotification[]>([]);
 
   const loadUploads = useCallback(async () => {
     setLoadingUploads(true);
@@ -103,6 +108,50 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
   useEffect(() => {
     loadUploads();
   }, [loadUploads]);
+
+  useEffect(() => {
+    let active = true;
+    fetchUserModerationAlerts(profile.id).then((list) => {
+      if (active) setModerationAlerts(list.filter((a) => !a.is_read));
+    });
+
+    const channel = creatorSupabase
+      .channel(`studio-moderation-${profile.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'user_notifications', filter: `user_id=eq.${profile.id}` },
+        (payload) => {
+          const item = payload.new as UserModerationNotification;
+          if (item && !item.is_read) {
+            setModerationAlerts((prev) => [item, ...prev.filter((p) => p.id !== item.id)]);
+            if (item.kind === 'content_removed') {
+              loadUploads();
+            }
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'creator_profiles', filter: `id=eq.${profile.id}` },
+        (payload) => {
+          const updated = payload.new as CreatorProfile;
+          if (updated && updated.id === profile.id) {
+            onProfileUpdated({ ...profile, ...updated });
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      creatorSupabase.removeChannel(channel);
+    };
+  }, [profile.id, loadUploads, onProfileUpdated, profile]);
+
+  const handleDismissAlert = async (alertId: string) => {
+    setModerationAlerts((prev) => prev.filter((a) => a.id !== alertId));
+    await markModerationAlertsRead(profile.id, [alertId]);
+  };
 
   const todayUploadsCount = useMemo(() => {
     const startOfToday = new Date();
@@ -776,6 +825,65 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
           boxSizing: 'border-box',
         }}
       >
+        {moderationAlerts.length > 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 22 }}>
+            {moderationAlerts.map((alert) => (
+              <div
+                key={alert.id}
+                role="alert"
+                style={{
+                  backgroundColor:
+                    alert.kind === 'profile_unbanned'
+                      ? 'rgba(30,215,96,0.12)'
+                      : 'rgba(233,20,41,0.14)',
+                  border: `1px solid ${
+                    alert.kind === 'profile_unbanned'
+                      ? 'rgba(30,215,96,0.4)'
+                      : 'rgba(233,20,41,0.45)'
+                  }`,
+                  borderRadius: 10,
+                  padding: '12px 16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div>
+                  <div
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: 800,
+                      color: alert.kind === 'profile_unbanned' ? ENCORE.accentGreen : '#FF6B74',
+                    }}
+                  >
+                    {alert.title}
+                  </div>
+                  <div style={{ fontSize: 13, color: '#FFFFFF', marginTop: 2 }}>{alert.message}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleDismissAlert(alert.id)}
+                  style={{
+                    height: 30,
+                    padding: '0 12px',
+                    borderRadius: 9999,
+                    border: 'none',
+                    backgroundColor: 'rgba(255,255,255,0.12)',
+                    color: '#FFFFFF',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                  }}
+                >
+                  Dismiss
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
         {/* ==================== DASHBOARD ==================== */}
         {section === 'dashboard' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>

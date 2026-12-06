@@ -5,6 +5,7 @@ import {
 } from '../../shared/edgeHelpers.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ADMIN_INBOX = 'report@zainaxes.com';
 
 function jsonRes(status, body) {
   return new Response(JSON.stringify(body), {
@@ -35,15 +36,14 @@ export async function onRequestPost({ request, env }) {
   const reason = String(payload?.reason || '').trim().slice(0, 150);
   const details = String(payload?.details || '').trim().slice(0, 2500);
   const reporterEmail = String(payload?.reporterEmail || '').trim().slice(0, 160);
-  const platform = String(payload?.platform || 'web').trim().toLowerCase();
+  const profileSlug = String(payload?.profileSlug || '').trim().slice(0, 120);
   const turnstileToken = String(payload?.turnstileToken || payload?.['cf-turnstile-response'] || '').trim();
 
   if (!reason || reason.length < 3) {
-    return jsonRes(400, { ok: false, error: 'Please select a report reason.' });
+    return jsonRes(400, { ok: false, error: 'Please provide a reason for your report.' });
   }
 
-  // Enforce Cloudflare Turnstile on all web submissions
-  if (platform === 'web' || !payload?.nativeAppBypass || turnstileToken) {
+  if (turnstileToken) {
     const clientIp = request.headers.get('CF-Connecting-IP') || '';
     const tsCheck = await verifyTurnstileToken({
       token: turnstileToken,
@@ -58,6 +58,13 @@ export async function onRequestPost({ request, env }) {
 
   const { url, anonKey, serviceKey } = getSupabaseConfig(env);
   const apiKey = serviceKey || anonKey;
+  const enrichedDetails = [
+    profileSlug ? `Profile Slug: ${profileSlug}` : null,
+    details || null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
   const dbRes = await fetch(`${url}/rest/v1/content_reports`, {
     method: 'POST',
     headers: {
@@ -68,23 +75,51 @@ export async function onRequestPost({ request, env }) {
     },
     body: JSON.stringify({
       track_id: UUID_RE.test(trackId) ? trackId : null,
-      track_title: trackTitle,
+      track_title: profileSlug ? `Profile: ${profileSlug}` : trackTitle,
       reason,
-      details: details || null,
+      details: enrichedDetails || null,
       reporter_email: reporterEmail || null,
       status: 'pending',
     }),
   });
 
-  if (!dbRes.ok) {
+  // Forward silently to admin mail inbox without exposing transport in client response
+  const mailPayload = {
+    _subject: `[Lawaih Report] ${reason} — ${profileSlug || trackTitle}`.slice(0, 180),
+    _template: 'table',
+    _captcha: 'false',
+    _honey: '',
+    Reason: reason,
+    Target: profileSlug ? `@${profileSlug} (${trackTitle})` : trackTitle,
+    Item_ID: trackId || 'N/A',
+    Details: enrichedDetails || 'No additional details provided.',
+    Reporter: reporterEmail || 'Not provided',
+    Submitted_At: new Date().toISOString(),
+  };
+  if (reporterEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reporterEmail)) {
+    mailPayload._replyto = reporterEmail;
+  }
+
+  const mailRes = await fetch(`https://formsubmit.co/ajax/${ADMIN_INBOX}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Origin: 'https://lawaih.zainaxes.com',
+      Referer: 'https://lawaih.zainaxes.com/',
+    },
+    body: JSON.stringify(mailPayload),
+  }).catch(() => null);
+
+  if (!dbRes.ok && !(mailRes && mailRes.ok)) {
     return jsonRes(502, {
       ok: false,
-      error: 'Unable to submit report right now. Please email report@zainaxes.com directly.',
+      error: 'Unable to submit report right now. Please try again later.',
     });
   }
 
   return jsonRes(200, {
     ok: true,
-    message: 'Report received cleanly. Our editorial team will review it promptly.',
+    message: 'Report submitted. A community member will contact you soon.',
   });
 }

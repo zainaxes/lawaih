@@ -69,7 +69,11 @@ import { StatusBar, Style as StatusBarStyle } from '@capacitor/status-bar';
 import { bindNativeOAuthListeners } from '../platform/authAdapter';
 import { isCapacitorNative, isTauriDesktop } from '../platform/detect';
 import { initPlatformUpdater, PendingUpdateState } from '../platform/otaUpdater';
-import { creatorSupabase } from '../services/creatorService';
+import {
+  creatorSupabase,
+  fetchUserModerationAlerts,
+  UserModerationNotification,
+} from '../services/creatorService';
 
 const MOBILE_TOP_CHIPS = [
   { key: 'all', label: 'All', path: '/' },
@@ -163,6 +167,32 @@ export const AppShell: React.FC = () => {
       router.navigate('/creators/dashboard');
     });
 
+    // Listen for live moderation alerts (account ban / content removal) while signed in
+    let modChannel: ReturnType<typeof creatorSupabase.channel> | null = null;
+    creatorSupabase.auth.getSession().then(({ data }) => {
+      const uid = data.session?.user?.id;
+      if (!uid || !active) return;
+      fetchUserModerationAlerts(uid).then((alerts) => {
+        const unread = alerts.filter((a) => !a.is_read);
+        if (unread.length > 0 && active) {
+          showToast(`${unread[0].title}: ${unread[0].message}`);
+        }
+      });
+      modChannel = creatorSupabase
+        .channel(`app-moderation-${uid}`)
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'user_notifications', filter: `user_id=eq.${uid}` },
+          (payload) => {
+            const alert = payload.new as UserModerationNotification;
+            if (alert && active) {
+              showToast(`${alert.title}: ${alert.message}`);
+            }
+          }
+        )
+        .subscribe();
+    });
+
     const backSub = isCapacitorNative()
       ? CapApp.addListener('backButton', ({ canGoBack }) => {
           if (fullPlayerVisible) {
@@ -185,6 +215,7 @@ export const AppShell: React.FC = () => {
       active = false;
       cleanupUpdater?.();
       unbindOAuth();
+      if (modChannel) creatorSupabase.removeChannel(modChannel);
       backSub?.then((s) => s.remove()).catch(() => {});
     };
   }, [

@@ -86,6 +86,7 @@ Deno.serve(async (req: Request) => {
     const payload = await req.json().catch(() => null);
     const kind = String(payload?.kind || '').toLowerCase() as 'audio' | 'book';
     const id = String(payload?.id || '').trim();
+    const removalReason = String(payload?.reason || '').trim().slice(0, 300);
     if ((kind !== 'audio' && kind !== 'book') || !id) {
       return jsonResponse({ error: 'Expected kind ("audio" | "book") and item id.' }, 400, cors);
     }
@@ -93,7 +94,7 @@ Deno.serve(async (req: Request) => {
     const table = kind === 'book' ? 'books' : 'tracks';
     const { data: item, error: fetchErr } = await adminClient
       .from(table)
-      .select('id, uploaded_by, ia_identifier, ia_filename, status')
+      .select('id, title, uploaded_by, ia_identifier, ia_filename, status')
       .eq('id', id)
       .single();
 
@@ -104,6 +105,22 @@ Deno.serve(async (req: Request) => {
     if (!isAdmin && item.uploaded_by !== callerId) {
       return jsonResponse({ error: 'Forbidden: you do not own this upload.' }, 403, cors);
     }
+
+    const notifyOwnerRemoval = async () => {
+      if (!item.uploaded_by || item.uploaded_by === callerId) return;
+      const itemTitle = String(item.title || 'Uploaded release').trim();
+      const message = removalReason
+        ? `"${itemTitle}" was removed due to policy violations: ${removalReason}`
+        : `"${itemTitle}" was removed due to policy violations.`;
+      await adminClient.from('user_notifications').insert({
+        user_id: item.uploaded_by,
+        kind: 'content_removed',
+        title: 'Content Removed',
+        message,
+        related_item_id: item.id,
+        related_item_title: itemTitle,
+      });
+    };
 
     // 1. Immediately hide item from public catalog in Supabase
     await adminClient
@@ -143,6 +160,7 @@ Deno.serve(async (req: Request) => {
     if (iaDeleted) {
       // Remove database row cleanly once archive object is removed
       await adminClient.from(table).delete().eq('id', id);
+      await notifyOwnerRemoval().catch(() => {});
       return jsonResponse({ ok: true, id, kind, status: 'deleted', iaStatus }, 200, cors);
     }
 
@@ -151,6 +169,7 @@ Deno.serve(async (req: Request) => {
       .from(table)
       .update({ status: 'pending_ia_delete', is_quarantined: true })
       .eq('id', id);
+    await notifyOwnerRemoval().catch(() => {});
 
     return jsonResponse(
       {
