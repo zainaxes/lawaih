@@ -484,9 +484,9 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
                 ...(onOpenLawaihPlus
                   ? [
                       {
-                        icon: 'heart-circle-outline' as const,
+                        icon: 'sparkles-outline' as const,
                         label: 'Lawaih Plus',
-                        subtitle: 'Support scholars',
+                        subtitle: 'Coming soon',
                         action: () => {
                           setProfileMenuOpen(false);
                           onOpenLawaihPlus();

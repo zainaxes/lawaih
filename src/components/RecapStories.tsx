@@ -1,15 +1,3 @@
-/**
- * Lawaih Phase 3 — "Lawaih Reflection Recap" (Monthly, Ramadan & Annual Wrapped)
- *
- * 6 GPU-animated swipeable/tappable story cards:
- *  1. Total Minutes Listened + Format Split (Quran / Lectures / Naats / Kutub)
- *  2. Top Reciter / Scholar
- *  3. Signature Surah / Reflection (with background audio snippet from `hook_start_sec`)
- *  4. Longest Listening Streak
- *  5. Temporal Identity Badge (e.g. "Fajr Tilawat Regular", "Friday Al-Kahf Keeper")
- *  6. Shareable Recap Summary Card with 1-tap 1080×1920 PNG Story Export
- */
-
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,9 +16,9 @@ interface RecapStoriesProps {
 }
 
 const PERIOD_OPTIONS = [
-  { key: 'monthly', label: 'This Month' },
-  { key: 'ramadan', label: 'Ramadan Recap' },
-  { key: 'annual', label: 'Annual Recap' },
+  { key: 'monthly', label: 'Month' },
+  { key: 'ramadan', label: 'Ramadan' },
+  { key: 'annual', label: 'Year' },
 ] as const;
 
 export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNavigate }) => {
@@ -64,15 +52,14 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
     };
   }, [period]);
 
-  // Enrich with local listening history if user hasn't accumulated server events yet
   const hydratedRecap = useMemo<RecapSnapshotData>(() => {
     const base: RecapSnapshotData = recap || {
       user_id: 'local',
       period_key: period,
       total_minutes: 0,
       format_minutes: { quran: 0, lecture: 0, naat: 0, book: 0 },
-      temporal_badge: 'Daily Seeker of Light',
-      temporal_badge_subtitle: 'Weaving Quran and authentic Sunni knowledge into your day',
+      temporal_badge: 'Regular Listener',
+      temporal_badge_subtitle: 'Quran & daily listening highlights',
       longest_streak_days: 1,
     };
 
@@ -113,7 +100,6 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
     };
   }, [recap, period, recentTrackIds, catalog?.tracks]);
 
-  // Background audio snippet playback starting from `top_track_hook_sec`
   useEffect(() => {
     const el = previewAudioRef.current;
     if (!el) return;
@@ -151,57 +137,57 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
   }, []);
 
   const periodLabel =
-    PERIOD_OPTIONS.find((p) => p.key === period)?.label || period.toUpperCase();
+    PERIOD_OPTIONS.find((p) => p.key === period)?.label || period;
 
   const slides = useMemo(
     () => [
       {
         id: 'minutes',
-        eyebrow: `${periodLabel} · Time in Reflection`,
-        headline: 'Minutes spent with authentic Islamic audio',
-        metric: `${hydratedRecap.total_minutes.toLocaleString()} min`,
+        eyebrow: `${periodLabel} · Time Listened`,
+        headline: `${hydratedRecap.total_minutes.toLocaleString()} minutes`,
+        metric: null as string | null,
         accent: '#1ED760',
-        bg: 'linear-gradient(155deg, #0E3A25 0%, #101614 65%, #070908 100%)',
+        bg: 'linear-gradient(160deg, #103221 0%, #121212 65%)',
       },
       {
         id: 'scholar',
-        eyebrow: `${periodLabel} · Your Guiding Voice`,
-        headline: hydratedRecap.top_reciter_name || 'Verified Ahl-us-Sunnah Voices',
-        metric: 'Top Scholar',
-        accent: '#3D91F4',
-        bg: 'linear-gradient(155deg, #102A49 0%, #10141B 65%, #07090D 100%)',
+        eyebrow: `${periodLabel} · Top Voice`,
+        headline: hydratedRecap.top_reciter_name || 'Your top reciter',
+        metric: null as string | null,
+        accent: '#FFFFFF',
+        bg: 'linear-gradient(160deg, #1B2838 0%, #121212 65%)',
       },
       {
         id: 'track',
-        eyebrow: `${periodLabel} · Signature Reflection`,
-        headline: hydratedRecap.top_surah_title || hydratedRecap.top_track_title || 'Surah Al-Kahf & Calm Tilawat',
-        metric: hydratedRecap.top_track_hook_sec ? `Hook @ ${hydratedRecap.top_track_hook_sec}s` : 'Most Replayed',
-        accent: '#F59E0B',
-        bg: 'linear-gradient(155deg, #3A290D 0%, #16130E 65%, #090806 100%)',
+        eyebrow: `${periodLabel} · Most Replayed`,
+        headline: hydratedRecap.top_surah_title || hydratedRecap.top_track_title || 'Surah Al-Kahf',
+        metric: null as string | null,
+        accent: '#FFFFFF',
+        bg: 'linear-gradient(160deg, #2E2416 0%, #121212 65%)',
       },
       {
         id: 'streak',
-        eyebrow: `${periodLabel} · Consistency & Barakah`,
-        headline: 'Longest consecutive listening streak',
-        metric: `${hydratedRecap.longest_streak_days} ${hydratedRecap.longest_streak_days === 1 ? 'Day' : 'Days'}`,
-        accent: '#10B981',
-        bg: 'linear-gradient(155deg, #0D372E 0%, #0F1715 65%, #070A09 100%)',
+        eyebrow: `${periodLabel} · Streak`,
+        headline: `${hydratedRecap.longest_streak_days} ${hydratedRecap.longest_streak_days === 1 ? 'Day' : 'Days'}`,
+        metric: 'Longest listening streak' as string | null,
+        accent: '#1ED760',
+        bg: 'linear-gradient(160deg, #0E2F28 0%, #121212 65%)',
       },
       {
         id: 'identity',
-        eyebrow: 'Temporal Listening Identity',
+        eyebrow: 'Listening Habit',
         headline: hydratedRecap.temporal_badge,
-        metric: 'Badge Unlocked',
-        accent: '#1ED760',
-        bg: 'linear-gradient(155deg, #173B26 0%, #14191F 65%, #080A0C 100%)',
+        metric: null as string | null,
+        accent: '#FFFFFF',
+        bg: 'linear-gradient(160deg, #1E242B 0%, #121212 65%)',
       },
       {
         id: 'share',
         eyebrow: `Lawaih ${periodLabel}`,
-        headline: 'Share your Reflection Recap Story',
-        metric: `${hydratedRecap.total_minutes}m`,
+        headline: 'Share Recap',
+        metric: `${hydratedRecap.total_minutes} min listened` as string | null,
         accent: '#1ED760',
-        bg: 'linear-gradient(155deg, #0F3424 0%, #121212 70%, #050505 100%)',
+        bg: 'linear-gradient(160deg, #122E21 0%, #121212 65%)',
       },
     ],
     [hydratedRecap, periodLabel]
@@ -216,9 +202,9 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
         periodLabel: `LAWAIH ${periodLabel.toUpperCase()}`,
         headline: hydratedRecap.temporal_badge,
         metricValue: `${hydratedRecap.total_minutes} min`,
-        metricLabel: `Top Voice: ${hydratedRecap.top_reciter_name || 'Ahl-us-Sunnah Catalog'}`,
-        secondaryLine: `Streak: ${hydratedRecap.longest_streak_days} days · ${
-          hydratedRecap.top_track_title || 'Daily Quran & Reflections'
+        metricLabel: hydratedRecap.top_reciter_name || 'Lawaih',
+        secondaryLine: `${hydratedRecap.longest_streak_days}d streak · ${
+          hydratedRecap.top_track_title || 'Daily Listening'
         }`,
         badgeTitle: hydratedRecap.temporal_badge,
         badgeSubtitle: hydratedRecap.temporal_badge_subtitle,
@@ -229,10 +215,10 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
         dataUrl,
         blob,
         `lawaih-recap-${period}.png`,
-        `My Lawaih ${periodLabel}: ${hydratedRecap.total_minutes} mins · ${hydratedRecap.temporal_badge}`,
+        `My Lawaih ${periodLabel}: ${hydratedRecap.total_minutes} min`,
         'https://lawaih.zainaxes.com/recap'
       );
-      showToast('Recap Story PNG saved & ready to share');
+      showToast('Recap image saved');
     } finally {
       setExporting(false);
     }
@@ -249,12 +235,11 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
   );
 
   return (
-    <div style={{ minHeight: '100%', padding: '24px 20px 120px', maxWidth: 680, margin: '0 auto' }}>
+    <div style={{ minHeight: '100%', padding: '24px 20px 120px', maxWidth: 560, margin: '0 auto' }}>
       <audio ref={previewAudioRef} crossOrigin="anonymous" loop />
 
-      {/* Period Switcher + Sound Toggle */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 18 }}>
-        <div style={{ display: 'flex', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 18 }}>
+        <div style={{ display: 'flex', gap: 6 }}>
           {PERIOD_OPTIONS.map((opt) => {
             const active = period === opt.key;
             return (
@@ -263,11 +248,11 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
                 type="button"
                 onClick={() => setPeriod(opt.key)}
                 style={{
-                  height: 34,
+                  height: 32,
                   padding: '0 14px',
                   borderRadius: 9999,
                   border: 'none',
-                  backgroundColor: active ? ENCORE.accentGreen : ENCORE.bgElevated,
+                  backgroundColor: active ? '#FFFFFF' : '#242424',
                   color: active ? '#000000' : '#FFFFFF',
                   fontSize: 13,
                   fontWeight: 700,
@@ -282,45 +267,39 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
 
         <button
           type="button"
+          aria-label={soundEnabled ? 'Mute preview audio' : 'Play preview audio'}
           onClick={() => setSoundEnabled((v) => !v)}
           style={{
+            width: 34,
             height: 34,
-            padding: '0 14px',
-            borderRadius: 9999,
-            border: `1px solid ${ENCORE.borderSubtle}`,
-            backgroundColor: soundEnabled ? 'rgba(30,215,96,0.16)' : '#181818',
-            color: soundEnabled ? ENCORE.accentGreen : '#FFFFFF',
-            fontSize: 12.5,
-            fontWeight: 700,
+            borderRadius: '50%',
+            border: 'none',
+            backgroundColor: soundEnabled ? 'rgba(30,215,96,0.16)' : '#242424',
+            color: soundEnabled ? ENCORE.accentGreen : '#B3B3B3',
             cursor: 'pointer',
             display: 'inline-flex',
             alignItems: 'center',
-            gap: 6,
+            justifyContent: 'center',
           }}
         >
-          <Ionicons name={soundEnabled ? 'volume-high' : 'volume-mute'} size={15} color={soundEnabled ? ENCORE.accentGreen : '#FFF'} />
-          {soundEnabled ? 'Hook Audio On' : 'Preview Audio'}
+          <Ionicons name={soundEnabled ? 'volume-high' : 'volume-mute'} size={16} color="currentColor" />
         </button>
       </div>
 
-      {/* Story Card Container */}
       <div
         style={{
           background: activeSlide.bg,
-          borderRadius: 22,
-          padding: '22px 24px 26px',
-          minHeight: 540,
-          border: `1px solid ${ENCORE.borderSubtle}`,
+          borderRadius: 16,
+          padding: '22px 24px 24px',
+          minHeight: 490,
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
-          position: 'relative',
-          boxShadow: '0 24px 60px rgba(0,0,0,0.55)',
-          transition: 'background 350ms ease',
+          boxShadow: '0 24px 56px rgba(0,0,0,0.55)',
+          transition: 'background 300ms ease',
         }}
       >
-        {/* Top Story Progress Bars */}
-        <div style={{ display: 'flex', gap: 6, marginBottom: 22 }}>
+        <div style={{ display: 'flex', gap: 5, marginBottom: 24 }}>
           {slides.map((s, idx) => (
             <button
               key={s.id}
@@ -329,25 +308,24 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
               onClick={() => setSlideIdx(idx)}
               style={{
                 flex: 1,
-                height: 4,
+                height: 3,
                 borderRadius: 9999,
                 border: 'none',
                 padding: 0,
-                backgroundColor: idx <= slideIdx ? activeSlide.accent : 'rgba(255,255,255,0.2)',
+                backgroundColor: idx <= slideIdx ? '#FFFFFF' : 'rgba(255,255,255,0.2)',
                 cursor: 'pointer',
               }}
             />
           ))}
         </div>
 
-        {/* Center Slide Content */}
         {loading ? (
-          <div style={{ color: ENCORE.textSecondary, fontSize: 15, textAlign: 'center', padding: 60 }}>
-            Preparing your {periodLabel}…
+          <div style={{ color: ENCORE.textSecondary, fontSize: 14, textAlign: 'center', padding: 60 }}>
+            Loading recap…
           </div>
         ) : (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 18 }}>
-            <div style={{ color: activeSlide.accent, fontSize: 12.5, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+            <div style={{ color: ENCORE.textSecondary, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
               {activeSlide.eyebrow}
             </div>
 
@@ -355,46 +333,48 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
               <SmartArtwork
                 uri={hydratedRecap.top_reciter_avatar || undefined}
                 title={hydratedRecap.top_reciter_name || 'Scholar'}
-                size={112}
-                borderRadius={56}
+                size={108}
+                borderRadius={54}
               />
             )}
 
             {activeSlide.id === 'track' && (
               <SmartArtwork
                 uri={hydratedRecap.top_track_cover_url || undefined}
-                title={hydratedRecap.top_track_title || 'Surah'}
+                title={hydratedRecap.top_track_title || 'Track'}
                 categoryHint="quran"
-                size={112}
-                borderRadius={12}
+                size={108}
+                borderRadius={10}
               />
             )}
 
-            <h2 style={{ color: '#FFFFFF', fontSize: 32, fontWeight: 800, lineHeight: 1.2, margin: 0 }}>
+            <h2 style={{ color: '#FFFFFF', fontSize: 36, fontWeight: 800, lineHeight: 1.15, letterSpacing: '-0.02em', margin: 0 }}>
               {activeSlide.headline}
             </h2>
 
-            <div style={{ color: activeSlide.accent, fontSize: 48, fontWeight: 900, lineHeight: 1.05 }}>
-              {activeSlide.metric}
-            </div>
+            {activeSlide.metric ? (
+              <div style={{ color: activeSlide.accent, fontSize: 15, fontWeight: 600 }}>
+                {activeSlide.metric}
+              </div>
+            ) : null}
 
             {activeSlide.id === 'minutes' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 8 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>
                 {[
-                  { label: 'Quran Tilawat', val: hydratedRecap.format_minutes.quran, color: '#1ED760' },
-                  { label: 'Bayans & Tafsir', val: hydratedRecap.format_minutes.lecture, color: '#3D91F4' },
-                  { label: 'Naat & Nasheed', val: hydratedRecap.format_minutes.naat, color: '#F59E0B' },
-                  { label: 'Sunni Kutub', val: hydratedRecap.format_minutes.book, color: '#A855F7' },
+                  { label: 'Quran', val: hydratedRecap.format_minutes.quran, color: '#1ED760' },
+                  { label: 'Bayans', val: hydratedRecap.format_minutes.lecture, color: '#60A5FA' },
+                  { label: 'Naats', val: hydratedRecap.format_minutes.naat, color: '#FBBF24' },
+                  { label: 'Kutub', val: hydratedRecap.format_minutes.book, color: '#C084FC' },
                 ].map((row) => (
                   <div key={row.label}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: ENCORE.textSecondary, marginBottom: 4 }}>
                       <span>{row.label}</span>
-                      <span style={{ color: '#FFFFFF', fontWeight: 700 }}>{row.val} min</span>
+                      <span style={{ color: '#FFFFFF', fontWeight: 700 }}>{row.val}m</span>
                     </div>
-                    <div style={{ height: 6, borderRadius: 9999, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
+                    <div style={{ height: 5, borderRadius: 9999, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
                       <div
                         style={{
-                          width: `${Math.max(4, Math.round((row.val / fmtTotal) * 100))}%`,
+                          width: `${Math.max(3, Math.round((row.val / fmtTotal) * 100))}%`,
                           height: '100%',
                           backgroundColor: row.color,
                         }}
@@ -405,82 +385,76 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
               </div>
             )}
 
-            {activeSlide.id === 'identity' && (
-              <p style={{ color: '#D7E5DC', fontSize: 16, lineHeight: 1.6, margin: 0 }}>
+            {activeSlide.id === 'identity' && hydratedRecap.temporal_badge_subtitle ? (
+              <p style={{ color: ENCORE.textSecondary, fontSize: 15, lineHeight: 1.5, margin: 0 }}>
                 {hydratedRecap.temporal_badge_subtitle}
               </p>
-            )}
+            ) : null}
 
             {activeSlide.id === 'share' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <p style={{ color: ENCORE.textSecondary, fontSize: 14.5, lineHeight: 1.6, margin: 0 }}>
-                  Export a crisp 1080×1920 PNG Story card for WhatsApp Status or Instagram Stories — zero ads, 100% free Ahl-us-Sunnah listening.
-                </p>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                  <button
-                    type="button"
-                    disabled={exporting}
-                    onClick={handleExportPng}
-                    style={{
-                      height: 44,
-                      padding: '0 22px',
-                      borderRadius: 9999,
-                      border: 'none',
-                      backgroundColor: ENCORE.accentGreen,
-                      color: '#000000',
-                      fontSize: 14,
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 8,
-                    }}
-                  >
-                    <Ionicons name="share-outline" size={18} color="#000" />
-                    {exporting ? 'Rendering Story PNG…' : 'Export 9:16 Story PNG'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('/blend')}
-                    style={{
-                      height: 44,
-                      padding: '0 18px',
-                      borderRadius: 9999,
-                      border: `1px solid ${ENCORE.borderSubtle}`,
-                      backgroundColor: '#181818',
-                      color: '#FFFFFF',
-                      fontSize: 13.5,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Blend with a Friend
-                  </button>
-                </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 4 }}>
+                <button
+                  type="button"
+                  disabled={exporting}
+                  onClick={handleExportPng}
+                  style={{
+                    height: 40,
+                    padding: '0 20px',
+                    borderRadius: 9999,
+                    border: 'none',
+                    backgroundColor: ENCORE.accentGreen,
+                    color: '#000000',
+                    fontSize: 13.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <Ionicons name="share-outline" size={16} color="#000" />
+                  {exporting ? 'Saving…' : 'Save Story'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/blend')}
+                  style={{
+                    height: 40,
+                    padding: '0 18px',
+                    borderRadius: 9999,
+                    border: 'none',
+                    backgroundColor: 'rgba(255,255,255,0.1)',
+                    color: '#FFFFFF',
+                    fontSize: 13.5,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Start a Blend
+                </button>
               </div>
             )}
           </div>
         )}
 
-        {/* Bottom Prev / Next Controls */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 24 }}>
           <button
             type="button"
             disabled={slideIdx === 0}
             onClick={() => setSlideIdx((i) => Math.max(0, i - 1))}
             style={{
-              height: 38,
-              padding: '0 16px',
+              height: 36,
+              padding: '0 14px',
               borderRadius: 9999,
-              border: `1px solid ${ENCORE.borderSubtle}`,
-              backgroundColor: 'rgba(255,255,255,0.06)',
+              border: 'none',
+              backgroundColor: 'rgba(255,255,255,0.08)',
               color: slideIdx === 0 ? ENCORE.textSubdued : '#FFFFFF',
               fontSize: 13,
-              fontWeight: 700,
+              fontWeight: 600,
               cursor: slideIdx === 0 ? 'default' : 'pointer',
             }}
           >
-            ← Back
+            Back
           </button>
 
           <button
@@ -492,32 +466,32 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
               padding: '0 14px',
               borderRadius: 9999,
               border: 'none',
-              backgroundColor: 'rgba(255,255,255,0.1)',
-              color: '#FFFFFF',
-              fontSize: 12.5,
-              fontWeight: 700,
+              backgroundColor: 'transparent',
+              color: '#B3B3B3',
+              fontSize: 13,
+              fontWeight: 600,
               cursor: 'pointer',
             }}
           >
-            Save PNG
+            Save image
           </button>
 
           <button
             type="button"
             onClick={() => setSlideIdx((i) => (i + 1) % slides.length)}
             style={{
-              height: 38,
+              height: 36,
               padding: '0 18px',
               borderRadius: 9999,
               border: 'none',
               backgroundColor: '#FFFFFF',
               color: '#000000',
               fontSize: 13,
-              fontWeight: 800,
+              fontWeight: 700,
               cursor: 'pointer',
             }}
           >
-            {slideIdx === slides.length - 1 ? 'Replay ↺' : 'Next →'}
+            {slideIdx === slides.length - 1 ? 'Replay' : 'Next'}
           </button>
         </div>
       </div>

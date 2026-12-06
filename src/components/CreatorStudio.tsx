@@ -1,17 +1,5 @@
-/**
- * Lawaih Phase 3 — "Lawaih Scholar & Creator Studio"
- *
- * Transparent Algorithmic Health & Growth Dashboard:
- *  - Stage 1 -> Stage 4 Algorithmic Distribution Tier Indicator
- *  - Quality Metrics from `item_quality_metrics`:
- *      Save Rate, Completion Rate, Early Skip Rate (<30s), Lamhat-to-Full Conversion Rate
- *  - Visual Rewind Heatmap bar chart from `track_rewind_heatmaps` highlighting the exact peak hook second
- *  - Authenticated One-Tap Official Lamhat Clip Publisher (`POST /api/studio/lamhat-clip`)
- */
-
 import React, { useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { ENCORE } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { SmartArtwork } from './SmartArtwork';
@@ -27,11 +15,11 @@ interface CreatorStudioProps {
   onNavigate: (path: string) => void;
 }
 
-const ALGO_STAGES = [
-  { tier: 1, title: 'Stage 1', desc: 'Seed Cohort Exploration' },
-  { tier: 2, title: 'Stage 2', desc: 'Radio & Autoplay Rotation' },
-  { tier: 3, title: 'Stage 3', desc: 'Weekly Noor Discovery' },
-  { tier: 4, title: 'Stage 4', desc: 'Trending & Featured' },
+const REACH_LEVELS = [
+  { tier: 1, title: 'Catalog' },
+  { tier: 2, title: 'Radio' },
+  { tier: 3, title: 'Discovery' },
+  { tier: 4, title: 'Featured' },
 ];
 
 function pct(v?: number): string {
@@ -52,7 +40,6 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
   const [loading, setLoading] = useState<boolean>(false);
   const [selectedTrackId, setSelectedTrackId] = useState<string>('');
 
-  // Official Lamhat Clip Publisher state
   const [clipStartSec, setClipStartSec] = useState<number>(20);
   const [clipDurationSec, setClipDurationSec] = useState<number>(30);
   const [captionPreview, setCaptionPreview] = useState<string>('');
@@ -149,7 +136,7 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
   const handlePublishClip = async () => {
     if (!selectedTrack) return;
     if (!creatorAccessToken) {
-      showToast('Sign in to Lawaih for Creators to publish official Lamhat clips');
+      showToast('Sign in to publish clips');
       onNavigate('/creators');
       return;
     }
@@ -163,7 +150,7 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
     });
     setPublishing(false);
     if (res.ok) {
-      showToast('Official Lamhat clip published to discovery feed!');
+      showToast('Clip published');
       setCaptionPreview('');
     } else {
       showToast(res.error || 'Could not publish clip');
@@ -179,7 +166,7 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
   );
 
   return (
-    <div style={{ minHeight: '100%', padding: '24px 24px 120px', maxWidth: 1080, margin: '0 auto' }}>
+    <div style={{ minHeight: '100%', padding: '24px 24px 120px', maxWidth: 1040, margin: '0 auto' }}>
       {/* Header */}
       <div
         style={{
@@ -188,45 +175,28 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 14,
-          marginBottom: 22,
+          marginBottom: 20,
         }}
       >
-        <div>
-          <span
-            style={{
-              display: 'inline-block',
-              backgroundColor: 'rgba(30,215,96,0.16)',
-              color: ENCORE.accentGreen,
-              padding: '4px 10px',
-              borderRadius: 9999,
-              fontSize: 11.5,
-              fontWeight: 800,
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
-              marginBottom: 8,
-            }}
-          >
-            Lawaih Scholar &amp; Creator Studio
-          </span>
-          <h1 style={{ color: '#FFFFFF', fontSize: 30, fontWeight: 800, margin: 0 }}>
-            Algorithmic Health &amp; Lamhat Publisher
-          </h1>
-        </div>
+        <h1 style={{ color: '#FFFFFF', fontSize: 28, fontWeight: 800, margin: 0, letterSpacing: '-0.02em' }}>
+          Creator Studio
+        </h1>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <select
-            aria-label="Select Verified Scholar"
+            aria-label="Select Profile"
             value={selectedScholarId}
             onChange={(e) => setSelectedScholarId(e.target.value)}
             style={{
-              height: 40,
-              padding: '0 14px',
-              borderRadius: 8,
-              border: `1px solid ${ENCORE.borderSubtle}`,
-              backgroundColor: '#181818',
+              height: 36,
+              padding: '0 12px',
+              borderRadius: 9999,
+              border: 'none',
+              backgroundColor: '#242424',
               color: '#FFFFFF',
-              fontSize: 13.5,
-              maxWidth: 260,
+              fontSize: 13,
+              fontWeight: 600,
+              maxWidth: 240,
             }}
           >
             {scholars.map((s) => (
@@ -240,28 +210,28 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
             type="button"
             onClick={() => onNavigate('/creators')}
             style={{
-              height: 40,
+              height: 36,
               padding: '0 16px',
               borderRadius: 9999,
-              border: `1px solid ${ENCORE.borderSubtle}`,
-              backgroundColor: creatorAccessToken ? 'rgba(30,215,96,0.14)' : '#181818',
-              color: creatorAccessToken ? ENCORE.accentGreen : '#FFFFFF',
+              border: 'none',
+              backgroundColor: creatorAccessToken ? 'rgba(30,215,96,0.14)' : '#FFFFFF',
+              color: creatorAccessToken ? ENCORE.accentGreen : '#000000',
               fontSize: 13,
               fontWeight: 700,
               cursor: 'pointer',
             }}
           >
-            {creatorAccessToken ? 'Creator Signed In ✓' : 'Creator Portal Sign-In'}
+            {creatorAccessToken ? 'Creator Portal' : 'Sign in'}
           </button>
         </div>
       </div>
 
-      {/* Studio Tab Switcher: Analytics vs Transparent User-Centric Payouts */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20 }}>
+      {/* Tabs */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 22 }}>
         {(
           [
-            { key: 'analytics', label: 'Algorithmic Health & Lamhat' },
-            { key: 'payouts', label: 'User-Centric Payouts & Patronage' },
+            { key: 'analytics', label: 'Overview' },
+            { key: 'payouts', label: 'Payouts' },
           ] as const
         ).map((tab) => {
           const active = studioTab === tab.key;
@@ -275,10 +245,10 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
                 padding: '0 16px',
                 borderRadius: 9999,
                 border: 'none',
-                backgroundColor: active ? '#FFFFFF' : 'rgba(255,255,255,0.08)',
+                backgroundColor: active ? '#FFFFFF' : '#242424',
                 color: active ? '#000000' : '#FFFFFF',
                 fontSize: 13,
-                fontWeight: active ? 700 : 500,
+                fontWeight: 700,
                 cursor: 'pointer',
               }}
             >
@@ -291,60 +261,67 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
       {studioTab === 'payouts' ? (
         <div
           style={{
-            backgroundColor: ENCORE.bgCardSolid,
-            borderRadius: 14,
-            padding: 22,
+            backgroundColor: '#181818',
+            borderRadius: 12,
+            padding: 20,
             marginBottom: 24,
             display: 'flex',
             flexDirection: 'column',
             gap: 16,
           }}
         >
-          <div>
-            <div style={{ color: ENCORE.accentGreen, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              Ethical User-Centric Distribution (70% Organic Split)
-            </div>
-            <h2 style={{ color: '#FFFFFF', fontSize: 20, fontWeight: 800, margin: '4px 0 6px' }}>
-              Monthly Scholar Payouts &amp; Direct Patronage
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+            <h2 style={{ color: '#FFFFFF', fontSize: 18, fontWeight: 700, margin: 0 }}>
+              Earnings &amp; Patronage
             </h2>
-            <p style={{ color: ENCORE.textSecondary, fontSize: 13, margin: 0, lineHeight: 1.5 }}>
-              Each Lawaih Plus &amp; Patron member&apos;s scholar pool is split strictly across the verified scholars
-              that listener organically engaged with (&ge;30s anti-fraud filtered listens), plus 100% of direct Sadaqah patronage.
-            </p>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: ENCORE.textSecondary,
+                backgroundColor: 'rgba(255,255,255,0.06)',
+                padding: '4px 10px',
+                borderRadius: 9999,
+              }}
+            >
+              Plus Payouts Coming Soon
+            </span>
           </div>
 
           {!creatorAccessToken ? (
-            <div style={{ padding: 16, borderRadius: 8, backgroundColor: '#181818', color: ENCORE.textSecondary, fontSize: 13.5 }}>
-              Sign in via <strong style={{ color: '#FFFFFF' }}>Creator Portal Sign-In</strong> to inspect your verified monthly payout ledger.
+            <div style={{ padding: 16, borderRadius: 8, backgroundColor: '#121212', color: ENCORE.textSecondary, fontSize: 13.5 }}>
+              Sign in via the Creator Portal to view your monthly statement.
             </div>
           ) : payoutLoading ? (
-            <div style={{ color: ENCORE.textSecondary, fontSize: 13 }}>Loading payout ledger...</div>
+            <div style={{ color: ENCORE.textSecondary, fontSize: 13 }}>Loading…</div>
           ) : (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
-                <div style={{ backgroundColor: '#181818', borderRadius: 8, padding: 14 }}>
-                  <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>Lifetime Total Payout</div>
-                  <div style={{ color: ENCORE.accentGreen, fontSize: 24, fontWeight: 800, marginTop: 4 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
+                <div style={{ backgroundColor: '#121212', borderRadius: 8, padding: 14 }}>
+                  <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>Total Payout</div>
+                  <div style={{ color: ENCORE.accentGreen, fontSize: 22, fontWeight: 800, marginTop: 4 }}>
                     ${((payoutData?.lifetime_payout_cents || 0) / 100).toFixed(2)}
                   </div>
                 </div>
-                <div style={{ backgroundColor: '#181818', borderRadius: 8, padding: 14 }}>
-                  <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>Direct Scholar Patronage</div>
-                  <div style={{ color: '#FFFFFF', fontSize: 24, fontWeight: 800, marginTop: 4 }}>
+                <div style={{ backgroundColor: '#121212', borderRadius: 8, padding: 14 }}>
+                  <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>Patronage</div>
+                  <div style={{ color: '#FFFFFF', fontSize: 22, fontWeight: 800, marginTop: 4 }}>
                     ${((payoutData?.lifetime_patronage_cents || 0) / 100).toFixed(2)}
                   </div>
                 </div>
-                <div style={{ backgroundColor: '#181818', borderRadius: 8, padding: 14 }}>
-                  <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>Recorded Months</div>
-                  <div style={{ color: '#FFFFFF', fontSize: 24, fontWeight: 800, marginTop: 4 }}>
+                <div style={{ backgroundColor: '#121212', borderRadius: 8, padding: 14 }}>
+                  <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>Periods</div>
+                  <div style={{ color: '#FFFFFF', fontSize: 22, fontWeight: 800, marginTop: 4 }}>
                     {payoutData?.ledger?.length || 0}
                   </div>
                 </div>
               </div>
 
               {!payoutData?.ledger?.length ? (
-                <div style={{ padding: 14, borderRadius: 8, backgroundColor: '#181818', color: ENCORE.textSecondary, fontSize: 13 }}>
-                  No monthly payout entries settled yet for this scholar profile. Payouts compute at month close via organic Plus listener share.
+                <div style={{ padding: 14, borderRadius: 8, backgroundColor: '#121212', color: ENCORE.textSecondary, fontSize: 13 }}>
+                  No monthly payouts settled yet.
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -354,7 +331,7 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
                       style={{
                         padding: '12px 14px',
                         borderRadius: 8,
-                        backgroundColor: '#181818',
+                        backgroundColor: '#121212',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -365,7 +342,7 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
                       <div>
                         <div style={{ color: '#FFFFFF', fontSize: 14, fontWeight: 700 }}>{row.period_month}</div>
                         <div style={{ color: ENCORE.textSecondary, fontSize: 12, marginTop: 2 }}>
-                          {Math.round(row.verified_organic_sec / 60)} organic min · {row.unique_plus_listeners} Plus listeners
+                          {Math.round(row.verified_organic_sec / 60)} min listened
                         </div>
                       </div>
                       <div style={{ textAlign: 'right' }}>
@@ -373,7 +350,7 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
                           ${(row.total_payout_cents / 100).toFixed(2)}
                         </div>
                         <div style={{ color: ENCORE.textSecondary, fontSize: 11.5 }}>
-                          Sub ${(row.subscription_share_cents / 100).toFixed(2)} + Patronage ${(row.patronage_cents / 100).toFixed(2)} · {row.payout_status}
+                          {row.payout_status}
                         </div>
                       </div>
                     </div>
@@ -385,340 +362,242 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
         </div>
       ) : null}
 
-      {/* Stage 1 -> Stage 4 Algorithmic Distribution Tier Meter */}
-      <div
-        style={{
-          display: studioTab === 'analytics' ? 'block' : 'none',
-          backgroundColor: ENCORE.bgCardSolid,
-          borderRadius: 14,
-          padding: 20,
-          border: `1px solid ${ENCORE.borderSubtle}`,
-          marginBottom: 20,
-        }}
-      >
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 14 }}>
-          <div>
-            <div style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 700 }}>
-              Algorithmic Distribution Status
+      {studioTab === 'analytics' ? (
+        <>
+          {/* Reach + 4 Metric Cards */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 18 }}>
+            <div style={{ backgroundColor: '#181818', borderRadius: 10, padding: 16 }}>
+              <div style={{ color: ENCORE.textSecondary, fontSize: 12, fontWeight: 600 }}>Plays</div>
+              <div style={{ color: '#FFFFFF', fontSize: 28, fontWeight: 800, marginTop: 6 }}>
+                {loading ? '—' : (diagnostics?.summary?.total_plays || 0).toLocaleString()}
+              </div>
+              <div style={{ color: ENCORE.accentGreen, fontSize: 12, fontWeight: 600, marginTop: 4 }}>
+                {REACH_LEVELS.find((l) => l.tier === currentTier)?.title || 'Catalog'} Reach
+              </div>
             </div>
-            <div style={{ color: ENCORE.textSecondary, fontSize: 13 }}>
-              {diagnostics?.algorithmic_tier_label || 'Stage 1 · Seed Cohort Exploration'}
-            </div>
-          </div>
-          <span style={{ color: ENCORE.accentGreen, fontSize: 13, fontWeight: 800 }}>
-            {(diagnostics?.summary?.total_plays || 0).toLocaleString()} verified plays
-          </span>
-        </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
-          {ALGO_STAGES.map((st) => {
-            const reached = currentTier >= st.tier;
-            return (
-              <div
-                key={st.tier}
-                style={{
-                  padding: 14,
-                  borderRadius: 10,
-                  backgroundColor: reached ? 'rgba(30,215,96,0.12)' : '#141414',
-                  border: `1px solid ${reached ? ENCORE.accentGreen : ENCORE.borderSubtle}`,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <span style={{ color: reached ? ENCORE.accentGreen : ENCORE.textSecondary, fontSize: 12, fontWeight: 800 }}>
-                    {st.title}
-                  </span>
-                  <Ionicons
-                    name={reached ? 'checkmark-circle' : 'ellipse-outline'}
-                    size={16}
-                    color={reached ? ENCORE.accentGreen : ENCORE.textSubdued}
-                  />
+            {[
+              { label: 'Save Rate', value: pct(diagnostics?.summary?.avg_save_rate), color: '#1ED760' },
+              { label: 'Completion', value: pct(diagnostics?.summary?.avg_completion_rate), color: '#FFFFFF' },
+              { label: 'Early Skips', value: pct(diagnostics?.summary?.avg_early_skip_rate), color: '#FFFFFF' },
+              { label: 'Clip Joins', value: pct(diagnostics?.summary?.avg_lamhat_conversion_rate), color: '#FFFFFF' },
+            ].map((card) => (
+              <div key={card.label} style={{ backgroundColor: '#181818', borderRadius: 10, padding: 16 }}>
+                <div style={{ color: ENCORE.textSecondary, fontSize: 12, fontWeight: 600 }}>{card.label}</div>
+                <div style={{ color: card.color, fontSize: 28, fontWeight: 800, marginTop: 6 }}>
+                  {loading ? '—' : card.value}
                 </div>
-                <div style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: 600 }}>{st.desc}</div>
               </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 4 Quality Metric Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: 12,
-          marginBottom: 22,
-        }}
-      >
-        {[
-          {
-            label: 'Save Rate',
-            value: pct(diagnostics?.summary?.avg_save_rate),
-            hint: 'Listeners saving or bookmarking',
-            color: '#1ED760',
-          },
-          {
-            label: 'Completion Rate',
-            value: pct(diagnostics?.summary?.avg_completion_rate),
-            hint: 'Target ≥ 55% for Stage 3 boost',
-            color: '#3D91F4',
-          },
-          {
-            label: 'Early Skip Rate (<30s)',
-            value: pct(diagnostics?.summary?.avg_early_skip_rate),
-            hint: 'Lower is healthier (< 25%)',
-            color: '#F59E0B',
-          },
-          {
-            label: 'Lamhat → Full Conversion',
-            value: pct(diagnostics?.summary?.avg_lamhat_conversion_rate),
-            hint: 'Clip viewers continuing to full track',
-            color: '#A855F7',
-          },
-        ].map((card) => (
-          <div
-            key={card.label}
-            style={{
-              backgroundColor: ENCORE.bgCardSolid,
-              borderRadius: 12,
-              padding: 16,
-              border: `1px solid ${ENCORE.borderSubtle}`,
-            }}
-          >
-            <div style={{ color: ENCORE.textSecondary, fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>
-              {card.label}
-            </div>
-            <div style={{ color: card.color, fontSize: 30, fontWeight: 900, marginBottom: 4 }}>
-              {loading ? '—' : card.value}
-            </div>
-            <div style={{ color: ENCORE.textSubdued, fontSize: 12 }}>{card.hint}</div>
+            ))}
           </div>
-        ))}
-      </div>
 
-      {/* Rewind Heatmap + One-Tap Official Lamhat Publisher */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 18 }}>
-        {/* Left: Track list */}
-        <div
-          style={{
-            backgroundColor: ENCORE.bgCardSolid,
-            borderRadius: 14,
-            padding: 18,
-            border: `1px solid ${ENCORE.borderSubtle}`,
-          }}
-        >
-          <div style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 700, marginBottom: 12 }}>
-            Catalog Tracks ({diagnostics?.tracks?.length || 0})
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 420, overflowY: 'auto' }}>
-            {(diagnostics?.tracks || []).map((tr) => {
-              const active = tr.track_id === selectedTrack?.track_id;
-              return (
-                <button
-                  key={tr.track_id}
-                  type="button"
-                  onClick={() => handleSelectTrack(tr)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '10px 12px',
-                    borderRadius: 8,
-                    border: `1px solid ${active ? ENCORE.accentGreen : 'transparent'}`,
-                    backgroundColor: active ? 'rgba(30,215,96,0.12)' : '#141414',
-                    color: '#FFFFFF',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                >
-                  <SmartArtwork
-                    uri={tr.cover_url || undefined}
-                    title={tr.title}
-                    categoryHint={tr.category_slug}
-                    size={40}
-                    borderRadius={6}
-                  />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {tr.title}
-                    </div>
-                    <div style={{ fontSize: 12, color: ENCORE.textSecondary }}>
-                      {tr.total_plays} plays · Comp {pct(tr.completion_rate)} · Peak {formatSec(tr.top_hook_sec)}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-            {!loading && (diagnostics?.tracks || []).length === 0 ? (
-              <div style={{ color: ENCORE.textSecondary, fontSize: 13.5 }}>
-                No verified tracks found for this scholar yet.
+          {/* Tracks & Clip Publisher */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
+            <div style={{ backgroundColor: '#181818', borderRadius: 12, padding: 18 }}>
+              <div style={{ color: '#FFFFFF', fontSize: 15, fontWeight: 700, marginBottom: 12 }}>
+                Releases ({diagnostics?.tracks?.length || 0})
               </div>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Right: Visual Rewind Heatmap + One-Tap Lamhat Clip Publisher */}
-        <div
-          style={{
-            backgroundColor: ENCORE.bgCardSolid,
-            borderRadius: 14,
-            padding: 18,
-            border: `1px solid ${ENCORE.borderSubtle}`,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 18,
-          }}
-        >
-          <div>
-            <div style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 700, marginBottom: 4 }}>
-              Rewind Heatmap · Most Replayed Moments
-            </div>
-            <div style={{ color: ENCORE.textSecondary, fontSize: 12.5 }}>
-              {selectedTrack
-                ? `${selectedTrack.title} — Peak hook at ${formatSec(selectedTrack.top_hook_sec)} (${selectedTrack.top_hook_rewinds} rewinds)`
-                : 'Select a track to inspect rewind peaks'}
-            </div>
-          </div>
-
-          {/* Visual Heatmap Bar Chart */}
-          <div
-            style={{
-              height: 120,
-              backgroundColor: '#121212',
-              borderRadius: 10,
-              padding: '14px 12px 10px',
-              display: 'flex',
-              alignItems: 'flex-end',
-              gap: 4,
-              border: `1px solid ${ENCORE.borderSubtle}`,
-            }}
-          >
-            {(selectedTrack?.rewind_buckets?.length
-              ? selectedTrack.rewind_buckets
-              : Array.from({ length: 16 }, (_, idx) => ({
-                  bucket_sec: idx * 10,
-                  rewind_count: idx === 2 ? 4 : 1,
-                }))
-            ).map((bucket) => {
-              const heightPct = Math.max(12, Math.round(((bucket.rewind_count || 0) / maxRewind) * 100));
-              const isPeak = bucket.bucket_sec === (selectedTrack?.top_hook_sec ?? 20);
-              return (
-                <button
-                  key={bucket.bucket_sec}
-                  type="button"
-                  title={`${formatSec(bucket.bucket_sec)} — ${bucket.rewind_count} rewinds (click to set clip start)`}
-                  onClick={() => setClipStartSec(bucket.bucket_sec)}
-                  style={{
-                    flex: 1,
-                    height: `${heightPct}%`,
-                    borderRadius: '4px 4px 0 0',
-                    border: 'none',
-                    backgroundColor: isPeak ? ENCORE.accentGreen : 'rgba(30,215,96,0.35)',
-                    cursor: 'pointer',
-                    padding: 0,
-                  }}
-                />
-              );
-            })}
-          </div>
-
-          {/* One-Tap Official Lamhat Clip Publisher */}
-          <div style={{ borderTop: `1px solid ${ENCORE.borderSubtle}`, paddingTop: 16 }}>
-            <div style={{ color: '#FFFFFF', fontSize: 15, fontWeight: 700, marginBottom: 10 }}>
-              One-Tap Official Lamhat Clip Publisher
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 12 }}>
-              <label style={{ flex: 1, minWidth: 120, color: ENCORE.textSecondary, fontSize: 12.5 }}>
-                Start ({formatSec(clipStartSec)})
-                <input
-                  type="number"
-                  min={0}
-                  max={Math.max(30, (selectedTrack?.duration_sec || 300) - 15)}
-                  value={clipStartSec}
-                  onChange={(e) => setClipStartSec(Math.max(0, Number(e.target.value) || 0))}
-                  style={{
-                    display: 'block',
-                    width: '100%',
-                    height: 38,
-                    marginTop: 4,
-                    padding: '0 10px',
-                    borderRadius: 8,
-                    border: `1px solid ${ENCORE.borderSubtle}`,
-                    backgroundColor: '#121212',
-                    color: '#FFFFFF',
-                    boxSizing: 'border-box',
-                  }}
-                />
-              </label>
-
-              <label style={{ flex: 1, minWidth: 120, color: ENCORE.textSecondary, fontSize: 12.5 }}>
-                Length (15–45s)
-                <input
-                  type="number"
-                  min={15}
-                  max={45}
-                  value={clipDurationSec}
-                  onChange={(e) =>
-                    setClipDurationSec(Math.max(15, Math.min(45, Number(e.target.value) || 30)))
-                  }
-                  style={{
-                    display: 'block',
-                    width: '100%',
-                    height: 38,
-                    marginTop: 4,
-                    padding: '0 10px',
-                    borderRadius: 8,
-                    border: `1px solid ${ENCORE.borderSubtle}`,
-                    backgroundColor: '#121212',
-                    color: '#FFFFFF',
-                    boxSizing: 'border-box',
-                  }}
-                />
-              </label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 400, overflowY: 'auto' }}>
+                {(diagnostics?.tracks || []).map((tr) => {
+                  const active = tr.track_id === selectedTrack?.track_id;
+                  return (
+                    <button
+                      key={tr.track_id}
+                      type="button"
+                      onClick={() => handleSelectTrack(tr)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        border: 'none',
+                        backgroundColor: active ? '#282828' : 'transparent',
+                        color: '#FFFFFF',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <SmartArtwork
+                        uri={tr.cover_url || undefined}
+                        title={tr.title}
+                        categoryHint={tr.category_slug}
+                        size={40}
+                        borderRadius={6}
+                      />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {tr.title}
+                        </div>
+                        <div style={{ fontSize: 12, color: ENCORE.textSecondary }}>
+                          {tr.total_plays} plays · {pct(tr.completion_rate)} completed
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+                {!loading && (diagnostics?.tracks || []).length === 0 ? (
+                  <div style={{ color: ENCORE.textSecondary, fontSize: 13 }}>No releases found.</div>
+                ) : null}
+              </div>
             </div>
 
-            <input
-              type="text"
-              value={captionPreview}
-              onChange={(e) => setCaptionPreview(e.target.value)}
-              placeholder="Optional Ayah or reflection subtitle for Lamhat card"
-              maxLength={180}
+            <div
               style={{
-                width: '100%',
-                height: 38,
-                padding: '0 12px',
-                borderRadius: 8,
-                border: `1px solid ${ENCORE.borderSubtle}`,
-                backgroundColor: '#121212',
-                color: '#FFFFFF',
-                fontSize: 13.5,
-                marginBottom: 12,
-                boxSizing: 'border-box',
-              }}
-            />
-
-            <button
-              type="button"
-              disabled={!selectedTrack || publishing}
-              onClick={handlePublishClip}
-              style={{
-                width: '100%',
-                height: 42,
-                borderRadius: 9999,
-                border: 'none',
-                backgroundColor: ENCORE.accentGreen,
-                color: '#000000',
-                fontSize: 14,
-                fontWeight: 800,
-                cursor: 'pointer',
+                backgroundColor: '#181818',
+                borderRadius: 12,
+                padding: 18,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 16,
               }}
             >
-              {publishing
-                ? 'Publishing Official Clip…'
-                : `Publish Official ${clipDurationSec}s Lamhat Clip (${formatSec(clipStartSec)}–${formatSec(clipStartSec + clipDurationSec)})`}
-            </button>
+              <div>
+                <div style={{ color: '#FFFFFF', fontSize: 15, fontWeight: 700, marginBottom: 2 }}>
+                  Most Replayed &amp; Clip Publisher
+                </div>
+                <div style={{ color: ENCORE.textSecondary, fontSize: 12.5 }}>
+                  {selectedTrack
+                    ? `${selectedTrack.title} · Peak ${formatSec(selectedTrack.top_hook_sec)}`
+                    : 'Select a track'}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  height: 108,
+                  backgroundColor: '#121212',
+                  borderRadius: 8,
+                  padding: '12px 10px 8px',
+                  display: 'flex',
+                  alignItems: 'flex-end',
+                  gap: 4,
+                }}
+              >
+                {(selectedTrack?.rewind_buckets?.length
+                  ? selectedTrack.rewind_buckets
+                  : Array.from({ length: 16 }, (_, idx) => ({
+                      bucket_sec: idx * 10,
+                      rewind_count: idx === 2 ? 4 : 1,
+                    }))
+                ).map((bucket) => {
+                  const heightPct = Math.max(12, Math.round(((bucket.rewind_count || 0) / maxRewind) * 100));
+                  const isPeak = bucket.bucket_sec === (selectedTrack?.top_hook_sec ?? 20);
+                  return (
+                    <button
+                      key={bucket.bucket_sec}
+                      type="button"
+                      title={`${formatSec(bucket.bucket_sec)}`}
+                      onClick={() => setClipStartSec(bucket.bucket_sec)}
+                      style={{
+                        flex: 1,
+                        height: `${heightPct}%`,
+                        borderRadius: '3px 3px 0 0',
+                        border: 'none',
+                        backgroundColor: isPeak ? ENCORE.accentGreen : 'rgba(255,255,255,0.22)',
+                        cursor: 'pointer',
+                        padding: 0,
+                      }}
+                    />
+                  );
+                })}
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <label style={{ flex: 1, color: ENCORE.textSecondary, fontSize: 12 }}>
+                    Start ({formatSec(clipStartSec)})
+                    <input
+                      type="number"
+                      min={0}
+                      max={Math.max(30, (selectedTrack?.duration_sec || 300) - 15)}
+                      value={clipStartSec}
+                      onChange={(e) => setClipStartSec(Math.max(0, Number(e.target.value) || 0))}
+                      style={{
+                        display: 'block',
+                        width: '100%',
+                        height: 36,
+                        marginTop: 4,
+                        padding: '0 10px',
+                        borderRadius: 6,
+                        border: 'none',
+                        backgroundColor: '#121212',
+                        color: '#FFFFFF',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                  </label>
+
+                  <label style={{ flex: 1, color: ENCORE.textSecondary, fontSize: 12 }}>
+                    Length (15–45s)
+                    <input
+                      type="number"
+                      min={15}
+                      max={45}
+                      value={clipDurationSec}
+                      onChange={(e) =>
+                        setClipDurationSec(Math.max(15, Math.min(45, Number(e.target.value) || 30)))
+                      }
+                      style={{
+                        display: 'block',
+                        width: '100%',
+                        height: 36,
+                        marginTop: 4,
+                        padding: '0 10px',
+                        borderRadius: 6,
+                        border: 'none',
+                        backgroundColor: '#121212',
+                        color: '#FFFFFF',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                  </label>
+                </div>
+
+                <input
+                  type="text"
+                  value={captionPreview}
+                  onChange={(e) => setCaptionPreview(e.target.value)}
+                  placeholder="Optional caption"
+                  maxLength={180}
+                  style={{
+                    width: '100%',
+                    height: 36,
+                    padding: '0 12px',
+                    borderRadius: 6,
+                    border: 'none',
+                    backgroundColor: '#121212',
+                    color: '#FFFFFF',
+                    fontSize: 13,
+                    boxSizing: 'border-box',
+                  }}
+                />
+
+                <button
+                  type="button"
+                  disabled={!selectedTrack || publishing}
+                  onClick={handlePublishClip}
+                  style={{
+                    width: '100%',
+                    height: 40,
+                    borderRadius: 9999,
+                    border: 'none',
+                    backgroundColor: ENCORE.accentGreen,
+                    color: '#000000',
+                    fontSize: 13.5,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {publishing
+                    ? 'Publishing…'
+                    : `Publish ${clipDurationSec}s Clip (${formatSec(clipStartSec)}–${formatSec(clipStartSec + clipDurationSec)})`}
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        </>
+      ) : null}
     </div>
   );
 };
