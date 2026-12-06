@@ -291,6 +291,11 @@ CREATE TRIGGER trg_sync_creator_to_public_entities
   FOR EACH ROW
   EXECUTE FUNCTION public.sync_creator_to_public_entities();
 
+ALTER TABLE public.reciters
+  ADD COLUMN IF NOT EXISTS banner_url TEXT,
+  ADD COLUMN IF NOT EXISTS verified_badge BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS is_verified_sunni BOOLEAN NOT NULL DEFAULT true;
+
 -- 5. Extend tracks & books for Creator Studio & Internet Archive lifecycle
 ALTER TABLE public.tracks
   ADD COLUMN IF NOT EXISTS uploaded_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
@@ -300,7 +305,9 @@ ALTER TABLE public.tracks
   ADD COLUMN IF NOT EXISTS native_title TEXT,
   ADD COLUMN IF NOT EXISTS surah_number INTEGER,
   ADD COLUMN IF NOT EXISTS poet_name TEXT,
-  ADD COLUMN IF NOT EXISTS language TEXT;
+  ADD COLUMN IF NOT EXISTS language TEXT,
+  ADD COLUMN IF NOT EXISTS is_quarantined BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS is_verified_sunni BOOLEAN NOT NULL DEFAULT true;
 
 ALTER TABLE public.books
   ADD COLUMN IF NOT EXISTS uploaded_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
@@ -309,6 +316,8 @@ ALTER TABLE public.books
   ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'live',
   ADD COLUMN IF NOT EXISTS native_title TEXT,
   ADD COLUMN IF NOT EXISTS publisher TEXT,
+  ADD COLUMN IF NOT EXISTS is_quarantined BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS is_verified_sunni BOOLEAN NOT NULL DEFAULT true,
   ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 CREATE INDEX IF NOT EXISTS idx_tracks_uploaded_by ON public.tracks (uploaded_by, created_at DESC);
@@ -329,6 +338,17 @@ CREATE TABLE IF NOT EXISTS public.track_lyrics (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Ensure columns exist even if public.track_lyrics already existed from an earlier pipeline
+ALTER TABLE public.track_lyrics
+  ADD COLUMN IF NOT EXISTS poet_name TEXT,
+  ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'ur',
+  ADD COLUMN IF NOT EXISTS is_rtl BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS plain_text TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS lrc_content TEXT,
+  ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 CREATE INDEX IF NOT EXISTS idx_track_lyrics_track_id ON public.track_lyrics (track_id);
 
@@ -367,12 +387,12 @@ CREATE POLICY "Creators manage own track_lyrics" ON public.track_lyrics
   USING (
     public.is_lawaih_admin()
     OR created_by = auth.uid()
-    OR EXISTS (SELECT 1 FROM public.tracks t WHERE t.id = track_id AND t.uploaded_by = auth.uid())
+    OR EXISTS (SELECT 1 FROM public.tracks t WHERE t.id::text = track_lyrics.track_id::text AND t.uploaded_by = auth.uid())
   )
   WITH CHECK (
     public.is_lawaih_admin()
     OR created_by = auth.uid()
-    OR EXISTS (SELECT 1 FROM public.tracks t WHERE t.id = track_id AND t.uploaded_by = auth.uid())
+    OR EXISTS (SELECT 1 FROM public.tracks t WHERE t.id::text = track_lyrics.track_id::text AND t.uploaded_by = auth.uid())
   );
 
 -- Allow creators to read/update metadata on their own tracks & books (deletions go via delete-media Edge Function)
@@ -458,7 +478,8 @@ WHERE b.is_quarantined = false
   AND a.is_verified_sunni = true
   AND coalesce(cp.is_banned, false) = false;
 
-CREATE OR REPLACE VIEW public.public_verified_reciters AS
+DROP VIEW IF EXISTS public.public_verified_reciters;
+CREATE VIEW public.public_verified_reciters AS
 SELECT r.*
 FROM public.reciters r
 WHERE r.is_verified_sunni = true
