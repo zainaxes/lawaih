@@ -15,12 +15,55 @@ export type ParsedRoute =
   | { name: 'offline' }
   | { name: 'tool'; tool: 'salah' | 'tasbih' | 'hijri' }
   | { name: 'legal'; page: 'about' | 'privacy' | 'terms' | 'dmca' | 'contact' }
-  | { name: 'category'; slug: string };
+  | { name: 'category'; slug: string }
+  | { name: 'creators'; subPath: string }
+  | { name: 'notfound'; path: string };
+
+const KNOWN_CATEGORY_SLUGS = new Set([
+  'quran',
+  'quran-tilawat',
+  'tilawat',
+  'bayans',
+  'bayan',
+  'naats',
+  'naat',
+  'naat-sharif',
+  'nasheeds',
+  'nasheed',
+  'azkar',
+  'dua',
+  'radios',
+  'live',
+  'sunni-kutub',
+  'kutub',
+  'tafseer',
+  'tafsir',
+  'hadith',
+  'seerah',
+  'fiqh',
+  'ramadan',
+  'dars',
+]);
 
 export function parseAppPath(rawPath: string): ParsedRoute {
   const [pathOnly, queryString = ''] = rawPath.split('?');
   const normalized = pathOnly.replace(/\/+$/, '') || '/';
   const params = new URLSearchParams(queryString);
+
+  // Dedicated subdomain: https://creators.lawaih.zainaxes.com/*
+  if (
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    window.location.hostname.toLowerCase().startsWith('creators.')
+  ) {
+    return { name: 'creators', subPath: normalized };
+  }
+
+  // Preview / path-mounted portal: /creators and /creators/*
+  if (normalized === '/creators' || normalized.startsWith('/creators/')) {
+    const sub = normalized.slice('/creators'.length) || '/';
+    return { name: 'creators', subPath: sub };
+  }
 
   if (normalized === '/') return { name: 'home' };
   if (normalized === '/search') {
@@ -66,16 +109,23 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   }
   if (normalized === '/contact') return { name: 'legal', page: 'contact' };
   if (normalized.startsWith('/category/')) {
-    return { name: 'category', slug: decodeURIComponent(normalized.slice(10)) };
+    const catSlug = decodeURIComponent(normalized.slice(10)).toLowerCase();
+    if (KNOWN_CATEGORY_SLUGS.has(catSlug)) {
+      return { name: 'category', slug: catSlug };
+    }
+    return { name: 'notfound', path: normalized };
   }
 
-  // Clean top-level category routes: /quran, /bayans, /naats, /nasheeds, /radios, /azkar, etc.
-  const firstSegment = decodeURIComponent(normalized.slice(1).split('/')[0] || '');
-  if (firstSegment) {
-    return { name: 'category', slug: firstSegment };
+  // Clean top-level whitelisted category routes: /quran, /bayans, /naats, /nasheeds, /radios, /azkar
+  const segments = normalized.slice(1).split('/').filter(Boolean);
+  if (segments.length === 1) {
+    const firstSegment = decodeURIComponent(segments[0]).toLowerCase();
+    if (KNOWN_CATEGORY_SLUGS.has(firstSegment)) {
+      return { name: 'category', slug: firstSegment };
+    }
   }
 
-  return { name: 'home' };
+  return { name: 'notfound', path: normalized };
 }
 
 function getInitialLocation(): string {

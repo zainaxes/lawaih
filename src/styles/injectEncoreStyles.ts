@@ -89,8 +89,8 @@ button, input, textarea, select {
   font-family: var(--font-sans);
 }
 
-button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
-  outline: 2px solid #FFFFFF;
+button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid #1ED760;
   outline-offset: 2px;
 }
 

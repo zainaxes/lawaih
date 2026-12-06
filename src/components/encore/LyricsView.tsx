@@ -636,7 +636,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
             <span
               style={{
-                color: 'rgba(255,255,255,0.75)',
+                color: 'rgba(255,255,255,0.88)',
                 fontSize: 13,
                 fontWeight: 600,
                 whiteSpace: 'nowrap',
@@ -644,6 +644,10 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
             >
               {payload?.source === 'quran_api'
                 ? 'Synced Mushaf · Kanz-ul-Iman'
+                : payload?.source === 'track_lyrics'
+                ? payload.poetName
+                  ? `Naat Kalam · ${payload.poetName}`
+                  : 'Naat Sharif Kalam'
                 : payload?.source === 'lrclib'
                 ? 'Synced Lyrics'
                 : 'Synced Transcript'}
@@ -699,6 +703,37 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
             <button
               type="button"
               onClick={() => {
+                const fullText = lines.map((l) => l.text).join('\n');
+                if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                  navigator.clipboard.writeText(fullText).catch(() => {});
+                  showToast('Full text copied to clipboard');
+                }
+              }}
+              style={{
+                height: 32,
+                padding: '0 12px',
+                borderRadius: 9999,
+                border: 'none',
+                backgroundColor: 'rgba(0,0,0,0.42)',
+                color: '#FFFFFF',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Ionicons name="copy-outline" size={14} color="#FFFFFF" />
+              <span>Copy</span>
+            </button>
+          ) : null}
+
+          {lines.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
                 if (shareMode) {
                   setShareMode(false);
                   setSelectedIndices([]);
@@ -712,7 +747,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                 padding: '0 14px',
                 borderRadius: 9999,
                 border: 'none',
-                backgroundColor: shareMode ? '#FFFFFF' : 'rgba(0,0,0,0.35)',
+                backgroundColor: shareMode ? '#FFFFFF' : 'rgba(0,0,0,0.42)',
                 color: shareMode ? '#000000' : '#FFFFFF',
                 fontSize: 12,
                 fontWeight: 700,
@@ -808,17 +843,24 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
             </div>
           ) : (
             lines.map((line, idx) => {
-              const isPassed = currentTimeSec > line.end;
+              const isStatic = Boolean(payload?.isStaticKalam);
+              const isPassed = !isStatic && currentTimeSec > line.end;
               const isActive =
+                isStatic ||
                 (currentTimeSec >= line.start && currentTimeSec <= line.end) ||
                 idx === activeLineIndex;
               const isSelected = selectedIndices.includes(idx);
 
+              // WCAG 2.2 AA contrast (>= 4.5:1 against darkened mid-dark lyrics canvas)
               const baseColor = isActive
                 ? '#FFFFFF'
                 : isPassed
-                ? 'rgba(255, 255, 255, 0.45)'
-                : 'rgba(255, 255, 255, 0.30)';
+                ? 'rgba(255, 255, 255, 0.78)'
+                : 'rgba(255, 255, 255, 0.72)';
+
+              const isUrduKalam = payload?.language === 'ur' || (payload?.source === 'track_lyrics' && isRtl && payload?.language !== 'ar');
+              const isQuranArabic = payload?.source === 'quran_api' || (isRtl && !isUrduKalam);
+              const lineLang = payload?.language || (isRtl ? 'ar' : 'en');
 
               const translationText =
                 translationLang === 'en'
@@ -841,31 +883,41 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                     }
                   }}
                   dir={isRtl ? 'rtl' : 'ltr'}
+                  lang={lineLang}
                   style={{
                     textAlign: isRtl ? 'right' : 'left',
-                    fontFamily: isRtl
-                      ? "'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', 'Noto Nastaliq Urdu', serif"
+                    fontFamily: isUrduKalam
+                      ? "'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif"
+                      : isQuranArabic
+                      ? "'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', serif"
                       : ENCORE.fontSans,
                     fontSize: compactMobileFullscreen
                       ? isRtl
-                        ? 26
-                        : 24
+                        ? 24
+                        : 23
+                      : isUrduKalam
+                      ? 'clamp(22px, 2.8vw, 32px)'
                       : isRtl
                       ? 'clamp(26px, 3.2vw, 38px)'
                       : 'clamp(24px, 3vw, 36px)',
-                    fontWeight: 700,
-                    lineHeight: isRtl ? 2.0 : 1.5,
+                    // Amiri Quran only ships weight 400 — never apply faux-bold 700
+                    fontWeight: isQuranArabic ? 400 : isUrduKalam ? 400 : 700,
+                    lineHeight: isUrduKalam ? 2.35 : isRtl ? 2.05 : 1.5,
                     letterSpacing: isRtl ? 0 : '-0.02em',
-                    marginBottom: 24,
+                    marginBottom: isUrduKalam ? 28 : 24,
+                    paddingTop: isUrduKalam ? 6 : 2,
+                    paddingBottom: isUrduKalam ? 6 : 2,
                     color: baseColor,
                     cursor: 'pointer',
+                    userSelect: 'text',
                     transition: 'color 180ms ease, opacity 180ms ease, background-color 180ms ease',
                     borderRadius: 8,
-                    padding: shareMode ? '8px 14px' : '2px 0',
+                    paddingLeft: shareMode ? 14 : 0,
+                    paddingRight: shareMode ? 14 : 0,
                     backgroundColor:
-                      shareMode && isSelected ? 'rgba(0, 0, 0, 0.32)' : 'transparent',
+                      shareMode && isSelected ? 'rgba(0, 0, 0, 0.36)' : 'transparent',
                     outline:
-                      shareMode && isSelected ? '1px solid rgba(255,255,255,0.45)' : 'none',
+                      shareMode && isSelected ? '1px solid rgba(255,255,255,0.55)' : 'none',
                   }}
                   onMouseEnter={(e) => {
                     if (!isActive) e.currentTarget.style.color = '#FFFFFF';
@@ -875,7 +927,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                   }}
                 >
                   {/* 60fps Word-by-Word illumination on the active ayah/line */}
-                  {isActive && Array.isArray(line.words) && line.words.length > 0 ? (
+                  {isActive && !isStatic && Array.isArray(line.words) && line.words.length > 0 ? (
                     <span>
                       {line.words.map((w, wi) => {
                         const wStartMs = w.startMs ?? Math.round(w.start * 1000);
@@ -897,8 +949,8 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                                 ? ENCORE.accentGreen
                                 : isSpoken
                                 ? '#FFFFFF'
-                                : 'rgba(255, 255, 255, 0.65)',
-                              fontWeight: isCurrentWord ? 800 : 700,
+                                : 'rgba(255, 255, 255, 0.76)',
+                              fontWeight: isQuranArabic ? 400 : isCurrentWord ? 800 : 700,
                               textShadow: isCurrentWord
                                 ? '0 0 18px rgba(30, 215, 96, 0.35)'
                                 : 'none',
@@ -1233,29 +1285,33 @@ export const MobileLyricsPreviewCard: React.FC<{
               globalIdx === activeLineIndex;
             const isPassed = currentTimeSec > line.end;
             return (
-              <div
-                key={`${globalIdx}-${line.start}`}
-                dir={isRtl ? 'rtl' : 'ltr'}
-                style={{
-                  textAlign: isRtl ? 'right' : 'left',
-                  fontFamily: isRtl
-                    ? "'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', 'Noto Nastaliq Urdu', serif"
-                    : ENCORE.fontSans,
-                  fontSize: 20,
-                  fontWeight: 700,
-                  lineHeight: isRtl ? 1.8 : 1.35,
-                  color: isActive
-                    ? '#FFFFFF'
-                    : isPassed
-                    ? 'rgba(255,255,255,0.52)'
-                    : 'rgba(255,255,255,0.32)',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {line.text}
-              </div>
+                <div
+                  key={`${globalIdx}-${line.start}`}
+                  dir={isRtl ? 'rtl' : 'ltr'}
+                  lang={payload?.language || (isRtl ? 'ar' : 'en')}
+                  style={{
+                    textAlign: isRtl ? 'right' : 'left',
+                    fontFamily:
+                      payload?.language === 'ur'
+                        ? "'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif"
+                        : isRtl
+                        ? "'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', serif"
+                        : ENCORE.fontSans,
+                    fontSize: 20,
+                    fontWeight: isRtl ? 400 : 700,
+                    lineHeight: payload?.language === 'ur' ? 2.2 : isRtl ? 1.85 : 1.35,
+                    color: isActive
+                      ? '#FFFFFF'
+                      : isPassed
+                      ? 'rgba(255,255,255,0.78)'
+                      : 'rgba(255,255,255,0.72)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {line.text}
+                </div>
             );
           })
         )}

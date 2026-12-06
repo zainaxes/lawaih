@@ -46,6 +46,8 @@ import { SalahScreen } from '../screens/companion/SalahScreen';
 import { TasbihScreen } from '../screens/companion/TasbihScreen';
 import { HijriScreen } from '../screens/companion/HijriScreen';
 import { LegalPageScreen } from '../screens/LegalPageScreen';
+import { NotFoundScreen } from '../screens/NotFoundScreen';
+import { CreatorPortalApp } from '../screens/creators/CreatorPortalApp';
 
 const MOBILE_TOP_CHIPS = [
   { key: 'all', label: 'All', path: '/' },
@@ -312,11 +314,17 @@ export const AppShell: React.FC = () => {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const route = router.route;
+    if (route.name === 'creators') return;
+
     let title = 'Lawaih — Ahl-us-Sunnah Audio, Quran & Kutub';
     let desc =
       '100% Free, Zero-Ads Ahl-us-Sunnah wal-Jama’ah Quran Tilawat, Bayans, Naats, and Classical Sunni Kutub.';
+    const isNotFound = route.name === 'notfound';
 
-    if (route.name === 'search') {
+    if (isNotFound) {
+      title = 'Page Not Found · Lawaih';
+      desc = 'The requested Lawaih page could not be found.';
+    } else if (route.name === 'search') {
       title = route.query.trim()
         ? `Search: ${route.query.trim()} · Lawaih`
         : 'Search · Lawaih';
@@ -388,26 +396,41 @@ export const AppShell: React.FC = () => {
       metaDesc.setAttribute('content', desc);
     }
 
-    const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
-    let canonicalLink = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
-    if (!canonicalLink) {
-      canonicalLink = document.createElement('link');
-      canonicalLink.setAttribute('rel', 'canonical');
-      document.head.appendChild(canonicalLink);
+    let robotsMeta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+    const existingCanonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+
+    if (isNotFound) {
+      if (existingCanonical) existingCanonical.remove();
+      if (!robotsMeta) {
+        robotsMeta = document.createElement('meta');
+        robotsMeta.setAttribute('name', 'robots');
+        document.head.appendChild(robotsMeta);
+      }
+      robotsMeta.setAttribute('content', 'noindex, nofollow');
+    } else {
+      if (robotsMeta) robotsMeta.remove();
+      const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
+      let canonicalLink = existingCanonical;
+      if (!canonicalLink) {
+        canonicalLink = document.createElement('link');
+        canonicalLink.setAttribute('rel', 'canonical');
+        document.head.appendChild(canonicalLink);
+      }
+      canonicalLink.setAttribute('href', canonicalUrl);
+
+      let ogUrl = document.querySelector('meta[property="og:url"]');
+      if (!ogUrl) {
+        ogUrl = document.createElement('meta');
+        ogUrl.setAttribute('property', 'og:url');
+        document.head.appendChild(ogUrl);
+      }
+      ogUrl.setAttribute('content', canonicalUrl);
     }
-    canonicalLink.setAttribute('href', canonicalUrl);
 
     const ogTitle = document.querySelector('meta[property="og:title"]');
     if (ogTitle) ogTitle.setAttribute('content', title);
     const ogDesc = document.querySelector('meta[property="og:description"]');
     if (ogDesc) ogDesc.setAttribute('content', desc);
-    let ogUrl = document.querySelector('meta[property="og:url"]');
-    if (!ogUrl) {
-      ogUrl = document.createElement('meta');
-      ogUrl.setAttribute('property', 'og:url');
-      document.head.appendChild(ogUrl);
-    }
-    ogUrl.setAttribute('content', canonicalUrl);
   }, [router.route, router.path, activeBook, catalog?.reciters, playback.isPlaying, playback.currentTrack]);
 
   const renderMainRoute = () => {
@@ -566,24 +589,34 @@ export const AppShell: React.FC = () => {
             onOpenMenu={handleOpenMenu}
           />
         );
-      case 'tool':
+      case 'tool': {
+        const handleToolBack = () =>
+          router.canGoBack ? router.goBack() : router.navigate('/library');
         if (route.tool === 'salah') {
-          return <SalahScreen onBack={() => router.navigate('/library')} />;
+          return <SalahScreen onBack={handleToolBack} />;
         }
         if (route.tool === 'tasbih') {
-          return <TasbihScreen onBack={() => router.navigate('/library')} />;
+          return <TasbihScreen onBack={handleToolBack} />;
         }
         return (
           <HijriScreen
-            onBack={() => router.navigate('/library')}
+            onBack={handleToolBack}
             onNavigate={router.navigate}
             onOpenMenu={handleOpenMenu}
           />
         );
+      }
       case 'legal':
         return (
           <LegalPageScreen
             page={route.page}
+            onNavigate={router.navigate}
+          />
+        );
+      case 'notfound':
+        return (
+          <NotFoundScreen
+            attemptedPath={route.path}
             onNavigate={router.navigate}
           />
         );
@@ -599,8 +632,16 @@ export const AppShell: React.FC = () => {
 
   const showRightPanel = isDesktop && rightPanelOpen && (isWideDesktop || rightPanelTouched);
 
-  // WEB SHELL (Desktop 4-Region & Mobile Touch Shell)
+  // WEB SHELL (Desktop 4-Region & Mobile Touch Shell + Lawaih for Creators Portal)
   if (Platform.OS === 'web') {
+    if (router.route.name === 'creators') {
+      return (
+        <CreatorPortalApp
+          subPath={router.route.subPath}
+          onNavigateAppPath={router.navigate}
+        />
+      );
+    }
     const mobileTabActive = (tab: 'home' | 'search' | 'books' | 'library') => {
       if (tab === 'home') return router.route.name === 'home';
       if (tab === 'search') return router.route.name === 'search';

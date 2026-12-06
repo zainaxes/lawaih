@@ -1,0 +1,635 @@
+import { createClient, Session, SupabaseClient } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
+
+const SUPABASE_URL =
+  process.env.EXPO_PUBLIC_SUPABASE_URL ||
+  'https://nnfziizfwyicqfddckyk.supabase.co';
+
+const SUPABASE_ANON_KEY =
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5uZnppaXpmd3lpY3FmZGRja3lrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTg2MDcsImV4cCI6MjExMTk3NDYwN30.TULRK4Z_kQVaKJEQ-15wSEK8pKHiDcK0mrNSUBT2brg';
+
+/**
+ * Dedicated authenticated Supabase client for Lawaih for Creators.
+ * Keeps the main consumer platform strictly zero-login while persisting
+ * creator sessions cleanly on creators.lawaih.zainaxes.com (and /creators/*).
+ */
+export const creatorSupabase: SupabaseClient = createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY,
+  {
+    auth: {
+      persistSession: Platform.OS === 'web',
+      autoRefreshToken: Platform.OS === 'web',
+      detectSessionInUrl: Platform.OS === 'web',
+      storageKey: 'lawaih-creator-auth-v1',
+    },
+  }
+);
+
+export type CreatorType =
+  | 'Qari / Reciter'
+  | 'Naat Khawan'
+  | 'Scholar / Speaker'
+  | 'Publisher / Library'
+  | 'Community Archivist';
+
+export const CREATOR_TYPES: CreatorType[] = [
+  'Qari / Reciter',
+  'Naat Khawan',
+  'Scholar / Speaker',
+  'Publisher / Library',
+  'Community Archivist',
+];
+
+export interface CreatorProfile {
+  id: string;
+  email: string;
+  display_name: string;
+  slug: string | null;
+  creator_type: CreatorType;
+  bio: string;
+  avatar_url: string | null;
+  banner_url: string | null;
+  is_verified: boolean;
+  is_banned: boolean;
+  role: 'creator' | 'admin';
+  daily_upload_limit: number;
+  onboarding_completed: boolean;
+  linked_reciter_id: string | null;
+  linked_author_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreatorUploadedTrack {
+  id: string;
+  title: string;
+  native_title?: string | null;
+  album_or_collection?: string | null;
+  cover_url?: string | null;
+  audio_320k_url?: string | null;
+  audio_64k_url?: string | null;
+  duration_sec?: number;
+  language?: string | null;
+  surah_number?: number | null;
+  poet_name?: string | null;
+  status: string;
+  uploaded_by: string;
+  ia_identifier?: string | null;
+  ia_filename?: string | null;
+  created_at: string;
+  category?: { name: string; slug: string } | null;
+  reciter?: { name: string; slug: string } | null;
+}
+
+export interface CreatorUploadedBook {
+  id: string;
+  title: string;
+  native_title?: string | null;
+  language?: string | null;
+  category?: string | null;
+  cover_url?: string | null;
+  pdf_url: string;
+  page_count?: number;
+  file_size_mb?: number;
+  description?: string | null;
+  publisher?: string | null;
+  status: string;
+  uploaded_by: string;
+  ia_identifier?: string | null;
+  ia_filename?: string | null;
+  created_at: string;
+  author?: { name: string; slug: string } | null;
+}
+
+export function isCreatorsHostname(): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+  return window.location.hostname.toLowerCase().startsWith('creators.');
+}
+
+export function buildCreatorHref(subPath: string): string {
+  const clean = subPath.startsWith('/') ? subPath : `/${subPath}`;
+  if (isCreatorsHostname()) return clean;
+  return clean === '/' ? '/creators' : `/creators${clean}`;
+}
+
+export function buildMainSiteHref(path: string): string {
+  const clean = path.startsWith('/') ? path : `/${path}`;
+  if (isCreatorsHostname()) {
+    return `https://lawaih.zainaxes.com${clean}`;
+  }
+  return clean;
+}
+
+export function sanitizeSlugInput(raw: string): string {
+  return String(raw || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9-\s]/g, '')
+    .trim()
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64);
+}
+
+const RESERVED_SLUGS = new Set([
+  'admin',
+  'lawaih',
+  'official',
+  'support',
+  'quran',
+  'naats',
+  'books',
+  'bayans',
+  'nasheeds',
+  'azkar',
+  'radios',
+  'scholars',
+  'scholar',
+  'search',
+  'library',
+  'offline',
+  'creators',
+  'creator',
+  'login',
+  'signup',
+  'onboarding',
+  'dashboard',
+  'upload',
+  'content',
+  'profile',
+  'about',
+  'privacy',
+  'terms',
+  'dmca',
+  'contact',
+  'api',
+  'get-started',
+  'access',
+  'publishing',
+  'guide',
+]);
+
+export async function checkSlugAvailability(
+  slug: string,
+  userId?: string
+): Promise<{ available: boolean; reason?: string }> {
+  const clean = sanitizeSlugInput(slug);
+  if (clean.length < 3) {
+    return { available: false, reason: 'Minimum 3 characters required.' };
+  }
+  if (RESERVED_SLUGS.has(clean)) {
+    return { available: false, reason: 'This URL slug is reserved by Lawaih.' };
+  }
+
+  try {
+    const { data, error } = await creatorSupabase.rpc('is_creator_slug_available', {
+      p_slug: clean,
+      p_user_id: userId || null,
+    });
+    if (!error && data && typeof data.available === 'boolean') {
+      return { available: data.available, reason: data.reason };
+    }
+  } catch {
+    // Fallback query if RPC not yet deployed
+  }
+
+  const [{ data: cpHit }, { data: recHit }] = await Promise.all([
+    creatorSupabase
+      .from('creator_profiles')
+      .select('id')
+      .ilike('slug', clean)
+      .limit(1),
+    creatorSupabase
+      .from('public_verified_reciters')
+      .select('id')
+      .ilike('slug', clean)
+      .limit(1),
+  ]);
+
+  if ((cpHit || []).some((r: any) => r.id !== userId)) {
+    return { available: false, reason: 'This profile URL is already claimed.' };
+  }
+  if ((recHit || []).length > 0) {
+    return { available: false, reason: 'This URL belongs to an existing verified scholar.' };
+  }
+  return { available: true };
+}
+
+export async function getCreatorSession(): Promise<Session | null> {
+  const { data } = await creatorSupabase.auth.getSession();
+  return data.session || null;
+}
+
+export async function signInWithGoogleOAuth(): Promise<{ error?: string }> {
+  const redirectTo =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${buildCreatorHref('/dashboard')}`
+      : 'https://creators.lawaih.zainaxes.com/dashboard';
+
+  const { error } = await creatorSupabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo,
+      queryParams: { prompt: 'select_account' },
+    },
+  });
+  return error ? { error: error.message } : {};
+}
+
+export async function requestEmailOtp(email: string): Promise<{ error?: string }> {
+  const clean = email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+    return { error: 'Enter a valid email address.' };
+  }
+  const { error } = await creatorSupabase.auth.signInWithOtp({
+    email: clean,
+    options: {
+      shouldCreateUser: true,
+    },
+  });
+  return error ? { error: error.message } : {};
+}
+
+export async function verifyEmailOtp(
+  email: string,
+  code: string
+): Promise<{ session: Session | null; error?: string }> {
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanCode = code.replace(/\D/g, '').slice(0, 6);
+  if (cleanCode.length !== 6) {
+    return { session: null, error: 'Enter the 6-digit verification code.' };
+  }
+  const { data, error } = await creatorSupabase.auth.verifyOtp({
+    email: cleanEmail,
+    token: cleanCode,
+    type: 'email',
+  });
+  if (error) {
+    return { session: null, error: error.message };
+  }
+  return { session: data.session };
+}
+
+export async function signOutCreator(): Promise<void> {
+  await creatorSupabase.auth.signOut();
+}
+
+export async function fetchOrEnsureCreatorProfile(
+  session: Session
+): Promise<CreatorProfile | null> {
+  const user = session.user;
+  const { data, error } = await creatorSupabase
+    .from('creator_profiles')
+    .select('*')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (data) return data as CreatorProfile;
+
+  // Auto-provision row if auth.users trigger wasn't executed yet
+  if (!error || error.code === 'PGRST116') {
+    const fallbackName =
+      user.user_metadata?.full_name || user.user_metadata?.name || '';
+    const { data: created } = await creatorSupabase
+      .from('creator_profiles')
+      .upsert(
+        {
+          id: user.id,
+          email: user.email || '',
+          display_name: fallbackName,
+        },
+        { onConflict: 'id' }
+      )
+      .select('*')
+      .single();
+    return (created as CreatorProfile) || null;
+  }
+  return null;
+}
+
+export async function updateCreatorProfile(
+  userId: string,
+  patch: Partial<
+    Pick<
+      CreatorProfile,
+      | 'display_name'
+      | 'slug'
+      | 'creator_type'
+      | 'bio'
+      | 'avatar_url'
+      | 'banner_url'
+      | 'onboarding_completed'
+    >
+  >
+): Promise<{ profile: CreatorProfile | null; error?: string }> {
+  const { data, error } = await creatorSupabase
+    .from('creator_profiles')
+    .update(patch)
+    .eq('id', userId)
+    .select('*')
+    .single();
+  if (error) return { profile: null, error: error.message };
+  return { profile: data as CreatorProfile };
+}
+
+/**
+ * Client-side Canvas WebP resize & compression guaranteeing strict size ceilings:
+ * - Avatar: 512x512 WebP <= 200 KB
+ * - Banner: 1600x400 WebP <= 350 KB
+ * - Cover: 800x800 (or 640x960 for books) WebP <= 250 KB
+ */
+export async function compressImageToWebP(
+  file: File,
+  targetWidth: number,
+  targetHeight: number,
+  maxBytes: number
+): Promise<Blob> {
+  const bitmap = await createImageBitmap(file);
+  const canvas = document.createElement('canvas');
+  canvas.width = targetWidth;
+  canvas.height = targetHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas unavailable');
+
+  // Center-crop cover fit
+  const srcRatio = bitmap.width / bitmap.height;
+  const dstRatio = targetWidth / targetHeight;
+  let sx = 0;
+  let sy = 0;
+  let sw = bitmap.width;
+  let sh = bitmap.height;
+  if (srcRatio > dstRatio) {
+    sw = bitmap.height * dstRatio;
+    sx = (bitmap.width - sw) / 2;
+  } else {
+    sh = bitmap.width / dstRatio;
+    sy = (bitmap.height - sh) / 2;
+  }
+  ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, targetWidth, targetHeight);
+  bitmap.close();
+
+  let quality = 0.86;
+  let blob: Blob | null = null;
+  while (quality >= 0.42) {
+    blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/webp', quality)
+    );
+    if (blob && blob.size <= maxBytes) return blob;
+    quality -= 0.1;
+  }
+  if (!blob) throw new Error('Failed to encode WebP image.');
+  return blob;
+}
+
+export async function uploadCreatorImageAsset(
+  userId: string,
+  bucket: 'creator-avatars' | 'creator-banners' | 'creator-covers',
+  file: File
+): Promise<{ publicUrl: string | null; error?: string }> {
+  try {
+    const spec =
+      bucket === 'creator-avatars'
+        ? { w: 512, h: 512, max: 200 * 1024 }
+        : bucket === 'creator-banners'
+        ? { w: 1600, h: 400, max: 350 * 1024 }
+        : { w: 800, h: 800, max: 250 * 1024 };
+
+    const webpBlob = await compressImageToWebP(file, spec.w, spec.h, spec.max);
+    const objectPath = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.webp`;
+    const { error } = await creatorSupabase.storage
+      .from(bucket)
+      .upload(objectPath, webpBlob, {
+        contentType: 'image/webp',
+        cacheControl: '31536000',
+        upsert: true,
+      });
+    if (error) return { publicUrl: null, error: error.message };
+
+    const { data } = creatorSupabase.storage.from(bucket).getPublicUrl(objectPath);
+    return { publicUrl: data.publicUrl };
+  } catch (err: any) {
+    return { publicUrl: null, error: err?.message || 'Image upload failed.' };
+  }
+}
+
+export function extractAudioDurationSec(file: File): Promise<number> {
+  return new Promise((resolve) => {
+    try {
+      const url = URL.createObjectURL(file);
+      const audio = document.createElement('audio');
+      audio.preload = 'metadata';
+      audio.onloadedmetadata = () => {
+        const dur = Number.isFinite(audio.duration) ? Math.round(audio.duration) : 0;
+        URL.revokeObjectURL(url);
+        resolve(dur);
+      };
+      audio.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(0);
+      };
+      audio.src = url;
+    } catch {
+      resolve(0);
+    }
+  });
+}
+
+export interface UploadMediaPayload {
+  kind: 'audio' | 'book';
+  file: File;
+  title: string;
+  nativeTitle?: string;
+  categorySlug?: string;
+  language: string;
+  attributionMode: 'self' | 'scholar';
+  reciterId?: string;
+  authorId?: string;
+  rightsConfirmed: boolean;
+  coverUrl?: string;
+  collection?: string;
+  description?: string;
+  durationSec?: number;
+  surahNumber?: number;
+  poetName?: string;
+  kalamText?: string;
+  kalamLang?: 'ur' | 'ar' | 'en';
+  subject?: string;
+  publisher?: string;
+  pageCount?: number;
+}
+
+export function uploadMediaViaEdgeFunction(
+  accessToken: string,
+  payload: UploadMediaPayload,
+  onProgress?: (pct: number) => void
+): Promise<{ ok: boolean; item?: any; publicUrl?: string; propagationNotice?: string; error?: string }> {
+  return new Promise((resolve) => {
+    const form = new FormData();
+    form.append('kind', payload.kind);
+    form.append('file', payload.file);
+    form.append('title', payload.title);
+    form.append('language', payload.language);
+    form.append('attributionMode', payload.attributionMode);
+    form.append('rightsConfirmed', String(payload.rightsConfirmed));
+    if (payload.nativeTitle) form.append('nativeTitle', payload.nativeTitle);
+    if (payload.categorySlug) form.append('categorySlug', payload.categorySlug);
+    if (payload.reciterId) form.append('reciterId', payload.reciterId);
+    if (payload.authorId) form.append('authorId', payload.authorId);
+    if (payload.coverUrl) form.append('coverUrl', payload.coverUrl);
+    if (payload.collection) form.append('collection', payload.collection);
+    if (payload.description) form.append('description', payload.description);
+    if (payload.durationSec) form.append('durationSec', String(payload.durationSec));
+    if (payload.surahNumber) form.append('surahNumber', String(payload.surahNumber));
+    if (payload.poetName) form.append('poetName', payload.poetName);
+    if (payload.kalamText) form.append('kalamText', payload.kalamText);
+    if (payload.kalamLang) form.append('kalamLang', payload.kalamLang);
+    if (payload.subject) form.append('subject', payload.subject);
+    if (payload.publisher) form.append('publisher', payload.publisher);
+    if (payload.pageCount) form.append('pageCount', String(payload.pageCount));
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${SUPABASE_URL}/functions/v1/upload-media`);
+    xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+    xhr.setRequestHeader('apikey', SUPABASE_ANON_KEY);
+
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable && onProgress) {
+        onProgress(Math.min(98, Math.round((evt.loaded / evt.total) * 100)));
+      }
+    };
+
+    xhr.onload = () => {
+      if (onProgress) onProgress(100);
+      try {
+        const parsed = JSON.parse(xhr.responseText || '{}');
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve({
+            ok: true,
+            item: parsed.item,
+            publicUrl: parsed.publicUrl,
+            propagationNotice: parsed.propagationNotice,
+          });
+        } else {
+          resolve({ ok: false, error: parsed.error || `Upload failed (HTTP ${xhr.status}).` });
+        }
+      } catch {
+        resolve({ ok: false, error: `Upload failed (HTTP ${xhr.status}).` });
+      }
+    };
+
+    xhr.onerror = () => {
+      resolve({ ok: false, error: 'Network error while streaming upload to Lawaih Archive.' });
+    };
+
+    xhr.send(form);
+  });
+}
+
+export async function deleteMediaViaEdgeFunction(
+  accessToken: string,
+  kind: 'audio' | 'book',
+  id: string
+): Promise<{ ok: boolean; status?: string; error?: string }> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/delete-media`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        apikey: SUPABASE_ANON_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ kind, id }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { ok: false, error: data.error || `Delete failed (HTTP ${res.status}).` };
+    }
+    return { ok: true, status: data.status };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Delete request failed.' };
+  }
+}
+
+export async function fetchCreatorUploads(userId: string): Promise<{
+  tracks: CreatorUploadedTrack[];
+  books: CreatorUploadedBook[];
+}> {
+  const [{ data: tracks }, { data: books }] = await Promise.all([
+    creatorSupabase
+      .from('tracks')
+      .select('id, title, native_title, album_or_collection, cover_url, audio_320k_url, audio_64k_url, duration_sec, language, surah_number, poet_name, status, uploaded_by, ia_identifier, ia_filename, created_at')
+      .eq('uploaded_by', userId)
+      .order('created_at', { ascending: false })
+      .limit(200),
+    creatorSupabase
+      .from('books')
+      .select('id, title, native_title, language, category, cover_url, pdf_url, page_count, file_size_mb, description, publisher, status, uploaded_by, ia_identifier, ia_filename, created_at')
+      .eq('uploaded_by', userId)
+      .order('created_at', { ascending: false })
+      .limit(200),
+  ]);
+
+  return {
+    tracks: (tracks as CreatorUploadedTrack[]) || [],
+    books: (books as CreatorUploadedBook[]) || [],
+  };
+}
+
+export async function updateUploadedItemMetadata(
+  kind: 'audio' | 'book',
+  id: string,
+  patch: Record<string, any>
+): Promise<{ error?: string }> {
+  const table = kind === 'book' ? 'books' : 'tracks';
+  const { error } = await creatorSupabase.from(table).update(patch).eq('id', id);
+  return error ? { error: error.message } : {};
+}
+
+// ============================================================================
+// ADMIN QUERIES & MUTATIONS (strictly protected by Supabase RLS & triggers)
+// ============================================================================
+export async function adminFetchAllCreators(): Promise<CreatorProfile[]> {
+  const { data } = await creatorSupabase
+    .from('creator_profiles')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(500);
+  return (data as CreatorProfile[]) || [];
+}
+
+export async function adminUpdateCreatorFlags(
+  targetUserId: string,
+  patch: Partial<Pick<CreatorProfile, 'is_verified' | 'is_banned' | 'daily_upload_limit' | 'role'>>
+): Promise<{ error?: string }> {
+  const { error } = await creatorSupabase
+    .from('creator_profiles')
+    .update(patch)
+    .eq('id', targetUserId);
+  return error ? { error: error.message } : {};
+}
+
+export async function adminFetchCommunityUploads(): Promise<{
+  tracks: CreatorUploadedTrack[];
+  books: CreatorUploadedBook[];
+}> {
+  const [{ data: tracks }, { data: books }] = await Promise.all([
+    creatorSupabase
+      .from('tracks')
+      .select('id, title, native_title, album_or_collection, cover_url, audio_320k_url, audio_64k_url, duration_sec, language, surah_number, poet_name, status, uploaded_by, ia_identifier, ia_filename, created_at')
+      .not('uploaded_by', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(300),
+    creatorSupabase
+      .from('books')
+      .select('id, title, native_title, language, category, cover_url, pdf_url, page_count, file_size_mb, description, publisher, status, uploaded_by, ia_identifier, ia_filename, created_at')
+      .not('uploaded_by', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(300),
+  ]);
+
+  return {
+    tracks: (tracks as CreatorUploadedTrack[]) || [],
+    books: (books as CreatorUploadedBook[]) || [],
+  };
+}

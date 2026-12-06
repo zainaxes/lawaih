@@ -330,12 +330,14 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
   if (Platform.OS === 'web') {
     return (
       <div style={{ minHeight: '100%', backgroundColor: ENCORE.bgBase }}>
-        {/* Hero Header (320px dominant-color gradient) */}
+        {/* Hero Header (320px dominant-color gradient or creator banner) */}
         <div
           style={{
             minHeight: isDesktop ? 320 : 240,
             padding: isDesktop ? '48px 24px 28px' : '24px 16px 20px',
-            background: `linear-gradient(180deg, rgba(${accent.rgb}, 0.55) 0%, #121212 100%)`,
+            background: reciter.banner_url
+              ? `linear-gradient(180deg, rgba(18, 18, 18, 0.45) 0%, #121212 100%), url("${reciter.banner_url}") center/cover no-repeat`
+              : `linear-gradient(180deg, rgba(${accent.rgb}, 0.55) 0%, #121212 100%)`,
             display: 'flex',
             flexDirection: isDesktop ? 'row' : 'column',
             alignItems: isDesktop ? 'flex-end' : 'flex-start',
@@ -370,24 +372,39 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                 marginBottom: 8,
               }}
             >
-              <Ionicons
-                name="checkmark-circle"
-                size={18}
-                color={ENCORE.accentVerified}
-              />
-              <span
-                style={{
-                  color: ENCORE.textPrimary,
-                  fontSize: 13,
-                  fontWeight: 600,
-                }}
-              >
-                Verified Ahl-us-Sunnah Scholar
-              </span>
+              {reciter.verified_badge !== false ? (
+                <>
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={18}
+                    color={ENCORE.accentVerified}
+                  />
+                  <span
+                    style={{
+                      color: ENCORE.textPrimary,
+                      fontSize: 13,
+                      fontWeight: 600,
+                    }}
+                  >
+                    Verified Ahl-us-Sunnah Scholar
+                  </span>
+                </>
+              ) : (
+                <span
+                  style={{
+                    color: ENCORE.textSecondary,
+                    fontSize: 13,
+                    fontWeight: 600,
+                  }}
+                >
+                  Creator Profile · Lawaih
+                </span>
+              )}
             </div>
 
             <h1
               dir="auto"
+              lang={isRtlText(reciter.name) ? 'ar' : 'en'}
               style={{
                 margin: 0,
                 color: ENCORE.textPrimary,

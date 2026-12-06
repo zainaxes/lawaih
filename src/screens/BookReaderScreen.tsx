@@ -53,6 +53,7 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
   const [showShareModal, setShowShareModal] = useState<boolean>(false);
   const [editingPage, setEditingPage] = useState<boolean>(false);
   const [pageInput, setPageInput] = useState<string>('1');
+  const [confirmLargeDownload, setConfirmLargeDownload] = useState<boolean>(false);
 
   const isOffline = offlineBooks.some((d) => d.bookId === book.id);
   const dlProgress = bookDownloadProgress[book.id];
@@ -229,6 +230,7 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
             <div style={{ minWidth: 0 }}>
               <div
                 dir="auto"
+                lang={isRtlText(book.title) ? 'ur' : 'en'}
                 style={{
                   color: fgColor,
                   fontSize: 15,
@@ -602,6 +604,11 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
               type="button"
               aria-label="Save PDF offline"
               onClick={() => {
+                if (!isOffline && (book.file_size_mb || 0) >= 20 && !confirmLargeDownload) {
+                  setConfirmLargeDownload(true);
+                  return;
+                }
+                setConfirmLargeDownload(false);
                 startBookDownload(book)
                   .then(() => showToast('Book saved for offline reading'))
                   .catch(() => showToast('Could not save PDF offline right now'));
@@ -630,6 +637,68 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Large Offline PDF Confirmation Strip (>= 20 MB) */}
+        {confirmLargeDownload ? (
+          <div
+            style={{
+              padding: '8px 16px',
+              backgroundColor: '#1F1F1F',
+              borderBottom: `1px solid ${ENCORE.borderSubtle}`,
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              flexShrink: 0,
+            }}
+          >
+            <span style={{ color: '#FFFFFF', fontSize: 12.5 }}>
+              This volume is ~{Math.round(book.file_size_mb)} MB. Save full PDF for offline reading?
+            </span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmLargeDownload(false);
+                  startBookDownload(book)
+                    .then(() => showToast('Book saved for offline reading'))
+                    .catch(() => showToast('Could not save PDF offline right now'));
+                }}
+                style={{
+                  height: 28,
+                  padding: '0 12px',
+                  borderRadius: 9999,
+                  border: 'none',
+                  backgroundColor: ENCORE.accentGreen,
+                  color: '#000000',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Download ({Math.round(book.file_size_mb)} MB)
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmLargeDownload(false)}
+                style={{
+                  height: 28,
+                  padding: '0 10px',
+                  borderRadius: 9999,
+                  border: 'none',
+                  backgroundColor: '#282828',
+                  color: '#FFFFFF',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         {/* Optional Bookmark Jump Strip */}
         {bookmarks.length > 0 && showBookmarks ? (

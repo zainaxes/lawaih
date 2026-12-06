@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { Track } from '../types/catalog';
+import { supabase } from './supabaseClient';
 
 export interface SyncedWord {
   start: number;
@@ -22,9 +23,12 @@ export interface SyncedLyricLine {
 }
 
 export interface LyricsPayload {
-  source: 'quran_api' | 'lrclib' | 'r2_whisper';
+  source: 'quran_api' | 'lrclib' | 'r2_whisper' | 'track_lyrics';
   status?: 'ready' | 'generating' | 'unavailable';
   is_rtl: boolean;
+  language?: 'ar' | 'ur' | 'en' | 'hi' | 'fa';
+  poetName?: string | null;
+  isStaticKalam?: boolean;
   surahNumber?: number;
   quranComReciterId?: number | null;
   matchedAudioUrl?: string | null;
@@ -292,12 +296,93 @@ function normalizePayload(data: LyricsPayload): LyricsPayload {
     source: data.source || 'quran_api',
     status: 'ready',
     is_rtl: Boolean(data.is_rtl),
+    language: data.language,
+    poetName: data.poetName ?? null,
+    isStaticKalam: Boolean(data.isStaticKalam),
     surahNumber: data.surahNumber,
     quranComReciterId: data.quranComReciterId ?? null,
     matchedAudioUrl: data.matchedAudioUrl ?? null,
     wordSyncExact: Boolean(data.wordSyncExact),
     lines,
   };
+}
+
+function parseLrcToLines(lrcText: string, durationSec = 0): SyncedLyricLine[] {
+  const rawLines = String(lrcText || '').split(/\r?\n/);
+  const parsed: Array<{ start: number; text: string }> = [];
+  for (const row of rawLines) {
+    const match = row.match(/^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$/);
+    if (!match) continue;
+    const min = Number(match[1]);
+    const sec = Number(match[2]);
+    const frac = match[3] ? Number(match[3].padEnd(3, '0')) / 1000 : 0;
+    const text = (match[4] || '').trim();
+    if (text) {
+      parsed.push({ start: min * 60 + sec + frac, text });
+    }
+  }
+  parsed.sort((a, b) => a.start - b.start);
+  return parsed.map((entry, idx) => {
+    const nextStart = parsed[idx + 1]?.start ?? Math.max(entry.start + 5, durationSec || entry.start + 6);
+    const end = Math.max(entry.start + 0.5, nextStart);
+    return {
+      start: entry.start,
+      end,
+      startMs: Math.round(entry.start * 1000),
+      endMs: Math.round(end * 1000),
+      text: entry.text,
+    };
+  });
+}
+
+async function fetchSupabaseTrackLyrics(
+  track: Track,
+  durationSec = 0
+): Promise<LyricsPayload | null> {
+  try {
+    const { data, error } = await supabase
+      .from('track_lyrics')
+      .select('poet_name, language, is_rtl, plain_text, lrc_content')
+      .eq('track_id', track.id)
+      .maybeSingle();
+
+    if (error || !data) return null;
+
+    const lrcLines = data.lrc_content ? parseLrcToLines(data.lrc_content, durationSec) : [];
+    const hasSyncedLrc = lrcLines.length > 0;
+    const lines: SyncedLyricLine[] = hasSyncedLrc
+      ? lrcLines
+      : String(data.plain_text || '')
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .map((text, idx) => ({
+            start: idx * 4,
+            end: (idx + 1) * 4,
+            startMs: idx * 4000,
+            endMs: (idx + 1) * 4000,
+            text,
+          }));
+
+    if (lines.length === 0) return null;
+    const lang = (['ar', 'ur', 'en', 'hi', 'fa'].includes(data.language)
+      ? data.language
+      : data.is_rtl
+      ? 'ur'
+      : 'en') as LyricsPayload['language'];
+
+    return {
+      source: 'track_lyrics',
+      status: 'ready',
+      is_rtl: Boolean(data.is_rtl),
+      language: lang,
+      poetName: data.poet_name || null,
+      isStaticKalam: !hasSyncedLrc,
+      lines,
+    };
+  } catch {
+    return null;
+  }
 }
 
 const LIVE_LYRICS_ORIGIN = 'https://lawaih.zainaxes.com';
@@ -515,6 +600,17 @@ export async function fetchSyncedLyrics(
         const normalized = normalizePayload(idbCached);
         MEMORY_CACHE.set(key, normalized);
         return normalized;
+      }
+
+      // 3b. Dedicated Supabase track_lyrics table (Naat Sharif & Urdu/Arabic Kalam)
+      if (!isQuranTilawatTrack(track)) {
+        const kalam = await fetchSupabaseTrackLyrics(track, durationSec);
+        if (kalam && kalam.lines.length > 0) {
+          const normalized = normalizePayload(kalam);
+          MEMORY_CACHE.set(key, normalized);
+          writeToIdb(key, normalized).catch(() => {});
+          return normalized;
+        }
       }
 
       // 4. Edge API (`GET /api/lyrics/:trackId` with 30-day Cache-Control)

@@ -289,7 +289,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onNavigate }) => {
               </View>
             </TouchableOpacity>
 
-            <Text style={styles.sectionLabel}>ABOUT & LEGAL</Text>
+            <Text style={styles.sectionLabel}>CREATORS, ABOUT &amp; LEGAL</Text>
+            <TouchableOpacity
+              style={styles.actionRow}
+              onPress={() => {
+                closeSettings();
+                if (
+                  Platform.OS === 'web' &&
+                  typeof window !== 'undefined' &&
+                  window.location.hostname.toLowerCase() === 'lawaih.zainaxes.com'
+                ) {
+                  window.location.href = 'https://creators.lawaih.zainaxes.com/';
+                } else if (onNavigate) {
+                  onNavigate('/creators');
+                }
+              }}
+            >
+              <Ionicons name="mic-outline" size={20} color={ENCORE.accentGreen} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.actionTitle}>Lawaih for Creators</Text>
+                <Text style={styles.actionSub}>
+                  Publish Quran, Naats, Bayans &amp; Sunni Kutub free
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={colors.greyInactive} />
+            </TouchableOpacity>
             {(
               [
                 { label: 'About Lawaih', sub: 'ZainAxes · Zain Ul Abidin', path: '/about', icon: 'information-circle-outline' as const },

@@ -624,7 +624,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
           />
         </div>
 
-        {/* Compact Legal & About Footer */}
+        {/* Compact Legal, Creators & About Footer */}
         {!collapsed ? (
           <div
             style={{
@@ -636,6 +636,52 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
               gap: '6px 12px',
             }}
           >
+            <div style={{ width: '100%', marginBottom: 4 }}>
+              <div
+                style={{
+                  color: ENCORE.textSubdued,
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  marginBottom: 4,
+                }}
+              >
+                Communities &amp; Creators
+              </div>
+              {typeof window !== 'undefined' &&
+              window.location.hostname.toLowerCase() === 'lawaih.zainaxes.com' ? (
+                <a
+                  href="https://creators.lawaih.zainaxes.com/"
+                  className="encore-link-hover"
+                  style={{
+                    color: ENCORE.accentGreen,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                  }}
+                >
+                  Lawaih for Creators
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/creators')}
+                  className="encore-link-hover"
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    padding: 0,
+                    color: ENCORE.accentGreen,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Lawaih for Creators
+                </button>
+              )}
+            </div>
             {[
               { label: 'About', path: '/about' },
               { label: 'Privacy', path: '/privacy' },

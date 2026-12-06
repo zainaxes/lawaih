@@ -1,0 +1,426 @@
+/**
+ * Cloudflare Pages Edge Middleware:
+ *  - 301 canonical redirects for duplicate legal & category aliases
+ *  - Strict Security Headers on HTML responses (CSP, X-Frame-Options, Permissions-Policy, HSTS)
+ *  - Hostname-aware Edge SEO + JSON-LD for lawaih.zainaxes.com & creators.lawaih.zainaxes.com
+ *  - Real HTTP 404 + noindex (and no canonical) for unknown non-asset paths
+ */
+
+const CANONICAL_REDIRECTS = new Map([
+  ['/privacy-policy', '/privacy'],
+  ['/terms-and-conditions', '/terms'],
+  ['/copyright', '/dmca'],
+  ['/license', '/dmca'],
+]);
+
+const VALID_CATEGORY_SLUGS = new Set([
+  'quran',
+  'naats',
+  'bayans',
+  'books',
+  'azkar',
+  'nasheeds',
+  'radios',
+]);
+
+const CREATOR_PUBLIC_META = {
+  '/': {
+    title: 'Lawaih for Creators — Publish Authentic Ahl-us-Sunnah Audio & Kutub',
+    description:
+      'Share Quran Tilawat, Naat Sharif, Bayans, and classical Sunni PDF Kutub with listeners worldwide. 100% free, zero ads, verified scholar profiles.',
+    breadcrumbs: [{ name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' }],
+  },
+  '/get-started': {
+    title: 'Get Started — Lawaih for Creators',
+    description:
+      'Step-by-step onboarding guide for Qaris, Naat Khawans, Sunni scholars, publishers, and archivists joining Lawaih.',
+    breadcrumbs: [
+      { name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' },
+      { name: 'Get Started', url: 'https://creators.lawaih.zainaxes.com/get-started' },
+    ],
+  },
+  '/access': {
+    title: 'Get Access & Verification — Lawaih for Creators',
+    description:
+      'Claim your verified scholar URL on lawaih.zainaxes.com/scholar/your-name and receive the Verified Blue Tick.',
+    breadcrumbs: [
+      { name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' },
+      { name: 'Get Access', url: 'https://creators.lawaih.zainaxes.com/access' },
+    ],
+  },
+  '/publishing': {
+    title: 'Publishing Guidelines & Formats — Lawaih for Creators',
+    description:
+      'Audio MP3/M4A, PDF Kutub specifications, Ahl-us-Sunnah doctrinal standards, and rights attribution rules.',
+    breadcrumbs: [
+      { name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' },
+      { name: 'Publishing', url: 'https://creators.lawaih.zainaxes.com/publishing' },
+    ],
+  },
+  '/guide': {
+    title: 'Creator Handbook & Kalam Formatting — Lawaih for Creators',
+    description:
+      'Best practices for Surah syncing, Urdu Nastaliq Naat kalam formatting, metadata hygiene, and cover artwork.',
+    breadcrumbs: [
+      { name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' },
+      { name: 'Creator Guide', url: 'https://creators.lawaih.zainaxes.com/guide' },
+    ],
+  },
+  '/support': {
+    title: 'Support & FAQ — Lawaih for Creators',
+    description:
+      'Answers on verification, Internet Archive storage, takedowns, and direct creator support from ZainAxes.',
+    breadcrumbs: [
+      { name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' },
+      { name: 'Support', url: 'https://creators.lawaih.zainaxes.com/support' },
+    ],
+  },
+};
+
+const CREATOR_APP_PREFIXES = ['/login', '/onboarding', '/dashboard', '/upload', '/content', '/profile', '/admin'];
+
+const MAIN_STATIC_META = {
+  '/': {
+    title: 'Lawaih — Ahl-us-Sunnah Audio, Quran & Kutub',
+    description:
+      "Free, zero-ads Ahl-us-Sunnah wal-Jama'ah Islamic Audio, Quran Tilawat, Bayans, Naats, and Classical Sunni Kutub streaming platform.",
+  },
+  '/search': {
+    title: 'Search · Lawaih',
+    description: 'Search authentic Sunni Quran Tilawat, Naat Sharif, Bayans, scholars, and classical PDF Kutub.',
+  },
+  '/books': {
+    title: 'Sunni Kutub — Classical Islamic PDF Library · Lawaih',
+    description: 'Read and save authentic classical Sunni PDF books offline with byte-range PDF streaming on Lawaih.',
+  },
+  '/scholars': {
+    title: 'Verified Ahl-us-Sunnah Scholars & Reciters · Lawaih',
+    description: 'Browse verified Qaris, Naat Khawans, and classical Ahl-us-Sunnah scholars on Lawaih.',
+  },
+  '/quran': {
+    title: 'Quran Tilawat with Synced Mushaf & Kanz-ul-Iman · Lawaih',
+    description: 'Listen to Quran Tilawat with word-level Mushaf sync and Kanz-ul-Iman translation, 100% free and ad-free.',
+  },
+  '/naats': {
+    title: 'Naat Sharif & Urdu Kalam · Lawaih',
+    description: 'Listen to authentic Sunni Naat Sharif with Urdu Nastaliq kalam, zero instruments, and zero ads.',
+  },
+  '/bayans': {
+    title: 'Sunni Bayans & Islamic Lectures · Lawaih',
+    description: 'Stream Ahl-us-Sunnah wal-Jama’ah bayans, tafsir, and scholarly speeches free on Lawaih.',
+  },
+  '/azkar': {
+    title: 'Dua & Azkar · Lawaih',
+    description: 'Authentic daily Duas, Durood Shareef, and Azkar recordings free on Lawaih.',
+  },
+  '/nasheeds': {
+    title: 'Halal Nasheeds (Vocal Only) · Lawaih',
+    description: 'Vocal-only Islamic Nasheeds and Hamd recordings, 100% ad-free on Lawaih.',
+  },
+  '/radios': {
+    title: '24/7 Haramain & Scholar Live Radios · Lawaih',
+    description: 'Continuous live Makkah, Madinah, and Quran Tilawat radio streams on Lawaih.',
+  },
+  '/library': {
+    title: 'Your Library · Lawaih',
+    description: 'Your saved playlists, liked recordings, followed scholars, and reading bookmarks.',
+  },
+  '/offline': {
+    title: 'Offline Downloads · Lawaih',
+    description: 'Listen to saved recordings and read offline Sunni Kutub without internet.',
+  },
+  '/tools/salah': {
+    title: 'Salah Times & Qibla · Lawaih',
+    description: 'Accurate Hanafi & Shafi’i daily prayer times and Qibla direction.',
+  },
+  '/tools/tasbih': {
+    title: 'Digital Tasbih · Lawaih',
+    description: 'Distraction-free Zikr and Durood counter on Lawaih.',
+  },
+  '/tools/hijri': {
+    title: 'Hijri Calendar & Islamic Events · Lawaih',
+    description: 'Hijri dates and notable Ahl-us-Sunnah Islamic occasions.',
+  },
+  '/about': {
+    title: 'About Lawaih · ZainAxes',
+    description: 'Lawaih by ZainAxes (Zain Ul Abidin) — free, ad-free Ahl-us-Sunnah Islamic audio and books.',
+  },
+  '/privacy': {
+    title: 'Privacy Policy · Lawaih',
+    description: 'How Lawaih handles user data: zero ads, local device storage, transparent privacy practices.',
+  },
+  '/terms': {
+    title: 'Terms & Conditions · Lawaih',
+    description: 'Terms of use for Lawaih. All licenses belong to respective owners.',
+  },
+  '/dmca': {
+    title: 'Copyright, Licensing & Removal · Lawaih',
+    description: 'Rights-holder copyright notices and content removal requests via report@zainaxes.com.',
+  },
+  '/contact': {
+    title: 'Contact · Lawaih',
+    description: 'Contact ZainAxes at contact@zainaxes.com or report content to report@zainaxes.com.',
+  },
+};
+
+function escHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function buildSecurityHeaders() {
+  const csp = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://challenges.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' blob: https: http:",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.quran.com https://api.alquran.cloud https://lrclib.net https://formsubmit.co https://challenges.cloudflare.com https://archive.org https://*.archive.org https://lawaih.zainaxes.com https://creators.lawaih.zainaxes.com https://unpkg.com https://cdn.jsdelivr.net",
+    "worker-src 'self' blob: https://unpkg.com https://cdn.jsdelivr.net",
+    "frame-src 'self' https://challenges.cloudflare.com",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+  ].join('; ');
+
+  return {
+    'Content-Security-Policy': csp,
+    'X-Frame-Options': 'DENY',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self)',
+    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',
+  };
+}
+
+function isKnownMainPath(normPath) {
+  if (MAIN_STATIC_META[normPath]) return true;
+  if (
+    normPath.startsWith('/books/') ||
+    normPath.startsWith('/book/') ||
+    normPath.startsWith('/scholar/') ||
+    normPath.startsWith('/collection/') ||
+    normPath.startsWith('/playlist/') ||
+    normPath.startsWith('/track/') ||
+    normPath === '/creators' ||
+    normPath.startsWith('/creators/')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function resolvePageMeta(hostname, normPath) {
+  const isCreators = hostname.startsWith('creators.');
+
+  if (isCreators) {
+    const origin = 'https://creators.lawaih.zainaxes.com';
+    const pub = CREATOR_PUBLIC_META[normPath];
+    if (pub) {
+      const canonical = `${origin}${normPath === '/' ? '/' : normPath}`;
+      const jsonLd = [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'Organization',
+          name: 'Lawaih for Creators',
+          url: origin,
+          logo: 'https://lawaih.zainaxes.com/pwa-512x512.png',
+          sameAs: ['https://lawaih.zainaxes.com', 'https://zainaxes.com'],
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebSite',
+          name: 'Lawaih for Creators',
+          url: origin,
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: pub.breadcrumbs.map((b, i) => ({
+            '@type': 'ListItem',
+            position: i + 1,
+            name: b.name,
+            item: b.url,
+          })),
+        },
+      ];
+      return {
+        status: 200,
+        title: pub.title,
+        description: pub.description,
+        canonical,
+        noindex: false,
+        ogImage: 'https://lawaih.zainaxes.com/pwa-512x512.png',
+        jsonLd,
+      };
+    }
+
+    if (CREATOR_APP_PREFIXES.some((p) => normPath === p || normPath.startsWith(`${p}/`))) {
+      return {
+        status: 200,
+        title: 'Creator Studio · Lawaih for Creators',
+        description: 'Manage your Lawaih scholar profile, audio recordings, and Sunni Kutub uploads.',
+        canonical: null,
+        noindex: true,
+        ogImage: 'https://lawaih.zainaxes.com/pwa-512x512.png',
+        jsonLd: null,
+      };
+    }
+
+    return {
+      status: 404,
+      title: 'Page Not Found · Lawaih for Creators',
+      description: 'The requested page could not be found on Lawaih for Creators.',
+      canonical: null,
+      noindex: true,
+      ogImage: 'https://lawaih.zainaxes.com/pwa-512x512.png',
+      jsonLd: null,
+    };
+  }
+
+  const origin = 'https://lawaih.zainaxes.com';
+  if (!isKnownMainPath(normPath)) {
+    return {
+      status: 404,
+      title: 'Page Not Found · Lawaih',
+      description: 'This page could not be found on Lawaih.',
+      canonical: null,
+      noindex: true,
+      ogImage: `${origin}/pwa-512x512.png`,
+      jsonLd: null,
+    };
+  }
+
+  const staticMeta = MAIN_STATIC_META[normPath];
+  const noindex = normPath === '/offline' || normPath === '/search' || normPath.startsWith('/creators');
+  const title = staticMeta
+    ? staticMeta.title
+    : normPath.startsWith('/book/')
+    ? 'Sunni Kutub Reader · Lawaih'
+    : normPath.startsWith('/scholar/')
+    ? 'Scholar Profile · Lawaih'
+    : normPath.startsWith('/track/')
+    ? 'Audio Recording · Lawaih'
+    : 'Lawaih — Ahl-us-Sunnah Audio, Quran & Kutub';
+  const description = staticMeta
+    ? staticMeta.description
+    : "Free, zero-ads Ahl-us-Sunnah wal-Jama'ah Islamic Audio, Quran Tilawat, Bayans, Naats, and Classical Sunni Kutub.";
+
+  return {
+    status: 200,
+    title,
+    description,
+    canonical: noindex ? null : `${origin}${normPath === '/' ? '/' : normPath}`,
+    noindex,
+    ogImage: `${origin}/pwa-512x512.png`,
+    jsonLd: null,
+  };
+}
+
+function injectMeta(html, meta) {
+  let out = html;
+  out = out.replace(/<title>[^<]*<\/title>/i, `<title>${escHtml(meta.title)}</title>`);
+  out = out.replace(
+    /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
+    `<meta name="description" content="${escHtml(meta.description)}" />`
+  );
+  out = out.replace(
+    /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
+    `<meta property="og:title" content="${escHtml(meta.title)}" />`
+  );
+  out = out.replace(
+    /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
+    `<meta property="og:description" content="${escHtml(meta.description)}" />`
+  );
+  out = out.replace(
+    /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i,
+    `<meta property="og:image" content="${escHtml(meta.ogImage)}" />`
+  );
+  out = out.replace(
+    /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
+    `<meta name="twitter:title" content="${escHtml(meta.title)}" />`
+  );
+  out = out.replace(
+    /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
+    `<meta name="twitter:description" content="${escHtml(meta.description)}" />`
+  );
+  out = out.replace(
+    /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i,
+    `<meta name="twitter:image" content="${escHtml(meta.ogImage)}" />`
+  );
+
+  const extraTags = [];
+  if (meta.canonical) {
+    extraTags.push(`<link rel="canonical" href="${escHtml(meta.canonical)}" />`);
+    extraTags.push(`<meta property="og:url" content="${escHtml(meta.canonical)}" />`);
+  }
+  if (meta.noindex) {
+    extraTags.push('<meta name="robots" content="noindex, follow" />');
+  }
+  if (meta.jsonLd) {
+    extraTags.push(
+      `<script type="application/ld+json">${JSON.stringify(meta.jsonLd).replace(/</g, '\\u003c')}</script>`
+    );
+  }
+  if (extraTags.length > 0) {
+    out = out.replace('</head>', `    ${extraTags.join('\n    ')}\n  </head>`);
+  }
+  return out;
+}
+
+export async function onRequest(context) {
+  const { request, next } = context;
+  const url = new URL(request.url);
+  const normPath = url.pathname.replace(/\/+$/, '') || '/';
+
+  // 1. Skip API & static files quickly
+  if (
+    normPath.startsWith('/api/') ||
+    normPath === '/robots.txt' ||
+    normPath === '/sitemap.xml' ||
+    /\.(js|css|json|png|jpg|jpeg|webp|svg|ico|ttf|woff2?|map|txt|xml)$/i.test(normPath)
+  ) {
+    return next();
+  }
+
+  // 2. 301 Canonical Alias Redirects
+  if (CANONICAL_REDIRECTS.has(normPath)) {
+    const dest = new URL(CANONICAL_REDIRECTS.get(normPath), url.origin);
+    return Response.redirect(dest.toString(), 301);
+  }
+  if (normPath.startsWith('/category/')) {
+    const slug = normPath.slice('/category/'.length).toLowerCase();
+    if (VALID_CATEGORY_SLUGS.has(slug)) {
+      const dest = new URL(`/${slug}`, url.origin);
+      return Response.redirect(dest.toString(), 301);
+    }
+  }
+
+  const response = await next();
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  if (!contentType.includes('text/html')) {
+    return response;
+  }
+
+  const meta = resolvePageMeta(url.hostname.toLowerCase(), normPath);
+  const headers = new Headers(response.headers);
+  // Strip overly broad wildcard CORS on HTML documents
+  headers.delete('access-control-allow-origin');
+  Object.entries(buildSecurityHeaders()).forEach(([k, v]) => headers.set(k, v));
+  headers.set('Cache-Control', meta.status === 404 ? 'no-store' : 'public, max-age=0, must-revalidate');
+
+  if (request.method === 'HEAD') {
+    return new Response(null, { status: meta.status, headers });
+  }
+
+  const html = await response.text();
+  const enriched = injectMeta(html, meta);
+  return new Response(enriched, {
+    status: meta.status,
+    headers,
+  });
+}
