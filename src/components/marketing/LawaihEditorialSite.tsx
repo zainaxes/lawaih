@@ -29,7 +29,7 @@ const PlusStarSvg: React.FC<{ green?: boolean }> = ({ green }) => (
   <span className="a-svg a-svg--icon-plus" aria-hidden="true">
     <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 15 15" fill="none">
       <path
-        fill={green ? '#10B981' : '#2563EB'}
+        fill={green ? '#3E9C9C' : '#348888'}
         d="M8.1.9c.34.16.4.28.83 1.58.22.67.46 1.34.53 1.5a4.56 4.56 0 0 0 2.04 2.1c.18.09.87.34 1.53.56.67.22 1.29.44 1.36.5.33.2.48.63.34.97-.16.4-.25.43-1.63.9a7.59 7.59 0 0 0-2.19.93 4.9 4.9 0 0 0-1.46 1.78c-.06.14-.3.8-.51 1.46-.43 1.29-.52 1.47-.84 1.6-.33.13-.82 0-1-.3-.07-.08-.3-.74-.55-1.47-.48-1.42-.64-1.75-1.1-2.31a4.86 4.86 0 0 0-.56-.55c-.54-.45-.94-.63-2.37-1.12a9.08 9.08 0 0 1-1.46-.55c-.38-.31-.37-1 .02-1.3.07-.06.66-.27 1.32-.5.66-.2 1.35-.45 1.53-.54a4.51 4.51 0 0 0 2.06-1.96c.08-.16.34-.87.57-1.57.24-.7.48-1.34.52-1.43a.97.97 0 0 1 .68-.35.8.8 0 0 1 .34.08Z"
       />
     </svg>
@@ -43,38 +43,38 @@ const FeatureGlyph: React.FC<{ kind: FeatureItem['svgKind'] }> = ({ kind }) => {
       return (
         <svg width="64" height="64" viewBox="0 0 71 71" fill="none">
           <path d="M62.3323 38.2422L8.66016 38.2422C9.08583 42.1032 10.3256 45.7189 12.204 48.9141L58.7884 48.9141C60.6669 45.7189 61.9066 42.1032 62.3323 38.2422Z" fill="#000000" />
-          <path d="M53.9984 54.9141L16.9941 54.9141C21.8266 59.4628 28.3359 62.25 35.4962 62.25C42.6565 62.25 49.1658 59.4628 53.9984 54.9141Z" fill="#2563EB" />
+          <path d="M53.9984 54.9141L16.9941 54.9141C21.8266 59.4628 28.3359 62.25 35.4962 62.25C42.6565 62.25 49.1658 59.4628 53.9984 54.9141Z" fill="#348888" />
           <path d="M62.3306 32.2422L8.66188 32.2422C9.08952 28.3839 10.3301 24.7709 12.2086 21.5781L58.7838 21.5781C60.6623 24.7709 61.9029 28.3839 62.3306 32.2422Z" fill="#000000" />
-          <path d="M53.9901 15.5781C49.1584 11.034 42.6524 8.25 35.4962 8.25C28.34 8.25 21.8341 11.0341 17.0024 15.5781L53.9901 15.5781Z" fill="#10B981" />
+          <path d="M53.9901 15.5781C49.1584 11.034 42.6524 8.25 35.4962 8.25C28.34 8.25 21.8341 11.0341 17.0024 15.5781L53.9901 15.5781Z" fill="#3E9C9C" />
         </svg>
       );
     case 'naat':
       return (
         <svg width="64" height="64" viewBox="0 0 71 71" fill="none">
           <path d="M24.4961 7.25H57.4961V63.25H24.4961V7.25Z" fill="#000000" />
-          <path fillRule="evenodd" clipRule="evenodd" d="M19.4961 7.25391L19.4961 63.25H13.4961L13.4961 7.25391L19.4961 7.25391Z" fill="#10B981" />
+          <path fillRule="evenodd" clipRule="evenodd" d="M19.4961 7.25391L19.4961 63.25H13.4961L13.4961 7.25391L19.4961 7.25391Z" fill="#3E9C9C" />
         </svg>
       );
     case 'kutub':
       return (
         <svg width="64" height="64" viewBox="0 0 72 72" fill="none">
           <path d="M9.28076 25.7302H63.2808V65.7302H9.28076V25.7302Z" fill="#000000" />
-          <path fillRule="evenodd" clipRule="evenodd" d="M55.2902 11.5272H17.2722V5.52722H55.2902V11.5272ZM59.3442 21.5272H13.2192V15.5272H59.3442V21.5272Z" fill="#2563EB" />
+          <path fillRule="evenodd" clipRule="evenodd" d="M55.2902 11.5272H17.2722V5.52722H55.2902V11.5272ZM59.3442 21.5272H13.2192V15.5272H59.3442V21.5272Z" fill="#348888" />
         </svg>
       );
     case 'salah':
       return (
         <svg width="64" height="64" viewBox="0 0 72 72" fill="none">
           <circle cx="36" cy="36" r="26" stroke="#000000" strokeWidth="6" />
-          <path d="M36 18V36L48 44" stroke="#10B981" strokeWidth="6" strokeLinecap="square" />
+          <path d="M36 18V36L48 44" stroke="#3E9C9C" strokeWidth="6" strokeLinecap="square" />
         </svg>
       );
     default:
       return (
         <svg width="64" height="64" viewBox="0 0 72 72" fill="none">
           <rect x="10" y="10" width="22" height="22" fill="#000000" />
-          <rect x="40" y="10" width="22" height="22" fill="#2563EB" />
-          <rect x="10" y="40" width="22" height="22" fill="#10B981" />
+          <rect x="40" y="10" width="22" height="22" fill="#348888" />
+          <rect x="10" y="40" width="22" height="22" fill="#3E9C9C" />
           <rect x="40" y="40" width="22" height="22" fill="#000000" />
         </svg>
       );
@@ -204,26 +204,6 @@ export const LawaihEditorialSite: React.FC<LawaihEditorialSiteProps> = ({
   const legalHref = variant === 'creators' ? '/creators/legal-notice' : '/legal-notice';
 
   const visibleFaqs = faqExpanded ? cfg.faqs : cfg.faqs.slice(0, 4);
-
-  if (page === 'home') {
-    const src =
-      variant === 'creators'
-        ? '/marketing/site/?variant=creators'
-        : '/marketing/site/';
-    return (
-      <iframe
-        title={variant === 'creators' ? 'Lawaih for Creators' : 'Lawaih'}
-        src={src}
-        style={{
-          width: '100vw',
-          height: '100dvh',
-          border: 'none',
-          display: 'block',
-          backgroundColor: '#000000',
-        }}
-      />
-    );
-  }
 
   return (
     <div ref={rootRef} className="lawaih-marketing">
@@ -761,7 +741,7 @@ export const LawaihEditorialSite: React.FC<LawaihEditorialSiteProps> = ({
                             width: 56,
                             height: 56,
                             borderRadius: '50%',
-                            background: '#2563EB',
+                            background: '#348888',
                             color: '#FFFFFF',
                             display: 'flex',
                             alignItems: 'center',
@@ -968,7 +948,7 @@ export const LawaihEditorialSite: React.FC<LawaihEditorialSiteProps> = ({
                           width: 52,
                           height: 52,
                           borderRadius: '50%',
-                          background: '#2563EB',
+                          background: '#348888',
                           color: '#FFFFFF',
                           display: 'flex',
                           alignItems: 'center',
@@ -980,7 +960,7 @@ export const LawaihEditorialSite: React.FC<LawaihEditorialSiteProps> = ({
                         {st.code}
                       </div>
                       <h3 style={{ fontSize: '1.5rem', color: '#FFFFFF' }}>{st.name}</h3>
-                      <p style={{ color: '#10B981', marginTop: 4, fontSize: '0.95rem' }}>{st.role}</p>
+                      <p style={{ color: '#3E9C9C', marginTop: 4, fontSize: '0.95rem' }}>{st.role}</p>
                       <p style={{ color: '#A1A1AA', marginTop: 12, fontSize: '0.95rem' }}>{st.bio}</p>
                     </div>
                   ))}
@@ -1105,7 +1085,7 @@ export const LawaihEditorialSite: React.FC<LawaihEditorialSiteProps> = ({
                             background: '#FFFFFF',
                           }}
                         >
-                          <div style={{ color: '#2563EB', fontWeight: 700, fontSize: '0.9rem' }}>
+                          <div style={{ color: '#348888', fontWeight: 700, fontSize: '0.9rem' }}>
                             STEP {step.n}
                           </div>
                           <h3 style={{ marginTop: '0.35rem' }}>{step.t}</h3>
@@ -1370,7 +1350,7 @@ export const LawaihEditorialSite: React.FC<LawaihEditorialSiteProps> = ({
                           />
                         </label>
                         {supportNotice ? (
-                          <div style={{ color: '#2563EB', fontWeight: 600 }}>{supportNotice}</div>
+                          <div style={{ color: '#348888', fontWeight: 600 }}>{supportNotice}</div>
                         ) : null}
                         <button
                           type="submit"
