@@ -31,17 +31,19 @@ export interface MediaSessionCallbacks {
 const CURSOR_STORAGE_KEY = 'lawaih_last_cursor_v1';
 
 function toArtworkSources(rawUrl?: string | null): MediaImage[] {
-  const fallback = 'https://lawaih.zainaxes.com/pwa-512x512.png';
-  if (!rawUrl) {
-    return [{ src: fallback, sizes: '512x512', type: 'image/png' }];
-  }
+  const fallback =
+    typeof window !== 'undefined' && window.location?.origin
+      ? `${window.location.origin}/logo-mark.png`
+      : '/logo-mark.png';
   const src =
-    rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
+    rawUrl && (rawUrl.startsWith('http://') || rawUrl.startsWith('https://'))
       ? `/api/img?url=${encodeURIComponent(rawUrl)}`
-      : rawUrl;
+      : rawUrl || fallback;
+  const mime = !rawUrl ? 'image/png' : 'image/png';
   return [
-    { src, sizes: '192x192', type: 'image/jpeg' },
-    { src, sizes: '512x512', type: 'image/jpeg' },
+    { src, sizes: '96x96', type: mime },
+    { src, sizes: '256x256', type: mime },
+    { src, sizes: '512x512', type: mime },
   ];
 }
 
@@ -81,11 +83,11 @@ class MediaSessionController {
         this.callbacks?.onSeekTo(target);
       });
       safeHandler('seekbackward', (details) => {
-        const offsetSec = details.seekOffset || 10;
+        const offsetSec = details.seekOffset || 15;
         const posMs = this.callbacks?.getCurrentPositionMillis() || 0;
         const targetMs = Math.max(0, posMs - offsetSec * 1000);
         const track = this.callbacks?.getCurrentTrack();
-        // Critical Phase 4 requirement: lock-screen -10s rewind logs a rewind micro-signal!
+        // Lock-screen / steering-wheel rewind logs a rewind micro-signal
         if (track) {
           this.logLockScreenRewind(track, Math.floor(posMs / 1000));
         }
@@ -203,12 +205,19 @@ class MediaSessionController {
     if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
     try {
       navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
-      if (typeof navigator.mediaSession.setPositionState === 'function' && durationMillis > 0) {
+      if (
+        typeof navigator.mediaSession.setPositionState === 'function' &&
+        Number.isFinite(durationMillis) &&
+        durationMillis > 0
+      ) {
         const duration = Math.max(1, durationMillis / 1000);
-        const position = Math.max(0, Math.min(duration, positionMillis / 1000));
+        const position = Math.max(
+          0,
+          Math.min(duration, Number.isFinite(positionMillis) ? positionMillis / 1000 : 0)
+        );
         navigator.mediaSession.setPositionState({
           duration,
-          playbackRate: Math.max(0.5, Math.min(2.5, playbackRate)),
+          playbackRate: Math.max(0.5, Math.min(2.5, Number.isFinite(playbackRate) ? playbackRate : 1.0)),
           position,
         });
       }

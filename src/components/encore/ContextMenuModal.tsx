@@ -27,6 +27,7 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
     likedTrackIds,
     toggleLike,
     addToQueue,
+    playNextInQueue,
     playlists,
     addTrackToPlaylist,
     createPlaylist,
@@ -85,6 +86,14 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
     icon: keyof typeof Ionicons.glyphMap;
     action: () => void;
   }> = [
+    {
+      label: 'Play Next',
+      icon: 'play-forward-outline',
+      action: () => {
+        playNextInQueue(track);
+        onClose();
+      },
+    },
     {
       label: 'Add to Queue',
       icon: 'list-outline',

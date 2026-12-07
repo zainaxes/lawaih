@@ -19,6 +19,7 @@ import {
 } from '../services/connectService';
 import {
   adaptiveStreamService,
+  formatQualityBadge,
   StreamQualityPreference,
   StreamQualityTier,
 } from '../services/adaptiveStreamService';
@@ -269,18 +270,8 @@ export const DevicePickerPopover: React.FC<DevicePickerPopoverProps> = ({
             <span style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: 700 }}>
               Stream Quality
             </span>
-            <span style={{ color: ENCORE.accentGreen, fontSize: 11.5, fontWeight: 700 }}>
-              {(() => {
-                const tierLabel =
-                  activeTier === 'low'
-                    ? 'Data Saver'
-                    : activeTier === 'medium'
-                    ? 'Standard'
-                    : 'High';
-                return qualityPref === 'auto'
-                  ? `Active: Auto (${tierLabel})`
-                  : `Active: ${tierLabel}`;
-              })()}
+            <span style={{ color: '#6FB3B3', fontSize: 11.5, fontWeight: 700 }}>
+              {formatQualityBadge(qualityPref, activeTier)}
             </span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>

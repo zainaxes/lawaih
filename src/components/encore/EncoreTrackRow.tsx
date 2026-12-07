@@ -95,9 +95,9 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
           gridTemplateColumns:
             typeof index === 'number'
               ? showCategory
-                ? '32px minmax(0, 1.8fr) minmax(0, 1fr) auto'
-                : '32px minmax(0, 1fr) auto'
-              : 'minmax(0, 1fr) auto',
+                ? '32px minmax(180px, 1.8fr) minmax(90px, 1fr) auto'
+                : '32px minmax(180px, 1fr) auto'
+              : 'minmax(180px, 1fr) auto',
           alignItems: 'center',
           columnGap: 12,
           cursor: 'pointer',
@@ -145,7 +145,8 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
             display: 'flex',
             alignItems: 'center',
             gap: 12,
-            minWidth: 0,
+            minWidth: 180,
+            flex: 1,
             overflow: 'hidden',
           }}
         >
@@ -160,7 +161,7 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
             size={40}
             borderRadius={ENCORE.radiusThumbSm}
           />
-          <div style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
+          <div style={{ minWidth: 140, flex: 1, overflow: 'hidden' }}>
             <div
               dir="auto"
               className="bidi-text"

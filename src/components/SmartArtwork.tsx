@@ -453,15 +453,17 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
     );
   }
 
-  // Refined matte dark ceramic-teal editorial cover for tracks/items without photography
+  // Refined matte dark ceramic-teal editorial cover (#162424 / #242528 palette, zero text clutter)
   if (Platform.OS === 'web') {
     const isTiny = size < 64;
-    const kicker = (categoryHint || subtitle || 'LAWAIH')
-      .replace(/[-_]+/g, ' ')
-      .toUpperCase()
-      .slice(0, 14);
-    const motifIcon: React.ComponentProps<typeof Ionicons>['name'] =
-      iconName === 'book-outline' ? 'musical-notes-outline' : iconName;
+    const isQuranTone = /quran|surah|tilawat/i.test(seed);
+    const surfaceBg = isQuranTone
+      ? 'linear-gradient(145deg, #162424 0%, #1C2B2C 55%, #242528 100%)'
+      : hash % 2 === 0
+      ? 'linear-gradient(145deg, #162424 0%, #242528 100%)'
+      : 'linear-gradient(145deg, #1B2C2D 0%, #242528 100%)';
+    const motifScale = isTiny ? Math.round(size * 0.56) : Math.round(Math.min(136, size * 0.48));
+    const accentStroke = isQuranTone ? '#6FB3B3' : '#5CA6A6';
     return (
       <div
         style={{
@@ -471,13 +473,11 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
           overflow: 'hidden',
           position: 'relative',
           flexShrink: 0,
-          background: 'linear-gradient(150deg, #162424 0%, #0F1112 100%)',
-          border: '1px solid rgba(52, 136, 136, 0.22)',
+          background: surfaceBg,
+          border: '1px solid rgba(111, 179, 179, 0.2)',
           display: 'flex',
-          flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: isTiny ? 4 : 12,
           boxSizing: 'border-box',
         }}
       >
@@ -486,36 +486,47 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
             aria-hidden="true"
             style={{
               position: 'absolute',
-              inset: 8,
-              borderRadius: Math.max(2, borderRadius - 2),
-              border: '1px solid rgba(52, 136, 136, 0.16)',
+              inset: Math.max(8, Math.round(size * 0.045)),
+              borderRadius: Math.max(3, borderRadius - 2),
+              border: '1px solid rgba(111, 179, 179, 0.14)',
               pointerEvents: 'none',
             }}
           />
         ) : null}
-        <Ionicons
-          name={motifIcon}
-          size={isTiny ? Math.max(16, Math.round(size * 0.38)) : Math.max(24, Math.min(36, Math.round(size * 0.24)))}
-          color="#5CA6A6"
-        />
-        {!isTiny ? (
-          <span
-            style={{
-              marginTop: 8,
-              color: 'rgba(229, 229, 231, 0.62)',
-              fontSize: 9.5,
-              fontWeight: 700,
-              letterSpacing: 1.1,
-              textTransform: 'uppercase',
-              maxWidth: '88%',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {kicker}
-          </span>
-        ) : null}
+        {/* Editorial Rub-el-Hizb geometric octagram emblem (zero text clutter, zero generic outline icons) */}
+        <svg
+          width={motifScale}
+          height={motifScale}
+          viewBox="0 0 120 120"
+          fill="none"
+          aria-hidden="true"
+          style={{ display: 'block', opacity: isTiny ? 0.85 : 0.9 }}
+        >
+          <circle cx="60" cy="60" r="46" stroke={accentStroke} strokeOpacity="0.22" strokeWidth="1.2" />
+          <rect
+            x="28"
+            y="28"
+            width="64"
+            height="64"
+            rx="4"
+            stroke={accentStroke}
+            strokeOpacity="0.58"
+            strokeWidth="1.6"
+          />
+          <rect
+            x="28"
+            y="28"
+            width="64"
+            height="64"
+            rx="4"
+            transform="rotate(45 60 60)"
+            stroke={accentStroke}
+            strokeOpacity="0.58"
+            strokeWidth="1.6"
+          />
+          <circle cx="60" cy="60" r="18" stroke="#E5E5E7" strokeOpacity="0.28" strokeWidth="1.2" />
+          <circle cx="60" cy="60" r="5" fill="#348888" fillOpacity="0.85" />
+        </svg>
       </div>
     );
   }

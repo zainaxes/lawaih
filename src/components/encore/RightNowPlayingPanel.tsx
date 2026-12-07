@@ -5,6 +5,7 @@ import { ENCORE, isRtlText } from '../../constants/encoreTheme';
 import { useLawaih } from '../../context/LawaihContext';
 import { detectSurahNumber, loadSyncedSurahAyahs } from '../../services/quranSyncService';
 import { fetchSyncedLyrics, getCachedLyricsSync, SyncedLyricLine } from '../../services/lyricsService';
+import { mediaEngine, RecentlyPlayedEntry } from '../../services/mediaEngine';
 import { AyahSegment } from '../../types/catalog';
 import { SmartArtwork } from '../SmartArtwork';
 import { getCanonicalScholarAvatar } from '../../utils/catalogHygiene';
@@ -16,6 +17,18 @@ interface RightNowPlayingPanelProps {
   onClose: () => void;
   onNavigate: (path: string) => void;
   onOpenMushaf: () => void;
+}
+
+function formatRelativePlayedAt(ts: number): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 7) return `${diffDay}d ago`;
+  return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
 export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
@@ -32,11 +45,21 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
     toggleLike,
     followedScholarIds,
     toggleFollowScholar,
+    playTrack,
+    seekTo,
+    reorderQueue,
     removeFromQueue,
     clearUpcomingQueue,
     playFromQueueIndex,
     showToast,
   } = useLawaih();
+
+  const [queueTab, setQueueTab] = useState<'queue' | 'recent'>('queue');
+  const [recentHistory, setRecentHistory] = useState<RecentlyPlayedEntry[]>(() =>
+    mediaEngine.getRecentlyPlayedHistory()
+  );
+  const [draggedQueueIdx, setDraggedQueueIdx] = useState<number | null>(null);
+  const [dragOverQueueIdx, setDragOverQueueIdx] = useState<number | null>(null);
 
   const [ayahs, setAyahs] = useState<AyahSegment[]>([]);
   const [syncedLines, setSyncedLines] = useState<SyncedLyricLine[]>([]);
@@ -49,6 +72,10 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
       : track && track.duration_sec > 0
       ? track.duration_sec * 1000
       : 0;
+
+  useEffect(() => {
+    return mediaEngine.subscribeRecentlyPlayed(setRecentHistory);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -94,6 +121,9 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
     .map((item, idx) => ({ item, idx }))
     .filter(({ idx }) => idx > playback.queueIndex);
 
+  const nextFromSource =
+    track?.album_or_collection || track?.reciter?.name || track?.category?.name || null;
+
   const activeSyncedLine = (() => {
     if (syncedLines.length === 0) return null;
     const pos = playback.positionMillis || 0;
@@ -130,6 +160,10 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
     showToast('Track link copied');
   };
 
+  const scholarPath = track?.reciter
+    ? `/scholar/${encodeURIComponent(track.reciter.slug || track.reciter.id)}`
+    : null;
+
   return (
     <aside
       aria-label="Now Playing View"
@@ -141,7 +175,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
         borderRadius: ENCORE.radiusPanel,
         border: isOverlay ? `1px solid ${ENCORE.borderSubtle}` : undefined,
         boxShadow: isOverlay ? '-12px 0 32px rgba(0, 0, 0, 0.55)' : undefined,
-        padding: 16,
+        padding: '16px 16px 24px',
         overflowY: 'auto',
         flexShrink: 0,
         display: 'flex',
@@ -218,7 +252,441 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
         </button>
       </div>
 
-      {!track ? (
+      {mode === 'queue' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 4, flex: 1 }}>
+          {/* Segmented Tab Bar: Queue | Recently Played */}
+          <div
+            role="tablist"
+            aria-label="Queue and Recently Played"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: 4,
+              padding: 3,
+              borderRadius: 8,
+              backgroundColor: '#181818',
+              border: '1px solid rgba(255,255,255,0.06)',
+            }}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={queueTab === 'queue'}
+              onClick={() => setQueueTab('queue')}
+              style={{
+                height: 30,
+                borderRadius: 6,
+                border: 'none',
+                backgroundColor: queueTab === 'queue' ? '#242528' : 'transparent',
+                color: queueTab === 'queue' ? '#FFFFFF' : ENCORE.textSecondary,
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Queue
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={queueTab === 'recent'}
+              onClick={() => setQueueTab('recent')}
+              style={{
+                height: 30,
+                borderRadius: 6,
+                border: 'none',
+                backgroundColor: queueTab === 'recent' ? '#242528' : 'transparent',
+                color: queueTab === 'recent' ? '#FFFFFF' : ENCORE.textSecondary,
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Recently Played
+            </button>
+          </div>
+
+          {queueTab === 'recent' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div
+                style={{
+                  color: ENCORE.textSecondary,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <span>Recently played</span>
+                <span style={{ fontVariantNumeric: 'tabular-nums', color: ENCORE.textSubdued }}>
+                  {recentHistory.length}/50
+                </span>
+              </div>
+              {recentHistory.length === 0 ? (
+                <div style={{ color: ENCORE.textSubdued, fontSize: 13, paddingTop: 12 }}>
+                  Tracks you listen to will appear here for one-click replay.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {recentHistory.map((entry) => {
+                    const isCurrent = track?.id === entry.track.id;
+                    return (
+                      <div
+                        key={`${entry.track.id}-${entry.playedAt}`}
+                        className="encore-sidebar-row"
+                        onClick={() =>
+                          playTrack(
+                            entry.track,
+                            recentHistory.map((h) => h.track)
+                          )
+                        }
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
+                          padding: 6,
+                          borderRadius: 6,
+                          cursor: 'pointer',
+                          backgroundColor: isCurrent ? 'rgba(52, 136, 136, 0.14)' : undefined,
+                        }}
+                      >
+                        <SmartArtwork
+                          uri={entry.track.cover_url}
+                          title={entry.track.title}
+                          subtitle={entry.track.reciter?.name}
+                          categoryHint={entry.track.category?.slug || entry.track.category?.name}
+                          variant="track"
+                          seedId={entry.track.id}
+                          scholarAvatarUri={entry.track.reciter?.avatar_url}
+                          size={40}
+                          borderRadius={4}
+                        />
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div
+                            dir="auto"
+                            style={{
+                              color: isCurrent ? '#6FB3B3' : ENCORE.textPrimary,
+                              fontSize: 13.5,
+                              fontWeight: 600,
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              unicodeBidi: 'plaintext',
+                            }}
+                          >
+                            {entry.track.title}
+                          </div>
+                          <div
+                            style={{
+                              color: ENCORE.textSecondary,
+                              fontSize: 11.5,
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {entry.track.reciter?.name || 'Lawaih'} · {formatRelativePlayedAt(entry.playedAt)}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : !track ? (
+            <div
+              style={{
+                flex: 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: ENCORE.textSecondary,
+                fontSize: 13,
+                textAlign: 'center',
+                padding: 20,
+              }}
+            >
+              Nothing playing right now. Start a recitation or lecture to populate your queue.
+            </div>
+          ) : (
+            <>
+              <div>
+                <div
+                  style={{
+                    color: ENCORE.textSecondary,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    marginBottom: 8,
+                  }}
+                >
+                  Now playing
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: 8,
+                    borderRadius: 6,
+                    backgroundColor: ENCORE.bgElevated,
+                  }}
+                >
+                  <SmartArtwork
+                    uri={track.cover_url}
+                    title={track.title}
+                    subtitle={track.reciter?.name}
+                    categoryHint={track.category?.slug || track.category?.name}
+                    variant="track"
+                    seedId={track.id}
+                    scholarAvatarUri={track.reciter?.avatar_url}
+                    size={44}
+                    borderRadius={4}
+                  />
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div
+                      dir="auto"
+                      style={{
+                        color: '#6FB3B3',
+                        fontSize: 14,
+                        fontWeight: 600,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        unicodeBidi: 'plaintext',
+                      }}
+                    >
+                      {track.title}
+                    </div>
+                    <div
+                      style={{
+                        color: ENCORE.textSecondary,
+                        fontSize: 12,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {track.reciter?.name || 'Lawaih'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    marginBottom: 8,
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        color: ENCORE.textSecondary,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {nextFromSource ? `Next from: ${nextFromSource}` : 'Next in queue'}
+                    </div>
+                  </div>
+                  {upcomingQueue.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={clearUpcomingQueue}
+                      className="encore-link-hover"
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        padding: 0,
+                        color: ENCORE.textSecondary,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                      }}
+                    >
+                      Clear queue
+                    </button>
+                  ) : null}
+                </div>
+                {upcomingQueue.length === 0 ? (
+                  <div style={{ color: ENCORE.textSubdued, fontSize: 13 }}>
+                    Queue is empty. Use Play Next or Add to Queue from any track menu.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {upcomingQueue.slice(0, 40).map(({ item, idx }, posInUpcoming) => {
+                      const isDragOver = dragOverQueueIdx === idx && draggedQueueIdx !== idx;
+                      const canMoveUp = posInUpcoming > 0;
+                      const canMoveDown = posInUpcoming < upcomingQueue.length - 1;
+                      return (
+                        <div
+                          key={`${item.id}-${idx}`}
+                          draggable
+                          onDragStart={() => {
+                            setDraggedQueueIdx(idx);
+                          }}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            if (dragOverQueueIdx !== idx) setDragOverQueueIdx(idx);
+                          }}
+                          onDragLeave={() => {
+                            if (dragOverQueueIdx === idx) setDragOverQueueIdx(null);
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            if (draggedQueueIdx !== null && draggedQueueIdx !== idx) {
+                              reorderQueue(draggedQueueIdx, idx);
+                            }
+                            setDraggedQueueIdx(null);
+                            setDragOverQueueIdx(null);
+                          }}
+                          onDragEnd={() => {
+                            setDraggedQueueIdx(null);
+                            setDragOverQueueIdx(null);
+                          }}
+                          className="encore-sidebar-row"
+                          onClick={() => playFromQueueIndex(idx)}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            padding: 6,
+                            borderRadius: 6,
+                            cursor: 'pointer',
+                            borderTop: isDragOver
+                              ? '2px solid #348888'
+                              : '2px solid transparent',
+                            opacity: draggedQueueIdx === idx ? 0.5 : 1,
+                          }}
+                        >
+                          <SmartArtwork
+                            uri={item.cover_url}
+                            title={item.title}
+                            subtitle={item.reciter?.name}
+                            categoryHint={item.category?.slug || item.category?.name}
+                            variant="track"
+                            seedId={item.id}
+                            scholarAvatarUri={item.reciter?.avatar_url}
+                            size={38}
+                            borderRadius={4}
+                          />
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div
+                              dir="auto"
+                              style={{
+                                color: ENCORE.textPrimary,
+                                fontSize: 13,
+                                fontWeight: 500,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                unicodeBidi: 'plaintext',
+                              }}
+                            >
+                              {item.title}
+                            </div>
+                            <div
+                              style={{
+                                color: ENCORE.textSecondary,
+                                fontSize: 11.5,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              {item.reciter?.name || 'Lawaih'}
+                            </div>
+                          </div>
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 1,
+                              flexShrink: 0,
+                            }}
+                          >
+                            <button
+                              type="button"
+                              aria-label={`Move ${item.title} up in queue`}
+                              disabled={!canMoveUp}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (canMoveUp) reorderQueue(idx, upcomingQueue[posInUpcoming - 1].idx);
+                              }}
+                              style={{
+                                background: 'transparent',
+                                border: 'none',
+                                padding: 3,
+                                cursor: canMoveUp ? 'pointer' : 'default',
+                                opacity: canMoveUp ? 0.85 : 0.25,
+                                color: ENCORE.textSecondary,
+                                display: 'flex',
+                                alignItems: 'center',
+                              }}
+                            >
+                              <Ionicons name="chevron-up" size={14} color={ENCORE.textSecondary} />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Move ${item.title} down in queue`}
+                              disabled={!canMoveDown}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (canMoveDown) reorderQueue(idx, upcomingQueue[posInUpcoming + 1].idx);
+                              }}
+                              style={{
+                                background: 'transparent',
+                                border: 'none',
+                                padding: 3,
+                                cursor: canMoveDown ? 'pointer' : 'default',
+                                opacity: canMoveDown ? 0.85 : 0.25,
+                                color: ENCORE.textSecondary,
+                                display: 'flex',
+                                alignItems: 'center',
+                              }}
+                            >
+                              <Ionicons name="chevron-down" size={14} color={ENCORE.textSecondary} />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${item.title} from queue`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                removeFromQueue(idx);
+                              }}
+                              style={{
+                                background: 'transparent',
+                                border: 'none',
+                                padding: 3,
+                                cursor: 'pointer',
+                                color: ENCORE.textSecondary,
+                                display: 'flex',
+                                alignItems: 'center',
+                              }}
+                            >
+                              <Ionicons name="close" size={15} color={ENCORE.textSecondary} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      ) : !track ? (
         <div
           style={{
             flex: 1,
@@ -234,194 +702,15 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
         >
           Select any Quran recitation, bayan, naat, or live radio stream to see details here.
         </div>
-      ) : mode === 'queue' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 8 }}>
-          <div>
-            <div
-              style={{
-                color: ENCORE.textSecondary,
-                fontSize: 12,
-                fontWeight: 700,
-                marginBottom: 8,
-              }}
-            >
-              Now playing
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                padding: 8,
-                borderRadius: 6,
-                backgroundColor: ENCORE.bgElevated,
-              }}
-            >
-              <SmartArtwork
-                uri={track.cover_url}
-                title={track.title}
-                subtitle={track.reciter?.name}
-                variant="track"
-                seedId={track.id}
-                scholarAvatarUri={track.reciter?.avatar_url}
-                size={44}
-                borderRadius={4}
-              />
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div
-                  dir="auto"
-                  style={{
-                    color: ENCORE.accentGreen,
-                    fontSize: 14,
-                    fontWeight: 600,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    unicodeBidi: 'plaintext',
-                  }}
-                >
-                  {track.title}
-                </div>
-                <div
-                  style={{
-                    color: ENCORE.textSecondary,
-                    fontSize: 12,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {track.reciter?.name || 'Lawaih'}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: 8,
-              }}
-            >
-              <span
-                style={{
-                  color: ENCORE.textSecondary,
-                  fontSize: 12,
-                  fontWeight: 700,
-                }}
-              >
-                Next in queue
-              </span>
-              {upcomingQueue.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={clearUpcomingQueue}
-                  className="encore-link-hover"
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    padding: 0,
-                    color: ENCORE.textSecondary,
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Clear queue
-                </button>
-              ) : null}
-            </div>
-            {upcomingQueue.length === 0 ? (
-              <div style={{ color: ENCORE.textSubdued, fontSize: 13 }}>
-                Queue is empty. Add tracks from any list via the menu.
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {upcomingQueue.slice(0, 25).map(({ item, idx }) => (
-                  <div
-                    key={`${item.id}-${idx}`}
-                    className="encore-sidebar-row"
-                    onClick={() => playFromQueueIndex(idx)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                      padding: 6,
-                      borderRadius: 6,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <SmartArtwork
-                      uri={item.cover_url}
-                      title={item.title}
-                      subtitle={item.reciter?.name}
-                      variant="track"
-                      seedId={item.id}
-                      scholarAvatarUri={item.reciter?.avatar_url}
-                      size={40}
-                      borderRadius={4}
-                    />
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div
-                        dir="auto"
-                        style={{
-                          color: ENCORE.textPrimary,
-                          fontSize: 13.5,
-                          fontWeight: 500,
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          unicodeBidi: 'plaintext',
-                        }}
-                      >
-                        {item.title}
-                      </div>
-                      <div
-                        style={{
-                          color: ENCORE.textSecondary,
-                          fontSize: 12,
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {item.reciter?.name || 'Lawaih'}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${item.title} from queue`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeFromQueue(idx);
-                      }}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        padding: 4,
-                        cursor: 'pointer',
-                        color: ENCORE.textSecondary,
-                      }}
-                    >
-                      <Ionicons name="close" size={15} color={ENCORE.textSecondary} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
       ) : (
         <>
-          {/* High-Res 1:1 Cover Art */}
+          {/* High-Res 1:1 Editorial Cover Art */}
           <div style={{ margin: '12px 0' }}>
             <SmartArtwork
               uri={track.cover_url}
               title={track.title}
               subtitle={track.reciter?.name}
+              categoryHint={track.category?.slug || track.category?.name}
               variant="track"
               seedId={track.id}
               scholarAvatarUri={track.reciter?.avatar_url}
@@ -456,16 +745,13 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                 {track.title}
               </div>
               <div
-                onClick={() =>
-                  track.reciter?.slug &&
-                  onNavigate(`/scholar/${encodeURIComponent(track.reciter.slug)}`)
-                }
-                className={track.reciter?.slug ? 'encore-link-hover' : undefined}
+                onClick={() => scholarPath && onNavigate(scholarPath)}
+                className={scholarPath ? 'encore-link-hover' : undefined}
                 style={{
                   color: ENCORE.textSecondary,
                   fontSize: 14,
                   marginTop: 4,
-                  cursor: track.reciter?.slug ? 'pointer' : 'default',
+                  cursor: scholarPath ? 'pointer' : 'default',
                 }}
               >
                 {track.reciter?.name || track.album_or_collection || 'Lawaih'}
@@ -536,7 +822,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                     style={{
                       backgroundColor: 'rgba(52, 136, 136, 0.16)',
                       border: '1px solid rgba(52, 136, 136, 0.35)',
-                      color: ENCORE.accentGreen,
+                      color: '#6FB3B3',
                       fontSize: 11,
                       fontWeight: 700,
                       borderRadius: 9999,
@@ -568,7 +854,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                   {activeSyncedLine.ayahNumber ? (
                     <div
                       style={{
-                        color: ENCORE.accentGreen,
+                        color: '#6FB3B3',
                         fontSize: 11,
                         fontWeight: 700,
                         marginBottom: 4,
@@ -596,8 +882,10 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                           return (
                             <span
                               key={`${wi}-${w.word}`}
+                              onClick={() => seekTo(ws)}
                               style={{
-                                color: isWordActive ? ENCORE.accentGreen : ENCORE.textPrimary,
+                                color: isWordActive ? '#6FB3B3' : ENCORE.textPrimary,
+                                cursor: 'pointer',
                                 transition: 'color 120ms ease',
                               }}
                             >
@@ -634,7 +922,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                 <>
                   <div
                     style={{
-                      color: ENCORE.accentGreen,
+                      color: '#6FB3B3',
                       fontSize: 11,
                       fontWeight: 700,
                       marginBottom: 4,
@@ -644,12 +932,14 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                   </div>
                   <div
                     dir="rtl"
+                    onClick={() => seekTo(activeAyah.startMillis)}
                     style={{
                       fontFamily: "'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', serif",
                       fontSize: 22,
                       lineHeight: 2.05,
                       color: ENCORE.textPrimary,
                       textAlign: 'right',
+                      cursor: 'pointer',
                     }}
                   >
                     {activeAyah.arabic}
@@ -710,9 +1000,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                 }}
               >
                 <div
-                  onClick={() =>
-                    onNavigate(`/scholar/${encodeURIComponent(track.reciter!.slug)}`)
-                  }
+                  onClick={() => scholarPath && onNavigate(scholarPath)}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -732,15 +1020,33 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                   <div style={{ minWidth: 0 }}>
                     <div
                       style={{
-                        color: ENCORE.textPrimary,
-                        fontSize: 15,
-                        fontWeight: 700,
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        minWidth: 0,
                       }}
                     >
-                      {track.reciter.name}
+                      <span
+                        className="encore-link-hover"
+                        style={{
+                          color: ENCORE.textPrimary,
+                          fontSize: 15,
+                          fontWeight: 700,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {track.reciter.name}
+                      </span>
+                      {track.reciter.verified_badge !== false ? (
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={15}
+                          color={ENCORE.accentVerified}
+                          style={{ flexShrink: 0 }}
+                        />
+                      ) : null}
                     </div>
                     <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>
                       {track.reciter.monthly_listeners_display || 'Verified Ahl-us-Sunnah'}
@@ -804,7 +1110,10 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
               </span>
               <button
                 type="button"
-                onClick={() => onChangeMode('queue')}
+                onClick={() => {
+                  setQueueTab('queue');
+                  onChangeMode('queue');
+                }}
                 className="encore-link-hover"
                 style={{
                   background: 'transparent',
@@ -835,6 +1144,10 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                   uri={upcomingQueue[0].item.cover_url}
                   title={upcomingQueue[0].item.title}
                   subtitle={upcomingQueue[0].item.reciter?.name}
+                  categoryHint={
+                    upcomingQueue[0].item.category?.slug ||
+                    upcomingQueue[0].item.category?.name
+                  }
                   variant="track"
                   seedId={upcomingQueue[0].item.id}
                   scholarAvatarUri={upcomingQueue[0].item.reciter?.avatar_url}

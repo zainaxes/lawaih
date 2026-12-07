@@ -130,6 +130,8 @@ interface LawaihContextValue {
   toggleShuffle: () => void;
   cycleRepeatMode: () => void;
   addToQueue: (track: Track) => void;
+  playNextInQueue: (track: Track) => void;
+  reorderQueue: (fromIndex: number, toIndex: number) => void;
   removeFromQueue: (index: number) => void;
   clearUpcomingQueue: () => void;
   playFromQueueIndex: (index: number) => Promise<void>;
@@ -646,11 +648,17 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [refreshCatalog, refreshDownloads, loadLocalUserState]);
 
   useEffect(() => {
-    if (restoredResumeRef.current || !catalog || mediaEngine.getState().currentTrack) {
+    if (
+      restoredResumeRef.current ||
+      !catalog ||
+      mediaEngine.hasHydratedSession() ||
+      mediaEngine.getState().currentTrack
+    ) {
       return;
     }
     restoredResumeRef.current = true;
     getPlaybackResumeState().then((resume) => {
+      if (mediaEngine.getState().currentTrack) return;
       if (!resume.trackId) return;
       const track = catalog.tracks.find((t) => t.id === resume.trackId);
       if (!track) return;
@@ -884,6 +892,11 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
           mediaEngine.addToQueue(t);
           showToast('Added to queue');
         },
+        playNextInQueue: (t) => {
+          mediaEngine.injectNextInQueue(t);
+          showToast('Playing next in queue');
+        },
+        reorderQueue: (fromIdx, toIdx) => mediaEngine.reorderQueue(fromIdx, toIdx),
         removeFromQueue: (idx) => mediaEngine.removeFromQueue(idx),
         clearUpcomingQueue: () => {
           mediaEngine.clearUpcomingQueue();

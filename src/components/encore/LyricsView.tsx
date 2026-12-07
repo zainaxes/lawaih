@@ -409,8 +409,28 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
     activeWordIndex,
   } = useSyncedLyricsEngine(track, Boolean(track));
 
-  const [showTranslation, setShowTranslation] = useState<boolean>(true);
-  const [quranTranslationMode, setQuranTranslationMode] = useState<'ur' | 'en' | 'both'>('ur');
+  const MUSHAF_LANG_KEY = 'lawaih_mushaf_lang_v1';
+  const [mushafPref, setMushafPref] = useState<'ur' | 'en' | 'both' | 'off'>(() => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const saved = window.localStorage.getItem(MUSHAF_LANG_KEY);
+        if (saved === 'ur' || saved === 'en' || saved === 'both' || saved === 'off') {
+          return saved;
+        }
+      }
+    } catch {}
+    return 'ur';
+  });
+  const showTranslation = mushafPref !== 'off';
+  const quranTranslationMode: 'ur' | 'en' | 'both' = mushafPref === 'off' ? 'ur' : mushafPref;
+  const setMushafLangPreference = useCallback((next: 'ur' | 'en' | 'both' | 'off') => {
+    setMushafPref(next);
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(MUSHAF_LANG_KEY, next);
+      }
+    } catch {}
+  }, []);
   const [nonQuranLangMode, setNonQuranLangMode] = useState<'original' | 'en' | 'ar' | 'hi'>('original');
   const [shareMode, setShareMode] = useState<boolean>(false);
   const [shareAspect, setShareAspect] = useState<ShareCardAspect>('story');
@@ -449,7 +469,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
     targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
     const t = setTimeout(() => {
       isAutoScrollingRef.current = false;
-    }, 450);
+    }, 550);
     return () => clearTimeout(t);
   }, [activeLineIndex, manualScrollPaused, shareMode]);
 
@@ -459,7 +479,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
     if (manualPauseTimerRef.current) clearTimeout(manualPauseTimerRef.current);
     manualPauseTimerRef.current = setTimeout(() => {
       setManualScrollPaused(false);
-    }, 4000);
+    }, 5000);
   }, []);
 
   const handleSyncToAudio = useCallback(() => {
@@ -471,7 +491,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
       targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
       setTimeout(() => {
         isAutoScrollingRef.current = false;
-      }, 450);
+      }, 550);
     }
   }, [activeLineIndex]);
 
@@ -488,7 +508,10 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
         });
         return;
       }
-      seekTo(line.start * 1000);
+      if (manualPauseTimerRef.current) clearTimeout(manualPauseTimerRef.current);
+      setManualScrollPaused(false);
+      const targetMs = line.startMs ?? Math.round((line.start || 0) * 1000);
+      seekTo(targetMs);
       if (!playback.isPlaying) {
         mediaEngine.play();
       }
@@ -736,10 +759,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                   <button
                     key={mode}
                     type="button"
-                    onClick={() => {
-                      setShowTranslation(true);
-                      setQuranTranslationMode(mode);
-                    }}
+                    onClick={() => setMushafLangPreference(mode)}
                     style={{
                       height: 28,
                       padding: '0 11px',
@@ -759,7 +779,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               })}
               <button
                 type="button"
-                onClick={() => setShowTranslation((v) => !v)}
+                onClick={() => setMushafLangPreference(showTranslation ? 'off' : 'ur')}
                 style={{
                   height: 28,
                   padding: '0 10px',
@@ -828,7 +848,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
           {!isQuranPayload && !hasNonQuranTranslations && hasTranslation ? (
             <button
               type="button"
-              onClick={() => setShowTranslation((v) => !v)}
+              onClick={() => setMushafLangPreference(showTranslation ? 'off' : 'ur')}
               style={{
                 height: 32,
                 padding: '0 14px',
@@ -851,10 +871,42 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
             <button
               type="button"
               onClick={() => {
-                const fullText = lines.map((l) => l.text).join('\n');
+                let copyText = '';
+                let toastMsg = 'Text copied to clipboard';
+                if (isQuranPayload) {
+                  const surahNum = payload?.surahNumber || track.surah_number;
+                  const formatAyah = (l: SyncedLyricLine, i: number) => {
+                    const ayahNum = l.ayahNumber || i + 1;
+                    const ref = surahNum ? `Surah ${surahNum}:${ayahNum}` : `Ayah ${ayahNum}`;
+                    const parts: string[] = [l.text.trim()];
+                    if (showTranslation) {
+                      const ur = l.translations?.ur || l.translation || '';
+                      const en = l.translations?.en || l.translationEn || '';
+                      if ((quranTranslationMode === 'ur' || quranTranslationMode === 'both') && ur) {
+                        parts.push(ur.trim());
+                      }
+                      if ((quranTranslationMode === 'en' || quranTranslationMode === 'both') && en) {
+                        parts.push(en.trim());
+                      }
+                    }
+                    parts.push(`— ${ref} (${track.title})`);
+                    return parts.join('\n');
+                  };
+                  if (activeLineIndex >= 0 && lines[activeLineIndex] && (playback.isPlaying || currentTimeSec > 0)) {
+                    copyText = formatAyah(lines[activeLineIndex], activeLineIndex);
+                    toastMsg = 'Ayah, translation & reference copied';
+                  } else {
+                    copyText = lines.map((l, i) => formatAyah(l, i)).join('\n\n');
+                    toastMsg = 'Surah text & references copied';
+                  }
+                } else {
+                  const body = lines.map((l) => l.text).join('\n');
+                  copyText = `${body}\n\n— ${track.title}${track.reciter?.name ? ` (${track.reciter.name})` : ''}`;
+                  toastMsg = 'Transcript copied to clipboard';
+                }
                 if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                  navigator.clipboard.writeText(fullText).catch(() => {});
-                  showToast('Full text copied to clipboard');
+                  navigator.clipboard.writeText(copyText).catch(() => {});
+                  showToast(toastMsg);
                 }
               }}
               style={{
@@ -922,6 +974,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
         ref={scrollContainerRef}
         onWheel={handleManualScrollIntent}
         onTouchMove={handleManualScrollIntent}
+        onScroll={handleManualScrollIntent}
         style={{
           flex: 1,
           minHeight: 0,
@@ -1035,10 +1088,11 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                       handleLineClick(line, idx);
                     }
                   }}
-                  dir={isRtl ? 'rtl' : 'ltr'}
+                  dir={isQuranArabic || isUrduKalam ? 'rtl' : 'auto'}
                   lang={lineLang}
                   style={{
-                    textAlign: isRtl ? 'right' : 'left',
+                    textAlign: isQuranArabic || isUrduKalam ? 'right' : 'start',
+                    unicodeBidi: isQuranArabic || isUrduKalam ? undefined : 'plaintext',
                     fontFamily: isUrduKalam
                       ? "'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif"
                       : isQuranArabic
@@ -1092,6 +1146,8 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                             onClick={(e) => {
                               if (shareMode) return;
                               e.stopPropagation();
+                              if (manualPauseTimerRef.current) clearTimeout(manualPauseTimerRef.current);
+                              setManualScrollPaused(false);
                               seekTo(wStartMs);
                               if (!playback.isPlaying) {
                                 mediaEngine.play();
@@ -1197,7 +1253,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
         </div>
       </div>
 
-      {/* Floating "Sync to audio" pill when user scrolled manually */}
+      {/* Floating "Resume Sync" pill when user scrolled manually */}
       {manualScrollPaused && !shareMode && lines.length > 0 ? (
         <div
           style={{
@@ -1216,7 +1272,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               padding: '0 18px',
               borderRadius: 9999,
               border: 'none',
-              backgroundColor: 'rgba(0, 0, 0, 0.65)',
+              backgroundColor: '#348888',
               color: '#FFFFFF',
               fontSize: 13,
               fontWeight: 700,
@@ -1225,10 +1281,11 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               alignItems: 'center',
               gap: 6,
               whiteSpace: 'nowrap',
+              boxShadow: '0 8px 20px rgba(0, 0, 0, 0.4)',
             }}
           >
             <Ionicons name="sync-outline" size={15} color="#FFFFFF" />
-            <span>Sync to audio</span>
+            <span>Resume Sync</span>
           </button>
         </div>
       ) : null}
@@ -1306,8 +1363,8 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               padding: '0 16px',
               borderRadius: 9999,
               border: 'none',
-              backgroundColor: ENCORE.accentGreen,
-              color: '#000000',
+              backgroundColor: '#348888',
+              color: '#FFFFFF',
               fontSize: 13,
               fontWeight: 700,
               cursor: selectedIndices.length > 0 ? 'pointer' : 'default',

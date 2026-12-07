@@ -4,6 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLawaih } from '../context/LawaihContext';
 import { LAWAIH_TOKENS } from '../theme/tokens';
 import { Z_INDEX } from '../theme/zIndex';
+import { SmartArtwork } from './SmartArtwork';
+import { formatDuration, formatPosition } from '../utils/formatDuration';
 
 interface DriveModeOverlayProps {
   visible: boolean;
@@ -57,8 +59,32 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
   if (!visible || Platform.OS !== 'web') return null;
 
   const track = playback.currentTrack;
+  const isLive = Boolean(track?.is_live_stream);
   const posMs = playback.positionMillis || 0;
-  const durMs = playback.durationMillis || 0;
+  const durMs = playback.durationMillis || (track?.duration_sec ? track.duration_sec * 1000 : 0);
+  const posSec = posMs / 1000;
+  const durSec = durMs / 1000;
+  const progressPct = !isLive && durMs > 0 ? Math.max(0, Math.min(100, (posMs / durMs) * 100)) : 0;
+
+  const scholarLabel = track
+    ? track.reciter?.name ||
+      (track as unknown as { scholarName?: string })?.scholarName ||
+      (track as unknown as { reciter_name?: string })?.reciter_name ||
+      (track as unknown as { scholar_name?: string })?.scholar_name ||
+      (track as unknown as { artist?: string })?.artist ||
+      track.category?.name ||
+      'Lawaih'
+    : 'Select a recitation or lecture';
+
+  const canSeek = Boolean(track && !isLive && durMs > 0);
+
+  const handleBarSeek = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!canSeek) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    seekTo(Math.round(ratio * durMs));
+  };
 
   return (
     <div
@@ -77,7 +103,7 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
         userSelect: 'none',
       }}
     >
-      {/* Top Bar: Single Exit Button */}
+      {/* Top Bar: High-Contrast Car Mode Pill + Single Exit Button */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div
           style={{
@@ -86,14 +112,14 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
             gap: 8,
             padding: '8px 14px',
             borderRadius: 9999,
-            backgroundColor: LAWAIH_TOKENS.bgEditorial,
-            border: `1px solid ${LAWAIH_TOKENS.borderStrong}`,
-            color: LAWAIH_TOKENS.accentPrimaryHover,
-            fontSize: 13,
+            backgroundColor: '#1F3333',
+            border: '1px solid rgba(111, 179, 179, 0.45)',
+            color: '#E5E5E7',
+            fontSize: 13.5,
             fontWeight: 700,
           }}
         >
-          <Ionicons name="car-sport-outline" size={18} color="#348888" />
+          <Ionicons name="car-sport-outline" size={18} color="#6FB3B3" />
           <span>Car Mode</span>
         </div>
 
@@ -104,8 +130,8 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
             minHeight: 52,
             padding: '0 22px',
             borderRadius: 9999,
-            border: '1px solid rgba(52, 136, 136, 0.28)',
-            backgroundColor: '#162424',
+            border: '1px solid rgba(111, 179, 179, 0.35)',
+            backgroundColor: '#1F3333',
             color: '#FFFFFF',
             fontSize: 16,
             fontWeight: 700,
@@ -116,8 +142,43 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
         </button>
       </div>
 
-      {/* Center: Huge High-Contrast Track Title + Scholar Name */}
-      <div style={{ textAlign: 'center', padding: '0 12px', maxWidth: 760, margin: '0 auto' }}>
+      {/* Center: Compact Artwork + Huge High-Contrast Track Title + Scholar Name + Progress Bar */}
+      <div
+        style={{
+          textAlign: 'center',
+          padding: '0 12px',
+          width: '100%',
+          maxWidth: 720,
+          margin: '0 auto',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+        }}
+      >
+        {track ? (
+          <div
+            style={{
+              marginBottom: 20,
+              borderRadius: 12,
+              overflow: 'hidden',
+              boxShadow: '0 12px 32px rgba(0, 0, 0, 0.5)',
+              border: '1px solid rgba(255, 255, 255, 0.1)',
+            }}
+          >
+            <SmartArtwork
+              uri={track.cover_url || track.reciter?.avatar_url}
+              title={track.title}
+              subtitle={scholarLabel}
+              categoryHint={track.category?.slug || track.category?.name}
+              seedId={track.id}
+              scholarAvatarUri={track.reciter?.avatar_url}
+              variant="track"
+              size={84}
+              borderRadius={12}
+            />
+          </div>
+        ) : null}
+
         <h1
           style={{
             margin: 0,
@@ -132,17 +193,80 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
         </h1>
         <p
           style={{
-            margin: '14px 0 0',
+            margin: '12px 0 0',
             fontSize: 'clamp(1.1rem, 3vw, 1.5rem)',
             fontWeight: 600,
-            color: '#B3B3B3',
+            color: track ? '#B8C4C4' : '#8E9696',
           }}
         >
-          {(track as unknown as { reciter_name?: string; scholar_name?: string; artist?: string })?.reciter_name ||
-            (track as unknown as { scholar_name?: string })?.scholar_name ||
-            (track as unknown as { artist?: string })?.artist ||
-            'Select a recitation or lecture'}
+          {scholarLabel}
         </p>
+
+        {/* Tappable High-Contrast Progress Bar + tabular-nums Elapsed / Duration */}
+        {track ? (
+          <div style={{ width: '100%', maxWidth: 560, marginTop: 28 }}>
+            <div
+              role="slider"
+              aria-label="Seek audio position"
+              aria-valuemin={0}
+              aria-valuemax={Math.round(durSec)}
+              aria-valuenow={Math.round(posSec)}
+              tabIndex={canSeek ? 0 : -1}
+              onClick={handleBarSeek}
+              onKeyDown={(e) => {
+                if (!canSeek) return;
+                if (e.key === 'ArrowRight') {
+                  seekTo(Math.min(durMs, posMs + 15000));
+                } else if (e.key === 'ArrowLeft') {
+                  seekTo(Math.max(0, posMs - 15000));
+                }
+              }}
+              style={{
+                width: '100%',
+                padding: '12px 0',
+                cursor: canSeek ? 'pointer' : 'default',
+              }}
+            >
+              <div
+                style={{
+                  width: '100%',
+                  height: 8,
+                  borderRadius: 9999,
+                  backgroundColor: 'rgba(255, 255, 255, 0.16)',
+                  overflow: 'hidden',
+                  position: 'relative',
+                }}
+              >
+                <div
+                  style={{
+                    width: isLive ? '100%' : `${progressPct}%`,
+                    height: '100%',
+                    borderRadius: 9999,
+                    backgroundColor: isLive ? '#E91429' : '#6FB3B3',
+                    transition: 'width 150ms linear',
+                  }}
+                />
+              </div>
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: 15,
+                fontWeight: 700,
+                color: '#E5E5E7',
+                fontVariantNumeric: 'tabular-nums',
+                letterSpacing: '0.01em',
+              }}
+            >
+              <span>{isLive ? 'LIVE' : formatPosition(posSec)}</span>
+              <span style={{ color: '#8E9696' }}>
+                {isLive ? '24/7 Stream' : formatDuration(durSec, isLive)}
+              </span>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {/* Bottom: Oversized Thumb Targets */}
@@ -158,18 +282,20 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
         <button
           type="button"
           aria-label="Previous track"
+          disabled={!track || isLive}
           onClick={() => playPrevious?.()}
           style={{
             width: 72,
             height: 72,
             borderRadius: 9999,
-            border: '1px solid rgba(52, 136, 136, 0.28)',
+            border: '1px solid rgba(111, 179, 179, 0.3)',
             backgroundColor: '#162424',
             color: '#FFFFFF',
+            opacity: !track || isLive ? 0.4 : 1,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            cursor: 'pointer',
+            cursor: !track || isLive ? 'not-allowed' : 'pointer',
           }}
         >
           <Ionicons name="play-skip-back" size={30} color="#FFFFFF" />
@@ -178,17 +304,19 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
         <button
           type="button"
           aria-label="Rewind 15 seconds"
+          disabled={!track || isLive}
           onClick={() => seekTo(Math.max(0, posMs - 15000))}
           style={{
             width: 76,
             height: 76,
             borderRadius: 9999,
-            border: '1px solid rgba(52, 136, 136, 0.28)',
+            border: '1px solid rgba(111, 179, 179, 0.3)',
             backgroundColor: '#162424',
             color: '#FFFFFF',
+            opacity: !track || isLive ? 0.4 : 1,
             fontSize: 18,
             fontWeight: 800,
-            cursor: 'pointer',
+            cursor: !track || isLive ? 'not-allowed' : 'pointer',
           }}
         >
           -15s
@@ -197,6 +325,7 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
         <button
           type="button"
           aria-label={playback.isPlaying ? 'Pause' : 'Play'}
+          disabled={!track}
           onClick={togglePlayPause}
           style={{
             width: 108,
@@ -205,10 +334,11 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
             border: 'none',
             backgroundColor: '#348888',
             color: '#FFFFFF',
+            opacity: !track ? 0.45 : 1,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            cursor: 'pointer',
+            cursor: !track ? 'not-allowed' : 'pointer',
           }}
         >
           <Ionicons
@@ -222,17 +352,19 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
         <button
           type="button"
           aria-label="Forward 15 seconds"
+          disabled={!track || isLive}
           onClick={() => seekTo(durMs > 0 ? Math.min(durMs, posMs + 15000) : posMs + 15000)}
           style={{
             width: 76,
             height: 76,
             borderRadius: 9999,
-            border: '1px solid rgba(52, 136, 136, 0.28)',
+            border: '1px solid rgba(111, 179, 179, 0.3)',
             backgroundColor: '#162424',
             color: '#FFFFFF',
+            opacity: !track || isLive ? 0.4 : 1,
             fontSize: 18,
             fontWeight: 800,
-            cursor: 'pointer',
+            cursor: !track || isLive ? 'not-allowed' : 'pointer',
           }}
         >
           +15s
@@ -241,18 +373,20 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
         <button
           type="button"
           aria-label="Next track"
+          disabled={!track}
           onClick={() => playNext?.()}
           style={{
             width: 72,
             height: 72,
             borderRadius: 9999,
-            border: '1px solid rgba(52, 136, 136, 0.28)',
+            border: '1px solid rgba(111, 179, 179, 0.3)',
             backgroundColor: '#162424',
             color: '#FFFFFF',
+            opacity: !track ? 0.4 : 1,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            cursor: 'pointer',
+            cursor: !track ? 'not-allowed' : 'pointer',
           }}
         >
           <Ionicons name="play-skip-forward" size={30} color="#FFFFFF" />

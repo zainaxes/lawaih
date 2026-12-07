@@ -44,6 +44,7 @@ import { DevicePickerPopover } from './DevicePickerPopover';
 import { DriveModeOverlay } from './DriveModeOverlay';
 import { connectService } from '../services/connectService';
 import { mediaSessionController } from '../services/mediaSessionController';
+import { mediaEngine } from '../services/mediaEngine';
 import { offlineAutoCache } from '../services/offlineAutoCache';
 import { prewarmLamhatFirstClip } from '../services/phase2Service';
 import { recommendationSdk } from '../services/recommendationSdk';
@@ -91,8 +92,8 @@ export const AppShell: React.FC = () => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
   const isWideDesktop = width >= 1280;
-  // Keep main center stage >= 560px; dock right panel inline only when enough horizontal room exists
-  const canDockRightPanel = width >= 1280 && width - 280 - 320 - 32 >= 560;
+  // Keep main center stage >= 560px; dock right panel inline only on wide desktop (>= 1320px)
+  const canDockRightPanel = width >= 1320 && width - 280 - 320 - 32 >= 560;
 
   const router = useWebRouter();
   const keyboardOpen = useKeyboardOpen();
@@ -1992,7 +1993,7 @@ export const AppShell: React.FC = () => {
             onClick={() => void pendingNativeUpdate.applyNow()}
             style={{
               position: 'fixed',
-              right: 20,
+              right: isDesktop && rightPanelOpen ? 344 : 20,
               bottom: isDesktop ? 92 : 132,
               backgroundColor: ENCORE.accentPrimary,
               color: '#FFFFFF',
@@ -2011,7 +2012,7 @@ export const AppShell: React.FC = () => {
         ) : null}
 
         {/* Global Toast Pill (Always above modals & drawers via Z_INDEX.TOAST) */}
-        {toastMessage ? (
+        {toastMessage || playback.error ? (
           <div
             role="status"
             aria-live="polite"
@@ -2020,19 +2021,43 @@ export const AppShell: React.FC = () => {
               left: '50%',
               bottom: isDesktop ? 92 : 132,
               transform: 'translateX(-50%)',
-              backgroundColor: ENCORE.textPrimary,
-              color: ENCORE.bgVoid,
-              padding: '10px 20px',
+              backgroundColor: playback.error ? '#1F3333' : ENCORE.textPrimary,
+              color: playback.error ? '#E5E5E7' : ENCORE.bgVoid,
+              border: playback.error ? '1px solid rgba(111, 179, 179, 0.45)' : 'none',
+              padding: playback.error ? '8px 12px 8px 18px' : '10px 20px',
               borderRadius: 9999,
               fontSize: 13.5,
               fontWeight: 700,
               zIndex: Z_INDEX.TOAST,
               boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
-              pointerEvents: 'none',
+              pointerEvents: playback.error ? 'auto' : 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 12,
               whiteSpace: 'nowrap',
             }}
           >
-            {toastMessage}
+            <span>{toastMessage || playback.error}</span>
+            {playback.error && playback.currentTrack ? (
+              <button
+                type="button"
+                onClick={() => {
+                  mediaEngine.retryCurrentTrack().catch(() => {});
+                }}
+                style={{
+                  border: 'none',
+                  borderRadius: 9999,
+                  backgroundColor: '#348888',
+                  color: '#FFFFFF',
+                  padding: '5px 12px',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Retry
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>

@@ -99,6 +99,28 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
     return [];
   });
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
+  const searchContainerRef = useRef<HTMLDivElement | null>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(() =>
+    isDesktop ? Math.max(560, width - 320) : width
+  );
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const el = searchContainerRef.current;
+    if (!el) return;
+    const update = () => {
+      const nextW = el.clientWidth;
+      if (nextW > 0) setContainerWidth(nextW);
+    };
+    update();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => update());
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [width]);
 
   const trimmed = query.trim();
 
@@ -423,6 +445,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
   if (Platform.OS === 'web') {
     return (
       <div
+        ref={searchContainerRef}
         onScroll={() => {
           if (!isDesktop && mobileInputRef.current) {
             mobileInputRef.current.blur();
@@ -430,6 +453,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
         }}
         style={{
           minHeight: '100%',
+          minWidth: 0,
           backgroundColor: ENCORE.bgBase,
           padding: isDesktop ? '20px 24px 48px' : '12px 16px 144px',
           display: 'flex',
@@ -835,15 +859,18 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
               })}
             </div>
 
-            {/* Top Split: 380px Top Result Card + Top 4 Tracks */}
+            {/* Top Split: Responsive Top Result Card + Top 4 Tracks (stacks cleanly when center stage < 740px) */}
             {filter === 'all' && topResult ? (
               <div
                 style={{
                   display: 'grid',
                   gridTemplateColumns:
-                    width >= 1024 ? '380px minmax(0, 1fr)' : 'minmax(0, 1fr)',
+                    containerWidth >= 740
+                      ? 'minmax(280px, 340px) minmax(360px, 1fr)'
+                      : 'minmax(0, 1fr)',
                   gap: 24,
                   alignItems: 'start',
+                  minWidth: 0,
                 }}
               >
                 {/* Left: Top Result Card */}

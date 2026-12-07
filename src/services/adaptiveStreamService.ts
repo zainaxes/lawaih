@@ -51,6 +51,20 @@ export function resolveAdaptiveTier(
   return 'high';
 }
 
+export function formatQualityTierLabel(tier: StreamQualityTier): string {
+  if (tier === 'low') return 'Data Saver';
+  if (tier === 'medium') return 'Standard';
+  return 'High';
+}
+
+export function formatQualityBadge(
+  preference: StreamQualityPreference,
+  effectiveTier: StreamQualityTier
+): string {
+  const tierLabel = formatQualityTierLabel(effectiveTier);
+  return preference === 'auto' ? `Active: Auto (${tierLabel})` : `Active: ${tierLabel}`;
+}
+
 class AdaptiveStreamService {
   private preference: StreamQualityPreference = 'auto';
   private stallTimestamps: number[] = [];
@@ -63,6 +77,19 @@ class AdaptiveStreamService {
       const saved = localStorage.getItem(QUALITY_PREF_KEY);
       if (saved === 'auto' || saved === 'low' || saved === 'medium' || saved === 'high') {
         this.preference = saved;
+      }
+    }
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined') {
+      const nav = navigator as any;
+      const conn = nav?.connection || nav?.mozConnection || nav?.webkitConnection;
+      if (conn && typeof conn.addEventListener === 'function') {
+        try {
+          conn.addEventListener('change', () => {
+            this.notify();
+          });
+        } catch {
+          // ignore unsupported connection listeners
+        }
       }
     }
   }
