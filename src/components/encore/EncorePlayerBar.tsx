@@ -13,6 +13,7 @@ import {
   ENCORE,
   getDominantAccent,
   isRtlText,
+  Z_INDEX,
 } from '../../constants/encoreTheme';
 import { formatDuration, formatPosition } from '../../utils/formatDuration';
 import { useLawaih } from '../../context/LawaihContext';
@@ -160,7 +161,7 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
             justifyContent: 'space-between',
             overflow: 'hidden',
             cursor: 'pointer',
-            zIndex: 45,
+            zIndex: Z_INDEX.PLAYER_BAR,
             boxShadow: '0 8px 20px rgba(0, 0, 0, 0.45)',
           }}
         >
@@ -773,7 +774,7 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
 
             <span
               style={{
-                color: track && durationSec > 0 ? ENCORE.textSecondary : '#6A6A6A',
+                color: track && durationSec > 0 ? ENCORE.textSecondary : ENCORE.textSubdued,
                 fontSize: 11,
                 fontVariantNumeric: 'tabular-nums',
                 minWidth: 36,

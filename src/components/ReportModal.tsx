@@ -140,7 +140,7 @@ export const ReportModal: React.FC = () => {
               <TextInput
                 style={styles.textarea}
                 placeholder="Describe timestamp, speaker, or rights claim..."
-                placeholderTextColor="#777"
+                placeholderTextColor={ENCORE.textSubdued}
                 multiline
                 value={details}
                 onChangeText={setDetails}
@@ -150,7 +150,7 @@ export const ReportModal: React.FC = () => {
               <TextInput
                 style={styles.input}
                 placeholder="you@example.com"
-                placeholderTextColor="#777"
+                placeholderTextColor={ENCORE.textSubdued}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 value={email}
@@ -165,7 +165,7 @@ export const ReportModal: React.FC = () => {
                 disabled={submitting}
               >
                 {submitting ? (
-                  <ActivityIndicator color="#000" />
+                  <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <Text style={styles.submitText}>Submit Report</Text>
                 )}
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   submitText: {
-    color: '#000',
+    color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '800',
   },
@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   doneBtnText: {
-    color: '#000',
+    color: '#FFFFFF',
     fontWeight: '700',
   },
   directEmailNote: {

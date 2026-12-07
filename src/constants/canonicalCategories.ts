@@ -24,7 +24,7 @@ export const CANONICAL_CATEGORIES: Record<CanonicalCategorySlug, CanonicalCatego
     slug: 'quran',
     name: 'Quran Tilawat',
     subtitle: 'Complete 114 Surah recitations by verified Sunni Qaris with Kanz-ul-Iman',
-    gradient_colors: ['#0D6E4C', '#062E20'],
+    gradient_colors: ['#1F3333', '#0F1112'],
     sort_order: 1,
   },
   naats: {

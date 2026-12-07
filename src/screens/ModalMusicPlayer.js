@@ -1,7 +1,7 @@
 import * as React from 'react';
 import PropTypes from 'prop-types';
 import { Image, StyleSheet, Text, View } from 'react-native';
-import { Feather, FontAwesome, MaterialIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
 import { colors, device, func, gStyle, images } from '../constants';
 
@@ -24,7 +24,7 @@ function ModalMusicPlayer(props) {
 
   // ui state
   const favoriteColor = favorited ? colors.brandPrimary : colors.white;
-  const favoriteIcon = favorited ? 'heart' : 'heart-o';
+  const favoriteIcon = favorited ? 'heart' : 'heart-outline';
   const iconPlay = paused ? 'play-circle' : 'pause-circle';
   const timePast = func.formatTime(0);
   const timeLeft = func.formatTime(currentSongData.length);
@@ -32,9 +32,9 @@ function ModalMusicPlayer(props) {
   return (
     <View style={gStyle.container}>
       <ModalHeader
-        left={<Feather color={colors.greyLight} name="chevron-down" />}
+        left={<Ionicons color={colors.greyLight} name="chevron-down" />}
         leftPress={() => navigation.goBack(null)}
-        right={<Feather color={colors.greyLight} name="more-horizontal" />}
+        right={<Ionicons color={colors.greyLight} name="ellipsis-horizontal" />}
         text={currentSongData.album}
       />
 
@@ -50,7 +50,7 @@ function ModalMusicPlayer(props) {
           </View>
           <View style={styles.containerFavorite}>
             <TouchIcon
-              icon={<FontAwesome color={favoriteColor} name={favoriteIcon} />}
+              icon={<Ionicons color={favoriteColor} name={favoriteIcon} />}
               onPress={() => setFavorited(!favorited)}
             />
           </View>
@@ -71,43 +71,41 @@ function ModalMusicPlayer(props) {
 
         <View style={styles.containerControls}>
           <TouchIcon
-            icon={<Feather color={colors.greyLight} name="shuffle" />}
+            icon={<Ionicons color={colors.greyLight} name="shuffle" />}
             onPress={() => null}
           />
           <View style={gStyle.flexRowCenterAlign}>
             <TouchIcon
-              icon={<FontAwesome color={colors.white} name="step-backward" />}
+              icon={<Ionicons color={colors.white} name="play-skip-back" />}
               iconSize={32}
               onPress={() => null}
             />
             <View style={gStyle.pH3}>
               <TouchIcon
-                icon={<FontAwesome color={colors.white} name={iconPlay} />}
+                icon={<Ionicons color={colors.white} name={iconPlay} />}
                 iconSize={64}
                 onPress={() => setPaused(!paused)}
               />
             </View>
             <TouchIcon
-              icon={<FontAwesome color={colors.white} name="step-forward" />}
+              icon={<Ionicons color={colors.white} name="play-skip-forward" />}
               iconSize={32}
               onPress={() => null}
             />
           </View>
           <TouchIcon
-            icon={<Feather color={colors.greyLight} name="repeat" />}
+            icon={<Ionicons color={colors.greyLight} name="repeat" />}
             onPress={() => null}
           />
         </View>
 
         <View style={styles.containerBottom}>
           <TouchIcon
-            icon={<Feather color={colors.greyLight} name="speaker" />}
+            icon={<Ionicons color={colors.greyLight} name="volume-high-outline" />}
             onPress={() => null}
           />
           <TouchIcon
-            icon={
-              <MaterialIcons color={colors.greyLight} name="playlist-play" />
-            }
+            icon={<Ionicons color={colors.greyLight} name="list-outline" />}
             onPress={() => null}
           />
         </View>
@@ -151,7 +149,8 @@ const styles = StyleSheet.create({
   },
   time: {
     ...gStyle.textSpotify10,
-    color: colors.greyInactive
+    color: colors.greyInactive,
+    fontVariant: ['tabular-nums']
   },
   containerControls: {
     ...gStyle.flexRowSpace,

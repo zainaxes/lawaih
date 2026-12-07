@@ -12,7 +12,7 @@
 import React, { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ENCORE } from '../constants/encoreTheme';
+import { ENCORE, Z_INDEX } from '../constants/encoreTheme';
 import {
   ConnectPlaybackSnapshot,
   connectService,
@@ -90,8 +90,8 @@ export const DevicePickerPopover: React.FC<DevicePickerPopoverProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 960,
-        backgroundColor: 'rgba(0, 0, 0, 0.35)',
+        zIndex: Z_INDEX.POPOVER_MENU,
+        backgroundColor: 'rgba(15, 17, 18, 0.35)',
       }}
     >
       <div
@@ -102,7 +102,8 @@ export const DevicePickerPopover: React.FC<DevicePickerPopoverProps> = ({
           bottom: 84,
           width: 312,
           maxWidth: 'calc(100vw - 32px)',
-          backgroundColor: '#242424',
+          backgroundColor: ENCORE.bgCharcoal,
+          border: `1px solid ${ENCORE.borderSubtle}`,
           borderRadius: 12,
           padding: 16,
           boxShadow: '0 20px 48px rgba(0, 0, 0, 0.65)',

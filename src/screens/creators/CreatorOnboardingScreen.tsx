@@ -302,7 +302,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                       height: 36,
                       padding: '0 16px',
                       borderRadius: 9999,
-                      border: '1px solid #727272',
+                      border: `1px solid ${ENCORE.borderStrong}`,
                       color: '#FFFFFF',
                       fontSize: 13.5,
                       fontWeight: 700,
@@ -338,7 +338,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                       height: 34,
                       padding: '0 14px',
                       borderRadius: 9999,
-                      border: '1px solid #727272',
+                      border: `1px solid ${ENCORE.borderStrong}`,
                       color: '#FFFFFF',
                       fontSize: 12.5,
                       fontWeight: 700,
@@ -391,7 +391,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                     height: 48,
                     padding: '0 14px',
                     borderRadius: 6,
-                    border: '1px solid #727272',
+                    border: `1px solid ${ENCORE.borderStrong}`,
                     backgroundColor: '#181818',
                     color: '#FFFFFF',
                     fontSize: 15,
@@ -418,7 +418,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                         ? `1px solid ${ENCORE.accentLive}`
                         : slugStatus.available === true
                         ? `1px solid ${ENCORE.accentGreen}`
-                        : '1px solid #727272',
+                        : `1px solid ${ENCORE.borderStrong}`,
                     backgroundColor: '#181818',
                     overflow: 'hidden',
                   }}
@@ -497,7 +497,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                           height: 40,
                           padding: '0 16px',
                           borderRadius: 9999,
-                          border: active ? `1.5px solid ${ENCORE.accentGreen}` : '1px solid #727272',
+                          border: active ? `1.5px solid ${ENCORE.accentGreen}` : `1px solid ${ENCORE.borderStrong}`,
                           backgroundColor: active ? 'rgba(52, 136, 136,0.14)' : '#181818',
                           color: active ? '#FFFFFF' : ENCORE.textSecondary,
                           fontSize: 13.5,
@@ -532,7 +532,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                     width: '100%',
                     padding: 14,
                     borderRadius: 6,
-                    border: '1px solid #727272',
+                    border: `1px solid ${ENCORE.borderStrong}`,
                     backgroundColor: '#181818',
                     color: '#FFFFFF',
                     fontSize: 14.5,

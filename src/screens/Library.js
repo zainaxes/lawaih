@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { device, gStyle } from '../constants';
+import { Z_INDEX } from '../theme/zIndex';
 
 // components
 import LineItemCategory from '../components/LineItemCategory';
@@ -37,7 +38,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     width: '100%',
-    zIndex: 10
+    zIndex: Z_INDEX.STICKY_HEADER
   },
   containerFlatlist: {
     marginTop: device.iPhoneNotch ? 88 : 64

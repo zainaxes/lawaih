@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { Session } from '@supabase/supabase-js';
-import { ENCORE } from '../../constants/encoreTheme';
+import { ENCORE, Z_INDEX } from '../../constants/encoreTheme';
 import { LawaihMarkSvg } from '../../components/encore/GlobalTopBar';
 import {
   CreatorProfile,
@@ -336,15 +336,15 @@ export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
         style={{
           height: 68,
           padding: isDesktop ? '0 32px' : '0 16px',
-          backgroundColor: '#000000',
-          borderBottom: '1px solid rgba(255,255,255,0.08)',
+          backgroundColor: ENCORE.bgVoid,
+          borderBottom: `1px solid ${ENCORE.borderSubtle}`,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 16,
           position: 'sticky',
           top: 0,
-          zIndex: 50,
+          zIndex: Z_INDEX.STICKY_HEADER,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -367,7 +367,7 @@ export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
               height: 36,
               padding: '0 16px',
               borderRadius: 9999,
-              border: '1px solid #727272',
+              border: `1px solid ${ENCORE.borderStrong}`,
               background: 'transparent',
               color: '#FFFFFF',
               fontSize: 13,
@@ -394,7 +394,7 @@ export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
             { label: 'Creator Accounts', value: String(creators.length) },
             { label: 'Verified Blue Tick', value: String(creators.filter((c) => c.is_verified).length), accent: ENCORE.accentVerified },
             { label: 'Community Uploads', value: String(allUploads.length) },
-            { label: 'Pending IA Delete', value: String(pendingIaCount), accent: pendingIaCount > 0 ? '#F59E0B' : ENCORE.accentGreen },
+            { label: 'Pending IA Delete', value: String(pendingIaCount), accent: pendingIaCount > 0 ? ENCORE.accentWarm : ENCORE.accentPrimaryHover },
           ].map((k) => (
             <div
               key={k.label}
@@ -600,7 +600,7 @@ export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
                             height: 32,
                             padding: '0 6px',
                             borderRadius: 6,
-                            border: '1px solid #727272',
+                            border: `1px solid ${ENCORE.borderStrong}`,
                             backgroundColor: '#121212',
                             color: '#FFFFFF',
                             fontSize: 12.5,
@@ -704,7 +704,7 @@ export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
                   height: 38,
                   padding: '0 12px',
                   borderRadius: 8,
-                  border: '1px solid #727272',
+                  border: `1px solid ${ENCORE.borderStrong}`,
                   backgroundColor: '#181818',
                   color: '#FFFFFF',
                   fontSize: 13,
@@ -722,7 +722,7 @@ export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
                   height: 38,
                   padding: '0 12px',
                   borderRadius: 8,
-                  border: '1px solid #727272',
+                  border: `1px solid ${ENCORE.borderStrong}`,
                   backgroundColor: '#181818',
                   color: '#FFFFFF',
                   fontSize: 13,
@@ -740,7 +740,7 @@ export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
                   height: 38,
                   padding: '0 12px',
                   borderRadius: 8,
-                  border: '1px solid #727272',
+                  border: `1px solid ${ENCORE.borderStrong}`,
                   backgroundColor: '#181818',
                   color: '#FFFFFF',
                   fontSize: 13,
@@ -775,7 +775,7 @@ export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
                   >
                     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                       <div>
-                        <div style={{ fontSize: 11.5, fontWeight: 700, color: item.status === 'pending_ia_delete' ? '#F59E0B' : ENCORE.accentGreen }}>
+                        <div style={{ fontSize: 11.5, fontWeight: 700, color: item.status === 'pending_ia_delete' ? ENCORE.accentWarm : ENCORE.accentPrimaryHover }}>
                           {item.kind.toUpperCase()} · {item.status} · Uploaded by {owner?.display_name || owner?.email || item.uploadedBy}
                         </div>
                         <div style={{ fontSize: 15.5, fontWeight: 700, marginTop: 3 }}>{item.title}</div>
@@ -972,8 +972,8 @@ export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 120,
-            backgroundColor: 'rgba(0,0,0,0.72)',
+            zIndex: Z_INDEX.DRAWER_PANEL,
+            backgroundColor: 'rgba(15, 17, 18, 0.72)',
             display: 'flex',
             justifyContent: 'flex-end',
           }}

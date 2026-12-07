@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { colors, device, gStyle } from '../constants';
 
 // components
@@ -100,7 +100,7 @@ function Search() {
 
       <View style={styles.iconRight}>
         <TouchIcon
-          icon={<FontAwesome color={colors.white} name="microphone" />}
+          icon={<Ionicons color={colors.white} name="mic-outline" />}
           onPress={() => null}
         />
       </View>

@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ENCORE } from '../../constants/encoreTheme';
+import { ENCORE, Z_INDEX } from '../../constants/encoreTheme';
 import { useLawaih } from '../../context/LawaihContext';
 import { ReflectionClipItem } from '../../services/recommendationService';
 import { telemetryService } from '../../services/telemetryService';
@@ -249,8 +249,8 @@ export const ReflectionClipsModal: React.FC<ReflectionClipsModalProps> = ({
         style={{
           position: 'fixed',
           inset: 0,
-          zIndex: 9500,
-          backgroundColor: 'rgba(0, 0, 0, 0.88)',
+          zIndex: Z_INDEX.MODAL_CONTENT,
+          backgroundColor: 'rgba(15, 17, 18, 0.88)',
           backdropFilter: 'blur(12px)',
           display: 'flex',
           alignItems: 'center',

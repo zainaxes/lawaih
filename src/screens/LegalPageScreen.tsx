@@ -734,14 +734,14 @@ export const LegalPageScreen: React.FC<LegalPageScreenProps> = ({
               <TextInput
                 style={nativeStyles.input}
                 placeholder="Your name"
-                placeholderTextColor="#777"
+                placeholderTextColor={ENCORE.textSubdued}
                 value={contactName}
                 onChangeText={setContactName}
               />
               <TextInput
                 style={nativeStyles.input}
                 placeholder="Your email"
-                placeholderTextColor="#777"
+                placeholderTextColor={ENCORE.textSubdued}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 value={contactEmail}
@@ -750,14 +750,14 @@ export const LegalPageScreen: React.FC<LegalPageScreenProps> = ({
               <TextInput
                 style={nativeStyles.input}
                 placeholder="Subject (optional)"
-                placeholderTextColor="#777"
+                placeholderTextColor={ENCORE.textSubdued}
                 value={contactSubject}
                 onChangeText={setContactSubject}
               />
               <TextInput
                 style={nativeStyles.textarea}
                 placeholder="Write your message..."
-                placeholderTextColor="#777"
+                placeholderTextColor={ENCORE.textSubdued}
                 multiline
                 value={contactMessage}
                 onChangeText={setContactMessage}

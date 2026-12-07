@@ -46,70 +46,46 @@
     </script>
     <style>
       @font-face {
-        font-family: 'ionicons';
-        src: url('/fonts/Ionicons.ttf') format('truetype');
-        font-weight: normal;
-        font-style: normal;
-        font-display: swap;
-      }
-      @font-face {
         font-family: 'Ionicons';
         src: url('/fonts/Ionicons.ttf') format('truetype');
         font-weight: normal;
         font-style: normal;
         font-display: swap;
       }
-      @font-face {
-        font-family: 'feather';
-        src: url('/fonts/Feather.ttf') format('truetype');
-        font-weight: normal;
-        font-style: normal;
-        font-display: swap;
-      }
-      @font-face {
-        font-family: 'FontAwesome';
-        src: url('/fonts/FontAwesome.ttf') format('truetype');
-        font-weight: normal;
-        font-style: normal;
-        font-display: swap;
-      }
-      @font-face {
-        font-family: 'material';
-        src: url('/fonts/MaterialIcons.ttf') format('truetype');
-        font-weight: normal;
-        font-style: normal;
-        font-display: swap;
-      }
-      @font-face {
-        font-family: 'material-community';
-        src: url('/fonts/MaterialCommunityIcons.ttf') format('truetype');
-        font-weight: normal;
-        font-style: normal;
-        font-display: swap;
-      }
       :root {
-        --bg-black: #000000;
+        --bg-void: #0F1112;
         --bg-base: #121212;
-        --bg-elevated: #1F1F1F;
-        --bg-elevated-hover: #2A2A2A;
-        --bg-card-solid: #181818;
-        --bg-card-solid-hover: #282828;
-        --accent-green: #348888;
-        --accent-green-hover: #3E9C9C;
-        --player-bar-height: 88px;
+        --bg-editorial: #162424;
+        --bg-elevated: #1F3333;
+        --bg-charcoal: #242528;
+        --accent-primary: #348888;
+        --accent-primary-hover: #6FB3B3;
+        --accent-warm: #C8A97E;
         --accent-live: #E91429;
-        --accent-verified: #3D91F4;
-        --text-primary: #FFFFFF;
-        --text-secondary: #B3B3B3;
-        --text-subdued: #6A6A6A;
-        --border-subtle: rgba(255, 255, 255, 0.08);
-        --radius-panel: 8px;
-        --radius-card: 6px;
+        --accent-verified: #348888;
+        --text-primary: #E5E5E7;
+        --text-secondary: #B3BABA;
+        --text-subdued: #8E9696;
+        --border-subtle: rgba(229, 229, 231, 0.08);
+        --border-strong: rgba(111, 179, 179, 0.24);
         --radius-thumb-sm: 4px;
+        --radius-card: 8px;
+        --radius-panel: 12px;
         --radius-pill: 9999px;
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-5: 20px;
+        --space-6: 24px;
+        --space-8: 32px;
+        --space-12: 48px;
+        --player-bar-height: 88px;
         --sat: env(safe-area-inset-top, 0px);
         --sab: env(safe-area-inset-bottom, 0px);
         --font-sans: 'Plus Jakarta Sans', 'Noto Sans Devanagari', 'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif;
+        --font-arabic: 'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', serif;
+        --font-urdu: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif;
       }
       html, body, #root {
         height: 100dvh;
@@ -117,8 +93,8 @@
         margin: 0;
         padding: 0;
         overflow: hidden;
-        background: #000000;
-        color: #FFFFFF;
+        background: var(--bg-void);
+        color: var(--text-primary);
         font-family: var(--font-sans);
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
@@ -127,9 +103,32 @@
         display: flex;
         flex-direction: column;
       }
+      :focus-visible {
+        outline: 2px solid var(--accent-primary-hover);
+        outline-offset: 2px;
+        border-radius: 4px;
+      }
+      .bidi-text,
+      [dir="auto"] {
+        unicode-bidi: plaintext;
+      }
+      .tabular-nums {
+        font-variant-numeric: tabular-nums;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+          scroll-behavior: auto !important;
+        }
+      }
     </style>
   </head>
   <body>
+    <noscript>You need to enable JavaScript to run Lawaih.</noscript>
     <div id="root"></div>
   </body>
 </html>

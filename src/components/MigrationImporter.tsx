@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ENCORE } from '../constants/encoreTheme';
+import { ENCORE, Z_INDEX } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { SmartArtwork } from './SmartArtwork';
 import {
@@ -245,8 +245,8 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
         style={{
           position: 'fixed',
           inset: 0,
-          zIndex: 120,
-          backgroundColor: 'rgba(0,0,0,0.78)',
+          zIndex: Z_INDEX.MODAL_CONTENT,
+          backgroundColor: 'rgba(15, 17, 18, 0.78)',
           backdropFilter: 'blur(8px)',
           display: 'flex',
           alignItems: 'center',

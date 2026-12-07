@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE, slugifyLabel } from '../constants/encoreTheme';
+import { Z_INDEX } from '../theme/zIndex';
 import { useLawaih } from '../context/LawaihContext';
 import { injectEncoreStyles } from '../styles/injectEncoreStyles';
 import { useWebRouter } from '../hooks/useWebRouter';
@@ -1332,8 +1333,8 @@ export const AppShell: React.FC = () => {
               left: 0,
               right: 0,
               bottom: 72,
-              backgroundColor: 'rgba(0, 0, 0, 0.5)',
-              zIndex: 880,
+              backgroundColor: 'rgba(15, 17, 18, 0.62)',
+              zIndex: Z_INDEX.DRAWER_PANEL,
               display: 'flex',
               justifyContent: 'flex-end',
               padding: '0 8px 8px 0',
@@ -1406,11 +1407,11 @@ export const AppShell: React.FC = () => {
               height: 'calc(60px + var(--sab))',
               paddingBottom: 'var(--sab)',
               background:
-                'linear-gradient(180deg, rgba(18, 18, 18, 0.94) 0%, #000000 100%)',
+                'linear-gradient(180deg, rgba(18, 18, 18, 0.96) 0%, #0F1112 100%)',
               display: 'grid',
               gridTemplateColumns: 'repeat(4, 1fr)',
               alignItems: 'center',
-              zIndex: 50,
+              zIndex: Z_INDEX.PLAYER_BAR,
             }}
           >
             {(
@@ -1485,8 +1486,8 @@ export const AppShell: React.FC = () => {
             style={{
               position: 'fixed',
               inset: 0,
-              zIndex: 920,
-              backgroundColor: 'rgba(0, 0, 0, 0.72)',
+              zIndex: Z_INDEX.MODAL_CONTENT,
+              backgroundColor: 'rgba(15, 17, 18, 0.74)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -1619,8 +1620,8 @@ export const AppShell: React.FC = () => {
             style={{
               position: 'fixed',
               inset: 0,
-              zIndex: 965,
-              backgroundColor: 'rgba(0, 0, 0, 0.72)',
+              zIndex: Z_INDEX.MODAL_CONTENT,
+              backgroundColor: 'rgba(15, 17, 18, 0.74)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -1716,8 +1717,8 @@ export const AppShell: React.FC = () => {
             style={{
               position: 'fixed',
               inset: 0,
-              zIndex: 960,
-              backgroundColor: 'rgba(0, 0, 0, 0.72)',
+              zIndex: Z_INDEX.MODAL_CONTENT,
+              backgroundColor: 'rgba(15, 17, 18, 0.74)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -1754,8 +1755,8 @@ export const AppShell: React.FC = () => {
                   height: 40,
                   borderRadius: 9999,
                   border: 'none',
-                  backgroundColor: ENCORE.accentGreen,
-                  color: '#000000',
+                  backgroundColor: ENCORE.accentPrimary,
+                  color: '#FFFFFF',
                   fontSize: 14,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -1784,7 +1785,7 @@ export const AppShell: React.FC = () => {
               borderRadius: 9999,
               fontSize: 12.5,
               fontWeight: 600,
-              zIndex: 420,
+              zIndex: Z_INDEX.TOAST,
               display: 'flex',
               alignItems: 'center',
               gap: 8,
@@ -1836,8 +1837,8 @@ export const AppShell: React.FC = () => {
             style={{
               position: 'fixed',
               inset: 0,
-              backgroundColor: 'rgba(0,0,0,0.65)',
-              zIndex: 9500,
+              backgroundColor: 'rgba(15, 17, 18, 0.65)',
+              zIndex: Z_INDEX.DRAWER_PANEL,
               display: 'flex',
               justifyContent: 'flex-end',
             }}
@@ -1936,14 +1937,14 @@ export const AppShell: React.FC = () => {
               position: 'fixed',
               right: 20,
               bottom: isDesktop ? 92 : 132,
-              backgroundColor: '#348888',
-              color: '#000000',
+              backgroundColor: ENCORE.accentPrimary,
+              color: '#FFFFFF',
               border: 'none',
               padding: '9px 16px',
               borderRadius: 9999,
               fontSize: 13,
               fontWeight: 800,
-              zIndex: 10001,
+              zIndex: Z_INDEX.TOAST,
               cursor: 'pointer',
               boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
             }}
@@ -1952,7 +1953,7 @@ export const AppShell: React.FC = () => {
           </button>
         ) : null}
 
-        {/* Global Toast Pill (#FFFFFF bg, #000000 text, 3s auto-dismiss) */}
+        {/* Global Toast Pill (Always above modals & drawers via Z_INDEX.TOAST) */}
         {toastMessage ? (
           <div
             role="status"
@@ -1962,13 +1963,13 @@ export const AppShell: React.FC = () => {
               left: '50%',
               bottom: isDesktop ? 92 : 132,
               transform: 'translateX(-50%)',
-              backgroundColor: '#FFFFFF',
-              color: '#000000',
+              backgroundColor: ENCORE.textPrimary,
+              color: ENCORE.bgVoid,
               padding: '10px 20px',
               borderRadius: 9999,
               fontSize: 13.5,
               fontWeight: 700,
-              zIndex: 10000,
+              zIndex: Z_INDEX.TOAST,
               boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
               pointerEvents: 'none',
               whiteSpace: 'nowrap',

@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ENCORE } from '../constants/encoreTheme';
+import { ENCORE, Z_INDEX } from '../constants/encoreTheme';
 
 interface LawaihPlusModalProps {
   visible: boolean;
@@ -48,8 +48,8 @@ export const LawaihPlusModal: React.FC<LawaihPlusModalProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 960,
-        backgroundColor: 'rgba(0, 0, 0, 0.78)',
+        zIndex: Z_INDEX.MODAL_CONTENT,
+        backgroundColor: 'rgba(15, 17, 18, 0.78)',
         backdropFilter: 'blur(8px)',
         WebkitBackdropFilter: 'blur(8px)',
         display: 'flex',

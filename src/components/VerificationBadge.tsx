@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Platform } from 'react-native';
 import type { BadgeTier } from '../types/catalog';
+import { LAWAIH_TOKENS } from '../theme/tokens';
+import { Z_INDEX } from '../theme/zIndex';
 
 interface VerificationBadgeProps {
   tier?: BadgeTier | null;
@@ -13,7 +15,7 @@ const DEFAULT_VERIFIED_TIER: BadgeTier = {
   id: 'default-verified',
   slug: 'verified',
   name: 'Verified',
-  color_hex: '#3B82F6',
+  color_hex: LAWAIH_TOKENS.accentVerified,
   label_text: null,
   tooltip_text: 'Verified creator or scholar account',
 };
@@ -119,13 +121,13 @@ export const VerificationBadge: React.FC<VerificationBadgeProps> = ({
             bottom: 'calc(100% + 6px)',
             left: '50%',
             transform: 'translateX(-50%)',
-            zIndex: 999,
+            zIndex: Z_INDEX.POPOVER_MENU,
             whiteSpace: 'nowrap',
             padding: '5px 9px',
-            borderRadius: 6,
-            backgroundColor: '#181818',
-            border: '1px solid rgba(255,255,255,0.16)',
-            color: '#FFFFFF',
+            borderRadius: LAWAIH_TOKENS.radiusCard,
+            backgroundColor: LAWAIH_TOKENS.bgCharcoal,
+            border: `1px solid ${LAWAIH_TOKENS.borderStrong}`,
+            color: LAWAIH_TOKENS.textPrimary,
             fontSize: 11.5,
             fontWeight: 600,
             boxShadow: '0 8px 20px rgba(0,0,0,0.55)',

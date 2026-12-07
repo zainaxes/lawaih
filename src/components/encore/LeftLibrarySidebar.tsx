@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ENCORE } from '../../constants/encoreTheme';
+import { ENCORE, Z_INDEX } from '../../constants/encoreTheme';
 import { useLawaih } from '../../context/LawaihContext';
 import { Track } from '../../types/catalog';
 import { SmartArtwork } from '../SmartArtwork';
@@ -174,12 +174,12 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                   top: 38,
                   right: 0,
                   width: 224,
-                  backgroundColor: '#282828',
-                  borderRadius: 6,
+                  backgroundColor: ENCORE.bgCharcoal,
+                  borderRadius: ENCORE.radiusCard,
                   padding: 4,
                   boxShadow: '0 16px 32px rgba(0,0,0,0.55)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  zIndex: 120,
+                  border: `1px solid ${ENCORE.borderSubtle}`,
+                  zIndex: Z_INDEX.POPOVER_MENU,
                 }}
               >
                 {[

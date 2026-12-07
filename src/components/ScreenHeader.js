@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { BlurView } from 'expo-blur';
-import { Feather } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { colors, device, gStyle } from '../constants';
 
 // components
@@ -17,7 +17,7 @@ function ScreenHeader({ showBack, title }) {
       {showBack && (
         <View style={styles.left}>
           <TouchIcon
-            icon={<Feather color={colors.white} name="chevron-left" />}
+            icon={<Ionicons color={colors.white} name="chevron-back" />}
             onPress={() => navigation.goBack(null)}
           />
         </View>

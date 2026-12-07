@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ENCORE } from '../constants/encoreTheme';
+import { ENCORE, Z_INDEX } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { Track } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
@@ -264,7 +264,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
               <>
                 <div
                   onClick={() => setMoreMenuOpen(false)}
-                  style={{ position: 'fixed', inset: 0, zIndex: 910 }}
+                  style={{ position: 'fixed', inset: 0, zIndex: Z_INDEX.DRAWER_BACKDROP }}
                 />
                 <div
                   role="menu"
@@ -273,12 +273,12 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                     top: 44,
                     right: 0,
                     minWidth: 210,
-                    backgroundColor: '#1F1F1F',
-                    borderRadius: 8,
+                    backgroundColor: ENCORE.bgCharcoal,
+                    borderRadius: ENCORE.radiusCard,
                     border: `1px solid ${ENCORE.borderSubtle}`,
                     boxShadow: '0 16px 36px rgba(0, 0, 0, 0.55)',
                     padding: 4,
-                    zIndex: 920,
+                    zIndex: Z_INDEX.POPOVER_MENU,
                     display: 'flex',
                     flexDirection: 'column',
                   }}

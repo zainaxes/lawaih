@@ -61,7 +61,7 @@ const EDITORIAL_TRACK_PALETTES: Array<{ bg: [string, string]; accent: string }> 
 
 // 12 classical Islamic hardcover bookbinding palettes (unique deterministic pick per book.id)
 const BOOKBINDING_PALETTES: Array<{ spine: string; cover: [string, string]; foil: string }> = [
-  { spine: '#0B2619', cover: ['#14452F', '#0A2217'], foil: '#D4AF37' },
+  { spine: '#0F1112', cover: ['#1F3333', '#162424'], foil: '#C8A97E' },
   { spine: '#340F17', cover: ['#581B28', '#2A0B12'], foil: '#E2C275' },
   { spine: '#0E1F38', cover: ['#183661', '#0B1A30'], foil: '#D9B96B' },
   { spine: '#2D1C0E', cover: ['#4E3219', '#23150A'], foil: '#E5C37A' },

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ENCORE } from '../constants/encoreTheme';
+import { ENCORE, Z_INDEX } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { SmartArtwork } from './SmartArtwork';
 import { audioPhysics } from '../services/audioPhysics';
@@ -638,8 +638,8 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 85,
-        backgroundColor: '#000000',
+        zIndex: Z_INDEX.DRAWER_PANEL,
+        backgroundColor: ENCORE.bgVoid,
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
@@ -1396,8 +1396,8 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 100,
-            backgroundColor: 'rgba(0,0,0,0.72)',
+            zIndex: Z_INDEX.MODAL_CONTENT,
+            backgroundColor: 'rgba(15, 17, 18, 0.72)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

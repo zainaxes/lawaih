@@ -13,7 +13,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ENCORE } from '../constants/encoreTheme';
+import { ENCORE, Z_INDEX } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { Track } from '../types/catalog';
 import { SmartArtwork } from './SmartArtwork';
@@ -79,7 +79,7 @@ const ROOM_TEMPLATES: Array<{
     title: 'Seerah & Bayan Circle',
     subtitle: 'Listen to authentic Ahl-us-Sunnah discourses together',
     icon: 'mic-outline',
-    accent: '#F59E0B',
+    accent: ENCORE.accentWarm,
   },
   {
     id: 'naat_mehfil',
@@ -708,7 +708,7 @@ export const HalqahRoom: React.FC<HalqahRoomProps> = ({ roomCode, onNavigate }) 
           position: 'fixed',
           inset: 0,
           overflow: 'hidden',
-          zIndex: 60,
+          zIndex: Z_INDEX.POPOVER_MENU,
         }}
       >
         {reactions.map((r) => (
@@ -765,7 +765,7 @@ export const HalqahRoom: React.FC<HalqahRoomProps> = ({ roomCode, onNavigate }) 
                   width: 8,
                   height: 8,
                   borderRadius: '50%',
-                  backgroundColor: connectionStatus === 'connected' ? ENCORE.accentGreen : '#F59E0B',
+                  backgroundColor: connectionStatus === 'connected' ? ENCORE.accentPrimary : ENCORE.accentWarm,
                 }}
               />
               <span style={{ color: ENCORE.accentGreen, fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>

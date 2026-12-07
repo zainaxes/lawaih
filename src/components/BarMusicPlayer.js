@@ -2,7 +2,7 @@ import * as React from 'react';
 import PropTypes from 'prop-types';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { colors, device, gStyle } from '../constants';
 
 function BarMusicPlayer({ song }) {
@@ -13,7 +13,7 @@ function BarMusicPlayer({ song }) {
   const [paused, setPaused] = React.useState(true);
 
   const favoriteColor = favorited ? colors.brandPrimary : colors.white;
-  const favoriteIcon = favorited ? 'heart' : 'heart-o';
+  const favoriteIcon = favorited ? 'heart' : 'heart-outline';
   const iconPlay = paused ? 'play-circle' : 'pause-circle';
 
   return (
@@ -28,7 +28,7 @@ function BarMusicPlayer({ song }) {
         onPress={() => setFavorited(!favorited)}
         style={styles.containerIcon}
       >
-        <FontAwesome color={favoriteColor} name={favoriteIcon} size={20} />
+        <Ionicons color={favoriteColor} name={favoriteIcon} size={20} />
       </TouchableOpacity>
 
       {song && (
@@ -38,12 +38,12 @@ function BarMusicPlayer({ song }) {
             <Text style={styles.artist}>{song.artist}</Text>
           </View>
           <View style={[gStyle.flexRowCenter, gStyle.mTHalf]}>
-            <FontAwesome
+            <Ionicons
               color={colors.brandPrimary}
-              name="bluetooth-b"
+              name="bluetooth"
               size={14}
             />
-            <Text style={styles.device}>Caleb&apos;s Beatsx</Text>
+            <Text style={styles.device}>Audio Output</Text>
           </View>
         </View>
       )}
@@ -54,7 +54,7 @@ function BarMusicPlayer({ song }) {
         onPress={() => setPaused(!paused)}
         style={styles.containerIcon}
       >
-        <FontAwesome color={colors.white} name={iconPlay} size={28} />
+        <Ionicons color={colors.white} name={iconPlay} size={28} />
       </TouchableOpacity>
     </TouchableOpacity>
   );

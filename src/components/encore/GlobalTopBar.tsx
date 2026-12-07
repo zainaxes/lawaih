@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ENCORE } from '../../constants/encoreTheme';
+import { ENCORE, Z_INDEX } from '../../constants/encoreTheme';
 import { getPlatform, isTauriDesktop } from '../../platform/detect';
 
 const LAWAIH_MARK_NATIVE = require('../../assets/images/lawaih-logo.png');
@@ -454,12 +454,12 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
                 top: 44,
                 right: 0,
                 width: 236,
-                backgroundColor: '#282828',
-                borderRadius: 6,
+                backgroundColor: ENCORE.bgCharcoal,
+                borderRadius: ENCORE.radiusCard,
                 padding: 4,
                 boxShadow: '0 16px 32px rgba(0,0,0,0.6)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                zIndex: 150,
+                border: `1px solid ${ENCORE.borderSubtle}`,
+                zIndex: Z_INDEX.POPOVER_MENU,
               }}
             >
               {[

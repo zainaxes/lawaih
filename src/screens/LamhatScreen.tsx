@@ -8,6 +8,7 @@ import {
 } from '../services/recommendationSdk';
 import { fetchPublicLikeCount, toggleTrackReaction } from '../services/reactionsAndAnalyticsService';
 import { useLawaih } from '../context/LawaihContext';
+import { Z_INDEX } from '../theme/zIndex';
 
 interface LamhatScreenProps {
   seedTrackId?: string;
@@ -260,9 +261,9 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 900,
+        zIndex: Z_INDEX.DRAWER_PANEL,
         backgroundColor: '#0F1112',
-        color: '#FFFFFF',
+        color: '#E5E5E7',
         display: 'flex',
         flexDirection: 'column',
       }}
@@ -274,7 +275,7 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
           top: 0,
           left: 0,
           right: 0,
-          zIndex: 20,
+          zIndex: Z_INDEX.STICKY_HEADER,
           padding: '16px 20px',
           display: 'flex',
           alignItems: 'center',
@@ -612,8 +613,8 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(0,0,0,0.7)',
-            zIndex: 1000,
+            backgroundColor: 'rgba(15, 17, 18, 0.72)',
+            zIndex: Z_INDEX.MODAL_CONTENT,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

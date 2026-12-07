@@ -111,7 +111,7 @@ export const SalahScreen: React.FC<SalahScreenProps> = ({ onBack }) => {
                   <Text
                     style={[
                       styles.segText,
-                      active && { color: '#000', fontWeight: '800' },
+                      active && { color: '#FFFFFF', fontWeight: '800' },
                     ]}
                   >
                     {m === 'hanafi' ? 'Hanafi' : "Shafi'i"}
@@ -396,6 +396,7 @@ const styles = StyleSheet.create({
   fastingMeta: {
     color: colors.greyLight,
     fontSize: 12,
+    fontVariant: ['tabular-nums'],
     marginTop: 6,
   },
   tableCard: {

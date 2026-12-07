@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { colors, device, gStyle } from '../constants';
+import { Z_INDEX } from '../theme/zIndex';
 
 // components
 import AlbumsHorizontal from '../components/AlbumsHorizontal';
@@ -33,7 +34,7 @@ function Home() {
       )}
 
       <Animated.View style={[styles.containerHeader, { opacity: opacityOut }]}>
-        <FontAwesome color={colors.white} name="cog" size={28} />
+        <Ionicons color={colors.white} name="settings-outline" size={26} />
       </Animated.View>
 
       <Animated.ScrollView
@@ -72,7 +73,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     width: '100%',
-    zIndex: 20
+    zIndex: Z_INDEX.STICKY_HEADER
   },
   containerHeader: {
     alignItems: 'flex-end',
@@ -83,7 +84,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     width: '100%',
-    zIndex: 10
+    zIndex: Z_INDEX.STICKY_HEADER
   }
 });
 

@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { LAWAIH_CSS_VARS_DECLARATION } from '../theme/tokens';
 
 let injected = false;
 
@@ -8,7 +9,7 @@ export function injectEncoreStyles(): void {
   }
   injected = true;
 
-  // 1. Load Google Fonts (Plus Jakarta Sans + Noto Naskh Arabic + Noto Nastaliq Urdu)
+  // 1. Load Google Fonts (Plus Jakarta Sans + Arabic/Quran + Urdu)
   if (!document.getElementById('lawaih-encore-fonts')) {
     const pre1 = document.createElement('link');
     pre1.rel = 'preconnect';
@@ -25,7 +26,7 @@ export function injectEncoreStyles(): void {
     fontLink.id = 'lawaih-encore-fonts';
     fontLink.rel = 'stylesheet';
     fontLink.href =
-      'https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
+      'https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Scheherazade+New:wght@400;700&display=swap';
     document.head.appendChild(fontLink);
   }
 
@@ -41,35 +42,12 @@ export function injectEncoreStyles(): void {
     }
   }
 
-  // 3. Inject verbatim Encore CSS variables, micro-interactions, scrollbars, equalizer, and touch rules
+  // 3. Inject Lawaih single-source-of-truth CSS tokens, BiDi helpers, focus ring, reduced motion, and micro-interactions
   if (!document.getElementById('lawaih-encore-css')) {
     const style = document.createElement('style');
     style.id = 'lawaih-encore-css';
     style.textContent = `
-:root {
-  --bg-black: #000000;
-  --bg-base: #121212;
-  --bg-elevated: #1F1F1F;
-  --bg-elevated-hover: #2A2A2A;
-  --bg-card-solid: #181818;
-  --bg-card-solid-hover: #282828;
-  --accent-green: #348888;
-  --accent-green-hover: #3E9C9C;
-  --accent-live: #E91429;
-  --accent-verified: #3D91F4;
-  --text-primary: #FFFFFF;
-  --text-secondary: #B3B3B3;
-  --text-subdued: #6A6A6A;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --radius-panel: 8px;
-  --radius-card: 6px;
-  --radius-thumb-sm: 4px;
-  --radius-pill: 9999px;
-  --sat: env(safe-area-inset-top, 0px);
-  --sab: env(safe-area-inset-bottom, 0px);
-  --player-bar-height: 88px;
-  --font-sans: 'Plus Jakarta Sans', 'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif;
-}
+:root {${LAWAIH_CSS_VARS_DECLARATION}}
 
 html:not(.is-marketing-route),
 html:not(.is-marketing-route) body,
@@ -77,8 +55,8 @@ html:not(.is-marketing-route) #root {
   height: 100dvh !important;
   max-height: 100dvh !important;
   overflow: hidden !important;
-  background: #000000 !important;
-  color: #FFFFFF !important;
+  background: var(--bg-void) !important;
+  color: var(--text-primary) !important;
   font-family: var(--font-sans) !important;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -92,9 +70,33 @@ button, input, textarea, select {
   font-family: var(--font-sans);
 }
 
-button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 2px solid #348888;
+/* Global accessible keyboard focus ring */
+:focus-visible {
+  outline: 2px solid var(--accent-primary-hover);
   outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Global interactive button/pill micro-feedback & disabled state */
+button:not(:disabled):active,
+[role="button"]:not([aria-disabled="true"]):active {
+  transform: scale(0.98);
+}
+button:disabled,
+[aria-disabled="true"] {
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+/* BiDi isolation for mixed English + Arabic/Urdu titles */
+.bidi-text,
+[dir="auto"] {
+  unicode-bidi: plaintext;
+}
+
+/* Tabular numeric precision for timers, scrubbers, prayer times & counters */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Custom calm dark scrollbars */
@@ -106,11 +108,11 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(229, 229, 231, 0.2);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.36);
+  background: rgba(111, 179, 179, 0.42);
 }
 .encore-no-scrollbar {
   scrollbar-width: none;
@@ -120,7 +122,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
   display: none;
 }
 
-/* Animated 3-bar Spotify Equalizer */
+/* Animated 3-bar Equalizer */
 @keyframes encoreEq1 {
   0%, 100% { height: 4px; }
   50% { height: 14px; }
@@ -145,7 +147,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
   50% { opacity: 1; }
 }
 .encore-skeleton {
-  background: #242424;
+  background: var(--bg-charcoal);
   animation: encorePulse 1.4s ease-in-out infinite;
 }
 
@@ -197,13 +199,13 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
   position: relative;
   height: 4px;
   border-radius: 9999px;
-  background: #4D4D4D;
+  background: rgba(229, 229, 231, 0.24);
   cursor: pointer;
 }
 .encore-range-fill {
   height: 100%;
   border-radius: 9999px;
-  background: #FFFFFF;
+  background: var(--text-primary);
   position: relative;
   transition: background-color 120ms ease;
 }
@@ -234,7 +236,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
 
 @media (hover: hover) {
   .encore-card:hover {
-    background-color: #1F1F1F !important;
+    background-color: var(--bg-elevated) !important;
   }
   .encore-card:hover .encore-card-fab {
     opacity: 1;
@@ -242,12 +244,13 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
     transform: translateY(0);
   }
   .encore-card-fab:hover {
-    background-color: #348888 !important;
+    background-color: var(--accent-primary-hover) !important;
+    color: var(--bg-void) !important;
     transform: translateY(0) scale(1.05);
   }
   .encore-qp-tile:hover,
   .encore-quick-tile:hover {
-    background-color: rgba(255, 255, 255, 0.16) !important;
+    background-color: var(--bg-elevated) !important;
   }
   .encore-qp-tile:hover .encore-qp-fab,
   .encore-quick-tile:hover .encore-quick-fab {
@@ -256,11 +259,12 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
     transform: translateY(0);
   }
   .encore-quick-fab:hover {
-    background-color: #348888 !important;
+    background-color: var(--accent-primary-hover) !important;
+    color: var(--bg-void) !important;
     transform: translateY(0) scale(1.05);
   }
   .encore-track-row:hover {
-    background-color: rgba(255, 255, 255, 0.08) !important;
+    background-color: rgba(229, 229, 231, 0.08) !important;
   }
   .encore-track-row:hover .encore-row-idx-normal {
     display: none;
@@ -272,7 +276,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
     opacity: 1;
   }
   .encore-range-wrap:hover .encore-range-fill {
-    background: #348888 !important;
+    background: var(--accent-primary-hover) !important;
   }
   .encore-range-wrap:hover .encore-range-thumb {
     opacity: 1;
@@ -282,22 +286,22 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
     text-decoration: underline;
   }
   .encore-link-hover:hover {
-    color: #FFFFFF !important;
+    color: var(--accent-primary-hover) !important;
     text-decoration: underline;
   }
   .encore-home-btn:hover {
-    background-color: #2A2A2A !important;
+    background-color: var(--bg-elevated) !important;
     transform: scale(1.04);
   }
   .encore-search-pill:hover {
-    background-color: #2A2A2A !important;
+    background-color: var(--bg-elevated) !important;
   }
   .encore-search-pill:focus-within {
-    border-color: #FFFFFF !important;
-    background-color: #242424 !important;
+    border-color: var(--accent-primary-hover) !important;
+    background-color: var(--bg-charcoal) !important;
   }
   .encore-sidebar-row:hover {
-    background-color: #1F1F1F !important;
+    background-color: var(--bg-elevated) !important;
   }
   .encore-icon-hover:hover {
     color: #FFFFFF !important;
@@ -308,7 +312,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
 }
 
 /* ============================================================================
-   LAWAIH 4-SCREEN SPOTIFY-GRADE ONBOARDING ANIMATIONS (60FPS GPU COMPOSITOR)
+   LAWAIH 4-SCREEN ONBOARDING ANIMATIONS (60FPS GPU COMPOSITOR)
    ============================================================================ */
 @keyframes lawaihMarqueeUp {
   0% { transform: translate3d(0, 0%, 0); }
@@ -379,7 +383,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
   transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1), opacity 180ms ease, background-color 150ms ease;
 }
 .lawaih-cta-btn:active:not(:disabled) {
-  transform: scale(0.96);
+  transform: scale(0.98);
 }
 .lawaih-scholar-tile {
   animation: lawaihGridStaggerIn 260ms cubic-bezier(0, 0, 0.2, 1) both;
@@ -388,15 +392,13 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
   transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 180ms ease;
 }
 .lawaih-scholar-avatar-btn:active {
-  transform: scale(0.93);
-  transition: transform 100ms cubic-bezier(0.4, 0, 0.2, 1);
+  transform: scale(0.98);
 }
 .lawaih-lang-card {
   transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 160ms ease, box-shadow 180ms ease;
 }
 .lawaih-lang-card:active {
-  transform: scale(0.96);
-  transition: transform 100ms cubic-bezier(0.4, 0, 0.2, 1);
+  transform: scale(0.98);
 }
 .lawaih-check-pop {
   animation: lawaihCheckPop 200ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
@@ -407,6 +409,14 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
   .encore-eq-bar-1,
   .encore-eq-bar-2,
   .encore-eq-bar-3,
@@ -418,15 +428,8 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
   .lawaih-ken-burns {
     animation: none !important;
   }
-  .lawaih-step-enter-fwd,
-  .lawaih-step-enter-back,
-  .lawaih-step-exit-fwd,
-  .lawaih-scholar-tile,
-  .lawaih-check-pop,
-  .lawaih-fan-card {
-    animation-duration: 140ms !important;
-    animation-timing-function: ease !important;
-  }
+  button:active,
+  [role="button"]:active,
   .lawaih-cta-btn:active,
   .lawaih-scholar-avatar-btn:active,
   .lawaih-lang-card:active {

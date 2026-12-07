@@ -15,6 +15,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants';
 import { ENCORE } from '../constants/encoreTheme';
+import { Z_INDEX } from '../theme/zIndex';
 import { useLawaih } from '../context/LawaihContext';
 
 const LAWAIH_LOGO = require('../assets/images/lawaih-logo.png');
@@ -191,18 +192,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <Text style={styles.sectionLabel}>Library</Text>
             <View style={styles.group}>
               <TouchableOpacity style={styles.row} onPress={handleExport}>
-                <Ionicons name="download-outline" size={18} color="#B3B3B3" />
+                <Ionicons name="download-outline" size={18} color={ENCORE.textSecondary} />
                 <Text style={styles.rowTitle}>Export backup</Text>
-                <Ionicons name="chevron-forward" size={16} color="#727272" />
+                <Ionicons name="chevron-forward" size={16} color={ENCORE.textSubdued} />
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={[styles.row, styles.rowLast]}
                 onPress={() => setShowImportBox((v) => !v)}
               >
-                <Ionicons name="cloud-upload-outline" size={18} color="#B3B3B3" />
+                <Ionicons name="cloud-upload-outline" size={18} color={ENCORE.textSecondary} />
                 <Text style={styles.rowTitle}>Import backup</Text>
-                <Ionicons name="chevron-forward" size={16} color="#727272" />
+                <Ionicons name="chevron-forward" size={16} color={ENCORE.textSubdued} />
               </TouchableOpacity>
             </View>
 
@@ -212,7 +213,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   style={styles.importInput}
                   multiline
                   placeholder="Paste backup JSON..."
-                  placeholderTextColor="#777"
+                  placeholderTextColor={ENCORE.textSubdued}
                   value={importText}
                   onChangeText={setImportText}
                 />
@@ -233,21 +234,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   openOnboarding();
                 }}
               >
-                <Ionicons name="options-outline" size={18} color="#B3B3B3" />
+                <Ionicons name="options-outline" size={18} color={ENCORE.textSecondary} />
                 <Text style={styles.rowTitle}>Feed preferences</Text>
-                <Ionicons name="chevron-forward" size={16} color="#727272" />
+                <Ionicons name="chevron-forward" size={16} color={ENCORE.textSubdued} />
               </TouchableOpacity>
 
               <TouchableOpacity style={styles.row} onPress={handleRefreshCatalog}>
-                <Ionicons name="sync-outline" size={18} color="#B3B3B3" />
+                <Ionicons name="sync-outline" size={18} color={ENCORE.textSecondary} />
                 <Text style={styles.rowTitle}>
                   {refreshing ? 'Syncing…' : 'Sync catalog'}
                 </Text>
-                <Ionicons name="chevron-forward" size={16} color="#727272" />
+                <Ionicons name="chevron-forward" size={16} color={ENCORE.textSubdued} />
               </TouchableOpacity>
 
               <TouchableOpacity style={[styles.row, styles.rowLast]} onPress={handleCheckUpdate}>
-                <Ionicons name="arrow-up-circle-outline" size={18} color="#B3B3B3" />
+                <Ionicons name="arrow-up-circle-outline" size={18} color={ENCORE.textSecondary} />
                 <Text style={styles.rowTitle}>App updates</Text>
                 <Text style={styles.rowMeta}>{updateInfo || 'Check'}</Text>
               </TouchableOpacity>
@@ -270,9 +271,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   }
                 }}
               >
-                <Ionicons name="mic-outline" size={18} color="#B3B3B3" />
+                <Ionicons name="mic-outline" size={18} color={ENCORE.textSecondary} />
                 <Text style={styles.rowTitle}>Lawaih for Creators</Text>
-                <Ionicons name="chevron-forward" size={16} color="#727272" />
+                <Ionicons name="chevron-forward" size={16} color={ENCORE.textSubdued} />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -282,9 +283,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   openReportModal(null);
                 }}
               >
-                <Ionicons name="flag-outline" size={18} color="#B3B3B3" />
+                <Ionicons name="flag-outline" size={18} color={ENCORE.textSecondary} />
                 <Text style={styles.rowTitle}>Report an issue</Text>
-                <Ionicons name="chevron-forward" size={16} color="#727272" />
+                <Ionicons name="chevron-forward" size={16} color={ENCORE.textSubdued} />
               </TouchableOpacity>
 
               {(
@@ -301,9 +302,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   style={[styles.row, idx === arr.length - 1 && styles.rowLast]}
                   onPress={() => navigateItem(item.path)}
                 >
-                  <Ionicons name={item.icon} size={18} color="#B3B3B3" />
+                  <Ionicons name={item.icon} size={18} color={ENCORE.textSecondary} />
                   <Text style={styles.rowTitle}>{item.label}</Text>
-                  <Ionicons name="chevron-forward" size={16} color="#727272" />
+                  <Ionicons name="chevron-forward" size={16} color={ENCORE.textSubdued} />
                 </TouchableOpacity>
               ))}
             </View>
@@ -324,15 +325,15 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   card: {
-    backgroundColor: '#121212',
-    borderRadius: 14,
+    backgroundColor: ENCORE.bgBase,
+    borderRadius: 12,
     maxWidth: 460,
     maxHeight: '88%',
     width: '100%',
     alignSelf: 'center',
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: ENCORE.borderSubtle,
   },
   headerRow: {
     flexDirection: 'row',
@@ -340,10 +341,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingVertical: 15,
-    backgroundColor: '#162424',
+    backgroundColor: ENCORE.bgEditorial,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.08)',
-    zIndex: 10,
+    borderBottomColor: ENCORE.borderSubtle,
+    zIndex: Z_INDEX.STICKY_HEADER,
   },
   scrollBody: {
     paddingHorizontal: 20,
@@ -360,7 +361,7 @@ const styles = StyleSheet.create({
     height: 30,
   },
   title: {
-    color: colors.white,
+    color: ENCORE.textPrimary,
     fontSize: 19,
     fontWeight: '800',
   },
@@ -368,14 +369,14 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: 'rgba(229,229,231,0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   statsRow: {
     flexDirection: 'row',
-    backgroundColor: '#181818',
-    borderRadius: 10,
+    backgroundColor: ENCORE.bgCharcoal,
+    borderRadius: 8,
     paddingVertical: 12,
     marginBottom: 16,
   },
@@ -384,25 +385,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   statVal: {
-    color: colors.white,
+    color: ENCORE.textPrimary,
     fontSize: 17,
     fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   statLabel: {
-    color: '#A7A7A7',
+    color: ENCORE.textSecondary,
     fontSize: 11.5,
     marginTop: 2,
   },
   sectionLabel: {
-    color: '#A7A7A7',
+    color: ENCORE.textSecondary,
     fontSize: 12,
     fontWeight: '700',
     marginTop: 6,
     marginBottom: 8,
   },
   group: {
-    backgroundColor: '#181818',
-    borderRadius: 10,
+    backgroundColor: ENCORE.bgCharcoal,
+    borderRadius: 8,
     overflow: 'hidden',
     marginBottom: 12,
   },
@@ -413,31 +415,31 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     paddingHorizontal: 14,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
+    borderBottomColor: ENCORE.borderSubtle,
   },
   rowLast: {
     borderBottomWidth: 0,
   },
   rowTitle: {
     flex: 1,
-    color: colors.white,
+    color: ENCORE.textPrimary,
     fontSize: 14,
     fontWeight: '600',
   },
   rowMeta: {
-    color: '#A7A7A7',
+    color: ENCORE.textSecondary,
     fontSize: 12.5,
     fontWeight: '500',
   },
   importBox: {
-    backgroundColor: '#181818',
-    borderRadius: 10,
+    backgroundColor: ENCORE.bgCharcoal,
+    borderRadius: 8,
     padding: 12,
     marginBottom: 12,
   },
   importInput: {
-    color: colors.white,
-    backgroundColor: '#121212',
+    color: ENCORE.textPrimary,
+    backgroundColor: ENCORE.bgBase,
     borderRadius: 8,
     padding: 10,
     minHeight: 84,
@@ -452,18 +454,18 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   restoreBtnText: {
-    color: '#000000',
+    color: ENCORE.bgVoid,
     fontWeight: '700',
     fontSize: 13,
   },
   statusText: {
-    color: ENCORE.accentGreen,
+    color: ENCORE.accentPrimaryHover,
     fontSize: 12.5,
     fontWeight: '600',
     marginBottom: 8,
   },
   footerText: {
-    color: '#727272',
+    color: ENCORE.textSubdued,
     fontSize: 12,
     textAlign: 'center',
     marginTop: 8,

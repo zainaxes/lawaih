@@ -7,20 +7,20 @@ export default {
   white: '#ffffff',
   blackBlur: '#161616',
 
-  // Lawaih Spotify-parity dark mode palette
+  // Lawaih dark editorial palette (synced with src/theme/tokens.ts)
   blackBg: '#121212',
-  surfaceCard: '#181818',
-  surfaceElevated: '#242424',
-  surfaceHighlight: '#2a2a2a',
+  surfaceCard: '#162424',
+  surfaceElevated: '#1F3333',
+  surfaceHighlight: '#242528',
   transparent: 'transparent',
   brandPrimary: '#348888',
   brandEmerald: '#348888',
-  goldAccent: '#D4AF37',
-  grey: '#282828',
-  greyInactive: '#b3b3b3',
-  greyLight: '#d4d4d4',
-  greySwitchBorder: '#404040',
-  greyOff: '#3e3e3e',
-  grey3: '#333333',
-  danger: '#e5534b'
+  goldAccent: '#C8A97E',
+  grey: '#242528',
+  greyInactive: '#B3BABA',
+  greyLight: '#E5E5E7',
+  greySwitchBorder: '#348888',
+  greyOff: '#242528',
+  grey3: '#1F3333',
+  danger: '#E91429'
 };

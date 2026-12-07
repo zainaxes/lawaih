@@ -166,7 +166,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
                 width: 48,
                 height: 48,
                 borderRadius: '50%',
-                backgroundColor: '#348888',
+                backgroundColor: ENCORE.accentPrimary,
                 border: 'none',
                 display: 'flex',
                 alignItems: 'center',
@@ -179,7 +179,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
               <Ionicons
                 name={isPlaying ? 'pause' : 'play'}
                 size={22}
-                color="#000000"
+                color="#FFFFFF"
                 style={isPlaying ? undefined : { marginLeft: 2 }}
               />
             </button>
@@ -188,6 +188,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
 
         <div
           dir="auto"
+          className="bidi-text"
           title={title}
           style={{
             width: '100%',
@@ -196,6 +197,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
             fontWeight: 600,
             lineHeight: rtlTitle ? 1.5 : 1.32,
             textAlign: rtlTitle ? 'right' : 'left',
+            unicodeBidi: 'plaintext',
             ...bilingualClampStyle(2),
           }}
         >
@@ -205,6 +207,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
         {subtitle ? (
           <div
             dir="auto"
+            className="bidi-text"
             style={{
               width: '100%',
               color: ENCORE.textSecondary,
@@ -213,6 +216,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
               lineHeight: 1.4,
               marginTop: 4,
               textAlign: isRtlText(subtitle) ? 'right' : 'left',
+              unicodeBidi: 'plaintext',
               ...bilingualClampStyle(2),
             }}
           >
@@ -253,7 +257,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
               onPlayPress();
             }}
           >
-            <Ionicons name="pause" size={20} color="#000" />
+            <Ionicons name="pause" size={20} color="#FFFFFF" />
           </TouchableOpacity>
         ) : null}
       </View>

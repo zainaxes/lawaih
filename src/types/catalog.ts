@@ -249,3 +249,24 @@ export interface AyahSegment {
   startMillis: number;
   endMillis: number;
 }
+
+export interface ArticleCategory {
+  id: string;
+  slug: string;
+  name: string;
+  sort_order?: number;
+}
+
+export interface Article {
+  id: string;
+  slug?: string;
+  title: string;
+  excerpt?: string | null;
+  content?: string | null;
+  author_name?: string | null;
+  source_url?: string | null;
+  category_slugs: string[];
+  category_names: string[];
+  published_at?: string | null;
+}
+

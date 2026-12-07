@@ -62,7 +62,7 @@ export function getVerifiedOrHealedDuration(trackId?: string | null): number | n
  * Resolves a trustworthy track duration in integer seconds.
  * - Uses self-healed / ffprobe-verified durations first.
  * - Strips mass-stamped fake seeded durations (260s, 360s, 420s) unless verified.
- * - Returns 0 when unknown so UI displays `--:--` in #6A6A6A (NEVER fake 6:00).
+ * - Returns 0 when unknown so UI displays `--:--` in #8E9696 (NEVER fake 6:00).
  */
 
 // Standard Murattal Tilawat reference durations (seconds) for all 114 Surahs (1-indexed),

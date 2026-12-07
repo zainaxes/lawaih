@@ -48,11 +48,11 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
 
         const grad = ctx.createLinearGradient(0, 0, w, h);
         grad.addColorStop(0, '#121212');
-        grad.addColorStop(1, '#0D2818');
+        grad.addColorStop(1, '#162424');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
 
-        ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+        ctx.strokeStyle = 'rgba(200, 169, 126, 0.38)';
         ctx.lineWidth = 4;
         ctx.strokeRect(48, 48, w - 96, h - 96);
 
@@ -80,7 +80,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
           ctx.fillText(l, w / 2, startY + i * lineHeight);
         });
 
-        ctx.fillStyle = '#D4AF37';
+        ctx.fillStyle = '#C8A97E';
         ctx.font = '700 30px sans-serif';
         ctx.fillText(attribution, w / 2, h - 220);
 
@@ -175,7 +175,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
             ]}
           >
             <LinearGradient
-              colors={['#121212', '#0D2818']}
+              colors={['#121212', '#162424']}
               style={styles.previewCard}
             >
               <View style={styles.innerFrame}>
@@ -200,7 +200,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
           {statusMsg ? <Text style={styles.status}>{statusMsg}</Text> : null}
 
           <TouchableOpacity style={styles.shareBtn} onPress={handleExportImage}>
-            <Ionicons name="share-social" size={18} color="#000" />
+            <Ionicons name="share-social" size={18} color="#FFFFFF" />
             <Text style={styles.shareBtnText}>
               {Platform.OS === 'web' ? 'Download PNG Card' : 'Share to WhatsApp / Status'}
             </Text>
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   shareBtnText: {
-    color: '#000',
+    color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '800',
   },

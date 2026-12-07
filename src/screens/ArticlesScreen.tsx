@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { ENCORE } from '../constants/encoreTheme';
 import { fetchArticleCategories, fetchArticles } from '../services/catalogService';
 import { Article, ArticleCategory } from '../types/catalog';
 
@@ -49,7 +50,7 @@ export default function ArticlesScreen() {
         (a) =>
           a.title.toLowerCase().includes(q) ||
           (a.excerpt || '').toLowerCase().includes(q) ||
-          a.category_names.some((c) => c.toLowerCase().includes(q))
+          a.category_names.some((c: string) => c.toLowerCase().includes(q))
       );
     }
     return list;
@@ -58,7 +59,7 @@ export default function ArticlesScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#348888" />
+        <ActivityIndicator size="large" color={ENCORE.accentPrimary} />
       </View>
     );
   }
@@ -73,7 +74,7 @@ export default function ArticlesScreen() {
         <TextInput
           style={styles.searchInput}
           placeholder="Search articles, topics, sisters..."
-          placeholderTextColor="#8892A0"
+          placeholderTextColor={ENCORE.textSubdued}
           value={searchQuery}
           onChangeText={setSearchQuery}
         />
@@ -119,7 +120,7 @@ export default function ArticlesScreen() {
             onPress={() => navigation.navigate('ArticleReader', { article: item })}
           >
             <View style={styles.badgeRow}>
-              {item.category_names.slice(0, 2).map((name) => (
+              {item.category_names.slice(0, 2).map((name: string) => (
                 <View key={name} style={styles.badge}>
                   <Text style={styles.badgeText}>{name}</Text>
                 </View>
@@ -139,15 +140,15 @@ export default function ArticlesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0A0F14' },
-  center: { flex: 1, backgroundColor: '#0A0F14', justifyContent: 'center', alignItems: 'center' },
+  container: { flex: 1, backgroundColor: ENCORE.bgVoid },
+  center: { flex: 1, backgroundColor: ENCORE.bgVoid, justifyContent: 'center', alignItems: 'center' },
   header: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
-  title: { color: '#FFFFFF', fontSize: 24, fontWeight: '700' },
-  subtitle: { color: '#9BA4B0', fontSize: 13, marginTop: 4, marginBottom: 12 },
+  title: { color: ENCORE.textPrimary, fontSize: 24, fontWeight: '700' },
+  subtitle: { color: ENCORE.textSecondary, fontSize: 13, marginTop: 4, marginBottom: 12 },
   searchInput: {
-    backgroundColor: '#161D26',
-    color: '#FFFFFF',
-    borderRadius: 10,
+    backgroundColor: ENCORE.bgCharcoal,
+    color: ENCORE.textPrimary,
+    borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 14,
@@ -155,33 +156,33 @@ const styles = StyleSheet.create({
   catScroll: { maxHeight: 46, marginVertical: 6 },
   catRow: { paddingHorizontal: 16, alignItems: 'center', gap: 8 },
   catChip: {
-    backgroundColor: '#161D26',
+    backgroundColor: ENCORE.bgCharcoal,
     paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: 18,
+    borderRadius: 9999,
     marginRight: 8,
   },
-  catChipActive: { backgroundColor: '#348888' },
-  catText: { color: '#C9D1D9', fontSize: 13, fontWeight: '600' },
-  catTextActive: { color: '#08120B' },
+  catChipActive: { backgroundColor: ENCORE.accentPrimary },
+  catText: { color: ENCORE.textSecondary, fontSize: 13, fontWeight: '600' },
+  catTextActive: { color: '#FFFFFF' },
   listContent: { padding: 16, paddingBottom: 96 },
   card: {
-    backgroundColor: '#121921',
+    backgroundColor: ENCORE.bgBase,
     borderRadius: 12,
     padding: 14,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#1E2833',
+    borderColor: ENCORE.borderSubtle,
   },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
   badge: {
-    backgroundColor: '#1B2D24',
+    backgroundColor: ENCORE.bgEditorial,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
+    borderRadius: 4,
     marginRight: 6,
   },
-  badgeText: { color: '#4ADE80', fontSize: 11, fontWeight: '600' },
-  cardTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', marginBottom: 6 },
-  cardExcerpt: { color: '#9BA4B0', fontSize: 13, lineHeight: 19 },
+  badgeText: { color: ENCORE.accentPrimaryHover, fontSize: 11, fontWeight: '600' },
+  cardTitle: { color: ENCORE.textPrimary, fontSize: 16, fontWeight: '700', marginBottom: 6 },
+  cardExcerpt: { color: ENCORE.textSecondary, fontSize: 13, lineHeight: 19 },
 });

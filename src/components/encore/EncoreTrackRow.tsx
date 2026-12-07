@@ -163,6 +163,7 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
           <div style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
             <div
               dir="auto"
+              className="bidi-text"
               title={track.title}
               style={{
                 color: isActive ? ENCORE.accentGreen : ENCORE.textPrimary,
@@ -194,7 +195,12 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
                 />
               ) : null}
               <span
-                className={track.reciter?.slug && onScholarPress ? 'encore-link-hover' : undefined}
+                dir="auto"
+                className={
+                  track.reciter?.slug && onScholarPress
+                    ? 'encore-link-hover bidi-text'
+                    : 'bidi-text'
+                }
                 onClick={(e) => {
                   if (track.reciter?.slug && onScholarPress) {
                     e.stopPropagation();
@@ -207,6 +213,7 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
+                  unicodeBidi: 'plaintext',
                 }}
               >
                 {track.reciter?.name || track.album_or_collection || 'Lawaih'}

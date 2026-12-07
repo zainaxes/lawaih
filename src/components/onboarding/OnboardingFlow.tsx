@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ENCORE } from '../../constants/encoreTheme';
+import { ENCORE, Z_INDEX } from '../../constants/encoreTheme';
 import { useLawaih } from '../../context/LawaihContext';
 import { useKeyboardOpen } from '../../hooks/useKeyboardOpen';
 import { toDisplayImageUri } from '../../services/artworkResolver';
@@ -72,15 +72,15 @@ const EDITORIAL_PHOTOS = [
 ];
 
 const FALLBACK_LANGUAGES: OnboardingLanguage[] = [
-  { code: 'Urdu', name: 'Urdu', nativeLabel: 'اردو', display: 'Urdu / اردو', color: '#14452F', count: 2500 },
+  { code: 'Urdu', name: 'Urdu', nativeLabel: 'اردو', display: 'Urdu / اردو', color: ENCORE.bgEditorial, count: 2500 },
   { code: 'Arabic', name: 'Arabic', nativeLabel: 'العربية', display: 'Arabic / العربية', color: '#1A2B4C', count: 1800 },
-  { code: 'English', name: 'English', nativeLabel: 'English', display: 'English', color: '#222222', count: 600 },
+  { code: 'English', name: 'English', nativeLabel: 'English', display: 'English', color: ENCORE.bgCharcoal, count: 600 },
   { code: 'Punjabi', name: 'Punjabi', nativeLabel: 'پنجابی', display: 'Punjabi / پنجابی', color: '#4A1C24', count: 240 },
-  { code: 'Persian', name: 'Farsi', nativeLabel: 'فارسی', display: 'Farsi / فارسی', color: '#113B42', count: 160 },
+  { code: 'Persian', name: 'Farsi', nativeLabel: 'فارسی', display: 'Farsi / فارسی', color: ENCORE.bgElevated, count: 160 },
   { code: 'Hindi', name: 'Hindi', nativeLabel: 'हिन्दी', display: 'Hindi / हिन्दी', color: '#252830', count: 120 },
 ];
 
-const CARD_PALETTE = ['#14452F', '#1A2B4C', '#222222', '#4A1C24', '#113B42', '#252830'];
+const CARD_PALETTE = [ENCORE.bgEditorial, '#1A2B4C', ENCORE.bgCharcoal, '#4A1C24', ENCORE.bgElevated, '#252830'];
 
 function buildPortraitSrc(url: string | null | undefined, fallbackIdx: number): string {
   if (url) {
@@ -1887,8 +1887,8 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 2000,
-        backgroundColor: isDesktop ? 'rgba(0, 0, 0, 0.82)' : '#121212',
+        zIndex: Z_INDEX.MODAL_CONTENT,
+        backgroundColor: isDesktop ? 'rgba(15, 17, 18, 0.82)' : ENCORE.bgBase,
         backdropFilter: isDesktop ? 'blur(10px)' : undefined,
         display: 'flex',
         alignItems: 'center',

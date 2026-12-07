@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ENCORE } from '../../constants/encoreTheme';
+import { ENCORE, Z_INDEX } from '../../constants/encoreTheme';
 import { useLawaih } from '../../context/LawaihContext';
 import { Track } from '../../types/catalog';
 import { createHalqahRoom } from '../../services/phase3Service';
@@ -208,8 +208,8 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
         style={{
           position: 'fixed',
           inset: 0,
-          zIndex: 9999,
-          backgroundColor: 'rgba(0,0,0,0.2)',
+          zIndex: Z_INDEX.POPOVER_MENU,
+          backgroundColor: 'rgba(15, 17, 18, 0.25)',
         }}
       >
         <div
@@ -217,11 +217,11 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
           style={{
             ...computeWebPos(),
             width: 224,
-            backgroundColor: '#282828',
-            borderRadius: 6,
+            backgroundColor: ENCORE.bgCharcoal,
+            borderRadius: ENCORE.radiusCard,
             padding: 4,
             boxShadow: '0 16px 32px rgba(0, 0, 0, 0.55)',
-            border: '1px solid rgba(255,255,255,0.08)',
+            border: `1px solid ${ENCORE.borderSubtle}`,
             display: 'flex',
             flexDirection: 'column',
             maxHeight: '75vh',

@@ -1,56 +1,30 @@
 import * as React from 'react';
 import PropTypes from 'prop-types';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import {
-  Feather,
-  Entypo,
-  MaterialIcons,
-  MaterialCommunityIcons,
-  FontAwesome
-} from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { colors, gStyle } from '../constants';
+
+const LEGACY_TO_IONICON = {
+  'chevron-right': 'chevron-forward',
+  'more-horizontal': 'ellipsis-horizontal',
+  music: 'musical-notes-outline',
+  disc: 'disc-outline',
+  user: 'person-outline',
+  list: 'list-outline',
+  radio: 'radio-outline',
+  podcast: 'mic-outline',
+  download: 'download-outline',
+  clock: 'time-outline',
+  heart: 'heart-outline',
+};
 
 function LineItemCategory({
   icon,
   onPress,
   title,
-  disableRightSide,
-  iconLibrary
+  disableRightSide
 }) {
-  let iconDisplay;
-
-  switch (iconLibrary) {
-    case 'Entypo':
-      iconDisplay = (
-        <Entypo color={colors.greyInactive} name={icon} size={24} />
-      );
-      break;
-    case 'MaterialIcons':
-      iconDisplay = (
-        <MaterialIcons color={colors.greyInactive} name={icon} size={24} />
-      );
-      break;
-    case 'MaterialCommunityIcons':
-      iconDisplay = (
-        <MaterialCommunityIcons
-          color={colors.greyInactive}
-          name={icon}
-          size={24}
-        />
-      );
-      break;
-    case 'FontAwesome':
-      iconDisplay = (
-        <FontAwesome color={colors.greyInactive} name={icon} size={24} />
-      );
-      break;
-    case 'Feather':
-    default:
-      iconDisplay = (
-        <Feather color={colors.greyInactive} name={icon} size={24} />
-      );
-      break;
-  }
+  const ionName = LEGACY_TO_IONICON[icon] || icon || 'musical-notes-outline';
 
   return (
     <TouchableOpacity
@@ -59,13 +33,13 @@ function LineItemCategory({
       style={styles.container}
     >
       <View style={gStyle.flexRowCenterAlign}>
-        {iconDisplay}
+        <Ionicons color={colors.greyInactive} name={ionName} size={24} />
         <Text style={styles.title}>{title}</Text>
       </View>
 
       {disableRightSide ? null : (
         <View style={styles.containerRight}>
-          <Feather color={colors.greyInactive} name="chevron-right" size={20} />
+          <Ionicons color={colors.greyInactive} name="chevron-forward" size={20} />
         </View>
       )}
     </TouchableOpacity>
@@ -74,7 +48,7 @@ function LineItemCategory({
 
 LineItemCategory.defaultProps = {
   disableRightSide: null,
-  iconLibrary: 'Feather'
+  iconLibrary: 'Ionicons'
 };
 
 LineItemCategory.propTypes = {

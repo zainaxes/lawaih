@@ -14,6 +14,7 @@ import {
   ENCORE,
   getDominantAccent,
   isRtlText,
+  Z_INDEX,
 } from '../constants/encoreTheme';
 import { formatDuration, formatPosition } from '../utils/formatDuration';
 import { useLawaih } from '../context/LawaihContext';
@@ -168,8 +169,8 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
           position: 'fixed',
           inset: 0,
           height: '100dvh',
-          zIndex: 900,
-          background: `linear-gradient(180deg, ${accent.hex} 0%, #121212 68%, #000000 100%)`,
+          zIndex: Z_INDEX.DRAWER_PANEL,
+          background: `linear-gradient(180deg, ${accent.hex} 0%, ${ENCORE.bgBase} 68%, ${ENCORE.bgVoid} 100%)`,
           overflowY: 'auto',
           display: 'flex',
           flexDirection: 'column',
@@ -462,7 +463,7 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
                 }}
               >
                 <span>{formatPosition(displayPosSec)}</span>
-                <span style={{ color: durationSec > 0 ? 'rgba(255,255,255,0.72)' : '#6A6A6A' }}>
+                <span style={{ color: durationSec > 0 ? ENCORE.textSecondary : ENCORE.textSubdued, fontVariantNumeric: 'tabular-nums' }}>
                   {formatDuration(durationSec, isLive)}
                 </span>
               </div>

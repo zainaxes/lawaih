@@ -1,7 +1,7 @@
 import * as React from 'react';
 import PropTypes from 'prop-types';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { colors, gStyle } from '../constants';
 
 function LineItemSong({ active, downloaded, onPress, songData }) {
@@ -28,7 +28,7 @@ function LineItemSong({ active, downloaded, onPress, songData }) {
       </TouchableOpacity>
 
       <View style={styles.containerRight}>
-        <Feather color={colors.greyLight} name="more-horizontal" size={20} />
+        <Ionicons color={colors.greyLight} name="ellipsis-horizontal" size={20} />
       </View>
     </View>
   );

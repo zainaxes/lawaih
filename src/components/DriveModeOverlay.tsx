@@ -2,6 +2,8 @@ import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLawaih } from '../context/LawaihContext';
+import { LAWAIH_TOKENS } from '../theme/tokens';
+import { Z_INDEX } from '../theme/zIndex';
 
 interface DriveModeOverlayProps {
   visible: boolean;
@@ -65,9 +67,9 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 9999,
-        backgroundColor: '#0F1112',
-        color: '#FFFFFF',
+        zIndex: Z_INDEX.FULLSCREEN_OVERLAY,
+        backgroundColor: LAWAIH_TOKENS.bgVoid,
+        color: LAWAIH_TOKENS.textPrimary,
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -84,9 +86,9 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
             gap: 8,
             padding: '8px 14px',
             borderRadius: 9999,
-            backgroundColor: '#162424',
-            border: '1px solid rgba(52, 136, 136, 0.28)',
-            color: '#3E9C9C',
+            backgroundColor: LAWAIH_TOKENS.bgEditorial,
+            border: `1px solid ${LAWAIH_TOKENS.borderStrong}`,
+            color: LAWAIH_TOKENS.accentPrimaryHover,
             fontSize: 13,
             fontWeight: 700,
           }}

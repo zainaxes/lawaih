@@ -18,6 +18,8 @@ import {
 import dedupRulesData from '../data/dedupRules.json';
 import bookMetadataFixesData from '../data/bookMetadataFixes.json';
 import {
+  Article,
+  ArticleCategory,
   Author,
   Book,
   Category,
@@ -369,7 +371,7 @@ export function sanitizeTrack(
           id: raw.category_id,
           name: raw.category_name,
           slug: raw.category_slug || '',
-          gradient_colors: ['#0D6E4C', '#062E20'],
+          gradient_colors: ['#1F3333', '#0F1112'],
           sort_order: 0,
           is_active: true,
         }
@@ -1125,4 +1127,48 @@ export async function submitContentReport(payload: {
     // Email already delivered via FormSubmit
   }
 }
+
+export async function fetchArticleCategories(): Promise<ArticleCategory[]> {
+  try {
+    const { data, error } = await supabase
+      .from('article_categories')
+      .select('id, slug, name, sort_order')
+      .order('sort_order', { ascending: true });
+    if (error || !Array.isArray(data)) return [];
+    return data.map((row: any) => ({
+      id: String(row.id ?? row.slug ?? ''),
+      slug: String(row.slug ?? ''),
+      name: String(row.name ?? ''),
+      sort_order: typeof row.sort_order === 'number' ? row.sort_order : 0,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchArticles(): Promise<Article[]> {
+  try {
+    const { data, error } = await supabase
+      .from('articles')
+      .select('id, slug, title, excerpt, content, author_name, source_url, category_slugs, category_names, published_at')
+      .order('published_at', { ascending: false })
+      .limit(200);
+    if (error || !Array.isArray(data)) return [];
+    return data.map((row: any) => ({
+      id: String(row.id ?? row.slug ?? ''),
+      slug: row.slug ? String(row.slug) : undefined,
+      title: String(row.title ?? ''),
+      excerpt: row.excerpt ? String(row.excerpt) : null,
+      content: row.content ? String(row.content) : null,
+      author_name: row.author_name ? String(row.author_name) : null,
+      source_url: row.source_url ? String(row.source_url) : null,
+      category_slugs: Array.isArray(row.category_slugs) ? row.category_slugs.map(String) : [],
+      category_names: Array.isArray(row.category_names) ? row.category_names.map(String) : [],
+      published_at: row.published_at ? String(row.published_at) : null,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 

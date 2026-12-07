@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ENCORE, formatDuration, formatPosition } from '../../constants/encoreTheme';
+import { ENCORE, formatDuration, formatPosition, Z_INDEX } from '../../constants/encoreTheme';
 import { useLawaih } from '../../context/LawaihContext';
 import { mediaEngine } from '../../services/mediaEngine';
 import {
@@ -612,7 +612,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
         inset: compactMobileFullscreen ? 0 : undefined,
         height: compactMobileFullscreen ? '100dvh' : '100%',
         width: '100%',
-        zIndex: compactMobileFullscreen ? 950 : 1,
+        zIndex: compactMobileFullscreen ? Z_INDEX.DRAWER_PANEL : Z_INDEX.BASE,
         backgroundColor: bgColor,
         transition: 'background-color 350ms ease',
         display: 'flex',

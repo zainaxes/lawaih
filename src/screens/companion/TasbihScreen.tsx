@@ -147,7 +147,7 @@ export const TasbihScreen: React.FC<TasbihScreenProps> = ({ onBack }) => {
           <TextInput
             style={styles.customInput}
             placeholder="Custom Wazifa..."
-            placeholderTextColor="#777"
+            placeholderTextColor={ENCORE.textSubdued}
             value={customInput}
             onChangeText={setCustomInput}
           />
@@ -262,6 +262,7 @@ const styles = StyleSheet.create({
   headerSub: {
     color: colors.greyInactive,
     fontSize: 12,
+    fontVariant: ['tabular-nums'],
   },
   resetBtn: {
     backgroundColor: '#242424',
@@ -299,7 +300,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   pillTextActive: {
-    color: '#000',
+    color: '#FFFFFF',
     fontWeight: '700',
   },
   customRow: {
@@ -310,7 +311,7 @@ const styles = StyleSheet.create({
   },
   customInput: {
     flex: 1,
-    backgroundColor: '#181818',
+    backgroundColor: ENCORE.bgCharcoal,
     color: colors.white,
     borderRadius: 8,
     paddingHorizontal: 12,
@@ -324,7 +325,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   saveCustomText: {
-    color: '#000',
+    color: '#FFFFFF',
     fontWeight: '800',
   },
   center: {

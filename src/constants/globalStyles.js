@@ -1,5 +1,6 @@
 import colors from './colors';
 import fonts from './fonts';
+import { Z_INDEX } from '../theme/zIndex';
 
 // define space grid
 // /////////////////////////////////////////////////////////////////////////////
@@ -27,7 +28,7 @@ export default {
     position: 'absolute',
     bottom: 0,
     width: '100%',
-    zIndex: 50
+    zIndex: Z_INDEX.PLAYER_BAR
   },
 
   // flex

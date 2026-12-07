@@ -9,9 +9,10 @@ import {
   Text,
   View
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { colors, device, gStyle, images } from '../constants';
+import { Z_INDEX } from '../theme/zIndex';
 
 // components
 import LinearGradient from '../components/LinearGradient';
@@ -116,14 +117,14 @@ function Album({ navigation, route }) {
         </Animated.View>
         <View style={styles.header}>
           <TouchIcon
-            icon={<Feather color={colors.white} name="chevron-left" />}
+            icon={<Ionicons color={colors.white} name="chevron-back" />}
             onPress={() => navigation.goBack(null)}
           />
           <Animated.View style={{ opacity: opacityShuffle }}>
             <Text style={styles.headerTitle}>{album.title}</Text>
           </Animated.View>
           <TouchIcon
-            icon={<Feather color={colors.white} name="more-horizontal" />}
+            icon={<Ionicons color={colors.white} name="ellipsis-horizontal" />}
             onPress={() => {
               // update main state
               updateState('showMusicBar', !showMusicBar);
@@ -224,14 +225,14 @@ Album.propTypes = {
 const styles = StyleSheet.create({
   blurview: {
     ...StyleSheet.absoluteFill,
-    zIndex: 101
+    zIndex: Z_INDEX.MODAL_BACKDROP
   },
   containerHeader: {
     height: 89,
     position: 'absolute',
     top: 0,
     width: '100%',
-    zIndex: 100
+    zIndex: Z_INDEX.STICKY_HEADER
   },
   headerLinear: {
     height: 89,
