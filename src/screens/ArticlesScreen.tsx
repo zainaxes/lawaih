@@ -58,7 +58,7 @@ export default function ArticlesScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#1DB954" />
+        <ActivityIndicator size="large" color="#348888" />
       </View>
     );
   }
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     marginRight: 8,
   },
-  catChipActive: { backgroundColor: '#1DB954' },
+  catChipActive: { backgroundColor: '#348888' },
   catText: { color: '#C9D1D9', fontSize: 13, fontWeight: '600' },
   catTextActive: { color: '#08120B' },
   listContent: { padding: 16, paddingBottom: 96 },

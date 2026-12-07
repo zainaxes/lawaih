@@ -346,8 +346,8 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                           height: 36,
                           padding: '0 14px',
                           borderRadius: 9999,
-                          border: active ? '1px solid rgba(30,215,96,0.65)' : '1px solid rgba(255,255,255,0.12)',
-                          backgroundColor: active ? 'rgba(30,215,96,0.16)' : '#1C1C1C',
+                          border: active ? '1px solid rgba(52, 136, 136,0.65)' : '1px solid rgba(255,255,255,0.12)',
+                          backgroundColor: active ? 'rgba(52, 136, 136,0.16)' : '#1C1C1C',
                           color: active ? ENCORE.accentGreen : '#FFFFFF',
                           fontSize: 13,
                           fontWeight: 700,
@@ -410,9 +410,9 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                               padding: '8px 13px',
                               borderRadius: 9999,
                               border: selected
-                                ? '1px solid rgba(30,215,96,0.75)'
+                                ? '1px solid rgba(52, 136, 136,0.75)'
                                 : '1px solid rgba(255,255,255,0.12)',
-                              backgroundColor: selected ? 'rgba(30,215,96,0.2)' : '#1C1C1C',
+                              backgroundColor: selected ? 'rgba(52, 136, 136,0.2)' : '#1C1C1C',
                               color: selected ? ENCORE.accentGreen : '#FFFFFF',
                               fontSize: 12.5,
                               fontWeight: 700,
@@ -571,7 +571,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                       style={{
                         padding: '6px 10px',
                         borderRadius: 8,
-                        backgroundColor: 'rgba(30,215,96,0.14)',
+                        backgroundColor: 'rgba(52, 136, 136,0.14)',
                         color: ENCORE.accentGreen,
                         fontSize: 12,
                         fontWeight: 800,
@@ -615,7 +615,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                           borderRadius: 10,
                           backgroundColor: hasMatch ? '#1A1A1A' : 'rgba(255,255,255,0.03)',
                           border: checked
-                            ? '1px solid rgba(30,215,96,0.4)'
+                            ? '1px solid rgba(52, 136, 136,0.4)'
                             : '1px solid rgba(255,255,255,0.07)',
                           display: 'flex',
                           alignItems: 'center',
@@ -676,7 +676,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                               m.match_tier === 'semantic'
                                 ? 'rgba(61,145,244,0.18)'
                                 : hasMatch
-                                ? 'rgba(30,215,96,0.16)'
+                                ? 'rgba(52, 136, 136,0.16)'
                                 : 'rgba(255,255,255,0.08)',
                             color:
                               m.match_tier === 'semantic'
@@ -752,8 +752,8 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                     width: 64,
                     height: 64,
                     borderRadius: '50%',
-                    backgroundColor: 'rgba(30,215,96,0.18)',
-                    border: '1px solid rgba(30,215,96,0.5)',
+                    backgroundColor: 'rgba(52, 136, 136,0.18)',
+                    border: '1px solid rgba(52, 136, 136,0.5)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -784,7 +784,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                       alignItems: 'center',
                       gap: 8,
                       cursor: 'pointer',
-                      boxShadow: '0 0 24px rgba(30,215,96,0.4)',
+                      boxShadow: '0 0 24px rgba(52, 136, 136,0.4)',
                     }}
                   >
                     <Ionicons name="play" size={18} color="#000000" />

@@ -1,18 +1,7 @@
-/**
- * Lawaih Phase 4 — Distraction-Free Car / Commute Drive Mode Overlay
- *
- * High-contrast dark minimalist UI with oversized thumb targets (>= 64px):
- *  - Giant Play/Pause, Next, -10s Rewind (logs rewind micro-signal), Save/Heart
- *  - 3 quick-switch presets: Quran, Lectures, Daily Mix
- */
-
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ENCORE } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
-import { SmartArtwork } from './SmartArtwork';
-import { mediaSessionController } from '../services/mediaSessionController';
 
 interface DriveModeOverlayProps {
   visible: boolean;
@@ -21,247 +10,251 @@ interface DriveModeOverlayProps {
 
 export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onClose }) => {
   const {
-    catalog,
     playback,
     togglePlayPause,
     playNext,
+    playPrevious,
     seekTo,
-    likedTrackIds,
-    toggleLike,
-    playTrack,
-    showToast,
   } = useLawaih();
+
+  // Acquire Screen Wake Lock while Car Mode is open
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof navigator === 'undefined') return;
+    let sentinel: { release?: () => Promise<void> } | null = null;
+    let active = true;
+
+    const requestLock = async () => {
+      try {
+        const wl = (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release?: () => Promise<void> }> } }).wakeLock;
+        if (wl && active) {
+          sentinel = await wl.request('screen');
+        }
+      } catch {
+        // Wake Lock unsupported or denied
+      }
+    };
+
+    requestLock();
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        requestLock();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (sentinel?.release) {
+        sentinel.release().catch(() => {});
+      }
+    };
+  }, [visible]);
 
   if (!visible || Platform.OS !== 'web') return null;
 
   const track = playback.currentTrack;
-  const isLiked = Boolean(track && likedTrackIds.includes(track.id));
-
-  const handleRewind10 = () => {
-    if (!track) return;
-    const posMs = playback.positionMillis || 0;
-    mediaSessionController.logLockScreenRewind(track, Math.floor(posMs / 1000));
-    seekTo(Math.max(0, posMs - 10000));
-  };
-
-  const playPreset = (mode: 'quran' | 'lectures' | 'daily') => {
-    const all = (catalog?.tracks || []).filter((t) => !t.is_live_stream);
-    if (all.length === 0) return;
-    let pool = all;
-    if (mode === 'quran') {
-      pool = all.filter((t) => (t.category?.slug || '').toLowerCase() === 'quran');
-    } else if (mode === 'lectures') {
-      pool = all.filter((t) => {
-        const s = (t.category?.slug || '').toLowerCase();
-        return s === 'bayans' || s === 'tafsir-dars';
-      });
-    }
-    const chosen = pool.length > 0 ? pool : all;
-    playTrack(chosen[0], chosen.slice(0, 25));
-    showToast(
-      mode === 'quran'
-        ? 'Drive Mode · Quran Tilawat'
-        : mode === 'lectures'
-          ? 'Drive Mode · Sunni Bayans'
-          : 'Drive Mode · Daily Mix'
-    );
-  };
+  const posMs = playback.positionMillis || 0;
+  const durMs = playback.durationMillis || 0;
 
   return (
     <div
       role="dialog"
-      aria-label="Drive Mode"
+      aria-label="Car Mode"
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 990,
-        backgroundColor: '#000000',
+        zIndex: 9999,
+        backgroundColor: '#0F1112',
+        color: '#FFFFFF',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        padding: '24px 24px calc(28px + var(--sab, 0px))',
+        padding: '28px 24px 36px',
+        userSelect: 'none',
       }}
     >
-      {/* Top Bar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Ionicons name="car-sport" size={22} color={ENCORE.accentGreen} />
-          <span style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 800 }}>Drive Mode</span>
+      {/* Top Bar: Single Exit Button */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '8px 14px',
+            borderRadius: 9999,
+            backgroundColor: '#162424',
+            border: '1px solid rgba(52, 136, 136, 0.28)',
+            color: '#3E9C9C',
+            fontSize: 13,
+            fontWeight: 700,
+          }}
+        >
+          <Ionicons name="car-sport-outline" size={18} color="#348888" />
+          <span>Car Mode</span>
         </div>
+
         <button
           type="button"
           onClick={onClose}
           style={{
-            height: 44,
-            padding: '0 20px',
+            minHeight: 52,
+            padding: '0 22px',
             borderRadius: 9999,
-            border: 'none',
-            backgroundColor: '#242424',
+            border: '1px solid rgba(52, 136, 136, 0.28)',
+            backgroundColor: '#162424',
             color: '#FFFFFF',
-            fontSize: 14,
+            fontSize: 16,
             fontWeight: 700,
             cursor: 'pointer',
           }}
         >
-          Exit Drive Mode
+          Exit Car Mode
         </button>
       </div>
 
-      {/* Center Track Info */}
+      {/* Center: Huge High-Contrast Track Title + Scholar Name */}
+      <div style={{ textAlign: 'center', padding: '0 12px', maxWidth: 760, margin: '0 auto' }}>
+        <h1
+          style={{
+            margin: 0,
+            fontSize: 'clamp(1.75rem, 5vw, 3rem)',
+            fontWeight: 800,
+            lineHeight: 1.15,
+            color: '#FFFFFF',
+            letterSpacing: '-0.02em',
+          }}
+        >
+          {track?.title || 'Nothing Playing'}
+        </h1>
+        <p
+          style={{
+            margin: '14px 0 0',
+            fontSize: 'clamp(1.1rem, 3vw, 1.5rem)',
+            fontWeight: 600,
+            color: '#B3B3B3',
+          }}
+        >
+          {(track as unknown as { reciter_name?: string; scholar_name?: string; artist?: string })?.reciter_name ||
+            (track as unknown as { scholar_name?: string })?.scholar_name ||
+            (track as unknown as { artist?: string })?.artist ||
+            'Select a recitation or lecture'}
+        </p>
+      </div>
+
+      {/* Bottom: Oversized Thumb Targets */}
       <div
         style={{
           display: 'flex',
-          flexDirection: 'column',
           alignItems: 'center',
-          textAlign: 'center',
-          gap: 18,
-          maxWidth: 520,
-          margin: '0 auto',
+          justifyContent: 'center',
+          gap: 'clamp(14px, 3vw, 28px)',
+          flexWrap: 'wrap',
         }}
       >
-        <SmartArtwork
-          uri={track?.cover_url || track?.reciter?.avatar_url}
-          title={track?.title || 'Lawaih'}
-          categoryHint={track?.category?.slug || 'quran'}
-          size={168}
-          borderRadius={16}
-        />
-        <div>
-          <div style={{ color: '#FFFFFF', fontSize: 28, fontWeight: 800, lineHeight: 1.2 }}>
-            {track?.title || 'Tap a preset below to start'}
-          </div>
-          <div style={{ color: ENCORE.textSecondary, fontSize: 18, fontWeight: 600, marginTop: 6 }}>
-            {track?.reciter?.name || 'Lawaih Ahl-us-Sunnah Audio'}
-          </div>
-        </div>
-      </div>
+        <button
+          type="button"
+          aria-label="Previous track"
+          onClick={() => playPrevious?.()}
+          style={{
+            width: 72,
+            height: 72,
+            borderRadius: 9999,
+            border: '1px solid rgba(52, 136, 136, 0.28)',
+            backgroundColor: '#162424',
+            color: '#FFFFFF',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+          }}
+        >
+          <Ionicons name="play-skip-back" size={30} color="#FFFFFF" />
+        </button>
 
-      {/* Oversized High-Contrast Controls */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 22, maxWidth: 520, width: '100%', margin: '0 auto' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, alignItems: 'center' }}>
-          <button
-            type="button"
-            aria-label="Rewind 10 seconds"
-            onClick={handleRewind10}
-            style={{
-              height: 76,
-              borderRadius: 20,
-              border: 'none',
-              backgroundColor: '#1C1C1C',
-              color: '#FFFFFF',
-              fontSize: 17,
-              fontWeight: 800,
-              cursor: 'pointer',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 4,
-            }}
-          >
-            <Ionicons name="play-back" size={24} color="#FFF" />
-            <span>-10s</span>
-          </button>
+        <button
+          type="button"
+          aria-label="Rewind 15 seconds"
+          onClick={() => seekTo(Math.max(0, posMs - 15000))}
+          style={{
+            width: 76,
+            height: 76,
+            borderRadius: 9999,
+            border: '1px solid rgba(52, 136, 136, 0.28)',
+            backgroundColor: '#162424',
+            color: '#FFFFFF',
+            fontSize: 18,
+            fontWeight: 800,
+            cursor: 'pointer',
+          }}
+        >
+          -15s
+        </button>
 
-          <button
-            type="button"
-            aria-label={playback.isPlaying ? 'Pause' : 'Play'}
-            onClick={togglePlayPause}
-            style={{
-              gridColumn: 'span 2',
-              height: 88,
-              borderRadius: 9999,
-              border: 'none',
-              backgroundColor: ENCORE.accentGreen,
-              color: '#000000',
-              fontSize: 22,
-              fontWeight: 900,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 10,
-            }}
-          >
-            <Ionicons name={playback.isPlaying ? 'pause' : 'play'} size={34} color="#000" />
-            <span>{playback.isPlaying ? 'Pause' : 'Play'}</span>
-          </button>
+        <button
+          type="button"
+          aria-label={playback.isPlaying ? 'Pause' : 'Play'}
+          onClick={togglePlayPause}
+          style={{
+            width: 108,
+            height: 108,
+            borderRadius: 9999,
+            border: 'none',
+            backgroundColor: '#348888',
+            color: '#FFFFFF',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+          }}
+        >
+          <Ionicons
+            name={playback.isPlaying ? 'pause' : 'play'}
+            size={48}
+            color="#FFFFFF"
+            style={playback.isPlaying ? undefined : { marginLeft: 4 }}
+          />
+        </button>
 
-          <button
-            type="button"
-            aria-label="Next track"
-            onClick={playNext}
-            style={{
-              height: 76,
-              borderRadius: 20,
-              border: 'none',
-              backgroundColor: '#1C1C1C',
-              color: '#FFFFFF',
-              fontSize: 15,
-              fontWeight: 800,
-              cursor: 'pointer',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 4,
-            }}
-          >
-            <Ionicons name="play-skip-forward" size={24} color="#FFF" />
-            <span>Next</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          aria-label="Forward 15 seconds"
+          onClick={() => seekTo(durMs > 0 ? Math.min(durMs, posMs + 15000) : posMs + 15000)}
+          style={{
+            width: 76,
+            height: 76,
+            borderRadius: 9999,
+            border: '1px solid rgba(52, 136, 136, 0.28)',
+            backgroundColor: '#162424',
+            color: '#FFFFFF',
+            fontSize: 18,
+            fontWeight: 800,
+            cursor: 'pointer',
+          }}
+        >
+          +15s
+        </button>
 
-        {/* Save + 3 Quick-Switch Presets */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
-          <button
-            type="button"
-            onClick={() => track && toggleLike(track.id)}
-            style={{
-              height: 54,
-              borderRadius: 9999,
-              border: 'none',
-              backgroundColor: isLiked ? 'rgba(30,215,96,0.2)' : '#1C1C1C',
-              color: isLiked ? ENCORE.accentGreen : '#FFFFFF',
-              fontSize: 14,
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-            }}
-          >
-            <Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={20} color={isLiked ? ENCORE.accentGreen : '#FFF'} />
-            <span>Save</span>
-          </button>
-
-          {(
-            [
-              { id: 'quran', label: 'Quran' },
-              { id: 'lectures', label: 'Lectures' },
-              { id: 'daily', label: 'Daily Mix' },
-            ] as const
-          ).map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => playPreset(preset.id)}
-              style={{
-                height: 54,
-                borderRadius: 9999,
-                border: 'none',
-                backgroundColor: '#1C1C1C',
-                color: '#FFFFFF',
-                fontSize: 14.5,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          aria-label="Next track"
+          onClick={() => playNext?.()}
+          style={{
+            width: 72,
+            height: 72,
+            borderRadius: 9999,
+            border: '1px solid rgba(52, 136, 136, 0.28)',
+            backgroundColor: '#162424',
+            color: '#FFFFFF',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+          }}
+        >
+          <Ionicons name="play-skip-forward" size={30} color="#FFFFFF" />
+        </button>
       </div>
     </div>
   );

@@ -834,11 +834,11 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                 style={{
                   backgroundColor:
                     alert.kind === 'profile_unbanned'
-                      ? 'rgba(30,215,96,0.12)'
+                      ? 'rgba(52, 136, 136,0.12)'
                       : 'rgba(233,20,41,0.14)',
                   border: `1px solid ${
                     alert.kind === 'profile_unbanned'
-                      ? 'rgba(30,215,96,0.4)'
+                      ? 'rgba(52, 136, 136,0.4)'
                       : 'rgba(233,20,41,0.45)'
                   }`,
                   borderRadius: 10,
@@ -1171,8 +1171,8 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                   marginBottom: 22,
                   padding: 18,
                   borderRadius: 10,
-                  backgroundColor: 'rgba(30,215,96,0.12)',
-                  border: '1px solid rgba(30,215,96,0.45)',
+                  backgroundColor: 'rgba(52, 136, 136,0.12)',
+                  border: '1px solid rgba(52, 136, 136,0.45)',
                 }}
               >
                 <div style={{ fontSize: 15.5, fontWeight: 800, color: ENCORE.accentGreen, marginBottom: 6 }}>
@@ -1429,7 +1429,7 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                       padding: '0 16px',
                       borderRadius: 9999,
                       border: attributionMode === 'self' ? `1.5px solid ${ENCORE.accentGreen}` : '1px solid #727272',
-                      backgroundColor: attributionMode === 'self' ? 'rgba(30,215,96,0.14)' : 'transparent',
+                      backgroundColor: attributionMode === 'self' ? 'rgba(52, 136, 136,0.14)' : 'transparent',
                       color: '#FFFFFF',
                       fontSize: 13,
                       fontWeight: 700,
@@ -1446,7 +1446,7 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                       padding: '0 16px',
                       borderRadius: 9999,
                       border: attributionMode === 'scholar' ? `1.5px solid ${ENCORE.accentGreen}` : '1px solid #727272',
-                      backgroundColor: attributionMode === 'scholar' ? 'rgba(30,215,96,0.14)' : 'transparent',
+                      backgroundColor: attributionMode === 'scholar' ? 'rgba(52, 136, 136,0.14)' : 'transparent',
                       color: '#FFFFFF',
                       fontSize: 13,
                       fontWeight: 700,
@@ -2347,8 +2347,8 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                   marginBottom: 16,
                   padding: '12px 14px',
                   borderRadius: 8,
-                  backgroundColor: 'rgba(30,215,96,0.12)',
-                  border: '1px solid rgba(30,215,96,0.4)',
+                  backgroundColor: 'rgba(52, 136, 136,0.12)',
+                  border: '1px solid rgba(52, 136, 136,0.4)',
                   fontSize: 13.5,
                   color: '#E8F7EE',
                 }}

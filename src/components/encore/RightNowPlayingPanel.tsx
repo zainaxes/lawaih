@@ -524,8 +524,8 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                     type="button"
                     onClick={() => setMushafLang((m) => (m === 'ur' ? 'en' : 'ur'))}
                     style={{
-                      backgroundColor: 'rgba(30, 215, 96, 0.16)',
-                      border: '1px solid rgba(30, 215, 96, 0.35)',
+                      backgroundColor: 'rgba(52, 136, 136, 0.16)',
+                      border: '1px solid rgba(52, 136, 136, 0.35)',
                       color: ENCORE.accentGreen,
                       fontSize: 11,
                       fontWeight: 700,

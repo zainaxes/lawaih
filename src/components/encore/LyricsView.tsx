@@ -359,7 +359,7 @@ async function exportSpotifyQuotePng(
   // Footer brand stamp
   ctx.direction = 'ltr';
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#1ED760';
+  ctx.fillStyle = '#348888';
   ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('LAWAIH', 96, H - 96);
 
@@ -1105,7 +1105,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                                 : 'rgba(255, 255, 255, 0.72)',
                               fontWeight: isQuranArabic || isUrduKalam ? 400 : isCurrentWord ? 800 : 700,
                               textShadow: isCurrentWord
-                                ? '0 0 18px rgba(30, 215, 96, 0.35)'
+                                ? '0 0 18px rgba(52, 136, 136, 0.35)'
                                 : 'none',
                               transition: 'color 90ms linear',
                               display: 'inline',

@@ -146,7 +146,7 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
         eyebrow: `${periodLabel} · Time Listened`,
         headline: `${hydratedRecap.total_minutes.toLocaleString()} minutes`,
         metric: null as string | null,
-        accent: '#1ED760',
+        accent: '#348888',
         bg: 'linear-gradient(160deg, #103221 0%, #121212 65%)',
       },
       {
@@ -170,7 +170,7 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
         eyebrow: `${periodLabel} · Streak`,
         headline: `${hydratedRecap.longest_streak_days} ${hydratedRecap.longest_streak_days === 1 ? 'Day' : 'Days'}`,
         metric: 'Longest listening streak' as string | null,
-        accent: '#1ED760',
+        accent: '#348888',
         bg: 'linear-gradient(160deg, #0E2F28 0%, #121212 65%)',
       },
       {
@@ -186,7 +186,7 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
         eyebrow: `Lawaih ${periodLabel}`,
         headline: 'Share Recap',
         metric: `${hydratedRecap.total_minutes} min listened` as string | null,
-        accent: '#1ED760',
+        accent: '#348888',
         bg: 'linear-gradient(160deg, #122E21 0%, #121212 65%)',
       },
     ],
@@ -274,7 +274,7 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
             height: 34,
             borderRadius: '50%',
             border: 'none',
-            backgroundColor: soundEnabled ? 'rgba(30,215,96,0.16)' : '#242424',
+            backgroundColor: soundEnabled ? 'rgba(52, 136, 136,0.16)' : '#242424',
             color: soundEnabled ? ENCORE.accentGreen : '#B3B3B3',
             cursor: 'pointer',
             display: 'inline-flex',
@@ -361,7 +361,7 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
             {activeSlide.id === 'minutes' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>
                 {[
-                  { label: 'Quran', val: hydratedRecap.format_minutes.quran, color: '#1ED760' },
+                  { label: 'Quran', val: hydratedRecap.format_minutes.quran, color: '#348888' },
                   { label: 'Bayans', val: hydratedRecap.format_minutes.lecture, color: '#60A5FA' },
                   { label: 'Naats', val: hydratedRecap.format_minutes.naat, color: '#FBBF24' },
                   { label: 'Kutub', val: hydratedRecap.format_minutes.book, color: '#C084FC' },

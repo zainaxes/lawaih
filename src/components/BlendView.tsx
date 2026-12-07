@@ -172,7 +172,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
         badgeTitle: blend.shared_top_reciter_name || 'Ahl-us-Sunnah Harmony',
         badgeSubtitle: 'Create your own free Blend at lawaih.zainaxes.com/blend',
         artworkUrl: blend.tracks[0]?.cover_url || null,
-        accentHex: '#1ED760',
+        accentHex: '#348888',
       });
       await downloadOrShareCardPng(
         dataUrl,
@@ -204,7 +204,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
           <span
             style={{
               display: 'inline-block',
-              backgroundColor: 'rgba(30,215,96,0.16)',
+              backgroundColor: 'rgba(52, 136, 136,0.16)',
               color: ENCORE.accentGreen,
               padding: '4px 12px',
               borderRadius: 9999,
@@ -376,7 +376,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
                         padding: '0 14px',
                         borderRadius: 9999,
                         border: `1px solid ${selected ? ENCORE.accentGreen : ENCORE.borderSubtle}`,
-                        backgroundColor: selected ? 'rgba(30,215,96,0.18)' : '#181818',
+                        backgroundColor: selected ? 'rgba(52, 136, 136,0.18)' : '#181818',
                         color: selected ? ENCORE.accentGreen : '#FFFFFF',
                         fontSize: 13,
                         fontWeight: 600,
@@ -618,7 +618,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
                       fontWeight: 700,
                       backgroundColor:
                         entry.contributor === 'A'
-                          ? 'rgba(30,215,96,0.16)'
+                          ? 'rgba(52, 136, 136,0.16)'
                           : 'rgba(61,145,244,0.18)',
                       color: entry.contributor === 'A' ? ENCORE.accentGreen : '#7CC4FF',
                     }}

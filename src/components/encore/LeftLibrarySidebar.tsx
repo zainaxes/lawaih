@@ -426,7 +426,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                   width: 48,
                   height: 48,
                   borderRadius: 4,
-                  background: 'linear-gradient(135deg, #1ED760 0%, #0E4D2A 100%)',
+                  background: 'linear-gradient(135deg, #348888 0%, #0E4D2A 100%)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',

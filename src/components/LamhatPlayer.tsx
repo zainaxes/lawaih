@@ -710,8 +710,8 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                   height: 30,
                   padding: '0 12px',
                   borderRadius: 9999,
-                  border: selected ? '1px solid rgba(30,215,96,0.75)' : '1px solid rgba(255,255,255,0.16)',
-                  backgroundColor: selected ? 'rgba(30,215,96,0.2)' : 'rgba(18,18,18,0.55)',
+                  border: selected ? '1px solid rgba(52, 136, 136,0.75)' : '1px solid rgba(255,255,255,0.16)',
+                  backgroundColor: selected ? 'rgba(52, 136, 136,0.2)' : 'rgba(18,18,18,0.55)',
                   backdropFilter: 'blur(12px)',
                   color: selected ? ENCORE.accentGreen : '#FFFFFF',
                   fontSize: 12,
@@ -940,8 +940,8 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                         style={{
                           padding: '4px 10px',
                           borderRadius: 9999,
-                          backgroundColor: 'rgba(30,215,96,0.18)',
-                          border: '1px solid rgba(30,215,96,0.4)',
+                          backgroundColor: 'rgba(52, 136, 136,0.18)',
+                          border: '1px solid rgba(52, 136, 136,0.4)',
                           color: ENCORE.accentGreen,
                           fontSize: 11,
                           fontWeight: 700,
@@ -1142,7 +1142,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                           alignItems: 'center',
                           gap: 8,
                           cursor: 'pointer',
-                          boxShadow: '0 0 24px rgba(30,215,96,0.45)',
+                          boxShadow: '0 0 24px rgba(52, 136, 136,0.45)',
                         }}
                       >
                         <Ionicons name="play-circle" size={20} color="#000000" />
@@ -1447,8 +1447,8 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
               style={{
                 height: 40,
                 borderRadius: 8,
-                border: '1px solid rgba(30,215,96,0.4)',
-                backgroundColor: 'rgba(30,215,96,0.12)',
+                border: '1px solid rgba(52, 136, 136,0.4)',
+                backgroundColor: 'rgba(52, 136, 136,0.12)',
                 color: ENCORE.accentGreen,
                 fontSize: 13,
                 fontWeight: 700,

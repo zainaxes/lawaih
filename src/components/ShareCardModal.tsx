@@ -97,7 +97,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
           // Proceed cleanly if logo asset fails to decode
         }
 
-        ctx.fillStyle = '#1ED760';
+        ctx.fillStyle = '#348888';
         ctx.font = '800 30px sans-serif';
         ctx.fillText('LAWAIH · لوائح', w / 2, h - 72);
 

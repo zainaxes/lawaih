@@ -1695,7 +1695,7 @@ export const AppShell: React.FC = () => {
                 width: 8,
                 height: 8,
                 borderRadius: '50%',
-                backgroundColor: '#1DB954',
+                backgroundColor: '#348888',
               }}
             />
             Offline Mode • Playing from Your Library
@@ -1811,7 +1811,7 @@ export const AppShell: React.FC = () => {
               position: 'fixed',
               right: 20,
               bottom: isDesktop ? 92 : 132,
-              backgroundColor: '#1ED760',
+              backgroundColor: '#348888',
               color: '#000000',
               border: 'none',
               padding: '9px 16px',

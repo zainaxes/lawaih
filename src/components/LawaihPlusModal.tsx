@@ -88,7 +88,7 @@ export const LawaihPlusModal: React.FC<LawaihPlusModalProps> = ({
                 letterSpacing: '0.08em',
                 textTransform: 'uppercase',
                 color: ENCORE.accentGreen,
-                backgroundColor: 'rgba(30,215,96,0.12)',
+                backgroundColor: 'rgba(52, 136, 136,0.12)',
                 padding: '4px 10px',
                 borderRadius: 9999,
               }}

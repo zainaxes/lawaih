@@ -236,14 +236,14 @@ function buildSecurityHeaders() {
     "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.quran.com https://api.alquran.cloud https://lrclib.net https://formsubmit.co https://challenges.cloudflare.com https://archive.org https://*.archive.org https://lawaih.zainaxes.com https://creators.lawaih.zainaxes.com https://api.github.com https://unpkg.com https://cdn.jsdelivr.net",
     "worker-src 'self' blob: https://unpkg.com https://cdn.jsdelivr.net",
     "frame-src 'self' https://challenges.cloudflare.com",
-    "frame-ancestors 'none'",
+    "frame-ancestors 'self'",
     "object-src 'none'",
     "base-uri 'self'",
   ].join('; ');
 
   return {
     'Content-Security-Policy': csp,
-    'X-Frame-Options': 'DENY',
+    'X-Frame-Options': 'SAMEORIGIN',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self)',

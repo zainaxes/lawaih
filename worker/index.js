@@ -38,6 +38,7 @@ import {
 import { handleMintStreamToken } from './streamGuard.js';
 import { handleBillingV1Route } from './billingRoutes.js';
 import { withEdgeSwrCache } from './edgeCache.js';
+import { handlePhaseUpgradeRoutes } from './phaseUpgradeRoutes.js';
 export { HalqahRoomDO } from './halqahRoomDO.js';
 export { UserConnectDO } from './userConnectDO.js';
 
@@ -1715,6 +1716,11 @@ export default {
 
     if (pathname === '/api/health') {
       return jsonResponse({ ok: true, app: 'Lawaih', r2Connected: Boolean(env.LAWAIH_R2) });
+    }
+
+    const phaseUpgradeResp = await handlePhaseUpgradeRoutes(request, env, url, CORS_HEADERS);
+    if (phaseUpgradeResp) {
+      return phaseUpgradeResp;
     }
 
     // -------------------------------------------------------------------------

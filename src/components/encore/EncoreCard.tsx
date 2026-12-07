@@ -165,7 +165,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
                 width: 48,
                 height: 48,
                 borderRadius: '50%',
-                backgroundColor: '#1DB954',
+                backgroundColor: '#348888',
                 border: 'none',
                 display: 'flex',
                 alignItems: 'center',

@@ -519,7 +519,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                             width: avatarSize,
                             height: avatarSize,
                             borderRadius: avatarSize / 2,
-                            borderColor: selected ? '#1ED760' : 'transparent',
+                            borderColor: selected ? '#348888' : 'transparent',
                           },
                         ]}
                       >
@@ -802,7 +802,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
             />
           </div>
 
-          {/* Lower 38%: Brand Mark + Strict 2-line Copy + Full-width #1ED760 Pill */}
+          {/* Lower 38%: Brand Mark + Strict 2-line Copy + Full-width #348888 Pill */}
           <div
             style={{
               flex: 1,
@@ -878,7 +878,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                 height: 52,
                 borderRadius: 9999,
                 border: 'none',
-                backgroundColor: '#1ED760',
+                backgroundColor: '#348888',
                 color: '#000000',
                 fontSize: 16,
                 fontWeight: 800,
@@ -1047,8 +1047,8 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                   width: '100%',
                   height: 40,
                   borderRadius: 10,
-                  border: '1px solid rgba(30, 215, 96, 0.36)',
-                  backgroundColor: 'rgba(30, 215, 96, 0.12)',
+                  border: '1px solid rgba(52, 136, 136, 0.36)',
+                  backgroundColor: 'rgba(52, 136, 136, 0.12)',
                   color: ENCORE.accentGreen,
                   fontSize: 12.5,
                   fontWeight: 700,
@@ -1182,7 +1182,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                             borderRadius: '50%',
                             padding: 3,
                             border: isSelected
-                              ? '2.5px solid #1ED760'
+                              ? '2.5px solid #348888'
                               : '2.5px solid transparent',
                             boxSizing: 'border-box',
                             transition: 'border-color 160ms ease',
@@ -1242,7 +1242,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                                 width: 24,
                                 height: 24,
                                 borderRadius: '50%',
-                                backgroundColor: '#1ED760',
+                                backgroundColor: '#348888',
                                 color: '#000000',
                                 display: 'flex',
                                 alignItems: 'center',
@@ -1453,12 +1453,12 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                         padding: '0 14px',
                         borderRadius: 9999,
                         border: active
-                          ? '1.5px solid #1ED760'
+                          ? '1.5px solid #348888'
                           : '1.5px solid rgba(255,255,255,0.12)',
                         backgroundColor: active
-                          ? 'rgba(30, 215, 96, 0.18)'
+                          ? 'rgba(52, 136, 136, 0.18)'
                           : '#1E1E1E',
-                        color: active ? '#1ED760' : '#FFFFFF',
+                        color: active ? '#348888' : '#FFFFFF',
                         fontSize: 13,
                         fontWeight: 700,
                         display: 'inline-flex',
@@ -1470,7 +1470,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                       <Ionicons
                         name={intent.icon as any}
                         size={14}
-                        color={active ? '#1ED760' : '#B3B3B3'}
+                        color={active ? '#348888' : '#B3B3B3'}
                       />
                       <span>{intent.label}</span>
                     </button>
@@ -1539,7 +1539,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                           width: 24,
                           height: 24,
                           borderRadius: '50%',
-                          backgroundColor: '#1ED760',
+                          backgroundColor: '#348888',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -1555,7 +1555,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
             </div>
           </div>
 
-          {/* Bottom Full-Width #1ED760 Pill */}
+          {/* Bottom Full-Width #348888 Pill */}
           <div
             style={{
               position: 'absolute',
@@ -1578,7 +1578,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                 height: 52,
                 borderRadius: 9999,
                 border: 'none',
-                backgroundColor: '#1ED760',
+                backgroundColor: '#348888',
                 color: '#000000',
                 fontSize: 16,
                 fontWeight: 800,
@@ -1814,7 +1814,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
           </div>
         </div>
 
-        {/* Lower Section: Strict 2-line Copy + Full-width #1ED760 Pill */}
+        {/* Lower Section: Strict 2-line Copy + Full-width #348888 Pill */}
         <div
           style={{
             position: 'relative',
@@ -1863,7 +1863,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
               height: 52,
               borderRadius: 9999,
               border: 'none',
-              backgroundColor: '#1ED760',
+              backgroundColor: '#348888',
               color: '#000000',
               fontSize: 16,
               fontWeight: 800,
@@ -1993,7 +1993,7 @@ const nativeStyles = StyleSheet.create({
     width: '100%',
     height: 52,
     borderRadius: 999,
-    backgroundColor: '#1ED760',
+    backgroundColor: '#348888',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2081,7 +2081,7 @@ const nativeStyles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#1ED760',
+    backgroundColor: '#348888',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2129,7 +2129,7 @@ const nativeStyles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#1ED760',
+    backgroundColor: '#348888',
     alignItems: 'center',
     justifyContent: 'center',
   },

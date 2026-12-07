@@ -946,7 +946,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                             width: 36,
                             height: 36,
                             borderRadius: '50%',
-                            backgroundColor: '#1DB954',
+                            backgroundColor: '#348888',
                             border: 'none',
                             display: 'flex',
                             alignItems: 'center',

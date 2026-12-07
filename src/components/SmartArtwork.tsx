@@ -35,7 +35,7 @@ interface SmartArtworkProps {
 
 // 16 rich editorial Spotify-grade track palettes (unique deterministic pick per track.id)
 const EDITORIAL_TRACK_PALETTES: Array<{ bg: [string, string]; accent: string }> = [
-  { bg: ['#1B5E3F', '#0B2418'], accent: '#1ED760' },
+  { bg: ['#1B5E3F', '#0B2418'], accent: '#348888' },
   { bg: ['#1D4E6B', '#0A1E2B'], accent: '#56CCF2' },
   { bg: ['#6A2E35', '#260E12'], accent: '#F2994A' },
   { bg: ['#432B66', '#170D26'], accent: '#BB86FC' },

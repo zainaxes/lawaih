@@ -65,7 +65,7 @@ const ROOM_TEMPLATES: Array<{
     title: 'Friday Surah Al-Kahf',
     subtitle: 'Pre-loaded Jumu’ah recitation room with Synced Mushaf',
     icon: 'sunny-outline',
-    accent: '#1ED760',
+    accent: '#348888',
   },
   {
     id: 'tahajjud_mulk',
@@ -475,7 +475,7 @@ export const HalqahRoom: React.FC<HalqahRoomProps> = ({ roomCode, onNavigate }) 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
             <span
               style={{
-                backgroundColor: 'rgba(30,215,96,0.16)',
+                backgroundColor: 'rgba(52, 136, 136,0.16)',
                 color: ENCORE.accentGreen,
                 padding: '4px 10px',
                 borderRadius: 9999,
@@ -827,8 +827,8 @@ export const HalqahRoom: React.FC<HalqahRoomProps> = ({ roomCode, onNavigate }) 
       {!audioUnlocked && roomState?.playback_state === 'playing' && roomState?.track_meta ? (
         <div
           style={{
-            backgroundColor: 'rgba(30,215,96,0.14)',
-            border: '1px solid rgba(30,215,96,0.4)',
+            backgroundColor: 'rgba(52, 136, 136,0.14)',
+            border: '1px solid rgba(52, 136, 136,0.4)',
             borderRadius: 12,
             padding: '12px 16px',
             marginBottom: 18,

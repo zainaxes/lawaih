@@ -286,7 +286,7 @@ export const ReflectionClipsModal: React.FC<ReflectionClipsModalProps> = ({
               position: 'absolute',
               inset: 0,
               background:
-                'radial-gradient(circle at 50% 25%, rgba(30, 215, 96, 0.18) 0%, rgba(18, 18, 18, 0.96) 68%)',
+                'radial-gradient(circle at 50% 25%, rgba(52, 136, 136, 0.18) 0%, rgba(18, 18, 18, 0.96) 68%)',
               pointerEvents: 'none',
             }}
           />
@@ -328,7 +328,7 @@ export const ReflectionClipsModal: React.FC<ReflectionClipsModalProps> = ({
                     letterSpacing: '0.06em',
                     textTransform: 'uppercase',
                     color: ENCORE.accentGreen,
-                    backgroundColor: 'rgba(30, 215, 96, 0.14)',
+                    backgroundColor: 'rgba(52, 136, 136, 0.14)',
                     padding: '4px 10px',
                     borderRadius: 9999,
                   }}
@@ -504,8 +504,8 @@ export const ReflectionClipsModal: React.FC<ReflectionClipsModalProps> = ({
                   fontSize: 11.5,
                   fontWeight: 700,
                   color: ENCORE.accentGreen,
-                  backgroundColor: 'rgba(30, 215, 96, 0.12)',
-                  border: '1px solid rgba(30, 215, 96, 0.3)',
+                  backgroundColor: 'rgba(52, 136, 136, 0.12)',
+                  border: '1px solid rgba(52, 136, 136, 0.3)',
                   borderRadius: 9999,
                   padding: '4px 12px',
                 }}
@@ -567,7 +567,7 @@ export const ReflectionClipsModal: React.FC<ReflectionClipsModalProps> = ({
                   height: 38,
                   borderRadius: 9999,
                   border: '1px solid rgba(255,255,255,0.14)',
-                  backgroundColor: isLiked ? 'rgba(30, 215, 96, 0.16)' : '#1E1E1E',
+                  backgroundColor: isLiked ? 'rgba(52, 136, 136, 0.16)' : '#1E1E1E',
                   color: isLiked ? ENCORE.accentGreen : '#FFFFFF',
                   fontSize: 12.5,
                   fontWeight: 700,

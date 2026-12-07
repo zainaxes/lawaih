@@ -157,7 +157,7 @@ export const DevicePickerPopover: React.FC<DevicePickerPopoverProps> = ({
                   gap: 10,
                   padding: '10px 12px',
                   borderRadius: 8,
-                  backgroundColor: active ? 'rgba(30,215,96,0.14)' : 'rgba(255,255,255,0.05)',
+                  backgroundColor: active ? 'rgba(52, 136, 136,0.14)' : 'rgba(255,255,255,0.05)',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>

@@ -498,7 +498,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                           padding: '0 16px',
                           borderRadius: 9999,
                           border: active ? `1.5px solid ${ENCORE.accentGreen}` : '1px solid #727272',
-                          backgroundColor: active ? 'rgba(30,215,96,0.14)' : '#181818',
+                          backgroundColor: active ? 'rgba(52, 136, 136,0.14)' : '#181818',
                           color: active ? '#FFFFFF' : ENCORE.textSecondary,
                           fontSize: 13.5,
                           fontWeight: 700,

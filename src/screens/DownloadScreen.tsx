@@ -183,8 +183,8 @@ export const DownloadScreen: React.FC<{ onNavigate?: (path: string) => void }> =
                 fontWeight: 700,
                 letterSpacing: '0.08em',
                 textTransform: 'uppercase',
-                color: '#1ED760',
-                backgroundColor: 'rgba(30,215,96,0.12)',
+                color: '#348888',
+                backgroundColor: 'rgba(52, 136, 136,0.12)',
                 padding: '4px 10px',
                 borderRadius: 9999,
               }}
@@ -210,7 +210,7 @@ export const DownloadScreen: React.FC<{ onNavigate?: (path: string) => void }> =
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 8,
-                backgroundColor: '#1ED760',
+                backgroundColor: '#348888',
                 color: '#000000',
                 fontWeight: 800,
                 fontSize: 14.5,
@@ -289,7 +289,7 @@ export const DownloadScreen: React.FC<{ onNavigate?: (path: string) => void }> =
               style={{
                 backgroundColor: ENCORE.bgElevated || '#181818',
                 border: isCurrent
-                  ? '1px solid rgba(30,215,96,0.45)'
+                  ? '1px solid rgba(52, 136, 136,0.45)'
                   : '1px solid rgba(255,255,255,0.08)',
                 borderRadius: 12,
                 padding: 20,
@@ -317,8 +317,8 @@ export const DownloadScreen: React.FC<{ onNavigate?: (path: string) => void }> =
                       style={{
                         fontSize: 11,
                         fontWeight: 700,
-                        color: '#1ED760',
-                        backgroundColor: 'rgba(30,215,96,0.12)',
+                        color: '#348888',
+                        backgroundColor: 'rgba(52, 136, 136,0.12)',
                         padding: '2px 8px',
                         borderRadius: 9999,
                       }}

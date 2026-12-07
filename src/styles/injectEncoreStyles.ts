@@ -53,8 +53,8 @@ export function injectEncoreStyles(): void {
   --bg-elevated-hover: #2A2A2A;
   --bg-card-solid: #181818;
   --bg-card-solid-hover: #282828;
-  --accent-green: #1ED760;
-  --accent-green-hover: #3BE477;
+  --accent-green: #348888;
+  --accent-green-hover: #3E9C9C;
   --accent-live: #E91429;
   --accent-verified: #3D91F4;
   --text-primary: #FFFFFF;
@@ -92,7 +92,7 @@ button, input, textarea, select {
 }
 
 button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 2px solid #1ED760;
+  outline: 2px solid #348888;
   outline-offset: 2px;
 }
 
@@ -241,7 +241,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
     transform: translateY(0);
   }
   .encore-card-fab:hover {
-    background-color: #1ED760 !important;
+    background-color: #348888 !important;
     transform: translateY(0) scale(1.05);
   }
   .encore-qp-tile:hover,
@@ -255,7 +255,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
     transform: translateY(0);
   }
   .encore-quick-fab:hover {
-    background-color: #1ED760 !important;
+    background-color: #348888 !important;
     transform: translateY(0) scale(1.05);
   }
   .encore-track-row:hover {
@@ -271,7 +271,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input:focu
     opacity: 1;
   }
   .encore-range-wrap:hover .encore-range-fill {
-    background: #1ED760 !important;
+    background: #348888 !important;
   }
   .encore-range-wrap:hover .encore-range-thumb {
     opacity: 1;

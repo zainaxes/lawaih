@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   rowActive: {
-    backgroundColor: 'rgba(29, 185, 84, 0.12)',
+    backgroundColor: 'rgba(52, 136, 136, 0.12)',
   },
   indexText: {
     width: 24,

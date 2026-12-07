@@ -606,7 +606,7 @@ export async function fetchRemoteCatalog(): Promise<CatalogSnapshot> {
       cover_icon_url: getCategoryThumbnail(c.slug, c.name),
       gradient_colors: Array.isArray(c.gradient_colors)
         ? c.gradient_colors
-        : ['#1DB954', '#121212'],
+        : ['#348888', '#121212'],
     });
   }
 

@@ -404,7 +404,7 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
               {appealSent ? (
                 <div
                   style={{
-                    backgroundColor: 'rgba(30,215,96,0.12)',
+                    backgroundColor: 'rgba(52, 136, 136,0.12)',
                     color: ENCORE.accentGreen,
                     borderRadius: 10,
                     padding: '14px 16px',

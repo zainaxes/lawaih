@@ -214,7 +214,7 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
               padding: '0 16px',
               borderRadius: 9999,
               border: 'none',
-              backgroundColor: creatorAccessToken ? 'rgba(30,215,96,0.14)' : '#FFFFFF',
+              backgroundColor: creatorAccessToken ? 'rgba(52, 136, 136,0.14)' : '#FFFFFF',
               color: creatorAccessToken ? ENCORE.accentGreen : '#000000',
               fontSize: 13,
               fontWeight: 700,
@@ -377,7 +377,7 @@ export const CreatorStudio: React.FC<CreatorStudioProps> = ({ onNavigate }) => {
             </div>
 
             {[
-              { label: 'Save Rate', value: pct(diagnostics?.summary?.avg_save_rate), color: '#1ED760' },
+              { label: 'Save Rate', value: pct(diagnostics?.summary?.avg_save_rate), color: '#348888' },
               { label: 'Completion', value: pct(diagnostics?.summary?.avg_completion_rate), color: '#FFFFFF' },
               { label: 'Early Skips', value: pct(diagnostics?.summary?.avg_early_skip_rate), color: '#FFFFFF' },
               { label: 'Clip Joins', value: pct(diagnostics?.summary?.avg_lamhat_conversion_rate), color: '#FFFFFF' },

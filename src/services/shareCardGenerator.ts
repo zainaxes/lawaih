@@ -76,7 +76,7 @@ function loadCorsImage(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
-function extractAmbientColors(img: HTMLImageElement | null, fallbackAccent = '#1ED760'): {
+function extractAmbientColors(img: HTMLImageElement | null, fallbackAccent = '#348888'): {
   topRgb: string;
   bottomRgb: string;
   accentHex: string;
@@ -216,7 +216,7 @@ export async function generateQuoteShareCard(
 
   const proxiedUrl = toProxiedImageUrl(payload.artworkUrl);
   const artImg = proxiedUrl ? await loadCorsImage(proxiedUrl) : null;
-  const palette = extractAmbientColors(artImg, payload.accentOverride || '#1ED760');
+  const palette = extractAmbientColors(artImg, payload.accentOverride || '#348888');
 
   // 1. Ambient gradient background
   const bgGrad = ctx.createLinearGradient(0, 0, width * 0.25, height);
@@ -228,7 +228,7 @@ export async function generateQuoteShareCard(
 
   // Subtle emerald radial glow behind card
   const glow = ctx.createRadialGradient(width * 0.5, height * 0.32, 40, width * 0.5, height * 0.32, width * 0.72);
-  glow.addColorStop(0, 'rgba(30, 215, 96, 0.16)');
+  glow.addColorStop(0, 'rgba(52, 136, 136, 0.16)');
   glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
@@ -262,7 +262,7 @@ export async function generateQuoteShareCard(
   } else {
     ctx.fillStyle = '#1E3A2F';
     ctx.fillRect(innerX, headerY, artSize, artSize);
-    ctx.fillStyle = '#1ED760';
+    ctx.fillStyle = '#348888';
     ctx.font = '700 44px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -397,7 +397,7 @@ export async function generateRecapStoryCard(
   const ctx = canvas.getContext('2d');
   if (!ctx) return { dataUrl: '', blob: null };
 
-  const accent = payload.accentHex || '#1ED760';
+  const accent = payload.accentHex || '#348888';
   const proxiedUrl = toProxiedImageUrl(payload.artworkUrl);
   const artImg = proxiedUrl ? await loadCorsImage(proxiedUrl) : null;
   const palette = extractAmbientColors(artImg, accent);
@@ -435,7 +435,7 @@ export async function generateRecapStoryCard(
   ctx.fillStyle = 'rgba(24, 24, 24, 0.90)';
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(30, 215, 96, 0.35)';
+  ctx.strokeStyle = 'rgba(52, 136, 136, 0.35)';
   ctx.stroke();
 
   ctx.fillStyle = accent;
@@ -459,9 +459,9 @@ export async function generateRecapStoryCard(
   if (payload.badgeTitle && height >= 1600) {
     const bY = boxY + boxH + 72;
     drawRoundedRect(ctx, pad, bY, width - pad * 2, 220, 28);
-    ctx.fillStyle = 'rgba(30, 215, 96, 0.12)';
+    ctx.fillStyle = 'rgba(52, 136, 136, 0.12)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(30, 215, 96, 0.32)';
+    ctx.strokeStyle = 'rgba(52, 136, 136, 0.32)';
     ctx.stroke();
 
     ctx.fillStyle = accent;

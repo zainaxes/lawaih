@@ -277,7 +277,7 @@ export const AdminMLOpsDashboard: React.FC<AdminMLOpsDashboardProps> = ({ onNavi
                   style={{
                     padding: '12px 14px',
                     borderRadius: 6,
-                    backgroundColor: cfg.is_active ? 'rgba(30,215,96,0.12)' : '#202020',
+                    backgroundColor: cfg.is_active ? 'rgba(52, 136, 136,0.12)' : '#202020',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
