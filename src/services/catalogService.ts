@@ -9,7 +9,7 @@ import {
   sanitizeAvatarUrl,
 } from './artworkResolver';
 import { resolveVerifiedDurationSec } from '../utils/formatDuration';
-import { normalizeBookTitle } from '../utils/catalogHygiene';
+import { normalizeAuthorName, normalizeBookTitle } from '../utils/catalogHygiene';
 import { getCategoryThumbnail, isGarbageTrack } from '../data/categoryThumbnails';
 import {
   isCanonicalCategorySlug,
@@ -471,7 +471,7 @@ export function sanitizeBook(raw: any, authorsById: Map<string, Author>): Book {
   const author = authorRaw
     ? {
         ...authorRaw,
-        name: fix?.authorName || authorRaw.name,
+        name: normalizeAuthorName(fix?.authorName || authorRaw.name, 'Classical Sunni Scholar'),
         avatar_url: sanitizeAvatarUrl(authorRaw.avatar_url, authorRaw.id, authorRaw.slug),
       }
     : null;
@@ -687,6 +687,54 @@ function sanitizePostgrestPattern(val: string): string {
   return val.replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+const SURAH_SEARCH_ALIAS_GROUPS: string[][] = [
+  ['fatiha', 'fatihah', 'fateha', 'al-fatihah', 'al-fatiha', 'الفاتحة'],
+  ['baqarah', 'baqara', 'al-baqarah', 'البقرة'],
+  ['imran', 'ali imran', 'aal imran', 'al-imran', 'آل عمران'],
+  ['kahf', 'kahaf', 'al-kahf', 'الكهف'],
+  ['maryam', 'mariam', 'مريم'],
+  ['taha', 'ta-ha', 'ta ha', 'طه'],
+  ['yusuf', 'yousuf', 'يوسف'],
+  ['yasin', 'yaseen', 'ya-sin', 'ya sin', 'ya-seen', 'يس'],
+  ['rahman', 'rehman', 'ar-rahman', 'الرحمن'],
+  ['waqiah', 'waqia', 'al-waqiah', "al-waqi'ah", 'الواقعة'],
+  ['mulk', 'al-mulk', 'الملك'],
+  ['muzzammil', 'muzammil', 'al-muzzammil', 'المزمل'],
+  ['muddaththir', 'mudassir', 'al-muddaththir', 'المدثر'],
+  ['naba', 'an-naba', 'النبأ'],
+  ['qadr', 'al-qadr', 'القدر'],
+  ['kawthar', 'kausar', 'al-kawthar', 'الكوثر'],
+  ['ikhlas', 'al-ikhlas', 'الإخلاص'],
+  ['falaq', 'al-falaq', 'الفلق'],
+  ['nas', 'naas', 'an-nas', 'الناس'],
+  ['luqman', 'لقمان'],
+  ['sajdah', 'sajda', 'as-sajdah', 'السجدة'],
+  ['nur', 'noor', 'an-nur', 'النور'],
+  ['fath', 'al-fath', 'الفتح'],
+];
+
+export function expandCategorySearchVariants(query: string): string[] {
+  const clean = query.trim();
+  if (!clean) return [];
+  const norm = clean
+    .toLowerCase()
+    .replace(/^surah\s+/i, '')
+    .replace(/^sura\s+/i, '')
+    .replace(/^al[-\s]+/i, '')
+    .replace(/['’`]/g, '')
+    .trim();
+  const variants = new Set<string>([clean]);
+  for (const group of SURAH_SEARCH_ALIAS_GROUPS) {
+    if (group.some((alias) => alias === norm || alias.replace(/[-\s]/g, '') === norm.replace(/[-\s]/g, ''))) {
+      for (const alias of group) {
+        variants.add(alias);
+      }
+      break;
+    }
+  }
+  return Array.from(variants);
+}
+
 export async function searchTracksPaginated(params: {
   query?: string;
   categorySlug?: string | null;
@@ -705,6 +753,7 @@ export async function searchTracksPaginated(params: {
     (params.snapshot?.reciters || []).map((r) => [r.id, r])
   );
   const cleanQuery = (params.query || '').trim();
+  const queryVariants = cleanQuery ? expandCategorySearchVariants(cleanQuery) : [];
   const normalizedCategorySlug =
     params.categorySlug && params.categorySlug !== 'all'
       ? normalizeRouteCategorySlug(params.categorySlug) || params.categorySlug.trim().toLowerCase()
@@ -719,6 +768,8 @@ export async function searchTracksPaginated(params: {
   };
 
   // Tier 1: Fast PostgreSQL RPC (strict category_slug lock)
+  // If a Quran/Surah alias query (e.g. "Yasin" vs "Ya-Sin" / "Yaseen") returns 0 rows from RPC,
+  // fall through cleanly to Tier 2 multi-variant PostgREST lookup.
   try {
     const { data, error } = await withTimeout(
       supabase.rpc('search_tracks_paginated', {
@@ -740,12 +791,15 @@ export async function searchTracksPaginated(params: {
         recitersById
       )
     );
-    return {
-      tracks,
-      hasMore: rows.length >= limit,
-    };
+    if (tracks.length > 0 || queryVariants.length <= 1) {
+      return {
+        tracks,
+        hasMore: rows.length >= limit,
+      };
+    }
+    throw new Error('Retry with transliteration variants');
   } catch {
-    // Tier 2: Direct indexed PostgREST query with strict category_slug equality
+    // Tier 2: Direct indexed PostgREST query with strict category_slug equality + Surah alias variants
     try {
       let qb = supabase
         .from('public_verified_tracks')
@@ -761,11 +815,22 @@ export async function searchTracksPaginated(params: {
         qb = qb.eq('reciter_id', params.reciterId);
       }
       if (cleanQuery) {
-        const safe = sanitizePostgrestPattern(cleanQuery);
-        if (safe) {
-          qb = qb.or(
-            `title.ilike.%${safe}%,reciter_name.ilike.%${safe}%,album_or_collection.ilike.%${safe}%`
+        const orClauses: string[] = [];
+        const uniqueVariants = Array.from(
+          new Set(queryVariants.map((v) => sanitizePostgrestPattern(v)).filter(Boolean))
+        ).slice(0, 6);
+        for (const safe of uniqueVariants) {
+          orClauses.push(`title.ilike.%${safe}%`);
+        }
+        const primarySafe = sanitizePostgrestPattern(cleanQuery);
+        if (primarySafe) {
+          orClauses.push(
+            `reciter_name.ilike.%${primarySafe}%`,
+            `album_or_collection.ilike.%${primarySafe}%`
           );
+        }
+        if (orClauses.length > 0) {
+          qb = qb.or(orClauses.join(','));
         }
       }
 
@@ -785,14 +850,22 @@ export async function searchTracksPaginated(params: {
       // fall through to local snapshot
     }
 
-    // Tier 3: Offline / cached snapshot fallback
+    // Tier 3: Offline / cached snapshot fallback (variant-aware)
     if (!params.snapshot) return { tracks: [], hasMore: false };
-    const local = searchCatalogLocal(
-      params.snapshot,
-      cleanQuery,
-      params.categorySlug || null,
-      params.reciterId || null
-    ).tracks;
+    const matchedMap = new Map<string, Track>();
+    const queriesToCheck = queryVariants.length > 0 ? queryVariants : [cleanQuery];
+    for (const qv of queriesToCheck) {
+      const localRes = searchCatalogLocal(
+        params.snapshot,
+        qv,
+        params.categorySlug || null,
+        params.reciterId || null
+      ).tracks;
+      for (const t of localRes) {
+        if (!matchedMap.has(t.id)) matchedMap.set(t.id, t);
+      }
+    }
+    const local = Array.from(matchedMap.values());
     const slice = local.slice(offset, offset + limit);
     return {
       tracks: slice,

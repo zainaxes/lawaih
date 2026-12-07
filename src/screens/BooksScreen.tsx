@@ -17,7 +17,7 @@ import { getAllBookProgress } from '../services/bookStorage';
 import { Book, BookProgress } from '../types/catalog';
 import { EncoreCard } from '../components/encore/EncoreCard';
 import { SmartArtwork } from '../components/SmartArtwork';
-import { normalizeBookTitle } from '../utils/catalogHygiene';
+import { normalizeAuthorName, normalizeBookTitle } from '../utils/catalogHygiene';
 
 interface BooksScreenProps {
   initialSubject?: string;
@@ -558,7 +558,7 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
                     variant="book"
                     shape="portrait"
                     title={normalizeBookTitle(book.title)}
-                    subtitle={`${book.author?.name || 'Sunni Scholar'} · ${book.language}${
+                    subtitle={`${normalizeAuthorName(book.author?.name, 'Sunni Scholar')} · ${book.language}${
                       book.page_count && book.page_count > 0 && book.page_count !== 120 && book.page_count !== 100 ? ` · ${book.page_count}p` : ''
                     }`}
                     subject={book.category}

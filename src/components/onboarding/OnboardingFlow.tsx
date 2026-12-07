@@ -18,12 +18,119 @@ import { ENCORE, Z_INDEX } from '../../constants/encoreTheme';
 import { useLawaih } from '../../context/LawaihContext';
 import { useKeyboardOpen } from '../../hooks/useKeyboardOpen';
 import { toDisplayImageUri } from '../../services/artworkResolver';
+import {
+  getScholarInitials,
+  isExcludedScholar,
+  resolveScholarAvatar,
+} from '../../utils/catalogHygiene';
 import { LawaihMarkSvg } from '../encore/GlobalTopBar';
 import { MigrationImporter } from '../MigrationImporter';
 import {
   ImportTasteResult,
   importTasteFromInput,
 } from '../../services/recommendationService';
+
+const OnboardingScholarAvatar: React.FC<{
+  scholar: OnboardingScholar;
+}> = ({ scholar }) => {
+  const canonicalUrl = resolveScholarAvatar(scholar);
+  const proxiedUri = canonicalUrl ? toDisplayImageUri(canonicalUrl) : null;
+  const directHttps =
+    proxiedUri && proxiedUri.startsWith('/api/img?url=')
+      ? (() => {
+          try {
+            const raw = decodeURIComponent(proxiedUri.slice('/api/img?url='.length));
+            return /^https:\/\//i.test(raw) ? raw : null;
+          } catch {
+            return null;
+          }
+        })()
+      : null;
+
+  const [retryDirect, setRetryDirect] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    setRetryDirect(false);
+    setFailed(false);
+    setLoaded(false);
+  }, [proxiedUri]);
+
+  const activeSrc = retryDirect && directHttps ? directHttps : proxiedUri;
+
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setLoaded(true);
+    }
+  }, [activeSrc]);
+
+  const initials = getScholarInitials(scholar.name);
+
+  return (
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        borderRadius: '50%',
+        overflow: 'hidden',
+        backgroundColor: '#1F3333',
+        border: '1px solid rgba(52, 136, 136, 0.35)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        boxSizing: 'border-box',
+      }}
+    >
+      <span
+        aria-hidden={Boolean(activeSrc && !failed && loaded)}
+        style={{
+          color: '#E5E5E7',
+          fontSize: 24,
+          fontWeight: 700,
+          letterSpacing: 0.5,
+          userSelect: 'none',
+        }}
+      >
+        {initials}
+      </span>
+      {activeSrc && !failed ? (
+        <img
+          ref={imgRef}
+          key={activeSrc}
+          src={activeSrc}
+          alt={scholar.name}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onLoad={() => setLoaded(true)}
+          onError={() => {
+            if (!retryDirect && directHttps) {
+              setRetryDirect(true);
+              setLoaded(false);
+            } else {
+              setFailed(true);
+            }
+          }}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            objectPosition: 'top center',
+            display: 'block',
+            opacity: loaded ? 1 : 0,
+            transition: 'opacity 180ms ease',
+          }}
+        />
+      ) : null}
+    </div>
+  );
+};
 
 const API_BASE = Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
 
@@ -161,7 +268,9 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!active) return;
-        const rows: OnboardingScholar[] = Array.isArray(data?.scholars) ? data.scholars : [];
+        const rows: OnboardingScholar[] = (Array.isArray(data?.scholars) ? data.scholars : []).filter(
+          (r: OnboardingScholar) => r && !isExcludedScholar(r.name, r.slug)
+        );
         if (rows.length > 0) {
           setScholars(rows);
           setAllFetchedScholars(rows);
@@ -191,13 +300,16 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
   // Fallback to loaded catalog reciters if API hasn't returned yet or user is offline
   useEffect(() => {
     if (allFetchedScholars.length === 0 && catalog?.reciters?.length) {
-      const mapped: OnboardingScholar[] = catalog.reciters.slice(0, 48).map((r) => ({
-        id: r.id,
-        name: r.name,
-        slug: r.slug,
-        avatar_url: r.avatar_url ?? null,
-        track_count: 10,
-      }));
+      const mapped: OnboardingScholar[] = catalog.reciters
+        .filter((r) => !isExcludedScholar(r.name, r.slug))
+        .slice(0, 48)
+        .map((r) => ({
+          id: r.id,
+          name: r.name,
+          slug: r.slug,
+          avatar_url: resolveScholarAvatar(r),
+          track_count: 10,
+        }));
       setAllFetchedScholars(mapped);
       if (!searchQuery.trim()) {
         setScholars(mapped);
@@ -222,7 +334,11 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
         .then((data) => {
           if (cancelled) return;
           if (Array.isArray(data?.scholars)) {
-            setScholars(data.scholars);
+            setScholars(
+              data.scholars.filter(
+                (r: OnboardingScholar) => r && !isExcludedScholar(r.name, r.slug)
+              )
+            );
           } else {
             const lower = q.toLowerCase();
             setScholars(
@@ -1132,16 +1248,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
               >
                 {scholars.map((scholar, idx) => {
                   const isSelected = selectedScholarIds.includes(scholar.id);
-                  const portraitUri = scholar.avatar_url ? toDisplayImageUri(scholar.avatar_url) : null;
                   const delayMs = Math.min(idx, 14) * 30;
-                  const initials = scholar.name
-                    .trim()
-                    .replace(/^(allama|maulana|mufti|hafiz|qari|sheikh|shaykh|haji|dr|syed|pir|peer|imam)\s+/i, '')
-                    .split(/\s+/)
-                    .filter(Boolean)
-                    .slice(0, 2)
-                    .map((w) => w[0]?.toUpperCase() || '')
-                    .join('') || scholar.name.slice(0, 2).toUpperCase();
 
                   return (
                     <div
@@ -1188,49 +1295,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                             transition: 'border-color 160ms ease',
                           }}
                         >
-                          <div
-                            style={{
-                              position: 'relative',
-                              width: '100%',
-                              height: '100%',
-                              borderRadius: '50%',
-                              overflow: 'hidden',
-                              backgroundColor: CARD_PALETTE[idx % CARD_PALETTE.length],
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            {portraitUri ? (
-                              <img
-                                src={portraitUri}
-                                alt={scholar.name}
-                                loading="lazy"
-                                decoding="async"
-                                referrerPolicy="no-referrer"
-                                style={{
-                                  position: 'absolute',
-                                  inset: 0,
-                                  width: '100%',
-                                  height: '100%',
-                                  objectFit: 'cover',
-                                  objectPosition: 'top center',
-                                  display: 'block',
-                                }}
-                              />
-                            ) : (
-                              <span
-                                style={{
-                                  color: '#FFFFFF',
-                                  fontSize: 24,
-                                  fontWeight: 800,
-                                  letterSpacing: 0.5,
-                                }}
-                              >
-                                {initials}
-                              </span>
-                            )}
-                          </div>
+                          <OnboardingScholarAvatar scholar={scholar} />
 
                           {isSelected ? (
                             <span
@@ -1243,14 +1308,14 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                                 height: 24,
                                 borderRadius: '50%',
                                 backgroundColor: '#348888',
-                                color: '#000000',
+                                color: '#FFFFFF',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 boxShadow: '0 2px 8px rgba(0,0,0,0.45)',
                               }}
                             >
-                              <Ionicons name="checkmark" size={15} color="#000000" />
+                              <Ionicons name="checkmark" size={15} color="#FFFFFF" />
                             </span>
                           ) : null}
                         </div>
@@ -1489,6 +1554,34 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
               {languages.map((lang, idx) => {
                 const isSelected = selectedLanguages.includes(lang.code);
                 const bgColor = lang.color || CARD_PALETTE[idx % CARD_PALETTE.length];
+                const isHindi = lang.code.toLowerCase() === 'hindi';
+                const isBengali = lang.code.toLowerCase() === 'bengali';
+                const isUrduScript =
+                  lang.code.toLowerCase() === 'urdu' ||
+                  lang.code.toLowerCase() === 'punjabi' ||
+                  lang.code.toLowerCase() === 'persian';
+                const isArabicScript = lang.code.toLowerCase() === 'arabic';
+                const nativeScriptFont = isHindi
+                  ? "'Noto Sans Devanagari', 'Kohinoor Devanagari', 'Nirmala UI', 'Mangal', 'Devanagari Sangam MN', sans-serif"
+                  : isBengali
+                  ? "'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', sans-serif"
+                  : isUrduScript
+                  ? "'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif"
+                  : isArabicScript
+                  ? "'Noto Naskh Arabic', serif"
+                  : "'Plus Jakarta Sans', sans-serif";
+                const nativeLangAttr = isHindi
+                  ? 'hi'
+                  : isBengali
+                  ? 'bn'
+                  : isArabicScript
+                  ? 'ar'
+                  : isUrduScript
+                  ? 'ur'
+                  : undefined;
+                const hasDistinctNative =
+                  Boolean(lang.nativeLabel) &&
+                  lang.nativeLabel.trim().toLowerCase() !== lang.name.trim().toLowerCase();
 
                 return (
                   <button
@@ -1504,8 +1597,8 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                       padding: 14,
                       backgroundColor: bgColor,
                       border: isSelected
-                        ? '2px solid #FFFFFF'
-                        : '2px solid rgba(255,255,255,0.06)',
+                        ? '2px solid #E5E5E7'
+                        : '2px solid rgba(255,255,255,0.08)',
                       cursor: 'pointer',
                       textAlign: 'left',
                       display: 'flex',
@@ -1514,20 +1607,44 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                       overflow: 'hidden',
                     }}
                   >
-                    <span
+                    <div
                       style={{
-                        color: '#FFFFFF',
-                        fontSize: 16,
-                        fontWeight: 800,
-                        lineHeight: 1.25,
-                        letterSpacing: '-0.015em',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'baseline',
+                        gap: '0 6px',
                         paddingRight: 26,
-                        fontFamily:
-                          "'Plus Jakarta Sans', 'Noto Sans Devanagari', 'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif",
                       }}
                     >
-                      {lang.display}
-                    </span>
+                      <span
+                        style={{
+                          color: '#E5E5E7',
+                          fontSize: 16,
+                          fontWeight: 700,
+                          lineHeight: 1.3,
+                          letterSpacing: '-0.015em',
+                          fontFamily: "'Plus Jakarta Sans', sans-serif",
+                        }}
+                      >
+                        {lang.name}
+                        {hasDistinctNative ? ' /' : ''}
+                      </span>
+                      {hasDistinctNative ? (
+                        <span
+                          lang={nativeLangAttr}
+                          dir="auto"
+                          style={{
+                            color: '#E5E5E7',
+                            fontSize: isUrduScript ? 15.5 : 16,
+                            fontWeight: isUrduScript ? 600 : 700,
+                            lineHeight: isUrduScript ? 1.7 : 1.35,
+                            fontFamily: nativeScriptFont,
+                          }}
+                        >
+                          {lang.nativeLabel}
+                        </span>
+                      ) : null}
+                    </div>
 
                     {isSelected ? (
                       <span
@@ -1546,7 +1663,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                           boxShadow: '0 2px 8px rgba(0,0,0,0.35)',
                         }}
                       >
-                        <Ionicons name="checkmark" size={15} color="#000000" />
+                        <Ionicons name="checkmark" size={15} color="#FFFFFF" />
                       </span>
                     ) : null}
                   </button>

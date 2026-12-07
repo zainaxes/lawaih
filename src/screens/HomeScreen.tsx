@@ -16,6 +16,7 @@ import {
   slugifyLabel,
 } from '../constants/encoreTheme';
 import {
+  DISTINCT_QUICK_PICK_IMAGES,
   getCategoryThumbnail,
   isGarbageTrack,
   selectDiverseByScholar,
@@ -28,7 +29,12 @@ import { HorizontalShelf } from '../components/encore/HorizontalShelf';
 import { RadioCircleItem, RadioMixCard } from '../components/encore/RadioMixCard';
 import { observeShelfImpression } from '../services/telemetryService';
 import { getPinnedQuickPickIds } from '../services/phase2Service';
-import { getCanonicalScholarAvatar, normalizeBookTitle } from '../utils/catalogHygiene';
+import {
+  isExcludedScholar,
+  normalizeAuthorName,
+  normalizeBookTitle,
+  resolveScholarAvatar,
+} from '../utils/catalogHygiene';
 
 const ObservedShelfSlot: React.FC<{
   track: Track;
@@ -97,24 +103,59 @@ function matchesCategoryHint(track: Track, keywords: string[]): boolean {
   return keywords.some((k) => slug.includes(k) || name.includes(k) || album.includes(k));
 }
 
+function normalizeTrackDedupeKey(t: Track): string {
+  const normTitle = (t.title || '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .slice(0, 48);
+  const scholarKey = (t.reciter_id || t.reciter?.slug || t.reciter?.name || '').toLowerCase().trim();
+  return `${normTitle}::${scholarKey}`;
+}
+
 /**
- * Strict Per-Shelf Visual Diversity:
- * Max 1 card per scholar AND max 1 card per artwork URI in any horizontal Home row.
+ * Strict Per-Shelf + Cross-Shelf Visual Diversity:
+ * - Never repeats a track ID or normalized title+scholar already rendered in an earlier Home shelf
+ * - Max 1 card per scholar AND max 1 card per artwork/portrait URI in any horizontal Home row
  */
-function dedupeShelfTracks(tracks: Track[], max = 10): Track[] {
+function dedupeShelfTracks(
+  tracks: Track[],
+  max = 10,
+  renderedTrackIds?: Set<string>,
+  renderedTitleKeys?: Set<string>
+): Track[] {
   const seenScholars = new Set<string>();
   const seenCovers = new Set<string>();
+  const localTitleKeys = new Set<string>();
   const out: Track[] = [];
   for (const t of tracks) {
     if (!t || !t.id) continue;
-    const scholarKey = (t.reciter_id || t.reciter?.slug || t.reciter?.name || t.id).toLowerCase();
-    const coverKey = (t.cover_url || t.reciter?.avatar_url || '').trim().toLowerCase();
+    if (renderedTrackIds?.has(t.id)) continue;
+    const titleKey = normalizeTrackDedupeKey(t);
+    if (renderedTitleKeys?.has(titleKey) || localTitleKeys.has(titleKey)) continue;
+    const scholarKey = (
+      t.reciter_id ||
+      t.reciter?.slug ||
+      t.reciter?.name ||
+      t.id
+    )
+      .toLowerCase()
+      .trim();
+    const resolvedPortrait = resolveScholarAvatar(t.reciter);
+    const coverKey = (t.cover_url || resolvedPortrait || '').trim().toLowerCase();
     if (seenScholars.has(scholarKey)) continue;
     if (coverKey && seenCovers.has(coverKey)) continue;
     seenScholars.add(scholarKey);
+    localTitleKeys.add(titleKey);
     if (coverKey) seenCovers.add(coverKey);
     out.push(t);
     if (out.length >= max) break;
+  }
+  if (renderedTrackIds && renderedTitleKeys) {
+    for (const t of out) {
+      renderedTrackIds.add(t.id);
+      renderedTitleKeys.add(normalizeTrackDedupeKey(t));
+    }
   }
   return out;
 }
@@ -165,21 +206,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     [catalog?.tracks]
   );
   const allReciters = useMemo(
-    () =>
-      (catalog?.reciters || []).filter(
-        (r) => r.name && r.name.trim().length > 3 && !/^(greentech|test|unknown|admin|demo)$/i.test(r.name.trim())
-      ),
+    () => (catalog?.reciters || []).filter((r) => !isExcludedScholar(r.name, r.slug)),
     [catalog?.reciters]
   );
   const allBooks = catalog?.books || [];
   const allStreams = catalog?.liveStreams || [];
-
-  const primaryRecShelf = useMemo(() => {
-    const raw = homeRecFeed?.shelves?.[0] || null;
-    if (!raw) return null;
-    const diverse = dedupeShelfTracks(raw.tracks || [], 10);
-    return { ...raw, tracks: diverse };
-  }, [homeRecFeed]);
 
   // Prioritize user's chosen onboarding scholars & verified scholars with real portraits
   const featuredReciters = useMemo(() => {
@@ -190,57 +221,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     );
     const withPhoto = allReciters.filter(
       (r) =>
-        Boolean(r.avatar_url) &&
+        Boolean(resolveScholarAvatar(r)) &&
         !chosenSet.has(r.id) &&
         r.slug !== 'allama-khadim-hussain-rizvi'
     );
     const withoutPhoto = allReciters.filter(
-      (r) => !r.avatar_url && !chosenSet.has(r.id)
+      (r) => !resolveScholarAvatar(r) && !chosenSet.has(r.id) && r.slug !== 'allama-khadim-hussain-rizvi'
     );
     return [...chosen, ...khr, ...withPhoto, ...withoutPhoto];
   }, [allReciters, onboarding.scholarIds]);
-
-  // "Picked For You" shelf powered by /api/feed/personalized + local chosen scholar tracks
-  // Strictly excludes tracks already surfaced in primaryRecShelf so adjacent rows never duplicate.
-  const pickedForYouTracks = useMemo<Track[]>(() => {
-    const chosenScholars = new Set(onboarding.scholarIds || []);
-    const chosenLangs = new Set((onboarding.languages || []).map((l) => l.toLowerCase()));
-    if (
-      chosenScholars.size === 0 &&
-      chosenLangs.size === 0 &&
-      !(personalizedFeed?.pickedForYouTracks?.length)
-    ) {
-      return [];
-    }
-    const primaryIds = new Set((primaryRecShelf?.tracks || []).map((t) => t.id));
-    const apiTracks = (personalizedFeed?.pickedForYouTracks || []).filter(
-      (t) => !isGarbageTrack(t) && !primaryIds.has(t.id)
-    );
-    const localMatched = allTracks.filter((t) => {
-      if (primaryIds.has(t.id)) return false;
-      if (chosenScholars.has(t.reciter_id)) return true;
-      if (chosenLangs.size > 0 && Array.isArray(t.genre_tags)) {
-        return t.genre_tags.some((g) => chosenLangs.has(g.toLowerCase()));
-      }
-      return false;
-    });
-    const combined: Track[] = [];
-    const seen = new Set<string>();
-    for (const t of [...apiTracks, ...localMatched]) {
-      if (seen.has(t.id)) continue;
-      seen.add(t.id);
-      combined.push(t);
-    }
-    return dedupeShelfTracks(
-      selectDiverseByScholar(
-        combined,
-        (t) => t.reciter_id || t.reciter?.slug || t.id,
-        (t) => Boolean(t.cover_url || t.reciter?.avatar_url),
-        16
-      ),
-      10
-    );
-  }, [allTracks, onboarding.scholarIds, onboarding.languages, personalizedFeed, primaryRecShelf]);
 
   // Prioritize books matching user's chosen languages
   const personalizedBooks = useMemo(() => {
@@ -276,22 +265,154 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       .filter((t): t is Track => Boolean(t));
   }, [allTracks, likedTrackIds]);
 
-  // Deduplicated, garbage-filtered Recently Played (max 1 per scholar; hidden if < 5 items)
-  const recentTracks = useMemo(() => {
-    const map = new Map(allTracks.map((t) => [t.id, t]));
-    const raw = recentTrackIds
-      .map((id) => map.get(id))
-      .filter((t): t is Track => Boolean(t));
-    return dedupeShelfTracks(
-      selectDiverseByScholar(
-        raw,
+  // Single cross-shelf deduplication pass (renderedTrackIds + renderedTitleKeys)
+  // guarantees zero duplicate tracks across Maghrib/Evening, Picked For You,
+  // Recently Played, and Trending Bayans & Recitations.
+  const { primaryRecShelf, pickedForYouTracks, recentTracks, bayanAndTrending } = useMemo(() => {
+    const renderedTrackIds = new Set<string>();
+    const renderedTitleKeys = new Set<string>();
+    const minVisible = isDesktop ? 5 : 1;
+
+    // 1. Primary temporal/recommendation shelf (e.g. Maghrib & Evening Reflections)
+    const rawPrimary = homeRecFeed?.shelves?.[0] || null;
+    const primaryCandidates = (rawPrimary?.tracks || []).filter((t) => !isGarbageTrack(t));
+    const primaryTracks = dedupeShelfTracks(
+      primaryCandidates,
+      10,
+      renderedTrackIds,
+      renderedTitleKeys
+    );
+    const resolvedPrimary =
+      rawPrimary && primaryTracks.length >= minVisible
+        ? { ...rawPrimary, tracks: primaryTracks }
+        : null;
+    // If primary shelf won't be shown, release its claimed IDs
+    if (!resolvedPrimary) {
+      renderedTrackIds.clear();
+      renderedTitleKeys.clear();
+    }
+
+    // 2. Picked For You
+    const chosenScholars = new Set(onboarding.scholarIds || []);
+    const chosenLangs = new Set((onboarding.languages || []).map((l) => l.toLowerCase()));
+    let resolvedPicked: Track[] = [];
+    if (
+      chosenScholars.size > 0 ||
+      chosenLangs.size > 0 ||
+      Boolean(personalizedFeed?.pickedForYouTracks?.length)
+    ) {
+      const apiTracks = (personalizedFeed?.pickedForYouTracks || []).filter(
+        (t) => !isGarbageTrack(t) && !renderedTrackIds.has(t.id)
+      );
+      const localMatched = allTracks.filter((t) => {
+        if (renderedTrackIds.has(t.id)) return false;
+        if (chosenScholars.has(t.reciter_id)) return true;
+        if (chosenLangs.size > 0 && Array.isArray(t.genre_tags)) {
+          return t.genre_tags.some((g) => chosenLangs.has(g.toLowerCase()));
+        }
+        return false;
+      });
+      const candidatePool = selectDiverseByScholar(
+        [...apiTracks, ...localMatched],
         (t) => t.reciter_id || t.reciter?.slug || t.id,
-        (t) => Boolean(t.cover_url || t.reciter?.avatar_url),
+        (t) => Boolean(t.cover_url || resolveScholarAvatar(t.reciter)),
+        20
+      );
+      const candidateSet = dedupeShelfTracks(candidatePool, 10, renderedTrackIds, renderedTitleKeys);
+      if (candidateSet.length >= minVisible) {
+        resolvedPicked = candidateSet;
+      } else {
+        candidateSet.forEach((t) => {
+          renderedTrackIds.delete(t.id);
+          renderedTitleKeys.delete(normalizeTrackDedupeKey(t));
+        });
+      }
+    }
+
+    // 3. Recently Played (only shown when >= 5 clean unique items)
+    const trackMap = new Map(allTracks.map((t) => [t.id, t]));
+    const rawRecent = recentTrackIds
+      .map((id) => trackMap.get(id))
+      .filter((t): t is Track => Boolean(t && !renderedTrackIds.has(t.id)));
+    const recentCandidates = dedupeShelfTracks(
+      selectDiverseByScholar(
+        rawRecent,
+        (t) => t.reciter_id || t.reciter?.slug || t.id,
+        (t) => Boolean(t.cover_url || resolveScholarAvatar(t.reciter)),
         16
       ),
-      10
+      10,
+      renderedTrackIds,
+      renderedTitleKeys
     );
-  }, [allTracks, recentTrackIds]);
+    let resolvedRecent: Track[] = [];
+    if (recentCandidates.length >= 5) {
+      resolvedRecent = recentCandidates;
+    } else {
+      recentCandidates.forEach((t) => {
+        renderedTrackIds.delete(t.id);
+        renderedTitleKeys.delete(normalizeTrackDedupeKey(t));
+      });
+    }
+
+    // 4. Trending Bayans & Recitations (strict category isolation + zero repeats from earlier shelves)
+    const bayans = allTracks.filter(
+      (t) =>
+        !renderedTrackIds.has(t.id) &&
+        !renderedTitleKeys.has(normalizeTrackDedupeKey(t)) &&
+        matchesCategoryHint(t, ['bayan', 'lecture', 'khutbah', 'sermon', 'fiqah']) &&
+        !matchesCategoryHint(t, ['quran', 'tilawat', 'surah', 'naat', 'nasheed', 'kalam', 'tafsir', 'tadabbur']) &&
+        !/\b(surah|tilawat|naat|kalam|sabz\s*gumbad|tadabbur|tafsir)\b/i.test(t.title || '')
+    );
+    const diverseBayans = selectDiverseByScholar(
+      bayans,
+      (t) => t.reciter_id || t.reciter?.slug || t.id,
+      (t) => Boolean(t.cover_url || resolveScholarAvatar(t.reciter)),
+      16
+    );
+    const mergedBayans =
+      diverseBayans.length < 10
+        ? [
+            ...diverseBayans,
+            ...selectDiverseByScholar(
+              allTracks.filter(
+                (t) =>
+                  !renderedTrackIds.has(t.id) &&
+                  !renderedTitleKeys.has(normalizeTrackDedupeKey(t)) &&
+                  !diverseBayans.some(
+                    (d) =>
+                      (d.reciter_id || d.reciter?.slug || d.id) ===
+                      (t.reciter_id || t.reciter?.slug || t.id)
+                  )
+              ),
+              (t) => t.reciter_id || t.reciter?.slug || t.id,
+              (t) => Boolean(t.cover_url || resolveScholarAvatar(t.reciter)),
+              16
+            ),
+          ]
+        : diverseBayans;
+    const resolvedBayans = dedupeShelfTracks(
+      mergedBayans,
+      10,
+      renderedTrackIds,
+      renderedTitleKeys
+    );
+
+    return {
+      primaryRecShelf: resolvedPrimary,
+      pickedForYouTracks: resolvedPicked,
+      recentTracks: resolvedRecent,
+      bayanAndTrending: resolvedBayans,
+    };
+  }, [
+    allTracks,
+    homeRecFeed,
+    isDesktop,
+    onboarding.languages,
+    onboarding.scholarIds,
+    personalizedFeed,
+    recentTrackIds,
+  ]);
 
   const tracksByReciter = useMemo(() => {
     const map = new Map<string, Track[]>();
@@ -303,47 +424,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
     return map;
   }, [allTracks]);
-
-  // Strict category isolation + 1-per-scholar diversity interleaver
-  // NEVER duplicates cards already rendered in primaryRecShelf, Picked For You, or Recently Played
-  const bayanAndTrending = useMemo(() => {
-    const excludedIds = new Set<string>([
-      ...(primaryRecShelf?.tracks || []).map((t) => t.id),
-      ...pickedForYouTracks.map((t) => t.id),
-      ...(recentTracks.length >= 5 ? recentTracks.map((t) => t.id) : []),
-    ]);
-    const bayans = allTracks.filter(
-      (t) =>
-        !excludedIds.has(t.id) &&
-        matchesCategoryHint(t, ['bayan', 'lecture', 'khutbah', 'sermon', 'fiqah']) &&
-        !matchesCategoryHint(t, ['quran', 'tilawat', 'surah', 'naat', 'nasheed', 'kalam', 'tafsir', 'tadabbur']) &&
-        !/\b(surah|tilawat|naat|kalam|sabz\s*gumbad|tadabbur|tafsir)\b/i.test(t.title || '')
-    );
-    const diverseBayans = selectDiverseByScholar(
-      bayans,
-      (t) => t.reciter_id || t.reciter?.slug || t.id,
-      (t) => Boolean(t.cover_url || t.reciter?.avatar_url),
-      10
-    );
-    const merged = diverseBayans.length < 10
-      ? [
-          ...diverseBayans,
-          ...selectDiverseByScholar(
-            allTracks.filter(
-              (t) =>
-                !excludedIds.has(t.id) &&
-                !diverseBayans.some(
-                  (d) => (d.reciter_id || d.reciter?.slug || d.id) === (t.reciter_id || t.reciter?.slug || t.id)
-                )
-            ),
-            (t) => t.reciter_id || t.reciter?.slug || t.id,
-            (t) => Boolean(t.cover_url || t.reciter?.avatar_url),
-            14 - diverseBayans.length
-          ),
-        ]
-      : diverseBayans;
-    return dedupeShelfTracks(merged, 10);
-  }, [allTracks, primaryRecShelf, pickedForYouTracks, recentTracks]);
 
   // Popular Series & Complete Quran (strict 1 per scholar/collection, diverse covers)
   const quranAndSeries = useMemo(() => {
@@ -388,10 +468,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     );
   }, [allTracks]);
 
-  // 10 Colorful Spotify-Style Haramain & Scholar Radio Cards (each with 3 distinct circular portraits)
+  // 10 Dark Editorial Haramain & Scholar Radio Cards (each with 3 distinct circular portraits)
   const radioShelfItems = useMemo<RadioShelfItem[]>(() => {
     const items: RadioShelfItem[] = [];
-    const photoReciters = featuredReciters.filter((r) => Boolean(r.avatar_url));
+    const photoReciters = featuredReciters.filter((r) => Boolean(resolveScholarAvatar(r)));
 
     // Helper: pick 2 distinct peer portraits (different from excludeUri and from each other)
     const pickFlankingPair = (
@@ -400,19 +480,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       fallbackLeftHint = 'quran',
       fallbackRightHint = 'bayans'
     ): [RadioCircleItem, RadioCircleItem] => {
-      const pool = photoReciters.filter(
-        (r) => r.avatar_url && r.avatar_url !== excludeUri
-      );
+      const pool = photoReciters.filter((r) => {
+        const av = resolveScholarAvatar(r);
+        return Boolean(av) && av !== excludeUri;
+      });
       if (pool.length >= 2) {
         const leftRec = pool[(seedIdx * 2) % pool.length];
         let rightIdx = (seedIdx * 2 + 1) % pool.length;
-        if (pool[rightIdx].avatar_url === leftRec.avatar_url && pool.length > 2) {
+        if (resolveScholarAvatar(pool[rightIdx]) === resolveScholarAvatar(leftRec) && pool.length > 2) {
           rightIdx = (rightIdx + 1) % pool.length;
         }
         const rightRec = pool[rightIdx];
         return [
-          { uri: leftRec.avatar_url, title: leftRec.name, isPortrait: true },
-          { uri: rightRec.avatar_url, title: rightRec.name, isPortrait: true },
+          { uri: resolveScholarAvatar(leftRec), title: leftRec.name, isPortrait: true },
+          { uri: resolveScholarAvatar(rightRec), title: rightRec.name, isPortrait: true },
         ];
       }
       return [
@@ -480,18 +561,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     for (const rec of featuredReciters) {
       if (items.length >= 10) break;
       if (usedIds.has(rec.id)) continue;
-      if (rec.avatar_url && usedCenterUris.has(rec.avatar_url)) continue;
+      const canonicalAv = resolveScholarAvatar(rec);
+      if (canonicalAv && usedCenterUris.has(canonicalAv)) continue;
       const recTracks = tracksByReciter.get(rec.id) || [];
-      if (recTracks.length === 0 && !rec.avatar_url) continue;
+      if (recTracks.length === 0 && !canonicalAv) continue;
       usedIds.add(rec.id);
-      if (rec.avatar_url) usedCenterUris.add(rec.avatar_url);
+      if (canonicalAv) usedCenterUris.add(canonicalAv);
 
       const isQari =
         recTracks.some((t) => matchesCategoryHint(t, ['quran', 'tilawat', 'surah'])) ||
         /\bqari\b|\bsheikh\b|\balafasy\b|\bminshawi\b|\bhussary\b|\bsudais\b|\bghamdi\b/i.test(rec.name);
       const [leftCircle, rightCircle] = pickFlankingPair(
         scholarCardIdx + allStreams.length + 1,
-        rec.avatar_url,
+        canonicalAv,
         isQari ? 'quran' : 'bayans',
         isQari ? 'radios' : 'naats'
       );
@@ -509,10 +591,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             ? `With ${rec.name} & renowned Sunni Qaris`
             : `With ${rec.name} & Ahl-us-Sunnah scholars`,
         badge: items.length % 2 === 0 ? 'RADIO' : 'MIX',
-        imageUri: rec.avatar_url,
+        imageUri: canonicalAv,
         circleItems: [
           {
-            uri: rec.avatar_url,
+            uri: canonicalAv,
             title: rec.name,
             categoryHint: isQari ? 'quran' : 'bayans',
             isPortrait: true,
@@ -546,7 +628,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     const azkarTracks = allTracks.filter((t) =>
       matchesCategoryHint(t, ['azkar', 'dua', 'ramzan', 'manajaat'])
     );
-    const featuredScholar = featuredReciters.find((r) => Boolean(r.avatar_url)) || featuredReciters[0];
+    const featuredScholar =
+      featuredReciters.find((r) => Boolean(resolveScholarAvatar(r))) || featuredReciters[0];
     const featuredScholarTracks = featuredScholar
       ? tracksByReciter.get(featuredScholar.id) || []
       : [];
@@ -558,7 +641,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       .map((rec) => ({
         id: `qp-picked-${rec.id}`,
         title: rec.name,
-        imageUri: getCanonicalScholarAvatar(rec),
+        imageUri: resolveScholarAvatar(rec),
         categoryHint: rec.slug || 'scholar',
         isScholarTile: true,
         scholarId: rec.id,
@@ -577,34 +660,40 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         id: `qp-lamhat-pin-${track.id}`,
         title: track.title,
         subtitle: 'Replayed on Lamhat',
-        imageUri: track.cover_url || track.reciter?.avatar_url || null,
+        imageUri: track.cover_url || resolveScholarAvatar(track.reciter) || null,
         categoryHint: track.category_slug || 'quran',
         accentSeed: track.title,
         targetPath: `/track/${encodeURIComponent(track.id)}`,
         playTracks: [track, ...allTracks.filter((x) => x.id !== track.id).slice(0, 12)],
       }));
 
+    const firstLive = allStreams[0];
+    const firstLiveImg =
+      firstLive && /makkah|haram/i.test(firstLive.title)
+        ? getCategoryThumbnail('radios')
+        : firstLive?.cover_url || getCategoryThumbnail('radios');
+
     const baseItems: QuickPickItem[] = [
       {
         id: 'qp-liked',
         title: 'Liked Reflections',
         subtitle: `${likedTrackIds.length} saved`,
-        accentSeed: 'liked-reflections-emerald',
+        accentSeed: 'liked-reflections-teal',
         targetPath: '/library',
         playTracks: likedTracks.length > 0 ? likedTracks : allTracks.slice(0, 12),
         isLikedTile: true,
       },
       ...lamhatPinnedTiles,
       ...chosenScholarTiles,
-      allStreams[0]
+      firstLive
         ? {
-            id: `qp-live-${allStreams[0].id}`,
-            title: allStreams[0].title,
-            imageUri: allStreams[0].cover_url || getCategoryThumbnail('radios'),
+            id: `qp-live-${firstLive.id}`,
+            title: firstLive.title,
+            imageUri: firstLiveImg,
             categoryHint: 'radios',
-            accentSeed: allStreams[0].title,
+            accentSeed: firstLive.title,
             targetPath: '/radios',
-            playLive: allStreams[0],
+            playLive: firstLive,
           }
         : {
             id: 'qp-radios',
@@ -619,7 +708,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         title: 'Quran Tilawat',
         imageUri: getCategoryThumbnail('quran'),
         categoryHint: 'quran',
-        accentSeed: 'quran-tilawat-emerald',
+        accentSeed: 'quran-tilawat-teal',
         targetPath: '/quran',
         playTracks: quranTracks.slice(0, 20),
       },
@@ -662,7 +751,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         ? {
             id: `qp-scholar-${featuredScholar.id}`,
             title: featuredScholar.name,
-            imageUri: getCanonicalScholarAvatar(featuredScholar),
+            imageUri: resolveScholarAvatar(featuredScholar),
             categoryHint: featuredScholar.slug || 'scholar',
             isScholarTile: true,
             scholarId: featuredScholar.id,
@@ -682,7 +771,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           },
     ];
 
-    return baseItems.slice(0, 8);
+    // Guarantee 100% unique visual across all 8 tiles (zero duplicate photos)
+    const usedQuickUris = new Set<string>();
+    return baseItems.slice(0, 8).map((item) => {
+      if (item.isLikedTile || item.isScholarTile) {
+        if (item.imageUri) usedQuickUris.add(item.imageUri.trim().toLowerCase());
+        return item;
+      }
+      const key = (item.imageUri || '').trim().toLowerCase();
+      if (!key || usedQuickUris.has(key)) {
+        const fresh = DISTINCT_QUICK_PICK_IMAGES.find(
+          (candidate) => !usedQuickUris.has(candidate.toLowerCase())
+        );
+        if (fresh) {
+          usedQuickUris.add(fresh.toLowerCase());
+          return { ...item, imageUri: fresh };
+        }
+      } else {
+        usedQuickUris.add(key);
+      }
+      return item;
+    });
   }, [
     allTracks,
     allStreams,
@@ -907,13 +1016,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                             width: tileHeight,
                             height: tileHeight,
                             flexShrink: 0,
-                            background: 'linear-gradient(135deg, #1E5A3E 0%, #0D291C 100%)',
+                            background: 'linear-gradient(135deg, #348888 0%, #162424 100%)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                           }}
                         >
-                          <Ionicons name="heart" size={20} color="#FFFFFF" />
+                          <Ionicons name="heart" size={20} color="#E5E5E7" />
                         </div>
                       ) : (
                         <SmartArtwork
@@ -977,7 +1086,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                           <Ionicons
                             name={isPlayingThis ? 'pause' : 'play'}
                             size={16}
-                            color="#000000"
+                            color="#FFFFFF"
                             style={isPlayingThis ? undefined : { marginLeft: 2 }}
                           />
                         </button>
@@ -1141,7 +1250,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     shape="circle"
                     title={reciter.name}
                     subtitle="Scholar"
-                    imageUri={getCanonicalScholarAvatar(reciter)}
+                    imageUri={resolveScholarAvatar(reciter)}
                     compact={!isDesktop}
                     isPlaying={isPlayingReciter}
                     onPress={() =>
@@ -1235,21 +1344,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               title="Sunni Kutub · Classical Books"
               onShowAll={() => onNavigate('/books')}
             >
-              {personalizedBooks.slice(0, 16).map((book) => (
-                <EncoreCard
-                  key={book.id}
-                  seedId={book.id}
-                  variant="book"
-                  shape="portrait"
-                  title={normalizeBookTitle(book.title)}
-                  subtitle={`${book.author?.name || 'Sunni Scholar'} · ${book.language}`}
-                  subject={book.category}
-                  imageUri={book.cover_url}
-                  categoryHint="books"
-                  compact={!isDesktop}
-                  onPress={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}
-                />
-              ))}
+              {personalizedBooks.slice(0, 16).map((book) => {
+                const cleanTitle = normalizeBookTitle(book.title);
+                const cleanAuthor = normalizeAuthorName(book.author?.name, 'Sunni Scholar');
+                return (
+                  <EncoreCard
+                    key={book.id}
+                    seedId={book.id}
+                    variant="book"
+                    shape="portrait"
+                    title={cleanTitle}
+                    subtitle={`${cleanAuthor} · ${book.language}`}
+                    subject={book.category}
+                    imageUri={book.cover_url}
+                    categoryHint="books"
+                    compact={!isDesktop}
+                    onPress={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}
+                  />
+                );
+              })}
             </HorizontalShelf>
           ) : null}
         </div>
@@ -1331,8 +1444,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               key={book.id}
               compact
               shape="portrait"
-              title={book.title}
-              subtitle={book.author?.name || book.language}
+              title={normalizeBookTitle(book.title)}
+              subtitle={normalizeAuthorName(book.author?.name, book.language)}
               imageUri={book.cover_url}
               categoryHint="books"
               onPress={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}

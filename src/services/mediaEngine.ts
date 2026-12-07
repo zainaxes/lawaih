@@ -60,6 +60,49 @@ function isSameOriginCorsSafeUrl(url: string): boolean {
   return false;
 }
 
+/**
+ * Verified HTTPS backup stream URLs for 24/7 Haramain & Classical Qari live radios.
+ * Ensures immediate failover if a primary Icecast/RadioJar origin stalls or drops.
+ */
+function getLiveStreamBackupUrls(track: Track): string[] {
+  const hint = `${track.title || ''} ${track.album_or_collection || ''} ${track.reciter?.slug || ''} ${track.audio_320k_url || ''}`.toLowerCase();
+  if (/makkah|mecca|haram|8s5u5tpdtwzuv/i.test(hint)) {
+    return [
+      'https://n0a.radiojar.com/8s5u5tpdtwzuv',
+      'https://stream.radiojar.com/8s5u5tpdtwzuv',
+      'https://backup.qurango.net/radio/abdulrahman_alsudaes',
+      'https://backup.qurango.net/radio/tarateel',
+      'https://qurango.net/radio/mix',
+    ];
+  }
+  if (/madinah|medina|nabawi|tarateel/i.test(hint)) {
+    return [
+      'https://backup.qurango.net/radio/tarateel',
+      'https://qurango.net/radio/tarateel',
+      'https://backup.qurango.net/radio/ali_alhuthaifi',
+      'https://qurango.net/radio/salma',
+    ];
+  }
+  if (/mishary|alafasy|alafasi|afasy/i.test(hint)) {
+    return [
+      'https://backup.qurango.net/radio/mishary_alafasi',
+      'https://qurango.net/radio/mishary_alafasi',
+      'https://backup.qurango.net/radio/tarateel',
+    ];
+  }
+  if (/minshawi|alminshawi/i.test(hint)) {
+    return [
+      'https://backup.qurango.net/radio/mohammed_siddiq_alminshawi',
+      'https://qurango.net/radio/mohammed_siddiq_alminshawi',
+      'https://backup.qurango.net/radio/mohammed_siddiq_alminshawi_mojawwad',
+    ];
+  }
+  return [
+    'https://backup.qurango.net/radio/tarateel',
+    'https://qurango.net/radio/mix',
+  ];
+}
+
 type Listener = (state: PlaybackState) => void;
 type AutoplayProvider = (
   seedTrack: Track,
@@ -103,6 +146,7 @@ class MediaEngine {
   private webVideo: HTMLVideoElement | null = null;
   private webPositionTimer: any = null;
   private webStallWatchdogTimer: any = null;
+  private webLiveStartDeadlineTimer: any = null;
   private webRetryTimer: any = null;
   private detachAdaptiveMonitor: (() => void) | null = null;
   private lastKnownProgressSec = -1;
@@ -775,8 +819,43 @@ class MediaEngine {
     primaryUri: string,
     isOffline: boolean
   ): string[] {
-    if (isOffline || primaryUri.startsWith('blob:') || primaryUri.startsWith('/api/media')) {
+    if (isOffline || primaryUri.startsWith('blob:') || primaryUri.startsWith('/api/media') || primaryUri.startsWith('/api/radio-proxy')) {
       return [primaryUri];
+    }
+
+    const isHttpsPage =
+      typeof window !== 'undefined' && window.location?.protocol === 'https:';
+
+    // Dedicated resilient candidate builder for 24/7 Live Radio streams:
+    // Interleave verified HTTPS backup mirrors with same-origin /api/radio-proxy passthrough
+    // so CORS, mixed-content, or Icecast stalls fail over in seconds instead of hanging.
+    if (track.is_live_stream) {
+      const rawLive = Array.from(
+        new Set(
+          [primaryUri, track.audio_320k_url, track.audio_64k_url, ...getLiveStreamBackupUrls(track)].filter(
+            (u): u is string => Boolean(u && u.trim().length > 0)
+          )
+        )
+      );
+      const liveCandidates: string[] = [];
+      for (const u of rawLive) {
+        if (u.startsWith('/api/')) {
+          liveCandidates.push(u);
+        } else if (u.startsWith('http://')) {
+          const proxied = `/api/radio-proxy?url=${encodeURIComponent(u)}`;
+          if (isHttpsPage) {
+            liveCandidates.push(proxied);
+          } else {
+            liveCandidates.push(u, proxied);
+          }
+        } else if (u.startsWith('https://')) {
+          // Try direct HTTPS first (zero Worker overhead), then same-origin radio-proxy
+          liveCandidates.push(u, `/api/radio-proxy?url=${encodeURIComponent(u)}`);
+        } else {
+          liveCandidates.push(u);
+        }
+      }
+      return Array.from(new Set(liveCandidates));
     }
 
     // For Quran Tilawat reciters with verified Quran.com v4 word segments, pair the exact
@@ -805,8 +884,6 @@ class MediaEngine {
     ).filter((u): u is string => Boolean(u && u.trim().length > 0));
 
     const uniqueRaw = Array.from(new Set(rawCandidates));
-    const isHttpsPage =
-      typeof window !== 'undefined' && window.location?.protocol === 'https:';
 
     const directUrls: string[] = [];
     const proxiedUrls: string[] = [];
@@ -843,6 +920,10 @@ class MediaEngine {
     if (this.webStallWatchdogTimer) {
       clearTimeout(this.webStallWatchdogTimer);
       this.webStallWatchdogTimer = null;
+    }
+    if (this.webLiveStartDeadlineTimer) {
+      clearTimeout(this.webLiveStartDeadlineTimer);
+      this.webLiveStartDeadlineTimer = null;
     }
     if (this.webRetryTimer) {
       clearTimeout(this.webRetryTimer);
@@ -1139,12 +1220,53 @@ class MediaEngine {
         this.webAudio = new window.Audio();
       }
 
-      const MAX_RETRIES_PER_CANDIDATE = 2;
+      const isLive = Boolean(track.is_live_stream);
+      const MAX_RETRIES_PER_CANDIDATE = isLive ? 0 : 2;
       const RETRY_BACKOFF_MS = [800, 1800];
-      const STALL_TIMEOUT_MS = 8000;
+      const STALL_TIMEOUT_MS = isLive ? 3200 : 8000;
+      const LIVE_START_DEADLINE_MS = 10000;
       let retryCount = 0;
-      let desiredResumeSec = track.is_live_stream ? 0 : startPositionMillis / 1000;
+      let desiredResumeSec = isLive ? 0 : startPositionMillis / 1000;
       let shouldAutoPlay = autoPlay;
+      let hasStartedPlaying = false;
+      let liveDeadlineExpired = false;
+
+      const clearLiveStartDeadline = () => {
+        if (this.webLiveStartDeadlineTimer) {
+          clearTimeout(this.webLiveStartDeadlineTimer);
+          this.webLiveStartDeadlineTimer = null;
+        }
+      };
+
+      const failLiveStreamUnavailable = () => {
+        if (seq !== this.playSeq || hasStartedPlaying) return;
+        liveDeadlineExpired = true;
+        clearStallWatchdog();
+        clearLiveStartDeadline();
+        if (this.webRetryTimer) {
+          clearTimeout(this.webRetryTimer);
+          this.webRetryTimer = null;
+        }
+        if (this.webAudio) {
+          try {
+            this.webAudio.onplaying = null;
+            this.webAudio.oncanplay = null;
+            this.webAudio.onwaiting = null;
+            this.webAudio.onstalled = null;
+            this.webAudio.onerror = null;
+            this.webAudio.pause();
+            this.webAudio.removeAttribute('src');
+            this.webAudio.load();
+          } catch {
+            // ignore
+          }
+        }
+        this.emit({
+          isPlaying: false,
+          isBuffering: false,
+          error: 'Stream temporarily unavailable — Retry',
+        });
+      };
 
       const ensureCompatibleAudioEl = (candidateUrl: string): HTMLAudioElement => {
         const isCorsSafe = isSameOriginCorsSafeUrl(candidateUrl);
@@ -1174,16 +1296,27 @@ class MediaEngine {
 
       const armStallWatchdog = () => {
         clearStallWatchdog();
-        if (!shouldAutoPlay || seq !== this.playSeq) return;
+        if (!shouldAutoPlay || seq !== this.playSeq || liveDeadlineExpired) return;
         this.webStallWatchdogTimer = setTimeout(() => {
-          if (seq !== this.playSeq) return;
+          if (seq !== this.playSeq || liveDeadlineExpired) return;
           const activeEl = this.webAudio;
-          if (!activeEl || activeEl.paused) return;
-          if (activeEl.readyState < 3 || activeEl.currentTime === this.lastKnownProgressSec) {
+          if (!activeEl) return;
+          // During initial connection, el.play() can remain pending with activeEl.paused === true.
+          // Always allow watchdog failover while !hasStartedPlaying; once playing, ignore manual pauses.
+          if (hasStartedPlaying && activeEl.paused) return;
+          if (!hasStartedPlaying || activeEl.readyState < 3 || activeEl.currentTime === this.lastKnownProgressSec) {
             scheduleRetryOrFallback('stall');
           }
         }, STALL_TIMEOUT_MS);
       };
+
+      // Enforce hard 10-second start timeout for 24/7 live radio streams so UI never spins forever
+      if (isLive && shouldAutoPlay) {
+        clearLiveStartDeadline();
+        this.webLiveStartDeadlineTimer = setTimeout(() => {
+          failLiveStreamUnavailable();
+        }, LIVE_START_DEADLINE_MS);
+      }
 
       const attachAudioEventHandlers = (el: HTMLAudioElement) => {
         if (this.detachAdaptiveMonitor) {
@@ -1198,7 +1331,7 @@ class MediaEngine {
 
         el.onloadedmetadata = () => {
           if (seq !== this.playSeq) return;
-          if (desiredResumeSec > 0 && !track.is_live_stream) {
+          if (desiredResumeSec > 0 && !isLive) {
             try {
               const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : desiredResumeSec;
               el.currentTime = Math.min(desiredResumeSec, Math.max(0, dur - 0.5));
@@ -1206,47 +1339,54 @@ class MediaEngine {
               // ignore seek before ready
             }
           }
-          el.playbackRate = track.is_live_stream ? 1 : this.state.playbackRate;
-          if (!track.is_live_stream && Number.isFinite(el.duration) && el.duration > 0) {
+          el.playbackRate = isLive ? 1 : this.state.playbackRate;
+          if (!isLive && Number.isFinite(el.duration) && el.duration > 0) {
             this.healTrackDurationIfNeeded(track, el.duration);
           } else {
             this.emit({
-              durationMillis: track.is_live_stream ? 0 : (track.duration_sec || 0) * 1000,
+              durationMillis: isLive ? 0 : (track.duration_sec || 0) * 1000,
             });
           }
         };
         el.ondurationchange = () => {
           if (seq !== this.playSeq) return;
-          if (!track.is_live_stream && Number.isFinite(el.duration) && el.duration > 0) {
+          if (!isLive && Number.isFinite(el.duration) && el.duration > 0) {
             this.healTrackDurationIfNeeded(track, el.duration);
           }
         };
         el.onended = () => {
           if (seq !== this.playSeq) return;
           clearStallWatchdog();
+          clearLiveStartDeadline();
           this.emit({ isPlaying: false, isBuffering: false });
           this.handleTrackEnded();
         };
         el.onwaiting = () => {
-          if (seq !== this.playSeq) return;
+          if (seq !== this.playSeq || liveDeadlineExpired) return;
           this.emit({ isBuffering: true });
           armStallWatchdog();
         };
         el.onstalled = () => {
-          if (seq !== this.playSeq) return;
-          if (!el.paused) {
+          if (seq !== this.playSeq || liveDeadlineExpired) return;
+          if (!el.paused || !hasStartedPlaying) {
             this.emit({ isBuffering: true });
             armStallWatchdog();
           }
         };
         el.oncanplay = () => {
-          if (seq !== this.playSeq) return;
+          if (seq !== this.playSeq || liveDeadlineExpired) return;
           clearStallWatchdog();
+          if (!el.paused) {
+            hasStartedPlaying = true;
+            clearLiveStartDeadline();
+          }
           this.emit({ isBuffering: false });
         };
         el.onplaying = () => {
-          if (seq !== this.playSeq) return;
+          if (seq !== this.playSeq || liveDeadlineExpired) return;
+          hasStartedPlaying = true;
           clearStallWatchdog();
+          clearLiveStartDeadline();
           retryCount = 0;
           this.emit({ isBuffering: false, isPlaying: true, error: null });
           if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
@@ -1256,26 +1396,28 @@ class MediaEngine {
         el.onpause = () => {
           if (seq !== this.playSeq) return;
           clearStallWatchdog();
-          this.emit({ isPlaying: false, isBuffering: false });
+          if (hasStartedPlaying || !shouldAutoPlay) {
+            this.emit({ isPlaying: false, isBuffering: false });
+          }
           this.persistResumeIfNeeded(true);
           if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
             navigator.mediaSession.playbackState = 'paused';
           }
         };
         el.onerror = () => {
-          if (seq !== this.playSeq) return;
+          if (seq !== this.playSeq || liveDeadlineExpired) return;
           scheduleRetryOrFallback('error');
         };
       };
 
       const scheduleRetryOrFallback = (reason: 'error' | 'stall') => {
-        if (seq !== this.playSeq) return;
+        if (seq !== this.playSeq || liveDeadlineExpired) return;
         clearStallWatchdog();
         if (this.webRetryTimer) {
           clearTimeout(this.webRetryTimer);
           this.webRetryTimer = null;
         }
-        if (this.webAudio && Number.isFinite(this.webAudio.currentTime) && this.webAudio.currentTime > 0 && !track.is_live_stream) {
+        if (this.webAudio && Number.isFinite(this.webAudio.currentTime) && this.webAudio.currentTime > 0 && !isLive) {
           desiredResumeSec = this.webAudio.currentTime;
         }
 
@@ -1284,7 +1426,7 @@ class MediaEngine {
           retryCount += 1;
           this.emit({ isBuffering: true, error: null });
           this.webRetryTimer = setTimeout(() => {
-            if (seq !== this.playSeq) return;
+            if (seq !== this.playSeq || liveDeadlineExpired) return;
             loadAudioCandidate(candidateIdx, true);
           }, delayMs);
           return;
@@ -1298,18 +1440,20 @@ class MediaEngine {
           return;
         }
 
+        clearLiveStartDeadline();
         this.emit({
           isPlaying: false,
           isBuffering: false,
-          error:
-            reason === 'stall'
-              ? 'Stream stalled — check your connection and tap Retry.'
-              : 'Unable to reach this audio stream right now.',
+          error: isLive
+            ? 'Stream temporarily unavailable — Retry'
+            : reason === 'stall'
+            ? 'Stream stalled — check your connection and tap Retry.'
+            : 'Unable to reach this audio stream right now.',
         });
       };
 
       const loadAudioCandidate = async (idx: number, isRetry: boolean) => {
-        if (seq !== this.playSeq) return;
+        if (seq !== this.playSeq || liveDeadlineExpired) return;
         const candidateUrl = candidates[idx];
         const usePrewarmed = usingWarmAudio && idx === 0 && !isRetry && this.webAudio;
         usingWarmAudio = false;
@@ -1319,8 +1463,8 @@ class MediaEngine {
 
         if (!usePrewarmed) {
           el.src = candidateUrl;
-          el.preload = 'auto';
-          if (isRetry) {
+          el.preload = isLive ? 'none' : 'auto';
+          if (isRetry || isLive) {
             try {
               el.load();
             } catch {
@@ -1331,7 +1475,7 @@ class MediaEngine {
 
         el.volume = this.state.isMuted ? 0 : this.state.volume;
         el.muted = this.state.isMuted;
-        el.playbackRate = track.is_live_stream ? 1 : this.state.playbackRate;
+        el.playbackRate = isLive ? 1 : this.state.playbackRate;
         audioPhysics.applyLoudnessNormalization(el, track, this.state.volume, this.state.isMuted);
         audioPhysics.applySmoothTransitionFadeIn(
           el,
@@ -1341,7 +1485,7 @@ class MediaEngine {
           this.state.isMuted
         );
 
-        if (desiredResumeSec > 0 && !track.is_live_stream && el.readyState >= 1) {
+        if (desiredResumeSec > 0 && !isLive && el.readyState >= 1) {
           try {
             el.currentTime = desiredResumeSec;
           } catch {
@@ -1354,17 +1498,22 @@ class MediaEngine {
           armStallWatchdog();
           try {
             await el.play();
-            if (seq !== this.playSeq) return;
+            if (seq !== this.playSeq || liveDeadlineExpired) return;
+            hasStartedPlaying = !el.paused;
             clearStallWatchdog();
+            if (hasStartedPlaying) {
+              clearLiveStartDeadline();
+            }
             this.emit({ isPlaying: !el.paused, isBuffering: false, error: null });
             if (seq === this.playSeq) {
               this.startWebTimer(el);
             }
           } catch (err: any) {
-            if (seq !== this.playSeq) return;
+            if (seq !== this.playSeq || liveDeadlineExpired) return;
             clearStallWatchdog();
             if (err?.name === 'AbortError') return;
             if (err?.name === 'NotAllowedError') {
+              clearLiveStartDeadline();
               shouldAutoPlay = false;
               this.emit({ isPlaying: false, isBuffering: false });
               return;

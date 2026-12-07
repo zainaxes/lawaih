@@ -15,17 +15,82 @@ import {
   slugifyLabel,
 } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
-import { searchTracksPaginated } from '../services/catalogService';
+import {
+  expandCategorySearchVariants,
+  searchTracksPaginated,
+} from '../services/catalogService';
 import { getCategoryThumbnail } from '../data/categoryThumbnails';
-import { Category, Track } from '../types/catalog';
+import { Category, Reciter, Track } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
 import { EncoreTrackRow } from '../components/encore/EncoreTrackRow';
 import { RadioMixCard } from '../components/encore/RadioMixCard';
+import { resolveScholarAvatar } from '../utils/catalogHygiene';
 import {
   CANONICAL_CATEGORIES,
   CanonicalCategorySlug,
   normalizeRouteCategorySlug,
 } from '../constants/canonicalCategories';
+
+type CategorySortKey = 'surah' | 'qari' | 'popular' | 'newest' | 'az' | 'duration';
+
+const SURAH_ORDERED_NAMES: string[] = [
+  'fatiha','baqarah','imran','nisa','maidah','anam','araf','anfal','tawbah','yunus',
+  'hud','yusuf','rad','ibrahim','hijr','nahl','isra','kahf','maryam','taha',
+  'anbiya','hajj','muminun','nur','furqan','shuara','naml','qasas','ankabut','rum',
+  'luqman','sajdah','ahzab','saba','fatir','yasin','saffat','sad','zumar','ghafir',
+  'fussilat','shura','zukhruf','dukhan','jathiyah','ahqaf','muhammad','fath','hujurat','qaf',
+  'dhariyat','tur','najm','qamar','rahman','waqiah','hadid','mujadilah','hashr','mumtahanah',
+  'saff','jumuah','munafiqun','taghabun','talaq','tahrim','mulk','qalam','haqqah','maarij',
+  'nuh','jinn','muzzammil','muddaththir','qiyamah','insan','mursalat','naba','naziat','abasa',
+  'takwir','infitar','mutaffifin','inshiqaq','buruj','tariq','ala','ghashiyah','fajr','balad',
+  'shams','layl','duha','sharh','tin','alaq','qadr','bayyinah','zalzalah','adiyat',
+  'qariah','takathur','asr','humazah','fil','quraysh','maun','kawthar','kafirun','nasr',
+  'masad','ikhlas','falaq','nas',
+];
+
+const SURAH_ALIAS_NUM: Record<string, number> = {
+  fatihah: 1, fateha: 1, baqara: 2, yaseen: 36, yasin: 36, rehman: 55, waqia: 56,
+  kahaf: 18, muzammil: 73, mudassir: 74, dahr: 76, inshirah: 94, kausar: 108, lahab: 111, noor: 24,
+};
+
+function extractSurahOrder(title?: string | null): number {
+  const raw = String(title || '').trim();
+  if (!raw) return 999;
+  const numMatch = raw.match(/(?:^|\b(?:surah|sura|chapter)\s*)0?(\d{1,3})\b/i);
+  if (numMatch) {
+    const n = parseInt(numMatch[1], 10);
+    if (n >= 1 && n <= 114) return n;
+  }
+  const norm = raw
+    .toLowerCase()
+    .replace(/['’`\-_]/g, '')
+    .replace(/\b(surah|sura|surat|al|ar|as|ash|at|az|ad|an)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  for (const [alias, num] of Object.entries(SURAH_ALIAS_NUM)) {
+    if (norm.includes(alias)) return num;
+  }
+  for (let i = 0; i < SURAH_ORDERED_NAMES.length; i += 1) {
+    const key = SURAH_ORDERED_NAMES[i];
+    if (key.length >= 3 && norm.includes(key)) return i + 1;
+  }
+  return 999;
+}
+
+function findMatchingRadioQari(title: string, reciters: Reciter[]): Reciter | null {
+  const lower = title.toLowerCase();
+  if (/mishary|alafasy|afasy/i.test(lower)) {
+    return (
+      reciters.find((r) => /mishary|alafasy|afasy/i.test(`${r.name} ${r.slug}`)) || null
+    );
+  }
+  if (/minshawi/i.test(lower)) {
+    return (
+      reciters.find((r) => /minshawi/i.test(`${r.name} ${r.slug}`)) || null
+    );
+  }
+  return null;
+}
 
 interface CategoryScreenProps {
   slug: string;
@@ -101,18 +166,6 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
     togglePlayPause,
   } = useLawaih();
 
-  const PAGE_SIZE = 60;
-  const [remoteTracks, setRemoteTracks] = useState<Track[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const [filterQuery, setFilterQuery] = useState('');
-
-  useEffect(() => {
-    setFilterQuery('');
-  }, [slug]);
-
   const categories = catalog?.categories || [];
   const resolved = useMemo(
     () => resolveCategoryForSlug(slug, categories),
@@ -120,6 +173,37 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
   );
 
   const strictCategorySlug = resolved.canonicalSlug || resolved.category?.slug || null;
+  const isQuranCategory = strictCategorySlug === 'quran';
+
+  const PAGE_SIZE = 60;
+  const [remoteTracks, setRemoteTracks] = useState<Track[]>([]);
+  const [loading, setLoading] = useState(!resolved.isRadio);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const [filterQuery, setFilterQuery] = useState('');
+  const [debouncedFilter, setDebouncedFilter] = useState('');
+  const [sortBy, setSortBy] = useState<CategorySortKey>(isQuranCategory ? 'surah' : 'popular');
+
+  useEffect(() => {
+    setFilterQuery('');
+    setDebouncedFilter('');
+    setSortBy(isQuranCategory ? 'surah' : 'popular');
+  }, [slug, isQuranCategory]);
+
+  // 250ms debounce for server-backed category search
+  useEffect(() => {
+    const trimmed = filterQuery.trim();
+    if (!trimmed) {
+      setDebouncedFilter('');
+      return;
+    }
+    const timer = setTimeout(() => {
+      setDebouncedFilter(trimmed);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [filterQuery]);
 
   // Strict category_slug lock: NEVER match by substring or secondary tags.
   const localTracks = useMemo(() => {
@@ -131,6 +215,8 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
     });
   }, [catalog, strictCategorySlug]);
 
+  const activeFetchKey = `${strictCategorySlug || ''}|${debouncedFilter.toLowerCase()}`;
+
   useEffect(() => {
     let active = true;
     if (resolved.isRadio || !strictCategorySlug) {
@@ -138,10 +224,12 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
       setHasMore(false);
       setOffset(0);
       setLoading(false);
+      setLoadedKey(activeFetchKey);
       return;
     }
     setLoading(true);
     searchTracksPaginated({
+      query: debouncedFilter || undefined,
       categorySlug: strictCategorySlug,
       limit: PAGE_SIZE,
       offset: 0,
@@ -152,12 +240,14 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
         setRemoteTracks(res.tracks);
         setHasMore(res.hasMore);
         setOffset(res.tracks.length);
+        setLoadedKey(activeFetchKey);
       })
       .catch(() => {
         if (active) {
           setRemoteTracks([]);
           setHasMore(false);
           setOffset(0);
+          setLoadedKey(activeFetchKey);
         }
       })
       .finally(() => {
@@ -166,13 +256,14 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
     return () => {
       active = false;
     };
-  }, [strictCategorySlug, resolved.isRadio, catalog]);
+  }, [strictCategorySlug, resolved.isRadio, debouncedFilter, activeFetchKey, catalog]);
 
   const handleLoadMore = async () => {
     if (!strictCategorySlug || loadingMore || !hasMore) return;
     setLoadingMore(true);
     try {
       const res = await searchTracksPaginated({
+        query: debouncedFilter || undefined,
         categorySlug: strictCategorySlug,
         limit: PAGE_SIZE,
         offset,
@@ -190,23 +281,65 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
     }
   };
 
-  const tracks = useMemo(() => {
-    const map = new Map<string, Track>();
-    localTracks.forEach((t) => map.set(t.id, t));
-    remoteTracks.forEach((t) => map.set(t.id, t));
-    return Array.from(map.values());
-  }, [localTracks, remoteTracks]);
+  const trimmedLiveInput = filterQuery.trim();
+  const isFilterActive = debouncedFilter.length > 0;
+  const isInitialLoading =
+    !resolved.isRadio &&
+    (loading || isCatalogLoading || loadedKey !== activeFetchKey);
 
-  const trimmedFilter = filterQuery.trim().toLowerCase();
-  const filteredTracks = useMemo(() => {
-    if (!trimmedFilter) return tracks;
-    return tracks.filter(
-      (t) =>
-        t.title.toLowerCase().includes(trimmedFilter) ||
-        (t.reciter?.name || '').toLowerCase().includes(trimmedFilter) ||
-        (t.album_or_collection || '').toLowerCase().includes(trimmedFilter)
-    );
-  }, [tracks, trimmedFilter]);
+  const displayTracks = useMemo(() => {
+    const map = new Map<string, Track>();
+    if (isFilterActive) {
+      // Server-backed matches first, plus alias-aware local snapshot matches in the same strict category
+      remoteTracks.forEach((t) => map.set(t.id, t));
+      const variants = expandCategorySearchVariants(debouncedFilter).map((v) => v.toLowerCase());
+      for (const t of localTracks) {
+        if (map.has(t.id)) continue;
+        const hay = `${t.title} ${t.reciter?.name || ''} ${t.album_or_collection || ''}`.toLowerCase();
+        if (variants.some((v) => hay.includes(v))) {
+          map.set(t.id, t);
+        }
+      }
+    } else {
+      localTracks.forEach((t) => map.set(t.id, t));
+      remoteTracks.forEach((t) => map.set(t.id, t));
+    }
+
+    const list = Array.from(map.values());
+
+    // Deterministic per-category sorting
+    if (sortBy === 'surah' && isQuranCategory) {
+      return [...list].sort((a, b) => {
+        const sa = extractSurahOrder(a.title);
+        const sb = extractSurahOrder(b.title);
+        if (sa !== sb) return sa - sb;
+        return a.title.localeCompare(b.title);
+      });
+    }
+    if (sortBy === 'qari') {
+      return [...list].sort((a, b) => {
+        const qa = (a.reciter?.name || 'zzz').toLowerCase();
+        const qb = (b.reciter?.name || 'zzz').toLowerCase();
+        if (qa !== qb) return qa.localeCompare(qb);
+        return extractSurahOrder(a.title) - extractSurahOrder(b.title);
+      });
+    }
+    if (sortBy === 'az') {
+      return [...list].sort((a, b) => a.title.localeCompare(b.title));
+    }
+    if (sortBy === 'duration') {
+      return [...list].sort((a, b) => (b.duration_sec || 0) - (a.duration_sec || 0));
+    }
+    if (sortBy === 'newest') {
+      return [...list].sort((a, b) => {
+        const da = a.created_at ? Date.parse(a.created_at) : 0;
+        const db = b.created_at ? Date.parse(b.created_at) : 0;
+        return db - da;
+      });
+    }
+    // 'popular': keep server featured/recency order
+    return list;
+  }, [localTracks, remoteTracks, isFilterActive, debouncedFilter, sortBy, isQuranCategory]);
 
   const streams = catalog?.liveStreams || [];
   const accent = getDominantAccent(resolved.title);
@@ -217,20 +350,33 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
 
   const isPlayingFromList =
     playback.isPlaying &&
-    tracks.some((t) => t.id === playback.currentTrack?.id);
+    displayTracks.some((t) => t.id === playback.currentTrack?.id);
 
   const handlePlayAll = () => {
     if (resolved.isRadio && streams[0]) {
       playLiveStream(streams[0]);
       return;
     }
-    if (tracks.length === 0) return;
+    if (displayTracks.length === 0) return;
     if (isPlayingFromList) {
       togglePlayPause();
     } else {
-      playTrack(tracks[0], tracks);
+      playTrack(displayTracks[0], displayTracks);
     }
   };
+
+  const sortOptions: Array<{ key: CategorySortKey; label: string }> = isQuranCategory
+    ? [
+        { key: 'surah', label: 'Surah Order (1–114)' },
+        { key: 'qari', label: 'By Qari' },
+        { key: 'duration', label: 'Duration' },
+      ]
+    : [
+        { key: 'popular', label: 'Popular' },
+        { key: 'newest', label: 'Newest' },
+        { key: 'az', label: 'A–Z' },
+        { key: 'duration', label: 'Duration' },
+      ];
 
   if (Platform.OS === 'web') {
     return (
@@ -325,7 +471,7 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
                   width: 56,
                   height: 56,
                   borderRadius: '50%',
-                  backgroundColor: ENCORE.accentGreen,
+                  backgroundColor: ENCORE.accentPrimary,
                   border: 'none',
                   display: 'flex',
                   alignItems: 'center',
@@ -336,7 +482,7 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
                 <Ionicons
                   name={isPlayingFromList ? 'pause' : 'play'}
                   size={24}
-                  color="#000000"
+                  color="#FFFFFF"
                   style={isPlayingFromList ? undefined : { marginLeft: 3 }}
                 />
               </button>
@@ -356,69 +502,130 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
                   ) : (
                     `${streams.length} live channels`
                   )
-                ) : (loading || isCatalogLoading) && tracks.length === 0 ? (
+                ) : isInitialLoading ? (
                   <span
                     className="encore-skeleton"
                     style={{
                       display: 'inline-block',
-                      width: 120,
+                      width: 132,
                       height: 14,
                       borderRadius: 9999,
                       verticalAlign: 'middle',
                     }}
                   />
+                ) : isFilterActive ? (
+                  `Showing ${displayTracks.length}${hasMore ? '+' : ''} matching ${
+                    displayTracks.length === 1 ? 'track' : 'tracks'
+                  }`
                 ) : (
-                  `${tracks.length}${hasMore ? '+' : ''} verified tracks`
+                  `${displayTracks.length}${hasMore ? '+' : ''} verified tracks`
                 )}
               </span>
             </div>
 
-            {!resolved.isRadio && tracks.length > 8 ? (
+            {!resolved.isRadio ? (
               <div
                 style={{
-                  height: 36,
-                  borderRadius: 9999,
-                  backgroundColor: ENCORE.bgElevated,
-                  padding: '0 12px',
                   display: 'flex',
+                  flexWrap: 'wrap',
                   alignItems: 'center',
-                  gap: 8,
-                  width: isDesktop ? 260 : '100%',
+                  gap: 10,
+                  width: isDesktop ? 'auto' : '100%',
                 }}
               >
-                <Ionicons name="search" size={15} color={ENCORE.textSecondary} />
-                <input
-                  type="text"
-                  value={filterQuery}
-                  onChange={(e) => setFilterQuery(e.target.value)}
-                  placeholder={`Filter ${resolved.title.toLowerCase()}...`}
-                  aria-label={`Filter tracks in ${resolved.title}`}
+                {/* Sort Selector */}
+                <div
                   style={{
-                    flex: 1,
-                    minWidth: 0,
-                    background: 'transparent',
-                    border: 'none',
-                    outline: 'none',
-                    color: ENCORE.textPrimary,
-                    fontSize: isDesktop ? 13 : 16,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    height: 36,
+                    borderRadius: 9999,
+                    backgroundColor: ENCORE.bgElevated,
+                    border: '1px solid rgba(111, 179, 179, 0.2)',
+                    padding: '0 12px',
                   }}
-                />
-                {filterQuery.length > 0 ? (
-                  <button
-                    type="button"
-                    aria-label="Clear filter"
-                    onClick={() => setFilterQuery('')}
+                >
+                  <Ionicons name="swap-vertical-outline" size={14} color={ENCORE.textSecondary} />
+                  <select
+                    aria-label={`Sort ${resolved.title}`}
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as CategorySortKey)}
                     style={{
-                      background: 'transparent',
+                      backgroundColor: 'transparent',
+                      color: ENCORE.textPrimary,
                       border: 'none',
-                      padding: 0,
-                      display: 'flex',
+                      outline: 'none',
+                      fontSize: 13,
+                      fontWeight: 600,
                       cursor: 'pointer',
+                      paddingRight: 4,
                     }}
                   >
-                    <Ionicons name="close" size={15} color={ENCORE.textSecondary} />
-                  </button>
-                ) : null}
+                    {sortOptions.map((opt) => (
+                      <option
+                        key={opt.key}
+                        value={opt.key}
+                        style={{ backgroundColor: '#181818', color: '#E5E5E7' }}
+                      >
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Server-Backed Category Search Input */}
+                <div
+                  style={{
+                    height: 36,
+                    borderRadius: 9999,
+                    backgroundColor: ENCORE.bgElevated,
+                    border: '1px solid rgba(111, 179, 179, 0.2)',
+                    padding: '0 12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    width: isDesktop ? 260 : '100%',
+                    flex: isDesktop ? 'none' : 1,
+                  }}
+                >
+                  <Ionicons name="search" size={15} color={ENCORE.textSecondary} />
+                  <input
+                    type="text"
+                    value={filterQuery}
+                    onChange={(e) => setFilterQuery(e.target.value)}
+                    placeholder={`Search ${resolved.title.toLowerCase()}...`}
+                    aria-label={`Search tracks in ${resolved.title}`}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      background: 'transparent',
+                      border: 'none',
+                      outline: 'none',
+                      color: ENCORE.textPrimary,
+                      fontSize: isDesktop ? 13 : 16,
+                    }}
+                  />
+                  {trimmedLiveInput.length > 0 ? (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      onClick={() => {
+                        setFilterQuery('');
+                        setDebouncedFilter('');
+                      }}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        padding: 0,
+                        display: 'flex',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Ionicons name="close" size={15} color={ENCORE.textSecondary} />
+                    </button>
+                  ) : null}
+                </div>
               </div>
             ) : null}
           </div>
@@ -448,15 +655,27 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
                   playback.isPlaying &&
                   playback.currentTrack?.id === `live-${stream.id}`;
                 const lower = `${stream.title} ${stream.subtitle || ''}`.toLowerCase();
-                const hint = lower.includes('madinah') || lower.includes('nabawi')
-                  ? 'naats'
-                  : lower.includes('quran')
-                  ? 'quran'
-                  : 'radios';
-                const centerUri = stream.cover_url || getCategoryThumbnail(hint, stream.title);
-                const photoReciters = (catalog?.reciters || []).filter((r) => Boolean(r.avatar_url));
-                const leftRec = photoReciters.length > 0 ? photoReciters[(idx * 2) % photoReciters.length] : null;
-                const rightRec = photoReciters.length > 1 ? photoReciters[(idx * 2 + 1) % photoReciters.length] : null;
+                const isMadinah = lower.includes('madinah') || lower.includes('nabawi');
+                const isMakkah = lower.includes('makkah') || lower.includes('haram');
+                const matchedQari =
+                  !isMakkah && !isMadinah
+                    ? findMatchingRadioQari(stream.title, catalog?.reciters || [])
+                    : null;
+
+                const hint = isMadinah
+                  ? 'madinah-courtyard'
+                  : isMakkah
+                  ? 'radios'
+                  : 'quran';
+
+                const centerUri = matchedQari
+                  ? resolveScholarAvatar(matchedQari) || stream.cover_url || getCategoryThumbnail('quran', stream.title)
+                  : isMadinah
+                  ? '/categories/madinah-courtyard.jpg'
+                  : isMakkah
+                  ? '/categories/haramain-hajj.jpg'
+                  : stream.cover_url || getCategoryThumbnail(hint, stream.title);
+
                 return (
                   <RadioMixCard
                     key={stream.id}
@@ -466,13 +685,12 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
                     colorIndex={idx}
                     imageUri={centerUri}
                     circleItems={[
-                      { uri: centerUri, title: stream.title, categoryHint: hint, isPortrait: false },
-                      leftRec
-                        ? { uri: leftRec.avatar_url, title: leftRec.name, isPortrait: true }
-                        : { uri: getCategoryThumbnail('quran'), title: 'Quran', categoryHint: 'quran', isPortrait: false },
-                      rightRec
-                        ? { uri: rightRec.avatar_url, title: rightRec.name, isPortrait: true }
-                        : { uri: getCategoryThumbnail('naats'), title: 'Madinah', categoryHint: 'naats', isPortrait: false },
+                      {
+                        uri: centerUri,
+                        title: matchedQari ? matchedQari.name : stream.title,
+                        categoryHint: hint,
+                        isPortrait: Boolean(matchedQari),
+                      },
                     ]}
                     categoryHint={hint}
                     isLive
@@ -486,7 +704,7 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
                 );
               })}
             </div>
-          ) : loading && tracks.length === 0 ? (
+          ) : isInitialLoading ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {Array.from({ length: 6 }).map((_, idx) => (
                 <div
@@ -496,7 +714,7 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
                 />
               ))}
             </div>
-          ) : tracks.length === 0 ? (
+          ) : displayTracks.length === 0 ? (
             <div
               style={{
                 padding: '48px 16px',
@@ -505,7 +723,9 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
                 fontSize: 14,
               }}
             >
-              No tracks are currently available in this category.
+              {isFilterActive
+                ? `No tracks match "${debouncedFilter}" in ${resolved.title}.`
+                : 'No tracks are currently available in this category.'}
             </div>
           ) : (
             <div>
@@ -537,32 +757,18 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
                 </div>
               ) : null}
 
-              {filteredTracks.length === 0 ? (
-                <div
-                  style={{
-                    padding: '32px 16px',
-                    textAlign: 'center',
-                    color: ENCORE.textSecondary,
-                    fontSize: 14,
-                  }}
-                >
-                  No tracks match &ldquo;{filterQuery.trim()}&rdquo;.
-                </div>
-              ) : (
-                filteredTracks.map((track, idx) => (
-                  <EncoreTrackRow
-                    key={track.id}
-                    track={track}
-                    index={idx}
-                    queue={filteredTracks}
-                    showCategory={isDesktop}
-                    compact={!isDesktop}
-                    onScholarPress={(s) => onNavigate(`/scholar/${encodeURIComponent(s)}`)}
-                    onTrackLinkPress={(t) => onNavigate(`/track/${encodeURIComponent(t.id)}`)}
-                    onOpenMenu={onOpenMenu}
-                  />
-                ))
-              )}
+              {displayTracks.map((track, idx) => (
+                <EncoreTrackRow
+                  key={track.id}
+                  track={track}
+                  index={idx}
+                  queue={displayTracks}
+                  showCategory={isDesktop}
+                  compact={!isDesktop}
+                  onScholarPress={(s) => onNavigate(`/scholar/${encodeURIComponent(s)}`)}
+                  onOpenMenu={onOpenMenu}
+                />
+              ))}
               {hasMore ? (
                 <div style={{ display: 'flex', justifyContent: 'center', marginTop: 24 }}>
                   <button
@@ -603,16 +809,16 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
         <Text style={styles.nativeTitle}>{resolved.title}</Text>
         <Text style={styles.nativeSub}>{resolved.subtitle}</Text>
         <TouchableOpacity style={styles.nativePlayBtn} onPress={handlePlayAll}>
-          <Ionicons name="play" size={22} color="#000" />
+          <Ionicons name="play" size={22} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
       <View style={{ padding: 12 }}>
-        {tracks.map((t, idx) => (
+        {displayTracks.map((t, idx) => (
           <EncoreTrackRow
             key={t.id}
             track={t}
             index={idx}
-            queue={tracks}
+            queue={displayTracks}
             onOpenMenu={onOpenMenu}
           />
         ))}

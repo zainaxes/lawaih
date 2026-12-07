@@ -4,8 +4,8 @@ import { isWatermarkedCoverUrl, sanitizeAvatarUrl } from '../services/artworkRes
 export { isWatermarkedCoverUrl };
 
 /**
- * Strips raw library / MARC catalog prefixes (e.g., "880-01 ", "245-00:", "[PDF]")
- * and normalizes all-lowercase Latin titles to readable Title Case while
+ * Strips raw library / MARC catalog prefixes (e.g., "880-01 ", "880–01", "245-00:", "[PDF]")
+ * and normalizes lowercase Latin titles to readable Title Case while
  * preserving Arabic, Urdu, and mixed-script text cleanly.
  */
 const LOWERCASE_CONNECTORS = new Set([
@@ -26,12 +26,15 @@ const LOWERCASE_CONNECTORS = new Set([
   'with',
 ]);
 
+const MARC_PREFIX_RE =
+  /^(?:\d{3}\s*[-–—:/]\s*\d{1,2}(?:\/\$\d)?\s*[-–—:/]?\s*)+/i;
+
 export function normalizeBookTitle(raw?: string | null, fallback = 'Sunni Manuscript'): string {
   if (!raw) return fallback;
   let s = String(raw)
-    // Strip MARC / library cataloging prefixes like "880-01 ", "880-02/", "245-00 - ", "001: "
     .replace(/^(?:\[?PDF\]?\s*)+/i, '')
-    .replace(/^(?:\d{3}-\d{2}(?:\/\$\d)?|\d{3}\s*[-–:/]\s*\d{1,2})\s*[-–:/]?\s*/i, '')
+    // Strip MARC / library cataloging prefixes including en-dash/em-dash with or without trailing space
+    .replace(MARC_PREFIX_RE, '')
     .replace(/\.pdf$/i, '')
     .replace(/\(\s*ت_\s*/g, '(ت: ')
     .replace(/ويليه_\s*/g, 'ويليه: ')
@@ -48,7 +51,7 @@ export function normalizeBookTitle(raw?: string | null, fallback = 'Sunni Manusc
     .replace(/\s+/g, ' ')
     .trim();
 
-  // Normalize hyphenated slug or all-lowercase Latin segments (including bilingual titles)
+  // Normalize hyphenated slug or lowercase Latin phrases (even inside mixed titles like "fatawa ridawiyyah Vol 1")
   if (/^[a-z0-9]+(?:-[a-z0-9]+){2,}$/.test(s)) {
     s = s
       .split('-')
@@ -59,12 +62,19 @@ export function normalizeBookTitle(raw?: string | null, fallback = 'Sunni Manusc
       )
       .join(' ');
   } else {
-    // Extract Latin letter runs; if Latin text exists and has NO uppercase letters, Title-Case the Latin portion
-    const latinLetters = s.replace(/[^A-Za-z]/g, '');
-    if (latinLetters.length >= 3 && latinLetters === latinLetters.toLowerCase()) {
+    const latinWords = s.match(/[A-Za-z][A-Za-z'’-]*/g) || [];
+    const lowercaseWordCount = latinWords.filter((w) => w === w.toLowerCase()).length;
+    const firstLatinWord = latinWords[0];
+    const startsWithLowerLatin = Boolean(firstLatinWord && /^[a-z]/.test(firstLatinWord));
+    if (
+      latinWords.length >= 1 &&
+      (lowercaseWordCount === latinWords.length ||
+        (startsWithLowerLatin && lowercaseWordCount / latinWords.length >= 0.6))
+    ) {
       let wordIdx = 0;
-      s = s.replace(/[a-z][a-z'’-]*/g, (word) => {
+      s = s.replace(/[A-Za-z][A-Za-z'’-]*/g, (word) => {
         const idx = wordIdx++;
+        if (word !== word.toLowerCase()) return word;
         if (idx > 0 && LOWERCASE_CONNECTORS.has(word)) return word;
         return word
           .split('-')
@@ -77,6 +87,73 @@ export function normalizeBookTitle(raw?: string | null, fallback = 'Sunni Manusc
   return s || fallback;
 }
 
+/**
+ * Cleans raw MARC / library catalog author strings:
+ * - Strips leading MARC tags like "880–01Jazūlī, Muḥammad ibn Sulaymān, -1465"
+ * - Strips raw catalog death-date tails like ", -1465" or ", 1856-1921."
+ * - Normalizes whitespace and trailing punctuation.
+ */
+export function normalizeAuthorName(
+  raw?: string | null,
+  fallback = 'Classical Sunni Scholar'
+): string {
+  if (!raw) return fallback;
+  let s = String(raw)
+    .replace(MARC_PREFIX_RE, '')
+    // Strip raw MARC death/life-date suffixes (", -1465", ", d. 1465", ", 1856-1921", ", active 15th century")
+    .replace(/,\s*(?:-\d{3,4}|\d{3,4}\s*[-–—]\s*\d{0,4}|d\.\s*\d{3,4}|ca\.\s*\d{3,4}[^,]*)\.?\s*$/i, '')
+    .replace(/,\s*$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // If still all-lowercase Latin (e.g., "imam ahmad raza khan"), convert to clean Title Case
+  const latinLetters = s.replace(/[^A-Za-z]/g, '');
+  if (latinLetters.length >= 3 && latinLetters === latinLetters.toLowerCase()) {
+    s = s.replace(/[a-z][a-z'’-]*/g, (w, offset) =>
+      offset > 0 && LOWERCASE_CONNECTORS.has(w) ? w : w[0].toUpperCase() + w.slice(1)
+    );
+  }
+
+  return s || fallback;
+}
+
+/**
+ * Detects mixed Latin + Arabic/Urdu titles (e.g. "Kanz Ul Iman کنز الایمان")
+ * and splits them into clean isolated LTR and RTL segments so CSS line-clamping
+ * never clips the leading character of an RTL run (like "ک" in "کنز الایمان").
+ */
+const HAS_RTL_SCRIPT_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const HAS_LATIN_SCRIPT_RE = /[A-Za-z]/;
+
+export function splitBilingualTitle(text?: string | null): { latin: string; rtl: string } | null {
+  const clean = (text || '').trim();
+  if (!clean || !HAS_RTL_SCRIPT_RE.test(clean) || !HAS_LATIN_SCRIPT_RE.test(clean)) {
+    return null;
+  }
+  const firstRtlIdx = clean.search(HAS_RTL_SCRIPT_RE);
+  if (firstRtlIdx <= 0) return null;
+  const before = clean.slice(0, firstRtlIdx).replace(/[\s\-–—|:·/]+$/, '').trim();
+  const after = clean.slice(firstRtlIdx).replace(/^[\s\-–—|:·/]+/, '').trim();
+  if (before.length >= 2 && after.length >= 2 && !HAS_LATIN_SCRIPT_RE.test(after)) {
+    return { latin: before, rtl: after };
+  }
+  return null;
+}
+
+/**
+ * Excludes test/garbage records and non-scholar entertainment/TV figures
+ * from featured Scholar carousels and Onboarding pickers.
+ */
+const EXCLUDED_SCHOLAR_RE =
+  /^(?:greentech|test|unknown|admin|demo|sample)$|aamir\s+liaquat|amir\s+liaquat/i;
+
+export function isExcludedScholar(name?: string | null, slug?: string | null): boolean {
+  const n = (name || '').trim();
+  if (n.length <= 3) return true;
+  if (EXCLUDED_SCHOLAR_RE.test(n)) return true;
+  if (slug && EXCLUDED_SCHOLAR_RE.test(slug)) return true;
+  return false;
+}
 
 /**
  * Computes crisp 1–2 letter scholar monogram initials after stripping common honorifics.
@@ -99,10 +176,10 @@ export function getScholarInitials(name?: string | null): string {
 
 /**
  * Single canonical scholar avatar resolver keyed by scholar ID + slug.
- * Ensures every surface (Left Sidebar, Home 2x4 Quick-Pick, Popular Scholars,
- * Search, Now Playing) resolves the exact same avatar for a given scholar.
+ * Used across Sidebar, Top 2×4 Grid, Popular Scholars & Qaris, Onboarding Step 2,
+ * Search, and Now Playing so every scholar renders the exact same avatar/monogram everywhere.
  */
-export function getCanonicalScholarAvatar(scholar?: {
+export function resolveScholarAvatar(scholar?: {
   id?: string | null;
   slug?: string | null;
   avatar_url?: string | null;
@@ -110,6 +187,9 @@ export function getCanonicalScholarAvatar(scholar?: {
   if (!scholar) return null;
   return sanitizeAvatarUrl(scholar.avatar_url, scholar.id, scholar.slug);
 }
+
+/** Back-compat alias for resolveScholarAvatar */
+export const getCanonicalScholarAvatar = resolveScholarAvatar;
 
 /**
  * Clean bilingual (LTR English + RTL Arabic/Urdu) CSS style helper.

@@ -1,16 +1,27 @@
 import { Track } from '../types/catalog';
 
 /**
- * Curated Spotify-style editorial color-block palette for Popular Radio / Mix cards.
+ * Cohesive Lawaih dark editorial palette for 24/7 Haramain & Scholar Radio cards
+ * (Deep Ceramic Teal, Deep Slate Teal, Dull Matte Charcoal & restrained warm gold accents).
  */
 export const RADIO_CARD_PALETTE: string[] = [
-  '#F4D35E', // Warm Gold
-  '#F28482', // Soft Rose
-  '#84DCC6', // Mint
-  '#90E0EF', // Sky
-  '#CDB4DB', // Lavender
-  '#FF9F1C', // Coral
-  '#A3B18A', // Sage
+  '#162424', // Deep Ceramic Teal
+  '#1F3333', // Deep Slate Teal
+  '#242528', // Dull Matte Charcoal
+  '#1A2B2B', // Muted Lagoon Teal
+  '#1B252B', // Deep Nocturne Slate
+  '#212726', // Charcoal Pine
+  '#26231F', // Smoked Umber
+];
+
+export const RADIO_CARD_ACCENTS: string[] = [
+  '#348888', // Deep Ceramic Teal
+  '#C8A97E', // Restrained Warm Gold
+  '#6FB3B3', // Mist Teal
+  '#C8A97E', // Restrained Warm Gold
+  '#348888', // Deep Ceramic Teal
+  '#6FB3B3', // Mist Teal
+  '#C8A97E', // Restrained Warm Gold
 ];
 
 const CAT_IMG = {
@@ -28,6 +39,22 @@ const CAT_IMG = {
   ISLAMIC_NIGHT: '/categories/islamic-arch.jpg',
   MADINAH_COURTYARD: '/categories/madinah-courtyard.jpg',
 } as const;
+
+export const DISTINCT_QUICK_PICK_IMAGES: string[] = [
+  CAT_IMG.HARAMAIN_HAJJ,
+  CAT_IMG.QURAN,
+  CAT_IMG.BAYAN,
+  CAT_IMG.NAAT_MADINAH,
+  CAT_IMG.KUTUB,
+  CAT_IMG.DUA_RAMZAN,
+  CAT_IMG.TAFSIR_MANUSCRIPT,
+  CAT_IMG.MADINAH_COURTYARD,
+  CAT_IMG.AULIA_ARCH,
+  CAT_IMG.AZAN_MINARET,
+  CAT_IMG.MERAJ_AQSA,
+  CAT_IMG.ISLAMIC_NIGHT,
+  CAT_IMG.NAMAZ_PRAYER,
+];
 
 /**
  * Exact slug-to-stock-thumbnail registry covering all 53+ Supabase categories

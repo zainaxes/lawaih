@@ -14,10 +14,12 @@ import { isRtlText } from '../constants/encoreTheme';
 import { toDisplayImageUri } from '../services/artworkResolver';
 import { getCategoryThumbnail } from '../data/categoryThumbnails';
 import {
-  getCanonicalScholarAvatar,
   getScholarInitials,
   isWatermarkedCoverUrl,
+  normalizeAuthorName,
   normalizeBookTitle,
+  resolveScholarAvatar,
+  splitBilingualTitle,
 } from '../utils/catalogHygiene';
 
 export type ArtworkVariant = 'auto' | 'category' | 'track' | 'book' | 'scholar';
@@ -91,8 +93,8 @@ function getFallbackIconName(
   if (isCircle) return 'person-outline';
   if (/quran|surah|tilawat|book|kutub|fiqh|tafsir/i.test(hint)) return 'book-outline';
   if (/radio|live|haram|makkah|madinah/i.test(hint)) return 'radio-outline';
-  if (/naat|nasheed|hamd|salam|manqabat/i.test(hint)) return 'musical-notes-outline';
-  if (/dua|azkar|ramzan|tasbih/i.test(hint)) return 'moon-outline';
+  if (/naat|nasheed|hamd|salam|manqabat|vocals/i.test(hint)) return 'mic-outline';
+  if (/dua|azkar|sabah|masaa|ramzan|tasbih/i.test(hint)) return 'moon-outline';
   return 'mic-outline';
 }
 
@@ -121,14 +123,13 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
   const isCategoryTile = variant === 'category';
 
   const canonicalScholarRaw = isCircle
-    ? getCanonicalScholarAvatar({ id: seedId, slug: categoryHint, avatar_url: uri }) || uri
+    ? resolveScholarAvatar({ id: seedId, slug: categoryHint, avatar_url: uri })
     : uri;
   const rawBlockedBook = isBookCard && isWatermarkedCoverUrl(uri, title);
   const primaryUri = rawBlockedBook ? null : toDisplayImageUri(canonicalScholarRaw);
   const scholarPhotoUri = toDisplayImageUri(
     scholarAvatarUri
-      ? getCanonicalScholarAvatar({ id: seedId, slug: categoryHint, avatar_url: scholarAvatarUri }) ||
-          scholarAvatarUri
+      ? resolveScholarAvatar({ id: seedId, slug: categoryHint, avatar_url: scholarAvatarUri })
       : null
   );
 
@@ -295,7 +296,9 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
     const cleanSubject = (subject || (categoryHint && categoryHint !== 'books' ? categoryHint : '') || 'SUNNI KUTUB')
       .toUpperCase()
       .slice(0, 18);
-    const authorLine = (subtitle || '').split('·')[0].trim();
+    const authorLine = normalizeAuthorName((subtitle || '').split('·')[0].trim(), 'Classical Scholar');
+    const cleanBookTitle = normalizeBookTitle(title, 'Sunni Manuscript');
+    const bilingualParts = splitBilingualTitle(cleanBookTitle);
 
     return (
       <div
@@ -354,7 +357,20 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
               justifyContent: 'center',
             }}
           >
-            <Ionicons name="book-outline" size={20} color={pal.foil} />
+            <svg width="20" height="20" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+              <rect x="9" y="9" width="22" height="22" rx="2" stroke={pal.foil} strokeWidth="1.6" />
+              <rect
+                x="9"
+                y="9"
+                width="22"
+                height="22"
+                rx="2"
+                transform="rotate(45 20 20)"
+                stroke={pal.foil}
+                strokeWidth="1.6"
+              />
+              <circle cx="20" cy="20" r="3" fill={pal.foil} />
+            </svg>
           </div>
         ) : (
           <>
@@ -373,42 +389,85 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
               {cleanSubject}
             </div>
 
-            <div
-              dir="auto"
-              style={{
-                color: '#FFFFFF',
-                fontSize: rtl ? 15 : 13.5,
-                fontWeight: 800,
-                lineHeight: rtl ? 1.55 : 1.28,
-                textAlign: rtl ? 'right' : 'left',
-                unicodeBidi: 'plaintext',
-                fontFamily: rtl
-                  ? "'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif"
-                  : "'Plus Jakarta Sans', sans-serif",
-                display: '-webkit-box',
-                WebkitLineClamp: 4,
-                WebkitBoxOrient: 'vertical',
-                overflow: 'hidden',
-                marginTop: 6,
-                marginBottom: 6,
-              }}
-            >
-              {normalizeBookTitle(title, 'Sunni Manuscript')}
-            </div>
+            {bilingualParts ? (
+              <div style={{ marginTop: 6, marginBottom: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <bdi
+                  dir="ltr"
+                  style={{
+                    color: '#E5E5E7',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    lineHeight: 1.25,
+                    textAlign: 'left',
+                    unicodeBidi: 'isolate',
+                    fontFamily: "'Plus Jakarta Sans', sans-serif",
+                    display: '-webkit-box',
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {bilingualParts.latin}
+                </bdi>
+                <bdi
+                  dir="rtl"
+                  style={{
+                    color: pal.foil,
+                    fontSize: 14.5,
+                    fontWeight: 600,
+                    lineHeight: 1.6,
+                    textAlign: 'right',
+                    unicodeBidi: 'isolate',
+                    fontFamily: "'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif",
+                    display: '-webkit-box',
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {bilingualParts.rtl}
+                </bdi>
+              </div>
+            ) : (
+              <div
+                dir="auto"
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: rtl ? 15 : 13.5,
+                  fontWeight: 800,
+                  lineHeight: rtl ? 1.55 : 1.28,
+                  textAlign: rtl ? 'right' : 'left',
+                  unicodeBidi: 'plaintext',
+                  fontFamily: rtl
+                    ? "'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif"
+                    : "'Plus Jakarta Sans', sans-serif",
+                  display: '-webkit-box',
+                  WebkitLineClamp: 4,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                  marginTop: 6,
+                  marginBottom: 6,
+                }}
+              >
+                {cleanBookTitle}
+              </div>
+            )}
 
             <div
+              dir="auto"
               style={{
                 borderTop: `1px solid ${pal.foil}44`,
                 paddingTop: 6,
                 color: 'rgba(255,255,255,0.78)',
                 fontSize: 10.5,
                 fontWeight: 600,
+                unicodeBidi: 'plaintext',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
               }}
             >
-              {authorLine || 'Classical Scholar'}
+              {authorLine}
             </div>
           </>
         )}
@@ -453,10 +512,12 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
     );
   }
 
-  // Refined matte dark ceramic-teal editorial cover (#162424 / #242528 palette, zero text clutter)
+  // Refined matte dark ceramic-teal editorial cover (#162424 / #242528 palette, zero music notes, zero text clutter)
   if (Platform.OS === 'web') {
     const isTiny = size < 64;
     const isQuranTone = /quran|surah|tilawat/i.test(seed);
+    const isVocalTone = !isQuranTone && /naat|nasheed|hamd|salam|manqabat|vocals/i.test(seed);
+    const isAzkarTone = !isQuranTone && !isVocalTone && /azkar|dua|sabah|masaa|ramzan|tasbih|wazaif/i.test(seed);
     const surfaceBg = isQuranTone
       ? 'linear-gradient(145deg, #162424 0%, #1C2B2C 55%, #242528 100%)'
       : hash % 2 === 0
@@ -493,40 +554,80 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
             }}
           />
         ) : null}
-        {/* Editorial Rub-el-Hizb geometric octagram emblem (zero text clutter, zero generic outline icons) */}
-        <svg
-          width={motifScale}
-          height={motifScale}
-          viewBox="0 0 120 120"
-          fill="none"
-          aria-hidden="true"
-          style={{ display: 'block', opacity: isTiny ? 0.85 : 0.9 }}
-        >
-          <circle cx="60" cy="60" r="46" stroke={accentStroke} strokeOpacity="0.22" strokeWidth="1.2" />
-          <rect
-            x="28"
-            y="28"
-            width="64"
-            height="64"
-            rx="4"
-            stroke={accentStroke}
-            strokeOpacity="0.58"
-            strokeWidth="1.6"
-          />
-          <rect
-            x="28"
-            y="28"
-            width="64"
-            height="64"
-            rx="4"
-            transform="rotate(45 60 60)"
-            stroke={accentStroke}
-            strokeOpacity="0.58"
-            strokeWidth="1.6"
-          />
-          <circle cx="60" cy="60" r="18" stroke="#E5E5E7" strokeOpacity="0.28" strokeWidth="1.2" />
-          <circle cx="60" cy="60" r="5" fill="#348888" fillOpacity="0.85" />
-        </svg>
+        {isVocalTone ? (
+          /* Pure Vocals-Only acoustic waveform emblem (zero music notes) */
+          <svg
+            width={motifScale}
+            height={motifScale}
+            viewBox="0 0 120 120"
+            fill="none"
+            aria-hidden="true"
+            style={{ display: 'block', opacity: isTiny ? 0.88 : 0.92 }}
+          >
+            <circle cx="60" cy="60" r="46" stroke={accentStroke} strokeOpacity="0.24" strokeWidth="1.4" />
+            <rect x="31" y="50" width="6" height="20" rx="3" fill={accentStroke} fillOpacity="0.55" />
+            <rect x="44" y="38" width="6" height="44" rx="3" fill={accentStroke} fillOpacity="0.82" />
+            <rect x="57" y="28" width="6" height="64" rx="3" fill="#E5E5E7" fillOpacity="0.88" />
+            <rect x="70" y="38" width="6" height="44" rx="3" fill={accentStroke} fillOpacity="0.82" />
+            <rect x="83" y="50" width="6" height="20" rx="3" fill={accentStroke} fillOpacity="0.55" />
+          </svg>
+        ) : isAzkarTone ? (
+          /* Quiet dark ceramic-teal crescent & geometric dawn star for Azkar / Dua */
+          <svg
+            width={motifScale}
+            height={motifScale}
+            viewBox="0 0 120 120"
+            fill="none"
+            aria-hidden="true"
+            style={{ display: 'block', opacity: isTiny ? 0.88 : 0.92 }}
+          >
+            <circle cx="60" cy="60" r="46" stroke={accentStroke} strokeOpacity="0.22" strokeWidth="1.3" />
+            <path
+              d="M72 34C57.6 35.8 46.5 48.1 46.5 63C46.5 79.1 59.5 92 75.5 92C80.5 92 85.2 90.7 89.2 88.5C82.4 94.5 73.4 98 63.6 98C42.8 98 26 81.2 26 60.4C26 39.6 42.8 22.8 63.6 22.8C66.5 22.8 69.3 23.1 72 23.8V34Z"
+              stroke={accentStroke}
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+              fill={accentStroke}
+              fillOpacity="0.16"
+            />
+            <circle cx="77" cy="48" r="4" fill="#C8A97E" fillOpacity="0.85" />
+          </svg>
+        ) : (
+          /* Editorial Rub-el-Hizb geometric octagram emblem (Quran / Bayan / General) */
+          <svg
+            width={motifScale}
+            height={motifScale}
+            viewBox="0 0 120 120"
+            fill="none"
+            aria-hidden="true"
+            style={{ display: 'block', opacity: isTiny ? 0.85 : 0.9 }}
+          >
+            <circle cx="60" cy="60" r="46" stroke={accentStroke} strokeOpacity="0.22" strokeWidth="1.2" />
+            <rect
+              x="28"
+              y="28"
+              width="64"
+              height="64"
+              rx="4"
+              stroke={accentStroke}
+              strokeOpacity="0.58"
+              strokeWidth="1.6"
+            />
+            <rect
+              x="28"
+              y="28"
+              width="64"
+              height="64"
+              rx="4"
+              transform="rotate(45 60 60)"
+              stroke={accentStroke}
+              strokeOpacity="0.58"
+              strokeWidth="1.6"
+            />
+            <circle cx="60" cy="60" r="18" stroke="#E5E5E7" strokeOpacity="0.28" strokeWidth="1.2" />
+            <circle cx="60" cy="60" r="5" fill="#348888" fillOpacity="0.85" />
+          </svg>
+        )}
       </div>
     );
   }

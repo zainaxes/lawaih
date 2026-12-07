@@ -103,6 +103,12 @@ const ALLOWED_MEDIA_HOST_SUFFIXES = [
   'quran.com',
   'qurancdn.com',
   'alquran.cloud',
+  'quranradio.org',
+  'zeno.fm',
+  'streamguys1.com',
+  'radioking.com',
+  'akamaized.net',
+  'cloudfront.net',
   'server6.mp3quran.net',
   'server7.mp3quran.net',
   'server8.mp3quran.net',
@@ -345,7 +351,7 @@ async function handleImageProxy(request) {
   });
 }
 
-async function handleMediaProxy(request) {
+async function handleMediaProxy(request, options = {}) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return jsonResponse({ error: 'Method not allowed' }, 405, 0);
   }
@@ -359,12 +365,26 @@ async function handleMediaProxy(request) {
     return jsonResponse({ error: 'Invalid or disallowed media URL' }, 400, 0);
   }
 
+  const hostLower = initialUrl.hostname.toLowerCase();
+  const isLiveRadio =
+    Boolean(options.isLiveRadio) ||
+    reqUrl.searchParams.get('live') === '1' ||
+    hostLower.endsWith('qurango.net') ||
+    hostLower.endsWith('radiojar.com') ||
+    hostLower.endsWith('zeno.fm') ||
+    hostLower.endsWith('quranradio.org');
+
   const upstreamHeaders = {
     'User-Agent': 'LawaihAudioStream/1.0 (+https://lawaih.zainaxes.com)',
   };
-  const rangeHeader = request.headers.get('range');
-  if (rangeHeader && /^bytes=\d*-\d*$/i.test(rangeHeader.trim())) {
-    upstreamHeaders.Range = rangeHeader.trim();
+  if (isLiveRadio) {
+    upstreamHeaders['Icy-MetaData'] = '0';
+    upstreamHeaders.Accept = 'audio/mpeg, audio/aac, audio/*;q=0.9, */*;q=0.5';
+  } else {
+    const rangeHeader = request.headers.get('range');
+    if (rangeHeader && /^bytes=\d*-\d*$/i.test(rangeHeader.trim())) {
+      upstreamHeaders.Range = rangeHeader.trim();
+    }
   }
 
   const { upstream, errorStatus, errorMessage } = await fetchWithSafeRedirects(
@@ -374,7 +394,7 @@ async function handleMediaProxy(request) {
       method: request.method,
       headers: upstreamHeaders,
     },
-    15000
+    isLiveRadio ? 8000 : 15000
   );
 
   if (errorStatus) return jsonResponse({ error: errorMessage }, errorStatus, 0);
@@ -386,7 +406,8 @@ async function handleMediaProxy(request) {
     );
   }
 
-  const ct = (upstream.headers.get('content-type') || 'application/octet-stream').toLowerCase();
+  const rawCt = (upstream.headers.get('content-type') || '').toLowerCase();
+  const ct = rawCt || (isLiveRadio ? 'audio/mpeg' : 'application/octet-stream');
   const isSafeMedia =
     ct.startsWith('audio/') ||
     ct.startsWith('video/') ||
@@ -394,34 +415,42 @@ async function handleMediaProxy(request) {
     ct.startsWith('application/octet-stream') ||
     ct.startsWith('binary/octet-stream') ||
     ct.includes('mpegurl') ||
-    ct.includes('ogg');
+    ct.includes('ogg') ||
+    ct.includes('aac');
 
   if (!isSafeMedia) {
     return jsonResponse({ error: 'Unsupported media content type' }, 415, 0);
   }
 
+  const normalizedCt =
+    isLiveRadio && (ct.startsWith('application/octet-stream') || ct.startsWith('binary/octet-stream'))
+      ? 'audio/mpeg'
+      : ct.split(';')[0].trim();
+
   const respHeaders = new Headers({
-    'Content-Type': ct.split(';')[0].trim(),
-    'Cache-Control': 'public, max-age=86400',
+    'Content-Type': normalizedCt,
+    'Cache-Control': isLiveRadio ? 'no-store, no-cache, must-revalidate' : 'public, max-age=86400',
     ...SECURITY_HEADERS,
     ...CORS_HEADERS,
   });
 
-  const passthrough = ['content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified'];
-  for (const h of passthrough) {
-    const v = upstream.headers.get(h);
-    if (v) respHeaders.set(h, v);
-  }
-  if (!respHeaders.has('accept-ranges')) {
-    respHeaders.set('accept-ranges', 'bytes');
-  }
-  if (reqUrl.searchParams.get('download') === '1') {
-    const safeFile =
-      String(reqUrl.searchParams.get('filename') || 'lawaih-audio.mp3')
-        .replace(/[\r\n"\\/]+/g, '')
-        .trim()
-        .slice(0, 120) || 'lawaih-audio.mp3';
-    respHeaders.set('Content-Disposition', `attachment; filename="${safeFile}"`);
+  if (!isLiveRadio) {
+    const passthrough = ['content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified'];
+    for (const h of passthrough) {
+      const v = upstream.headers.get(h);
+      if (v) respHeaders.set(h, v);
+    }
+    if (!respHeaders.has('accept-ranges')) {
+      respHeaders.set('accept-ranges', 'bytes');
+    }
+    if (reqUrl.searchParams.get('download') === '1') {
+      const safeFile =
+        String(reqUrl.searchParams.get('filename') || 'lawaih-audio.mp3')
+          .replace(/[\r\n"\\/]+/g, '')
+          .trim()
+          .slice(0, 120) || 'lawaih-audio.mp3';
+      respHeaders.set('Content-Disposition', `attachment; filename="${safeFile}"`);
+    }
   }
 
   return new Response(request.method === 'HEAD' ? null : upstream.body, {
@@ -944,7 +973,15 @@ async function handleOnboardingScholarsApi(request, env) {
     )) || [];
 
   const filtered = reciters
-    .filter((r) => r && r.name && r.name.trim().length > 3)
+    .filter(
+      (r) =>
+        r &&
+        r.name &&
+        r.name.trim().length > 3 &&
+        !/^(?:greentech|test|unknown|admin|demo|sample)$|aamir\s+liaquat|amir\s+liaquat/i.test(
+          `${r.name} ${r.slug || ''}`
+        )
+    )
     .filter((r) => !q || r.name.toLowerCase().includes(q) || (r.slug || '').toLowerCase().includes(q))
     .sort((a, b) => Number(Boolean(b.avatar_url)) - Number(Boolean(a.avatar_url)))
     .slice(0, limit);
@@ -2078,6 +2115,10 @@ export default {
 
     if (pathname === '/api/media') {
       return handleMediaProxy(request);
+    }
+
+    if (pathname === '/api/radio-proxy') {
+      return handleMediaProxy(request, { isLiveRadio: true });
     }
 
     if (pathname.startsWith('/api/lyrics/')) {

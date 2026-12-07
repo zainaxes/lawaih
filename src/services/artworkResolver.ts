@@ -310,6 +310,63 @@ export function cleanTrackTitle(val?: string | null, fallback = 'Lawaih Selectio
     );
   }
 
+  // Fix known clipped metadata suffixes from archive uploads
+  cleaned = cleaned
+    .replace(/\(English Vocals Only Versio\)/gi, '(English Vocals Only Version)')
+    .replace(/\bVocals Only Versio\b/gi, 'Vocals Only Version')
+    .replace(/\(\s*Vocals Only Versio\s*\)/gi, '(Vocals Only Version)');
+
+  // Humanize raw lowercase Azkar / Sabah / Masaa filenames
+  const lowerClean = cleaned.toLowerCase();
+  const knownAzkarMap: Record<string, string> = {
+    'fares abad sabah': 'Fares Abbad — Morning Azkar (Sabah)',
+    'fares abbad sabah': 'Fares Abbad — Morning Azkar (Sabah)',
+    'fares abad masaa': 'Fares Abbad — Evening Azkar (Masaa)',
+    'fares abbad masaa': 'Fares Abbad — Evening Azkar (Masaa)',
+    'fares abad masa': 'Fares Abbad — Evening Azkar (Masaa)',
+    'hasn saleh sabah': 'Hassan Saleh — Morning Azkar (Sabah)',
+    'hassan saleh sabah': 'Hassan Saleh — Morning Azkar (Sabah)',
+    'hasn saleh masaa': 'Hassan Saleh — Evening Azkar (Masaa)',
+    'hassan saleh masaa': 'Hassan Saleh — Evening Azkar (Masaa)',
+    'mishary alafasy sabah': 'Mishary Alafasy — Morning Azkar (Sabah)',
+    'mishary alafasy masaa': 'Mishary Alafasy — Evening Azkar (Masaa)',
+    'azkar al sabah': 'Morning Azkar (Sabah)',
+    'azkar al masaa': 'Evening Azkar (Masaa)',
+    'adhkar al sabah': 'Morning Azkar (Sabah)',
+    'adhkar al masaa': 'Evening Azkar (Masaa)',
+  };
+  if (knownAzkarMap[lowerClean]) {
+    return knownAzkarMap[lowerClean];
+  }
+
+  // General raw "<reciter> sabah|masaa" lowercase pattern -> "<Reciter> — Morning/Evening Azkar (Sabah/Masaa)"
+  const azkarPattern = lowerClean.match(/^([a-z][a-z\s'-]{2,40})\s+(sabah|masaa?)$/);
+  if (azkarPattern && cleaned === lowerClean) {
+    const reciterFormatted = azkarPattern[1]
+      .trim()
+      .replace(/\bhasn\b/g, 'hassan')
+      .replace(/\babad\b/g, 'abbad')
+      .split(/\s+/)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+    const timeLabel =
+      azkarPattern[2] === 'sabah' ? 'Morning Azkar (Sabah)' : 'Evening Azkar (Masaa)';
+    return `${reciterFormatted} — ${timeLabel}`;
+  }
+
+  // Title-case purely lowercase Latin strings (never touch Arabic/Urdu or mixed-case titles)
+  if (/[a-z]/.test(cleaned) && !/[A-Z]/.test(cleaned) && !/[\u0600-\u06FF]/.test(cleaned)) {
+    const minorWords = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'ul', 'al', 'e', 'o']);
+    cleaned = cleaned
+      .split(/\s+/)
+      .map((word, idx) => {
+        if (!word) return word;
+        if (idx > 0 && minorWords.has(word)) return word;
+        return word.charAt(0).toUpperCase() + word.slice(1);
+      })
+      .join(' ');
+  }
+
   cleaned = cleaned.replace(/\s+/g, ' ').trim();
   return cleaned || fallback;
 }

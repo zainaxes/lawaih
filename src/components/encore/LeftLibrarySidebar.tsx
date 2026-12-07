@@ -6,7 +6,11 @@ import { useLawaih } from '../../context/LawaihContext';
 import { Track } from '../../types/catalog';
 import { SmartArtwork } from '../SmartArtwork';
 import { CoverMosaic } from './CoverMosaic';
-import { getCanonicalScholarAvatar, normalizeBookTitle } from '../../utils/catalogHygiene';
+import {
+  normalizeAuthorName,
+  normalizeBookTitle,
+  resolveScholarAvatar,
+} from '../../utils/catalogHygiene';
 
 type SidebarFilter = 'all' | 'playlists' | 'scholars' | 'books' | 'offline';
 
@@ -566,14 +570,14 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                   width: 48,
                   height: 48,
                   borderRadius: 4,
-                  backgroundColor: '#282828',
+                  background: 'linear-gradient(135deg, #348888 0%, #162424 100%)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0,
                 }}
               >
-                <Ionicons name="heart" size={20} color="#B3B3B3" />
+                <Ionicons name="heart" size={20} color="#E5E5E7" />
               </div>
             }
           />
@@ -671,7 +675,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
               onClick={() => onNavigate(`/scholar/${encodeURIComponent(rec.slug)}`)}
               thumb={
                 <SmartArtwork
-                  uri={getCanonicalScholarAvatar(rec)}
+                  uri={resolveScholarAvatar(rec)}
                   seedId={rec.id}
                   categoryHint={rec.slug}
                   variant="scholar"
@@ -688,13 +692,14 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
         {filter === 'books' &&
           displayBooks.map((book) => {
             const cleanTitle = normalizeBookTitle(book.title);
+            const cleanAuthor = normalizeAuthorName(book.author?.name, 'Sunni Scholar');
             return (
               <SidebarRow
                 key={book.id}
                 collapsed={collapsed}
                 active={currentPath === `/book/${encodeURIComponent(book.id)}`}
                 title={cleanTitle}
-                subtitle={`Book · ${book.author?.name || 'Sunni Scholar'}`}
+                subtitle={`Book · ${cleanAuthor}`}
                 onClick={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}
                 thumb={
                   <SmartArtwork
@@ -702,7 +707,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                     seedId={book.id}
                     variant="book"
                     title={cleanTitle}
-                    subtitle={book.author?.name}
+                    subtitle={cleanAuthor}
                     size={48}
                     borderRadius={4}
                   />

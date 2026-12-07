@@ -3,7 +3,7 @@ import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE, isRtlText } from '../../constants/encoreTheme';
 import { ArtworkVariant, SmartArtwork } from '../SmartArtwork';
-import { bilingualClampStyle } from '../../utils/catalogHygiene';
+import { bilingualClampStyle, splitBilingualTitle } from '../../utils/catalogHygiene';
 
 export type EncoreCardShape = 'square' | 'circle' | 'portrait';
 
@@ -55,6 +55,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
       ? 'book'
       : 'track');
   const rtlTitle = isRtlText(title);
+  const bilingualTitle = splitBilingualTitle(title);
 
   if (Platform.OS === 'web') {
     return (
@@ -186,23 +187,69 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
           ) : null}
         </div>
 
-        <div
-          dir="auto"
-          className="bidi-text"
-          title={title}
-          style={{
-            width: '100%',
-            color: ENCORE.textPrimary,
-            fontSize: 15,
-            fontWeight: 600,
-            lineHeight: rtlTitle ? 1.5 : 1.32,
-            textAlign: rtlTitle ? 'right' : 'left',
-            unicodeBidi: 'plaintext',
-            ...bilingualClampStyle(2),
-          }}
-        >
-          {title}
-        </div>
+        {bilingualTitle ? (
+          <div
+            title={title}
+            style={{
+              width: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 2,
+            }}
+          >
+            <bdi
+              dir="ltr"
+              style={{
+                color: ENCORE.textPrimary,
+                fontSize: 14.5,
+                fontWeight: 600,
+                lineHeight: 1.3,
+                textAlign: 'left',
+                unicodeBidi: 'isolate',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {bilingualTitle.latin}
+            </bdi>
+            <bdi
+              dir="rtl"
+              style={{
+                color: ENCORE.textPrimary,
+                fontSize: 14.5,
+                fontWeight: 600,
+                lineHeight: 1.55,
+                textAlign: 'right',
+                unicodeBidi: 'isolate',
+                fontFamily: "'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif",
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {bilingualTitle.rtl}
+            </bdi>
+          </div>
+        ) : (
+          <div
+            dir="auto"
+            className="bidi-text"
+            title={title}
+            style={{
+              width: '100%',
+              color: ENCORE.textPrimary,
+              fontSize: 15,
+              fontWeight: 600,
+              lineHeight: rtlTitle ? 1.5 : 1.32,
+              textAlign: rtlTitle ? 'right' : 'left',
+              unicodeBidi: 'plaintext',
+              ...bilingualClampStyle(2),
+            }}
+          >
+            {title}
+          </div>
+        )}
 
         {subtitle ? (
           <div

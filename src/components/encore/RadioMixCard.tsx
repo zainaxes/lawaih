@@ -2,7 +2,7 @@ import React from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE, isRtlText } from '../../constants/encoreTheme';
-import { RADIO_CARD_PALETTE } from '../../data/categoryThumbnails';
+import { RADIO_CARD_ACCENTS, RADIO_CARD_PALETTE } from '../../data/categoryThumbnails';
 import { SmartArtwork } from '../SmartArtwork';
 
 export interface RadioCircleItem {
@@ -54,39 +54,40 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
 }) => {
   const cardWidth = compact ? 148 : 184;
   const artSize = cardWidth - 24;
-  const bgHex = RADIO_CARD_PALETTE[Math.abs(colorIndex) % RADIO_CARD_PALETTE.length];
+  const paletteIdx = Math.abs(colorIndex) % RADIO_CARD_PALETTE.length;
+  const bgHex = RADIO_CARD_PALETTE[paletteIdx];
+  const accentHex = RADIO_CARD_ACCENTS[paletteIdx % RADIO_CARD_ACCENTS.length];
 
-  // Proportions matching Spotify's 3-circle Radio artwork
-  const centerSize = Math.round(artSize * 0.48);
+  const isSingleCircle = Array.isArray(circleItems) && circleItems.length === 1;
+  // Proportions matching Spotify's 3-circle Radio artwork or dignified single Haramain emblem
+  const centerSize = Math.round(artSize * (isSingleCircle ? 0.58 : 0.48));
   const sideSize = Math.round(artSize * 0.37);
   const sideEdgeOffset = Math.round(artSize * 0.045);
   const rtl = isRtlText(title);
 
-  // Resolve 3 circular entries: [center, left, right]
+  // Resolve circular entries: [center] or [center, left, right]
   const centerCircle: RadioCircleItem = circleItems?.[0] || {
     uri: imageUri,
     title,
     categoryHint,
     isPortrait: !isLive,
   };
-  const leftCircle: RadioCircleItem = circleItems?.[1] || {
-    uri: null,
-    title: `${title} Left`,
-    categoryHint: categoryHint || 'quran',
-    isPortrait: false,
-  };
-  const rightCircle: RadioCircleItem = circleItems?.[2] || {
-    uri: null,
-    title: `${title} Right`,
-    categoryHint: categoryHint || 'bayans',
-    isPortrait: false,
-  };
-
-  // Short crisp label inside the color-block cover (never crowds the art)
-  const coverLabel = title
-    .replace(/\s+Radio$/i, '')
-    .replace(/\s+Mix$/i, '')
-    .trim();
+  const leftCircle: RadioCircleItem | null = isSingleCircle
+    ? null
+    : circleItems?.[1] || {
+        uri: null,
+        title: `${title} Left`,
+        categoryHint: categoryHint || 'quran',
+        isPortrait: false,
+      };
+  const rightCircle: RadioCircleItem | null = isSingleCircle
+    ? null
+    : circleItems?.[2] || {
+        uri: null,
+        title: `${title} Right`,
+        categoryHint: categoryHint || 'bayans',
+        isPortrait: false,
+      };
 
   if (Platform.OS === 'web') {
     return (
@@ -113,7 +114,7 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
           flexDirection: 'column',
         }}
       >
-        {/* Editorial Color-Block Radio Cover */}
+        {/* Dark Editorial Radio Cover */}
         <div
           style={{
             position: 'relative',
@@ -122,7 +123,8 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
             borderRadius: ENCORE.radiusCard,
             backgroundColor: bgHex,
             backgroundImage:
-              'radial-gradient(circle at 20% 16%, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0) 56%), linear-gradient(155deg, rgba(255,255,255,0.12) 0%, rgba(0,0,0,0.09) 100%)',
+              `radial-gradient(circle at 18% 14%, ${accentHex}26 0%, rgba(15,17,18,0) 58%), linear-gradient(160deg, rgba(255,255,255,0.05) 0%, rgba(15,17,18,0.42) 100%)`,
+            border: '1px solid rgba(111, 179, 179, 0.2)',
             boxShadow: '0 8px 24px rgba(0, 0, 0, 0.48)',
             marginBottom: 10,
             overflow: 'hidden',
@@ -130,9 +132,10 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
             flexDirection: 'column',
             justifyContent: 'space-between',
             padding: 10,
+            boxSizing: 'border-box',
           }}
         >
-          {/* Subtle decorative curved tonal arc in background (Spotify editorial cue) */}
+          {/* Subtle architectural tonal arc */}
           <div
             aria-hidden="true"
             style={{
@@ -140,12 +143,12 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
               inset: 0,
               pointerEvents: 'none',
               background:
-                'radial-gradient(ellipse 95% 58% at 50% 47%, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0) 72%)',
+                `radial-gradient(ellipse 95% 58% at 50% 47%, ${accentHex}18 0%, rgba(0,0,0,0) 72%)`,
               zIndex: 0,
             }}
           />
 
-          {/* Top Row: Subtle brand dot/icon left + RADIO / LIVE label top-right */}
+          {/* Top Row: Subtle radio/live indicator left + RADIO / LIVE label top-right */}
           <div
             style={{
               display: 'flex',
@@ -160,8 +163,9 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 4,
-                  backgroundColor: '#111111',
-                  color: '#FFFFFF',
+                  backgroundColor: 'rgba(15, 17, 18, 0.85)',
+                  border: '1px solid rgba(233, 20, 41, 0.45)',
+                  color: '#E5E5E7',
                   borderRadius: 4,
                   padding: '2px 6px',
                   fontSize: 9.5,
@@ -181,30 +185,29 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
                 LIVE
               </span>
             ) : (
-              <Ionicons name="radio-outline" size={14} color="rgba(17,17,17,0.78)" />
+              <Ionicons name="radio-outline" size={14} color={accentHex} />
             )}
 
             <span
               style={{
-                color: '#111111',
+                color: accentHex,
                 fontSize: 9.5,
                 fontWeight: 800,
                 letterSpacing: 1.15,
-                opacity: 0.85,
               }}
             >
               {isLive && badge === 'LIVE' ? '24/7' : badge}
             </span>
           </div>
 
-          {/* Spotify Signature Trio: 3 Overlapping Distinct Circular Portraits */}
+          {/* Centered Emblem (Single Dignified Circle or 3-Circle Trio) */}
           <div
             style={{
               position: 'absolute',
-              top: '46%',
+              top: isSingleCircle ? '53%' : '52%',
               left: 0,
               right: 0,
-              height: centerSize + 8,
+              height: centerSize + 12,
               transform: 'translateY(-50%)',
               display: 'flex',
               alignItems: 'center',
@@ -213,55 +216,73 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
               zIndex: 1,
             }}
           >
-            {/* Left Flanking Circle */}
-            <div
-              style={{
-                position: 'absolute',
-                left: sideEdgeOffset,
-                width: sideSize,
-                height: sideSize,
-                borderRadius: '50%',
-                border: `2.5px solid ${bgHex}`,
-                boxShadow: '0 6px 14px rgba(0, 0, 0, 0.28)',
-                overflow: 'hidden',
-                backgroundColor: '#181818',
-                zIndex: 1,
-              }}
-            >
-              <SmartArtwork
-                uri={leftCircle.uri}
-                title={leftCircle.title || title}
-                categoryHint={leftCircle.categoryHint || categoryHint}
-                size={sideSize}
-                borderRadius={sideSize / 2}
-                isPortrait={leftCircle.isPortrait ?? true}
+            {isSingleCircle ? (
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  width: centerSize + 14,
+                  height: centerSize + 14,
+                  borderRadius: '50%',
+                  border: `1px solid ${accentHex}40`,
+                  pointerEvents: 'none',
+                }}
               />
-            </div>
+            ) : null}
 
-            {/* Right Flanking Circle */}
-            <div
-              style={{
-                position: 'absolute',
-                right: sideEdgeOffset,
-                width: sideSize,
-                height: sideSize,
-                borderRadius: '50%',
-                border: `2.5px solid ${bgHex}`,
-                boxShadow: '0 6px 14px rgba(0, 0, 0, 0.28)',
-                overflow: 'hidden',
-                backgroundColor: '#181818',
-                zIndex: 1,
-              }}
-            >
-              <SmartArtwork
-                uri={rightCircle.uri}
-                title={rightCircle.title || title}
-                categoryHint={rightCircle.categoryHint || categoryHint}
-                size={sideSize}
-                borderRadius={sideSize / 2}
-                isPortrait={rightCircle.isPortrait ?? true}
-              />
-            </div>
+            {/* Left Flanking Circle (only in 3-circle mix mode) */}
+            {leftCircle ? (
+              <div
+                style={{
+                  position: 'absolute',
+                  left: sideEdgeOffset,
+                  width: sideSize,
+                  height: sideSize,
+                  borderRadius: '50%',
+                  border: `2.5px solid ${bgHex}`,
+                  boxShadow: '0 6px 14px rgba(0, 0, 0, 0.28)',
+                  overflow: 'hidden',
+                  backgroundColor: '#181818',
+                  zIndex: 1,
+                }}
+              >
+                <SmartArtwork
+                  uri={leftCircle.uri}
+                  title={leftCircle.title || title}
+                  categoryHint={leftCircle.categoryHint || categoryHint}
+                  size={sideSize}
+                  borderRadius={sideSize / 2}
+                  isPortrait={leftCircle.isPortrait ?? true}
+                />
+              </div>
+            ) : null}
+
+            {/* Right Flanking Circle (only in 3-circle mix mode) */}
+            {rightCircle ? (
+              <div
+                style={{
+                  position: 'absolute',
+                  right: sideEdgeOffset,
+                  width: sideSize,
+                  height: sideSize,
+                  borderRadius: '50%',
+                  border: `2.5px solid ${bgHex}`,
+                  boxShadow: '0 6px 14px rgba(0, 0, 0, 0.28)',
+                  overflow: 'hidden',
+                  backgroundColor: '#181818',
+                  zIndex: 1,
+                }}
+              >
+                <SmartArtwork
+                  uri={rightCircle.uri}
+                  title={rightCircle.title || title}
+                  categoryHint={rightCircle.categoryHint || categoryHint}
+                  size={sideSize}
+                  borderRadius={sideSize / 2}
+                  isPortrait={rightCircle.isPortrait ?? true}
+                />
+              </div>
+            ) : null}
 
             {/* Center Primary Circle (Elevated Front & Crisp Cutout Ring) */}
             <div
@@ -288,26 +309,7 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
             </div>
           </div>
 
-          {/* Bottom-Left Bold Dark Editorial Title */}
-          <div
-            dir="auto"
-            style={{
-              color: '#111111',
-              fontSize: compact ? 12.5 : 14,
-              fontWeight: 800,
-              letterSpacing: -0.35,
-              lineHeight: 1.12,
-              zIndex: 3,
-              maxWidth: '88%',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            {coverLabel}
-          </div>
-
-          {/* Hover-only Spotify Green Play/Pause FAB */}
+          {/* Hover-only Deep Ceramic Teal Play/Pause FAB (clean bottom-right corner, zero text overlap) */}
           <button
             type="button"
             aria-label={isPlaying ? `Pause ${title}` : `Play ${title}`}
@@ -323,7 +325,7 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
               width: 44,
               height: 44,
               borderRadius: '50%',
-              backgroundColor: ENCORE.accentGreen,
+              backgroundColor: ENCORE.accentPrimary,
               border: 'none',
               display: 'flex',
               alignItems: 'center',
@@ -337,24 +339,26 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
             <Ionicons
               name={isPlaying ? 'pause' : 'play'}
               size={20}
-              color="#000000"
+              color="#FFFFFF"
               style={isPlaying ? undefined : { marginLeft: 2 }}
             />
           </button>
         </div>
 
-        {/* Clean Title + Subtitle Below Card */}
+        {/* Clean Title + Subtitle Below Card (2-line readable station title, zero awkward mid-word ellipsis) */}
         <div
           dir="auto"
+          title={title}
           style={{
             width: '100%',
             color: ENCORE.textPrimary,
-            fontSize: 15,
+            fontSize: 14.5,
             fontWeight: 600,
-            lineHeight: rtl ? 1.55 : 1.35,
-            whiteSpace: 'nowrap',
+            lineHeight: rtl ? 1.55 : 1.32,
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
             overflow: 'hidden',
-            textOverflow: 'ellipsis',
             textAlign: rtl ? 'right' : 'left',
           }}
         >
@@ -396,26 +400,28 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
       >
         <Text style={styles.nativeBadge}>{badge}</Text>
         <View style={styles.nativeTrioRow}>
-          <View
-            style={[
-              styles.nativeSideCircle,
-              {
-                width: sideSize,
-                height: sideSize,
-                borderRadius: sideSize / 2,
-                borderColor: bgHex,
-                marginRight: -16,
-              },
-            ]}
-          >
-            <SmartArtwork
-              uri={leftCircle.uri}
-              title={leftCircle.title || title}
-              size={sideSize}
-              borderRadius={sideSize / 2}
-              isPortrait={leftCircle.isPortrait ?? true}
-            />
-          </View>
+          {leftCircle ? (
+            <View
+              style={[
+                styles.nativeSideCircle,
+                {
+                  width: sideSize,
+                  height: sideSize,
+                  borderRadius: sideSize / 2,
+                  borderColor: bgHex,
+                  marginRight: -16,
+                },
+              ]}
+            >
+              <SmartArtwork
+                uri={leftCircle.uri}
+                title={leftCircle.title || title}
+                size={sideSize}
+                borderRadius={sideSize / 2}
+                isPortrait={leftCircle.isPortrait ?? true}
+              />
+            </View>
+          ) : null}
           <View
             style={[
               styles.nativeCenterCircle,
@@ -435,32 +441,32 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
               isPortrait={centerCircle.isPortrait ?? !isLive}
             />
           </View>
-          <View
-            style={[
-              styles.nativeSideCircle,
-              {
-                width: sideSize,
-                height: sideSize,
-                borderRadius: sideSize / 2,
-                borderColor: bgHex,
-                marginLeft: -16,
-              },
-            ]}
-          >
-            <SmartArtwork
-              uri={rightCircle.uri}
-              title={rightCircle.title || title}
-              size={sideSize}
-              borderRadius={sideSize / 2}
-              isPortrait={rightCircle.isPortrait ?? true}
-            />
-          </View>
+          {rightCircle ? (
+            <View
+              style={[
+                styles.nativeSideCircle,
+                {
+                  width: sideSize,
+                  height: sideSize,
+                  borderRadius: sideSize / 2,
+                  borderColor: bgHex,
+                  marginLeft: -16,
+                },
+              ]}
+            >
+              <SmartArtwork
+                uri={rightCircle.uri}
+                title={rightCircle.title || title}
+                size={sideSize}
+                borderRadius={sideSize / 2}
+                isPortrait={rightCircle.isPortrait ?? true}
+              />
+            </View>
+          ) : null}
         </View>
-        <Text style={styles.nativeCoverTitle} numberOfLines={1}>
-          {coverLabel}
-        </Text>
+        <View style={{ height: 4 }} />
       </View>
-      <Text style={styles.nativeTitle} numberOfLines={1}>
+      <Text style={styles.nativeTitle} numberOfLines={2}>
         {title}
       </Text>
       <Text style={styles.nativeSub} numberOfLines={2}>
@@ -483,7 +489,7 @@ const styles = StyleSheet.create({
   },
   nativeBadge: {
     alignSelf: 'flex-end',
-    color: '#111111',
+    color: '#C8A97E',
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 1,
@@ -504,9 +510,9 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   nativeCoverTitle: {
-    color: '#111111',
+    color: '#E5E5E7',
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   nativeTitle: {
     color: ENCORE.textPrimary,

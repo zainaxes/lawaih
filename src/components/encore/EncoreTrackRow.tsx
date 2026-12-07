@@ -75,7 +75,16 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
     : formatTrackDuration(track.duration_sec);
 
   if (Platform.OS === 'web') {
-    const rtl = isRtlText(track.title);
+    const hasRtl = isRtlText(track.title);
+    const hasLatin = /[A-Za-z]/.test(track.title);
+    const isMixedBidi = hasRtl && hasLatin;
+    const isPureRtl = hasRtl && !hasLatin;
+    const bidiSegments = isMixedBidi
+      ? track.title
+          .split(/(\s*[·|•–—]\s*)/)
+          .filter((seg) => seg.length > 0)
+      : null;
+
     return (
       <div
         className="encore-track-row"
@@ -156,28 +165,39 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
             subtitle={track.reciter?.name}
             seedId={track.id}
             scholarAvatarUri={track.reciter?.avatar_url}
-            categoryHint={track.category?.slug || track.category?.name}
+            categoryHint={track.category_slug || track.category?.slug || track.category?.name}
             variant="track"
             size={40}
             borderRadius={ENCORE.radiusThumbSm}
           />
           <div style={{ minWidth: 140, flex: 1, overflow: 'hidden' }}>
             <div
-              dir="auto"
+              dir={isPureRtl ? 'rtl' : 'ltr'}
               className="bidi-text"
               title={track.title}
               style={{
                 color: isActive ? ENCORE.accentGreen : ENCORE.textPrimary,
                 fontSize: 15,
                 fontWeight: 500,
-                lineHeight: rtl ? 1.5 : 1.3,
+                lineHeight: hasRtl ? 1.5 : 1.3,
+                textAlign: isPureRtl ? 'right' : 'left',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
-                unicodeBidi: 'plaintext',
+                unicodeBidi: isMixedBidi ? 'isolate' : 'plaintext',
               }}
             >
-              {track.title}
+              {bidiSegments
+                ? bidiSegments.map((seg, i) => (
+                    <bdi
+                      key={i}
+                      dir="auto"
+                      style={{ unicodeBidi: 'isolate' }}
+                    >
+                      {seg}
+                    </bdi>
+                  ))
+                : track.title}
             </div>
             <div
               style={{
@@ -195,7 +215,7 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
                   color={ENCORE.accentGreen}
                 />
               ) : null}
-              <span
+              <bdi
                 dir="auto"
                 className={
                   track.reciter?.slug && onScholarPress
@@ -214,11 +234,11 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
-                  unicodeBidi: 'plaintext',
+                  unicodeBidi: 'isolate',
                 }}
               >
                 {track.reciter?.name || track.album_or_collection || 'Lawaih'}
-              </span>
+              </bdi>
             </div>
           </div>
         </div>
