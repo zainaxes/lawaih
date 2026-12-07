@@ -208,8 +208,8 @@ export const LawaihEditorialSite: React.FC<LawaihEditorialSiteProps> = ({
   if (page === 'home') {
     const src =
       variant === 'creators'
-        ? '/marketing/site?variant=creators'
-        : '/marketing/site';
+        ? '/marketing/site/?variant=creators'
+        : '/marketing/site/';
     return (
       <iframe
         title={variant === 'creators' ? 'Lawaih for Creators' : 'Lawaih'}
