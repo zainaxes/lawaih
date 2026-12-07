@@ -205,6 +205,26 @@ export const LawaihEditorialSite: React.FC<LawaihEditorialSiteProps> = ({
 
   const visibleFaqs = faqExpanded ? cfg.faqs : cfg.faqs.slice(0, 4);
 
+  if (page === 'home') {
+    const src =
+      variant === 'creators'
+        ? '/marketing/site.html?variant=creators'
+        : '/marketing/site.html';
+    return (
+      <iframe
+        title={variant === 'creators' ? 'Lawaih for Creators' : 'Lawaih'}
+        src={src}
+        style={{
+          width: '100vw',
+          height: '100dvh',
+          border: 'none',
+          display: 'block',
+          backgroundColor: '#000000',
+        }}
+      />
+    );
+  }
+
   return (
     <div ref={rootRef} className="lawaih-marketing">
       <div className="site-container">
