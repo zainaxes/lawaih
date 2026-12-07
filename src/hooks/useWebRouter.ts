@@ -75,9 +75,6 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   }
 
   if (normalized === '/') {
-    if (Platform.OS === 'web' && !isCapacitorNative() && !isTauriDesktop()) {
-      return { name: 'landing', page: 'home' };
-    }
     return { name: 'home' };
   }
   if (normalized === '/listen' || normalized === '/player' || normalized === '/explore') {
