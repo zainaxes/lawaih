@@ -518,10 +518,10 @@ const CREATOR_EXACT_REDIRECTS = new Map([
   ['/marketing', 'https://creator.lawaih.zainaxes.com/'],
 ]);
 
-const VALID_MARKETING_PAGES = new Map([
-  ['/marketing/listen/', '/marketing/listen/index.html'],
-  ['/marketing/about-us/', '/marketing/about-us/index.html'],
-  ['/marketing/legal-notice/', '/marketing/legal-notice/index.html'],
+const VALID_MARKETING_PAGES = new Set([
+  '/marketing/listen/',
+  '/marketing/about-us/',
+  '/marketing/legal-notice/',
 ]);
 
 export async function onRequest(context) {
@@ -587,7 +587,7 @@ export async function onRequest(context) {
 
     // Serve canonical marketing home page on /
     if (url.pathname === '/') {
-      const assetUrl = new URL('/marketing/index.html', url.origin);
+      const assetUrl = new URL('/marketing/', url.origin);
       const res = await env.ASSETS.fetch(new Request(assetUrl.toString(), request));
       const headers = new Headers(res.headers);
       Object.entries(buildSecurityHeaders()).forEach(([k, v]) => headers.set(k, v));
@@ -608,7 +608,7 @@ export async function onRequest(context) {
       return Response.redirect('https://creator.lawaih.zainaxes.com/', 301);
     }
     if (VALID_MARKETING_PAGES.has(url.pathname)) {
-      const assetUrl = new URL(VALID_MARKETING_PAGES.get(url.pathname), url.origin);
+      const assetUrl = new URL(url.pathname, url.origin);
       const res = await env.ASSETS.fetch(new Request(assetUrl.toString(), request));
       const headers = new Headers(res.headers);
       Object.entries(buildSecurityHeaders()).forEach(([k, v]) => headers.set(k, v));
