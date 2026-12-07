@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Track } from '../../types/catalog';
 import { SmartArtwork } from '../SmartArtwork';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 interface CoverMosaicProps {
   tracks: Track[];
@@ -68,6 +69,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     overflow: 'hidden',
-    backgroundColor: '#242424',
+    backgroundColor: LAWAIH_TOKENS.bgCharcoal,
   },
 });

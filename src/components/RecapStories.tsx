@@ -9,6 +9,7 @@ import {
   downloadOrShareCardPng,
   generateRecapStoryCard,
 } from '../services/shareCardGenerator';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface RecapStoriesProps {
   initialPeriod?: string;
@@ -146,7 +147,7 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
         eyebrow: `${periodLabel} · Time Listened`,
         headline: `${hydratedRecap.total_minutes.toLocaleString()} minutes`,
         metric: null as string | null,
-        accent: '#348888',
+        accent: LAWAIH_TOKENS.accentPrimary,
         bg: 'linear-gradient(160deg, #103221 0%, #121212 65%)',
       },
       {
@@ -170,7 +171,7 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
         eyebrow: `${periodLabel} · Streak`,
         headline: `${hydratedRecap.longest_streak_days} ${hydratedRecap.longest_streak_days === 1 ? 'Day' : 'Days'}`,
         metric: 'Longest listening streak' as string | null,
-        accent: '#348888',
+        accent: LAWAIH_TOKENS.accentPrimary,
         bg: 'linear-gradient(160deg, #0E2F28 0%, #121212 65%)',
       },
       {
@@ -186,7 +187,7 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
         eyebrow: `Lawaih ${periodLabel}`,
         headline: 'Share Recap',
         metric: `${hydratedRecap.total_minutes} min listened` as string | null,
-        accent: '#348888',
+        accent: LAWAIH_TOKENS.accentPrimary,
         bg: 'linear-gradient(160deg, #122E21 0%, #121212 65%)',
       },
     ],
@@ -252,8 +253,8 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
                   padding: '0 14px',
                   borderRadius: 9999,
                   border: 'none',
-                  backgroundColor: active ? '#FFFFFF' : '#242424',
-                  color: active ? '#000000' : '#FFFFFF',
+                  backgroundColor: active ? '#FFFFFF' : LAWAIH_TOKENS.bgCharcoal,
+                  color: active ? LAWAIH_TOKENS.bgVoid : '#FFFFFF',
                   fontSize: 13,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -274,7 +275,7 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
             height: 34,
             borderRadius: '50%',
             border: 'none',
-            backgroundColor: soundEnabled ? 'rgba(52, 136, 136,0.16)' : '#242424',
+            backgroundColor: soundEnabled ? 'rgba(52, 136, 136,0.16)' : LAWAIH_TOKENS.bgCharcoal,
             color: soundEnabled ? ENCORE.accentGreen : '#B3B3B3',
             cursor: 'pointer',
             display: 'inline-flex',
@@ -348,7 +349,7 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
               />
             )}
 
-            <h2 style={{ color: '#FFFFFF', fontSize: 36, fontWeight: 800, lineHeight: 1.15, letterSpacing: '-0.02em', margin: 0 }}>
+            <h2 style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 36, fontWeight: 800, lineHeight: 1.15, letterSpacing: '-0.02em', margin: 0 }}>
               {activeSlide.headline}
             </h2>
 
@@ -361,7 +362,7 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
             {activeSlide.id === 'minutes' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>
                 {[
-                  { label: 'Quran', val: hydratedRecap.format_minutes.quran, color: '#348888' },
+                  { label: 'Quran', val: hydratedRecap.format_minutes.quran, color: LAWAIH_TOKENS.accentPrimary },
                   { label: 'Bayans', val: hydratedRecap.format_minutes.lecture, color: '#60A5FA' },
                   { label: 'Naats', val: hydratedRecap.format_minutes.naat, color: '#FBBF24' },
                   { label: 'Kutub', val: hydratedRecap.format_minutes.book, color: '#C084FC' },
@@ -369,7 +370,7 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
                   <div key={row.label}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: ENCORE.textSecondary, marginBottom: 4 }}>
                       <span>{row.label}</span>
-                      <span style={{ color: '#FFFFFF', fontWeight: 700 }}>{row.val}m</span>
+                      <span style={{ color: LAWAIH_TOKENS.textPrimary, fontWeight: 700 }}>{row.val}m</span>
                     </div>
                     <div style={{ height: 5, borderRadius: 9999, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
                       <div
@@ -403,7 +404,7 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
                     borderRadius: 9999,
                     border: 'none',
                     backgroundColor: ENCORE.accentGreen,
-                    color: '#000000',
+                    color: LAWAIH_TOKENS.bgVoid,
                     fontSize: 13.5,
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -424,7 +425,7 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
                     borderRadius: 9999,
                     border: 'none',
                     backgroundColor: 'rgba(255,255,255,0.1)',
-                    color: '#FFFFFF',
+                    color: LAWAIH_TOKENS.textPrimary,
                     fontSize: 13.5,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -485,7 +486,7 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
               borderRadius: 9999,
               border: 'none',
               backgroundColor: '#FFFFFF',
-              color: '#000000',
+              color: LAWAIH_TOKENS.bgVoid,
               fontSize: 13,
               fontWeight: 700,
               cursor: 'pointer',

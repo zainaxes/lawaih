@@ -34,6 +34,7 @@ import {
   recommendationSdk,
 } from '../services/recommendationSdk';
 import { getCanonicalScholarAvatar, normalizeBookTitle } from '../utils/catalogHygiene';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface SearchScreenProps {
   query: string;
@@ -505,7 +506,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                 gap: 10,
               }}
             >
-              <Ionicons name="search" size={20} color="#121212" />
+              <Ionicons name="search" size={20} color={LAWAIH_TOKENS.bgBase} />
               <input
                 ref={mobileInputRef}
                 type="text"
@@ -518,7 +519,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                   border: 'none',
                   outline: 'none',
                   background: 'transparent',
-                  color: '#121212',
+                  color: LAWAIH_TOKENS.bgBase,
                   fontSize: 16,
                   fontWeight: 500,
                 }}
@@ -536,7 +537,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                     cursor: 'pointer',
                   }}
                 >
-                  <Ionicons name="close" size={20} color="#121212" />
+                  <Ionicons name="close" size={20} color={LAWAIH_TOKENS.bgBase} />
                 </button>
               ) : null}
             </div>
@@ -564,8 +565,8 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                             padding: '0 14px',
                             borderRadius: 9999,
                             border: '1px solid rgba(52, 136, 136, 0.28)',
-                            backgroundColor: '#162424',
-                            color: '#FFFFFF',
+                            backgroundColor: LAWAIH_TOKENS.bgEditorial,
+                            color: LAWAIH_TOKENS.textPrimary,
                             fontSize: 13,
                             fontWeight: 600,
                             cursor: 'pointer',
@@ -574,7 +575,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                             gap: 6,
                           }}
                         >
-                          <Ionicons name="trending-up" size={14} color="#348888" />
+                          <Ionicons name="trending-up" size={14} color={LAWAIH_TOKENS.accentPrimary} />
                           <span>{t.term}</span>
                         </button>
                       ))}
@@ -598,8 +599,8 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                             padding: '0 14px',
                             borderRadius: 9999,
                             border: '1px solid rgba(52, 136, 136, 0.28)',
-                            backgroundColor: '#0F1112',
-                            color: '#3E9C9C',
+                            backgroundColor: LAWAIH_TOKENS.bgVoid,
+                            color: LAWAIH_TOKENS.accentPrimaryHover,
                             fontSize: 13,
                             fontWeight: 600,
                             cursor: 'pointer',
@@ -759,7 +760,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                   />
                   <span
                     style={{
-                      color: '#FFFFFF',
+                      color: LAWAIH_TOKENS.textPrimary,
                       fontSize: isDesktop ? 17.5 : 14.5,
                       fontWeight: 800,
                       lineHeight: 1.22,
@@ -1058,7 +1059,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                         <Ionicons
                           name="play"
                           size={22}
-                          color="#000000"
+                          color={LAWAIH_TOKENS.bgVoid}
                           style={{ marginLeft: 2 }}
                         />
                       </button>
@@ -1260,7 +1261,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
     >
       <Text style={styles.nativeHeading}>Search</Text>
       <View style={styles.nativeInputWrap}>
-        <Ionicons name="search" size={18} color="#121212" />
+        <Ionicons name="search" size={18} color={LAWAIH_TOKENS.bgBase} />
         <TextInput
           style={styles.nativeInput}
           value={query}
@@ -1302,7 +1303,7 @@ const styles = StyleSheet.create({
     backgroundColor: ENCORE.bgBase,
   },
   nativeHeading: {
-    color: '#FFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 24,
     fontWeight: '800',
   },
@@ -1317,7 +1318,7 @@ const styles = StyleSheet.create({
   },
   nativeInput: {
     flex: 1,
-    color: '#121212',
+    color: LAWAIH_TOKENS.bgBase,
     fontSize: 16,
   },
   nativeBrowseGrid: {
@@ -1332,7 +1333,7 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   nativeTileText: {
-    color: '#FFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 15,
     fontWeight: '800',
   },

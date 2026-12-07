@@ -12,6 +12,7 @@ import { colors } from '../constants';
 import { useLawaih } from '../context/LawaihContext';
 import { formatDuration } from './TrackRow';
 import { SmartArtwork } from './SmartArtwork';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface PlayerBarProps {
   onOpenFullPlayer: () => void;
@@ -269,7 +270,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({ onOpenFullPlayer }) => {
 
 const styles = StyleSheet.create({
   mobileBar: {
-    backgroundColor: '#262626',
+    backgroundColor: LAWAIH_TOKENS.bgCharcoal,
     marginHorizontal: 8,
     marginBottom: 4,
     borderRadius: 8,
@@ -312,9 +313,9 @@ const styles = StyleSheet.create({
   },
   desktopBar: {
     height: 84,
-    backgroundColor: '#000000',
+    backgroundColor: LAWAIH_TOKENS.bgVoid,
     borderTopWidth: 1,
-    borderTopColor: '#222222',
+    borderTopColor: LAWAIH_TOKENS.borderSubtle,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -380,6 +381,7 @@ const styles = StyleSheet.create({
     color: colors.greyInactive,
     fontSize: 11,
     minWidth: 34,
+    fontVariant: ['tabular-nums'],
     textAlign: 'center',
   },
   desktopRight: {
@@ -390,7 +392,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   speedPill: {
-    backgroundColor: '#242424',
+    backgroundColor: LAWAIH_TOKENS.bgCharcoal,
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 12,
@@ -404,7 +406,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#242424',
+    backgroundColor: LAWAIH_TOKENS.bgCharcoal,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,

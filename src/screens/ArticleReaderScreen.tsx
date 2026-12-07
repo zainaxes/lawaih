@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { Article } from '../types/catalog';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 function htmlToReadableText(html: string): string {
   return (html || '')
@@ -26,7 +27,7 @@ export default function ArticleReaderScreen() {
   const article: Article = route.params?.article;
 
   const bodyText = useMemo(
-    () => htmlToReadableText(article?.content_html || article?.excerpt || ''),
+    () => htmlToReadableText(article?.content || article?.excerpt || ''),
     [article]
   );
 
@@ -44,8 +45,8 @@ export default function ArticleReaderScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backText}>← Back</Text>
         </TouchableOpacity>
-        {!!article.url && (
-          <TouchableOpacity onPress={() => Linking.openURL(article.url)} style={styles.sourceBtn}>
+        {!!article.source_url && (
+          <TouchableOpacity onPress={() => Linking.openURL(article.source_url as string)} style={styles.sourceBtn}>
             <Text style={styles.sourceText}>Open Source</Text>
           </TouchableOpacity>
         )}
@@ -69,7 +70,7 @@ export default function ArticleReaderScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0A0F14' },
   center: { flex: 1, backgroundColor: '#0A0F14', justifyContent: 'center', alignItems: 'center' },
-  errorText: { color: '#FFFFFF', fontSize: 16 },
+  errorText: { color: LAWAIH_TOKENS.textPrimary, fontSize: 16 },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -95,6 +96,6 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   badgeText: { color: '#4ADE80', fontSize: 11, fontWeight: '600' },
-  title: { color: '#FFFFFF', fontSize: 22, fontWeight: '700', lineHeight: 30, marginBottom: 16 },
+  title: { color: LAWAIH_TOKENS.textPrimary, fontSize: 22, fontWeight: '700', lineHeight: 30, marginBottom: 16 },
   body: { color: '#D6DCE5', fontSize: 16, lineHeight: 26 },
 });

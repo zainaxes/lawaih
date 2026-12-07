@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ENCORE } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { sendContactViaFormSubmit } from '../services/formSubmitService';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 export type LegalPageKey = 'about' | 'privacy' | 'terms' | 'dmca' | 'contact';
 
@@ -315,7 +316,7 @@ export const LegalPageScreen: React.FC<LegalPageScreenProps> = ({
                   borderRadius: 6,
                   border: 'none',
                   backgroundColor: active ? '#FFFFFF' : 'transparent',
-                  color: active ? '#000000' : ENCORE.textSecondary,
+                  color: active ? LAWAIH_TOKENS.bgVoid : ENCORE.textSecondary,
                   fontSize: 13,
                   fontWeight: active ? 700 : 500,
                   cursor: 'pointer',
@@ -564,7 +565,7 @@ export const LegalPageScreen: React.FC<LegalPageScreenProps> = ({
                       borderRadius: 9999,
                       border: 'none',
                       backgroundColor: ENCORE.accentGreen,
-                      color: '#000000',
+                      color: LAWAIH_TOKENS.bgVoid,
                       fontSize: 13.5,
                       fontWeight: 700,
                       cursor: contactSending ? 'wait' : 'pointer',
@@ -640,7 +641,7 @@ export const LegalPageScreen: React.FC<LegalPageScreenProps> = ({
                 borderRadius: 9999,
                 border: 'none',
                 backgroundColor: ENCORE.accentGreen,
-                color: '#000000',
+                color: LAWAIH_TOKENS.bgVoid,
                 fontSize: 13,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -829,7 +830,7 @@ const nativeStyles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   backText: {
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -852,11 +853,11 @@ const nativeStyles = StyleSheet.create({
     fontWeight: '600',
   },
   tabTextActive: {
-    color: '#000000',
+    color: LAWAIH_TOKENS.bgVoid,
     fontWeight: '700',
   },
   title: {
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 26,
     fontWeight: '800',
     marginTop: 6,
@@ -880,7 +881,7 @@ const nativeStyles = StyleSheet.create({
     marginBottom: 18,
   },
   heading: {
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 15.5,
     fontWeight: '700',
     marginBottom: 6,
@@ -915,7 +916,7 @@ const nativeStyles = StyleSheet.create({
     alignItems: 'center',
   },
   reportBtnText: {
-    color: '#000000',
+    color: LAWAIH_TOKENS.bgVoid,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -925,7 +926,7 @@ const nativeStyles = StyleSheet.create({
   },
   input: {
     backgroundColor: ENCORE.bgElevated,
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     borderRadius: 6,
     paddingHorizontal: 12,
     height: 42,
@@ -935,7 +936,7 @@ const nativeStyles = StyleSheet.create({
   },
   textarea: {
     backgroundColor: ENCORE.bgElevated,
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     borderRadius: 6,
     padding: 12,
     minHeight: 92,
@@ -971,7 +972,7 @@ const nativeStyles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.16)',
   },
   secondaryBtnText: {
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 12.5,
     fontWeight: '600',
   },

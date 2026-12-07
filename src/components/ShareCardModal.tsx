@@ -13,6 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants';
 import { isRtlText } from '../constants/encoreTheme';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 const LAWAIH_LOGO = require('../assets/images/lawaih-logo.png');
 
@@ -164,9 +165,9 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
 
         // Dull editorial dark ceramic-teal gradient
         const grad = ctx.createLinearGradient(0, 0, w, h);
-        grad.addColorStop(0, '#0F1112');
+        grad.addColorStop(0, LAWAIH_TOKENS.bgVoid);
         grad.addColorStop(0.55, '#141819');
-        grad.addColorStop(1, '#162424');
+        grad.addColorStop(1, LAWAIH_TOKENS.bgEditorial);
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
 
@@ -177,7 +178,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
         // Quote typography with explicit Arabic/Urdu + Plus Jakarta Sans font stack
         const quoteFontSize = hasRtlQuote ? 44 : 38;
         const quoteFont = `600 ${quoteFontSize}px ${hasRtlQuote ? ARABIC_URDU_FONT_STACK : LATIN_FONT_STACK}`;
-        ctx.fillStyle = '#E5E5E7';
+        ctx.fillStyle = LAWAIH_TOKENS.textPrimary;
         ctx.font = quoteFont;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -198,7 +199,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
 
         // Attribution wrapped cleanly at word boundary (up to 2 lines)
         const attrFont = `700 28px ${hasRtlAttr ? ARABIC_URDU_FONT_STACK : LATIN_FONT_STACK}`;
-        ctx.fillStyle = '#C8A97E';
+        ctx.fillStyle = LAWAIH_TOKENS.accentWarm;
         ctx.font = attrFont;
         (ctx as any).direction = hasRtlAttr ? 'rtl' : 'ltr';
         const attrLines = wrapCanvasTextWithClamp(ctx, attribution, w - 220, 2);
@@ -222,7 +223,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
 
         // Brand footer with explicit Arabic font for "لوائح"
         (ctx as any).direction = 'ltr';
-        ctx.fillStyle = '#6FB3B3';
+        ctx.fillStyle = LAWAIH_TOKENS.accentPrimaryHover;
         ctx.font = `800 30px ${ARABIC_URDU_FONT_STACK}`;
         ctx.fillText('LAWAIH · لوائح', w / 2, h - 76);
 
@@ -260,7 +261,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
           <View style={styles.topRow}>
             <Text style={styles.modalTitle}>Share Lawaih Card</Text>
             <TouchableOpacity onPress={onClose} accessibilityLabel="Close share card">
-              <Ionicons name="close" size={22} color="#8E9696" />
+              <Ionicons name="close" size={22} color={LAWAIH_TOKENS.textSubdued} />
             </TouchableOpacity>
           </View>
 
@@ -272,7 +273,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
               <Text
                 style={[
                   styles.fmtText,
-                  format === 'square' && { color: '#FFFFFF' },
+                  format === 'square' && { color: LAWAIH_TOKENS.textPrimary },
                 ]}
               >
                 Square (1080×1080)
@@ -285,7 +286,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
               <Text
                 style={[
                   styles.fmtText,
-                  format === 'story' && { color: '#FFFFFF' },
+                  format === 'story' && { color: LAWAIH_TOKENS.textPrimary },
                 ]}
               >
                 Status / Story (9:16)
@@ -302,7 +303,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
             ]}
           >
             <LinearGradient
-              colors={['#0F1112', '#162424']}
+              colors={[LAWAIH_TOKENS.bgVoid, LAWAIH_TOKENS.bgEditorial]}
               style={styles.previewCard}
             >
               <View style={styles.innerFrame}>
@@ -311,7 +312,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
                     dir="auto"
                     lang={hasRtlQuote ? 'ur' : 'en'}
                     style={{
-                      color: '#E5E5E7',
+                      color: LAWAIH_TOKENS.textPrimary,
                       fontSize: hasRtlQuote ? 16 : 14.5,
                       lineHeight: hasRtlQuote ? 1.75 : 1.55,
                       textAlign: 'center',
@@ -332,7 +333,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
                     dir="auto"
                     lang={hasRtlAttr ? 'ur' : 'en'}
                     style={{
-                      color: '#C8A97E',
+                      color: LAWAIH_TOKENS.accentWarm,
                       fontSize: 12.5,
                       lineHeight: 1.5,
                       fontWeight: 700,
@@ -355,7 +356,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
                   {Platform.OS === 'web' ? (
                     <span
                       style={{
-                        color: '#6FB3B3',
+                        color: LAWAIH_TOKENS.accentPrimaryHover,
                         fontSize: 13,
                         fontWeight: 800,
                         fontFamily: ARABIC_URDU_FONT_STACK,
@@ -417,7 +418,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   modalTitle: {
-    color: '#E5E5E7',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 17,
     fontWeight: '800',
   },
@@ -428,16 +429,16 @@ const styles = StyleSheet.create({
   },
   fmtBtn: {
     flex: 1,
-    backgroundColor: '#242528',
+    backgroundColor: LAWAIH_TOKENS.bgCharcoal,
     paddingVertical: 8,
     borderRadius: 10,
     alignItems: 'center',
   },
   fmtBtnActive: {
-    backgroundColor: '#348888',
+    backgroundColor: LAWAIH_TOKENS.accentPrimary,
   },
   fmtText: {
-    color: '#E5E5E7',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -462,7 +463,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   quoteText: {
-    color: '#E5E5E7',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 15,
     lineHeight: 24,
     textAlign: 'center',
@@ -485,12 +486,12 @@ const styles = StyleSheet.create({
     height: 28,
   },
   footerBrandText: {
-    color: '#6FB3B3',
+    color: LAWAIH_TOKENS.accentPrimaryHover,
     fontSize: 13,
     fontWeight: '800',
   },
   status: {
-    color: '#6FB3B3',
+    color: LAWAIH_TOKENS.accentPrimaryHover,
     fontSize: 12.5,
     textAlign: 'center',
     marginTop: 10,
@@ -500,7 +501,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#348888',
+    backgroundColor: LAWAIH_TOKENS.accentPrimary,
     borderRadius: 24,
     paddingVertical: 12,
     marginTop: 14,

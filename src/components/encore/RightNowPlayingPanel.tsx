@@ -9,6 +9,7 @@ import { mediaEngine, RecentlyPlayedEntry } from '../../services/mediaEngine';
 import { AyahSegment } from '../../types/catalog';
 import { SmartArtwork } from '../SmartArtwork';
 import { getCanonicalScholarAvatar } from '../../utils/catalogHygiene';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 interface RightNowPlayingPanelProps {
   mode: 'now-playing' | 'queue';
@@ -264,7 +265,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
               gap: 4,
               padding: 3,
               borderRadius: 8,
-              backgroundColor: '#181818',
+              backgroundColor: LAWAIH_TOKENS.bgEditorial,
               border: '1px solid rgba(255,255,255,0.06)',
             }}
           >
@@ -277,7 +278,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                 height: 30,
                 borderRadius: 6,
                 border: 'none',
-                backgroundColor: queueTab === 'queue' ? '#242528' : 'transparent',
+                backgroundColor: queueTab === 'queue' ? LAWAIH_TOKENS.bgCharcoal : 'transparent',
                 color: queueTab === 'queue' ? '#FFFFFF' : ENCORE.textSecondary,
                 fontSize: 12.5,
                 fontWeight: 700,
@@ -295,7 +296,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                 height: 30,
                 borderRadius: 6,
                 border: 'none',
-                backgroundColor: queueTab === 'recent' ? '#242528' : 'transparent',
+                backgroundColor: queueTab === 'recent' ? LAWAIH_TOKENS.bgCharcoal : 'transparent',
                 color: queueTab === 'recent' ? '#FFFFFF' : ENCORE.textSecondary,
                 fontSize: 12.5,
                 fontWeight: 700,
@@ -366,7 +367,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                           <div
                             dir="auto"
                             style={{
-                              color: isCurrent ? '#6FB3B3' : ENCORE.textPrimary,
+                              color: isCurrent ? LAWAIH_TOKENS.accentPrimaryHover : ENCORE.textPrimary,
                               fontSize: 13.5,
                               fontWeight: 600,
                               whiteSpace: 'nowrap',
@@ -448,7 +449,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                     <div
                       dir="auto"
                       style={{
-                        color: '#6FB3B3',
+                        color: LAWAIH_TOKENS.accentPrimaryHover,
                         fontSize: 14,
                         fontWeight: 600,
                         whiteSpace: 'nowrap',
@@ -822,7 +823,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                     style={{
                       backgroundColor: 'rgba(52, 136, 136, 0.16)',
                       border: '1px solid rgba(52, 136, 136, 0.35)',
-                      color: '#6FB3B3',
+                      color: LAWAIH_TOKENS.accentPrimaryHover,
                       fontSize: 11,
                       fontWeight: 700,
                       borderRadius: 9999,
@@ -854,7 +855,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                   {activeSyncedLine.ayahNumber ? (
                     <div
                       style={{
-                        color: '#6FB3B3',
+                        color: LAWAIH_TOKENS.accentPrimaryHover,
                         fontSize: 11,
                         fontWeight: 700,
                         marginBottom: 4,
@@ -884,7 +885,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                               key={`${wi}-${w.word}`}
                               onClick={() => seekTo(ws)}
                               style={{
-                                color: isWordActive ? '#6FB3B3' : ENCORE.textPrimary,
+                                color: isWordActive ? LAWAIH_TOKENS.accentPrimaryHover : ENCORE.textPrimary,
                                 cursor: 'pointer',
                                 transition: 'color 120ms ease',
                               }}
@@ -922,7 +923,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                 <>
                   <div
                     style={{
-                      color: '#6FB3B3',
+                      color: LAWAIH_TOKENS.accentPrimaryHover,
                       fontSize: 11,
                       fontWeight: 700,
                       marginBottom: 4,

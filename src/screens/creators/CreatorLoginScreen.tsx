@@ -9,6 +9,7 @@ import {
   verifyEmailOtp,
 } from '../../services/creatorService';
 import type { Session } from '@supabase/supabase-js';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 interface CreatorLoginScreenProps {
   onNavigateCreator: (subPath: string) => void;
@@ -148,8 +149,8 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
     <div
       style={{
         minHeight: '100dvh',
-        backgroundColor: '#121212',
-        color: '#FFFFFF',
+        backgroundColor: LAWAIH_TOKENS.bgBase,
+        color: LAWAIH_TOKENS.textPrimary,
         display: 'flex',
         flexDirection: 'column',
       }}
@@ -162,7 +163,7 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          backgroundColor: '#000000',
+          backgroundColor: LAWAIH_TOKENS.bgVoid,
           borderBottom: '1px solid rgba(255,255,255,0.08)',
         }}
       >
@@ -176,7 +177,7 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
             background: 'transparent',
             border: 'none',
             padding: 0,
-            color: '#FFFFFF',
+            color: LAWAIH_TOKENS.textPrimary,
             cursor: 'pointer',
           }}
         >
@@ -229,7 +230,7 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
               lineHeight: 1.15,
               fontWeight: 800,
               letterSpacing: '-0.04em',
-              color: '#FFFFFF',
+              color: LAWAIH_TOKENS.textPrimary,
             }}
           >
             {step === 'email' ? 'Welcome back' : 'Check your email'}
@@ -282,10 +283,10 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
                   height: 48,
                   borderRadius: 9999,
                   border: '1px solid rgba(111, 179, 179, 0.42)',
-                  backgroundColor: '#1F3333',
+                  backgroundColor: LAWAIH_TOKENS.bgElevated,
                   backgroundImage: 'none',
                   appearance: 'none',
-                  color: '#E5E5E7',
+                  color: LAWAIH_TOKENS.textPrimary,
                   fontSize: 15,
                   fontWeight: 700,
                   cursor: googleLoading ? 'wait' : 'pointer',
@@ -322,7 +323,7 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
                       marginBottom: 8,
                       fontSize: 13.5,
                       fontWeight: 700,
-                      color: '#FFFFFF',
+                      color: LAWAIH_TOKENS.textPrimary,
                     }}
                   >
                     Email address
@@ -341,8 +342,8 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
                       padding: '0 14px',
                       borderRadius: 4,
                       border: `1px solid ${ENCORE.borderStrong}`,
-                      backgroundColor: '#121212',
-                      color: '#FFFFFF',
+                      backgroundColor: LAWAIH_TOKENS.bgBase,
+                      color: LAWAIH_TOKENS.textPrimary,
                       fontSize: 15,
                       boxSizing: 'border-box',
                     }}
@@ -359,10 +360,10 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
                     border: loading || !email.trim()
                       ? '1px solid rgba(229, 229, 231, 0.18)'
                       : '1px solid #6FB3B3',
-                    backgroundColor: loading || !email.trim() ? '#242528' : '#6FB3B3',
+                    backgroundColor: loading || !email.trim() ? LAWAIH_TOKENS.bgCharcoal : LAWAIH_TOKENS.accentPrimaryHover,
                     backgroundImage: 'none',
                     appearance: 'none',
-                    color: loading || !email.trim() ? '#B8C2C2' : '#162424',
+                    color: loading || !email.trim() ? '#B8C2C2' : LAWAIH_TOKENS.bgEditorial,
                     fontSize: 15,
                     fontWeight: 700,
                     cursor: loading ? 'wait' : !email.trim() ? 'not-allowed' : 'pointer',
@@ -384,7 +385,7 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
                     marginBottom: 10,
                     fontSize: 13.5,
                     fontWeight: 700,
-                    color: '#FFFFFF',
+                    color: LAWAIH_TOKENS.textPrimary,
                     textAlign: 'center',
                   }}
                 >
@@ -411,8 +412,8 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
                         height: 54,
                         borderRadius: 6,
                         border: digit ? '1.5px solid #FFFFFF' : `1px solid ${ENCORE.borderStrong}`,
-                        backgroundColor: '#181818',
-                        color: '#FFFFFF',
+                        backgroundColor: LAWAIH_TOKENS.bgEditorial,
+                        color: LAWAIH_TOKENS.textPrimary,
                         fontSize: 22,
                         fontWeight: 800,
                         textAlign: 'center',
@@ -433,10 +434,10 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
                   border: loading || otpDigits.join('').length !== 6
                     ? '1px solid rgba(229, 229, 231, 0.18)'
                     : '1px solid #6FB3B3',
-                  backgroundColor: loading || otpDigits.join('').length !== 6 ? '#242528' : '#6FB3B3',
+                  backgroundColor: loading || otpDigits.join('').length !== 6 ? LAWAIH_TOKENS.bgCharcoal : LAWAIH_TOKENS.accentPrimaryHover,
                   backgroundImage: 'none',
                   appearance: 'none',
-                  color: loading || otpDigits.join('').length !== 6 ? '#B8C2C2' : '#162424',
+                  color: loading || otpDigits.join('').length !== 6 ? '#B8C2C2' : LAWAIH_TOKENS.bgEditorial,
                   fontSize: 15,
                   fontWeight: 700,
                   cursor: loading ? 'wait' : otpDigits.join('').length !== 6 ? 'not-allowed' : 'pointer',

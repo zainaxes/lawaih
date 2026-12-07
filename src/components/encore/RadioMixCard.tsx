@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ENCORE, isRtlText } from '../../constants/encoreTheme';
 import { RADIO_CARD_ACCENTS, RADIO_CARD_PALETTE } from '../../data/categoryThumbnails';
 import { SmartArtwork } from '../SmartArtwork';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 export interface RadioCircleItem {
   uri?: string | null;
@@ -165,7 +166,7 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
                   gap: 4,
                   backgroundColor: 'rgba(15, 17, 18, 0.85)',
                   border: '1px solid rgba(233, 20, 41, 0.45)',
-                  color: '#E5E5E7',
+                  color: LAWAIH_TOKENS.textPrimary,
                   borderRadius: 4,
                   padding: '2px 6px',
                   fontSize: 9.5,
@@ -242,7 +243,7 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
                   border: `2.5px solid ${bgHex}`,
                   boxShadow: '0 6px 14px rgba(0, 0, 0, 0.28)',
                   overflow: 'hidden',
-                  backgroundColor: '#181818',
+                  backgroundColor: LAWAIH_TOKENS.bgEditorial,
                   zIndex: 1,
                 }}
               >
@@ -269,7 +270,7 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
                   border: `2.5px solid ${bgHex}`,
                   boxShadow: '0 6px 14px rgba(0, 0, 0, 0.28)',
                   overflow: 'hidden',
-                  backgroundColor: '#181818',
+                  backgroundColor: LAWAIH_TOKENS.bgEditorial,
                   zIndex: 1,
                 }}
               >
@@ -294,7 +295,7 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
                 border: `3px solid ${bgHex}`,
                 boxShadow: '0 10px 22px rgba(0, 0, 0, 0.38)',
                 overflow: 'hidden',
-                backgroundColor: '#181818',
+                backgroundColor: LAWAIH_TOKENS.bgEditorial,
                 zIndex: 2,
               }}
             >
@@ -489,7 +490,7 @@ const styles = StyleSheet.create({
   },
   nativeBadge: {
     alignSelf: 'flex-end',
-    color: '#C8A97E',
+    color: LAWAIH_TOKENS.accentWarm,
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 1,
@@ -510,7 +511,7 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   nativeCoverTitle: {
-    color: '#E5E5E7',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 13,
     fontWeight: '700',
   },

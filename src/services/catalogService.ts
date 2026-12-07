@@ -39,6 +39,7 @@ import {
   ResolvedHomeSection,
   Track,
 } from '../types/catalog';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 const CACHE_KEY = 'lawaih_remote_catalog_v16';
 
@@ -349,16 +350,33 @@ function normalizeForFilter(val?: string | null): string {
  */
 export function passesModerationRules(
   track: Pick<Track, 'title' | 'album_or_collection' | 'genre_tags'> & {
+    category_slug?: string | null;
+    surah_number?: number | null;
+    category?: { slug?: string | null } | null;
     reciter?: { name?: string } | null;
   },
   rules: ModerationRule[]
 ): boolean {
   if (!rules || rules.length === 0) return true;
+  const isQuran =
+    (track.category_slug || track.category?.slug || '').toLowerCase() === 'quran' ||
+    (typeof track.surah_number === 'number' && track.surah_number >= 1 && track.surah_number <= 114);
+  const reciterName = normalizeForFilter(track.reciter?.name || '');
   const hay = normalizeForFilter(
     `${track.title} ${track.album_or_collection} ${track.reciter?.name || ''} ${(track.genre_tags || []).join(' ')}`
   );
 
   for (const rule of rules) {
+    if (isQuran) {
+      if (rule.rule_type === 'BLOCK_SPEAKER') {
+        const pat = normalizeForFilter(rule.pattern);
+        if (pat && reciterName.includes(pat)) {
+          return false;
+        }
+      }
+      continue;
+    }
+
     if (
       rule.rule_type === 'BLOCK_SPEAKER' ||
       rule.rule_type === 'BLOCK_KEYWORD' ||
@@ -461,7 +479,7 @@ export function sanitizeTrack(
           id: raw.category_id,
           name: raw.category_name,
           slug: raw.category_slug || '',
-          gradient_colors: ['#1F3333', '#0F1112'],
+          gradient_colors: [LAWAIH_TOKENS.bgElevated, LAWAIH_TOKENS.bgVoid],
           sort_order: 0,
           is_active: true,
         }
@@ -753,7 +771,7 @@ export async function fetchRemoteCatalog(): Promise<CatalogSnapshot> {
       cover_icon_url: getCategoryThumbnail(c.slug, c.name),
       gradient_colors: Array.isArray(c.gradient_colors)
         ? c.gradient_colors
-        : ['#348888', '#121212'],
+        : [LAWAIH_TOKENS.accentPrimary, LAWAIH_TOKENS.bgBase],
     });
   }
 

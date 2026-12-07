@@ -3,6 +3,7 @@ import { Image, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE, Z_INDEX } from '../../constants/encoreTheme';
 import { getPlatform, isTauriDesktop } from '../../platform/detect';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 const LAWAIH_MARK_NATIVE = require('../../assets/images/lawaih-logo.png');
 
@@ -310,7 +311,7 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
               width: 48,
               height: 48,
               borderRadius: '50%',
-              backgroundColor: isExplore ? '#242528' : ENCORE.bgElevated,
+              backgroundColor: isExplore ? LAWAIH_TOKENS.bgCharcoal : ENCORE.bgElevated,
               border: isExplore ? '1px solid rgba(111, 179, 179, 0.35)' : 'none',
               display: 'flex',
               alignItems: 'center',
@@ -323,7 +324,7 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
             <Ionicons
               name={isExplore ? 'compass' : 'compass-outline'}
               size={23}
-              color={isExplore ? '#6FB3B3' : ENCORE.textSecondary}
+              color={isExplore ? LAWAIH_TOKENS.accentPrimaryHover : ENCORE.textSecondary}
             />
           </button>
         ) : null}

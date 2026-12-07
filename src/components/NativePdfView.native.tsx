@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import Pdf from 'react-native-pdf';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface NativePdfViewProps {
   uri: string;
@@ -37,6 +38,6 @@ export const NativePdfView: React.FC<NativePdfViewProps> = ({
 const styles = StyleSheet.create({
   nativePdf: {
     flex: 1,
-    backgroundColor: '#121212',
+    backgroundColor: LAWAIH_TOKENS.bgBase,
   },
 });

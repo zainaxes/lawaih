@@ -10,6 +10,7 @@ import { fetchReleaseDetail } from '../services/exploreAndPlaylistService';
 import { Release, Track } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
 import { EncoreTrackRow } from '../components/encore/EncoreTrackRow';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface ReleaseScreenProps {
   releaseSlug: string;
@@ -61,8 +62,8 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
 
   if (loading) {
     return (
-      <div style={{ minHeight: '100%', backgroundColor: '#0F1112', padding: pagePadding }}>
-        <div style={{ maxWidth: 1120, margin: '0 auto', color: '#8E9696', paddingTop: 40 }}>
+      <div style={{ minHeight: '100%', backgroundColor: LAWAIH_TOKENS.bgVoid, padding: pagePadding }}>
+        <div style={{ maxWidth: 1120, margin: '0 auto', color: LAWAIH_TOKENS.textSubdued, paddingTop: 40 }}>
           Loading release...
         </div>
       </div>
@@ -71,12 +72,12 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
 
   if (!release) {
     return (
-      <div style={{ minHeight: '100%', backgroundColor: '#0F1112', padding: pagePadding }}>
+      <div style={{ minHeight: '100%', backgroundColor: LAWAIH_TOKENS.bgVoid, padding: pagePadding }}>
         <div style={{ maxWidth: 680, margin: '64px auto', textAlign: 'center' }}>
-          <h1 style={{ color: '#E5E5E7', fontSize: 22, fontWeight: 800, marginBottom: 8 }}>
+          <h1 style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 22, fontWeight: 800, marginBottom: 8 }}>
             Release not found
           </h1>
-          <p style={{ color: '#8E9696', fontSize: 14, marginBottom: 20 }}>
+          <p style={{ color: LAWAIH_TOKENS.textSubdued, fontSize: 14, marginBottom: 20 }}>
             This album or series may have moved. Explore the latest verified releases below.
           </p>
           <button
@@ -87,7 +88,7 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
               padding: '0 20px',
               borderRadius: 9999,
               border: 'none',
-              backgroundColor: '#348888',
+              backgroundColor: LAWAIH_TOKENS.accentPrimary,
               color: '#FFFFFF',
               fontSize: 13.5,
               fontWeight: 700,
@@ -106,7 +107,7 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
   const creatorSlug = release.creator?.slug || slugifyLabel(creatorName);
 
   return (
-    <div style={{ minHeight: '100%', backgroundColor: '#0F1112', padding: pagePadding }}>
+    <div style={{ minHeight: '100%', backgroundColor: LAWAIH_TOKENS.bgVoid, padding: pagePadding }}>
       <div style={{ maxWidth: 1120, margin: '0 auto' }}>
         {/* Back Breadcrumb */}
         <button
@@ -119,14 +120,14 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
             background: 'transparent',
             border: 'none',
             padding: 0,
-            color: '#8E9696',
+            color: LAWAIH_TOKENS.textSubdued,
             fontSize: 13,
             fontWeight: 600,
             cursor: 'pointer',
             marginBottom: 18,
           }}
         >
-          <Ionicons name="arrow-back" size={15} color="#6FB3B3" />
+          <Ionicons name="arrow-back" size={15} color={LAWAIH_TOKENS.accentPrimaryHover} />
           <span>New releases</span>
         </button>
 
@@ -173,7 +174,7 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
           <div style={{ minWidth: 0, flex: 1 }}>
             <div
               style={{
-                color: '#6FB3B3',
+                color: LAWAIH_TOKENS.accentPrimaryHover,
                 fontSize: 11.5,
                 fontWeight: 700,
                 textTransform: 'uppercase',
@@ -188,7 +189,7 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
               dir="auto"
               style={{
                 margin: '0 0 8px',
-                color: '#E5E5E7',
+                color: LAWAIH_TOKENS.textPrimary,
                 fontSize: isDesktop ? 32 : 24,
                 fontWeight: 800,
                 lineHeight: 1.15,
@@ -201,7 +202,7 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
               <p
                 style={{
                   margin: '0 0 12px',
-                  color: '#B3BABA',
+                  color: LAWAIH_TOKENS.textSecondary,
                   fontSize: 13.5,
                   lineHeight: 1.5,
                   maxWidth: 680,
@@ -217,7 +218,7 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
                 flexWrap: 'wrap',
                 alignItems: 'center',
                 gap: 6,
-                color: '#8E9696',
+                color: LAWAIH_TOKENS.textSubdued,
                 fontSize: 13,
                 marginBottom: 18,
               }}
@@ -229,7 +230,7 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
                   background: 'transparent',
                   border: 'none',
                   padding: 0,
-                  color: '#E5E5E7',
+                  color: LAWAIH_TOKENS.textPrimary,
                   fontWeight: 700,
                   fontSize: 13,
                   cursor: 'pointer',
@@ -258,7 +259,7 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
                   padding: '0 22px',
                   borderRadius: 9999,
                   border: 'none',
-                  backgroundColor: '#348888',
+                  backgroundColor: LAWAIH_TOKENS.accentPrimary,
                   color: '#FFFFFF',
                   fontSize: 13.5,
                   fontWeight: 700,
@@ -282,7 +283,7 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
                   borderRadius: 9999,
                   border: '1px solid rgba(229, 229, 231, 0.14)',
                   backgroundColor: '#1C1D20',
-                  color: '#E5E5E7',
+                  color: LAWAIH_TOKENS.textPrimary,
                   fontSize: 13,
                   fontWeight: 600,
                   display: 'inline-flex',
@@ -291,7 +292,7 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
                   cursor: tracks.length > 0 ? 'pointer' : 'default',
                 }}
               >
-                <Ionicons name="radio-outline" size={16} color="#6FB3B3" />
+                <Ionicons name="radio-outline" size={16} color={LAWAIH_TOKENS.accentPrimaryHover} />
                 <span>Start mix</span>
               </button>
 
@@ -314,7 +315,7 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
                   borderRadius: 9999,
                   border: '1px solid rgba(229, 229, 231, 0.14)',
                   backgroundColor: 'transparent',
-                  color: '#E5E5E7',
+                  color: LAWAIH_TOKENS.textPrimary,
                   fontSize: 13,
                   fontWeight: 600,
                   display: 'inline-flex',
@@ -323,7 +324,7 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
                   cursor: tracks.length > 0 ? 'pointer' : 'default',
                 }}
               >
-                <Ionicons name="bookmark-outline" size={15} color="#B3BABA" />
+                <Ionicons name="bookmark-outline" size={15} color={LAWAIH_TOKENS.textSecondary} />
                 <span>Save to library</span>
               </button>
             </div>

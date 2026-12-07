@@ -27,6 +27,7 @@ import {
   downloadOrShareCardPng,
   generateRecapStoryCard,
 } from '../services/shareCardGenerator';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface BlendViewProps {
   inviteToken?: string;
@@ -172,7 +173,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
         badgeTitle: blend.shared_top_reciter_name || 'Ahl-us-Sunnah Harmony',
         badgeSubtitle: 'Create your own free Blend at lawaih.zainaxes.com/blend',
         artworkUrl: blend.tracks[0]?.cover_url || null,
-        accentHex: '#348888',
+        accentHex: LAWAIH_TOKENS.accentPrimary,
       });
       await downloadOrShareCardPng(
         dataUrl,
@@ -217,7 +218,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
           >
             Lawaih Blend · 1-to-1 Taste Fusion
           </span>
-          <h1 style={{ color: '#FFFFFF', fontSize: 34, fontWeight: 800, margin: '0 0 12px' }}>
+          <h1 style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 34, fontWeight: 800, margin: '0 0 12px' }}>
             Fuse Your Spiritual Taste With a Friend
           </h1>
           <p style={{ color: ENCORE.textSecondary, fontSize: 15, lineHeight: 1.65, maxWidth: 640, margin: '0 0 24px' }}>
@@ -235,8 +236,8 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
                 padding: '0 16px',
                 borderRadius: 10,
                 border: `1px solid ${ENCORE.borderSubtle}`,
-                backgroundColor: '#181818',
-                color: '#FFFFFF',
+                backgroundColor: LAWAIH_TOKENS.bgEditorial,
+                color: LAWAIH_TOKENS.textPrimary,
                 fontSize: 14.5,
                 minWidth: 210,
               }}
@@ -251,7 +252,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
                 borderRadius: 9999,
                 border: 'none',
                 backgroundColor: ENCORE.accentGreen,
-                color: '#000000',
+                color: LAWAIH_TOKENS.bgVoid,
                 fontSize: 14.5,
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -284,7 +285,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
                 <div style={{ color: ENCORE.accentGreen, fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
                   INVITE READY — SHARE WITH ONE FRIEND
                 </div>
-                <div style={{ color: '#FFFFFF', fontSize: 13.5, wordBreak: 'break-all' }}>{createdShareUrl}</div>
+                <div style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 13.5, wordBreak: 'break-all' }}>{createdShareUrl}</div>
               </div>
               <button
                 type="button"
@@ -298,7 +299,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
                   borderRadius: 9999,
                   border: 'none',
                   backgroundColor: '#FFFFFF',
-                  color: '#000000',
+                  color: LAWAIH_TOKENS.bgVoid,
                   fontSize: 13,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -326,7 +327,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
           <div style={{ color: ENCORE.accentGreen, fontSize: 12.5, fontWeight: 800, textTransform: 'uppercase', marginBottom: 8 }}>
             Lawaih Blend Invitation
           </div>
-          <h1 style={{ color: '#FFFFFF', fontSize: 30, fontWeight: 800, margin: '0 0 10px' }}>
+          <h1 style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 30, fontWeight: 800, margin: '0 0 10px' }}>
             {inviteInfo.creator_name} invited you to a Lawaih Blend
           </h1>
           <p style={{ color: ENCORE.textSecondary, fontSize: 15, lineHeight: 1.6, margin: '0 0 22px' }}>
@@ -337,7 +338,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
           {isFreshVisitor && (catalog?.reciters || []).length > 0 ? (
             <div style={{ marginBottom: 22 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                <span style={{ color: '#FFFFFF', fontSize: 14, fontWeight: 700 }}>
+                <span style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 14, fontWeight: 700 }}>
                   New to Lawaih? Tap 1–3 favorite Qaris/Scholars (15 seconds)
                 </span>
                 <button
@@ -376,7 +377,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
                         padding: '0 14px',
                         borderRadius: 9999,
                         border: `1px solid ${selected ? ENCORE.accentGreen : ENCORE.borderSubtle}`,
-                        backgroundColor: selected ? 'rgba(52, 136, 136,0.18)' : '#181818',
+                        backgroundColor: selected ? 'rgba(52, 136, 136,0.18)' : LAWAIH_TOKENS.bgEditorial,
                         color: selected ? ENCORE.accentGreen : '#FFFFFF',
                         fontSize: 13,
                         fontWeight: 600,
@@ -402,8 +403,8 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
                 padding: '0 16px',
                 borderRadius: 10,
                 border: `1px solid ${ENCORE.borderSubtle}`,
-                backgroundColor: '#181818',
-                color: '#FFFFFF',
+                backgroundColor: LAWAIH_TOKENS.bgEditorial,
+                color: LAWAIH_TOKENS.textPrimary,
                 fontSize: 14.5,
                 minWidth: 200,
               }}
@@ -418,7 +419,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
                 borderRadius: 9999,
                 border: 'none',
                 backgroundColor: ENCORE.accentGreen,
-                color: '#000000',
+                color: LAWAIH_TOKENS.bgVoid,
                 fontSize: 14.5,
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -449,7 +450,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
               <div style={{ color: ENCORE.accentGreen, fontSize: 12, fontWeight: 800, letterSpacing: '0.08em' }}>
                 LAWAIH BLEND · 50 / 50 TASTE FUSION
               </div>
-              <h1 style={{ color: '#FFFFFF', fontSize: 32, fontWeight: 800, margin: '6px 0 8px' }}>
+              <h1 style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 32, fontWeight: 800, margin: '6px 0 8px' }}>
                 {blend.user_a_name} + {blend.user_b_name}
               </h1>
               {blend.shared_top_reciter_name ? (
@@ -461,7 +462,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
                     backgroundColor: 'rgba(255,255,255,0.1)',
                     padding: '5px 12px',
                     borderRadius: 9999,
-                    color: '#FFFFFF',
+                    color: LAWAIH_TOKENS.textPrimary,
                     fontSize: 13,
                     fontWeight: 600,
                     marginBottom: 18,
@@ -487,7 +488,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
                     borderRadius: 9999,
                     border: 'none',
                     backgroundColor: ENCORE.accentGreen,
-                    color: '#000000',
+                    color: LAWAIH_TOKENS.bgVoid,
                     fontSize: 14,
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -508,8 +509,8 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
                     padding: '0 18px',
                     borderRadius: 9999,
                     border: `1px solid ${ENCORE.borderSubtle}`,
-                    backgroundColor: '#181818',
-                    color: '#FFFFFF',
+                    backgroundColor: LAWAIH_TOKENS.bgEditorial,
+                    color: LAWAIH_TOKENS.textPrimary,
                     fontSize: 13.5,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -534,7 +535,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
                     borderRadius: 9999,
                     border: `1px solid ${ENCORE.borderSubtle}`,
                     backgroundColor: 'transparent',
-                    color: '#FFFFFF',
+                    color: LAWAIH_TOKENS.textPrimary,
                     fontSize: 13.5,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -563,7 +564,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
               <div style={{ color: ENCORE.accentGreen, fontSize: 40, fontWeight: 900, lineHeight: 1 }}>
                 {blend.harmony_pct}%
               </div>
-              <div style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: 700, marginTop: 6, textAlign: 'center' }}>
+              <div style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 11.5, fontWeight: 700, marginTop: 6, textAlign: 'center' }}>
                 SPIRITUAL HARMONY
               </div>
             </div>
@@ -589,7 +590,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
                     borderRadius: 8,
                     border: 'none',
                     backgroundColor: ENCORE.bgCardSolid,
-                    color: '#FFFFFF',
+                    color: LAWAIH_TOKENS.textPrimary,
                     cursor: 'pointer',
                     textAlign: 'left',
                   }}

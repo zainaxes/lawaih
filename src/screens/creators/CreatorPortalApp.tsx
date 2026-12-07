@@ -19,6 +19,7 @@ import { CreatorStudioScreen, StudioSection } from './CreatorStudioScreen';
 import { CreatorAdminScreen } from './CreatorAdminScreen';
 import { MarketingPageKey } from './CreatorLandingScreen';
 import { bindNativeOAuthListeners } from '../../platform/authAdapter';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 interface CreatorPortalAppProps {
   subPath: string;
@@ -278,7 +279,7 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
           <div
             style={{
               minHeight: '100dvh',
-              backgroundColor: '#121212',
+              backgroundColor: LAWAIH_TOKENS.bgBase,
               color: ENCORE.textSecondary,
               display: 'flex',
               alignItems: 'center',
@@ -327,8 +328,8 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
           <div
             style={{
               minHeight: '100dvh',
-              backgroundColor: '#121212',
-              color: '#FFFFFF',
+              backgroundColor: LAWAIH_TOKENS.bgBase,
+              color: LAWAIH_TOKENS.textPrimary,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -339,7 +340,7 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
               style={{
                 width: '100%',
                 maxWidth: 520,
-                backgroundColor: '#181818',
+                backgroundColor: LAWAIH_TOKENS.bgEditorial,
                 borderRadius: 14,
                 border: '1px solid rgba(233,20,41,0.45)',
                 padding: 28,
@@ -390,14 +391,14 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
                     <div
                       key={al.id}
                       style={{
-                        backgroundColor: '#121212',
+                        backgroundColor: LAWAIH_TOKENS.bgBase,
                         borderRadius: 8,
                         padding: '10px 12px',
                         fontSize: 12.5,
                         color: ENCORE.textSecondary,
                       }}
                     >
-                      <div style={{ color: '#FFFFFF', fontWeight: 700, marginBottom: 2 }}>
+                      <div style={{ color: LAWAIH_TOKENS.textPrimary, fontWeight: 700, marginBottom: 2 }}>
                         {al.title}
                       </div>
                       <div>{al.message}</div>
@@ -425,7 +426,7 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
                   onSubmit={handleAppealSubmit}
                   style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 18 }}
                 >
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#FFFFFF' }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: LAWAIH_TOKENS.textPrimary }}>
                     Report or Request Review
                   </div>
                   <input
@@ -438,8 +439,8 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
                       padding: '0 12px',
                       borderRadius: 8,
                       border: '1px solid rgba(255,255,255,0.12)',
-                      backgroundColor: '#121212',
-                      color: '#FFFFFF',
+                      backgroundColor: LAWAIH_TOKENS.bgBase,
+                      color: LAWAIH_TOKENS.textPrimary,
                       fontSize: 13,
                     }}
                   />
@@ -452,8 +453,8 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
                       padding: '10px 12px',
                       borderRadius: 8,
                       border: '1px solid rgba(255,255,255,0.12)',
-                      backgroundColor: '#121212',
-                      color: '#FFFFFF',
+                      backgroundColor: LAWAIH_TOKENS.bgBase,
+                      color: LAWAIH_TOKENS.textPrimary,
                       fontSize: 13,
                       resize: 'vertical',
                     }}
@@ -469,7 +470,7 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
                       borderRadius: 9999,
                       border: 'none',
                       backgroundColor: '#FFFFFF',
-                      color: '#000000',
+                      color: LAWAIH_TOKENS.bgVoid,
                       fontSize: 13.5,
                       fontWeight: 700,
                       cursor: appealSending ? 'wait' : 'pointer',
@@ -580,7 +581,7 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
         height: '100dvh',
         overflowY: 'auto',
         overflowX: 'hidden',
-        backgroundColor: '#000000',
+        backgroundColor: LAWAIH_TOKENS.bgVoid,
         fontFamily: "'Plus Jakarta Sans', 'Inter', system-ui, sans-serif",
       }}
     >

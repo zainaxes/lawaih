@@ -9,6 +9,7 @@ import {
 import { fetchPublicLikeCount, toggleTrackReaction } from '../services/reactionsAndAnalyticsService';
 import { useLawaih } from '../context/LawaihContext';
 import { Z_INDEX } from '../theme/zIndex';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface LamhatScreenProps {
   seedTrackId?: string;
@@ -248,8 +249,8 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
 
   if (Platform.OS !== 'web') {
     return (
-      <View style={{ flex: 1, backgroundColor: '#0F1112', justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ color: '#FFFFFF' }}>Lamhat Mobile Feed</Text>
+      <View style={{ flex: 1, backgroundColor: LAWAIH_TOKENS.bgVoid, justifyContent: 'center', alignItems: 'center' }}>
+        <Text style={{ color: LAWAIH_TOKENS.textPrimary }}>Lamhat Mobile Feed</Text>
       </View>
     );
   }
@@ -262,8 +263,8 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
         position: 'fixed',
         inset: 0,
         zIndex: Z_INDEX.DRAWER_PANEL,
-        backgroundColor: '#0F1112',
-        color: '#E5E5E7',
+        backgroundColor: LAWAIH_TOKENS.bgVoid,
+        color: LAWAIH_TOKENS.textPrimary,
         display: 'flex',
         flexDirection: 'column',
       }}
@@ -294,8 +295,8 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
                 height: 38,
                 borderRadius: 9999,
                 border: '1px solid rgba(52, 136, 136, 0.28)',
-                backgroundColor: '#162424',
-                color: '#FFFFFF',
+                backgroundColor: LAWAIH_TOKENS.bgEditorial,
+                color: LAWAIH_TOKENS.textPrimary,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
@@ -316,8 +317,8 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
               padding: '6px 12px',
               borderRadius: 9999,
               border: '1px solid rgba(52, 136, 136, 0.28)',
-              backgroundColor: autoScroll ? '#348888' : '#162424',
-              color: '#FFFFFF',
+              backgroundColor: autoScroll ? LAWAIH_TOKENS.accentPrimary : LAWAIH_TOKENS.bgEditorial,
+              color: LAWAIH_TOKENS.textPrimary,
               fontSize: 12,
               fontWeight: 700,
               cursor: 'pointer',
@@ -334,8 +335,8 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
               padding: '6px 12px',
               borderRadius: 9999,
               border: '1px solid rgba(52, 136, 136, 0.28)',
-              backgroundColor: '#162424',
-              color: '#FFFFFF',
+              backgroundColor: LAWAIH_TOKENS.bgEditorial,
+              color: LAWAIH_TOKENS.textPrimary,
               fontSize: 12,
               fontWeight: 700,
               cursor: 'pointer',
@@ -352,7 +353,7 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
                 padding: '6px 12px',
                 borderRadius: 9999,
                 border: 'none',
-                backgroundColor: '#348888',
+                backgroundColor: LAWAIH_TOKENS.accentPrimary,
                 color: '#FFFFFF',
                 fontSize: 12,
                 fontWeight: 700,
@@ -416,7 +417,7 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: '#0F1112',
+                backgroundColor: LAWAIH_TOKENS.bgVoid,
               }}
             >
               {/* Artwork backdrop when Audio mode or audio track */}
@@ -481,9 +482,9 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
                       display: 'inline-block',
                       padding: '4px 10px',
                       borderRadius: 9999,
-                      backgroundColor: '#162424',
+                      backgroundColor: LAWAIH_TOKENS.bgEditorial,
                       border: '1px solid rgba(52, 136, 136, 0.28)',
-                      color: '#3E9C9C',
+                      color: LAWAIH_TOKENS.accentPrimaryHover,
                       fontSize: 11.5,
                       fontWeight: 700,
                       marginBottom: 8,
@@ -503,8 +504,8 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
                           padding: '8px 14px',
                           borderRadius: 9999,
                           border: '1px solid rgba(52, 136, 136, 0.28)',
-                          backgroundColor: '#162424',
-                          color: '#FFFFFF',
+                          backgroundColor: LAWAIH_TOKENS.bgEditorial,
+                          color: LAWAIH_TOKENS.textPrimary,
                           fontSize: 13,
                           fontWeight: 700,
                           cursor: 'pointer',
@@ -531,7 +532,7 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
                           padding: '8px 16px',
                           borderRadius: 9999,
                           border: 'none',
-                          backgroundColor: '#348888',
+                          backgroundColor: LAWAIH_TOKENS.accentPrimary,
                           color: '#FFFFFF',
                           fontSize: 13,
                           fontWeight: 700,
@@ -553,7 +554,7 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
                     style={{
                       background: 'none',
                       border: 'none',
-                      color: reaction === 1 ? '#348888' : '#FFFFFF',
+                      color: reaction === 1 ? LAWAIH_TOKENS.accentPrimary : '#FFFFFF',
                       cursor: 'pointer',
                       display: 'flex',
                       flexDirection: 'column',
@@ -561,7 +562,7 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
                       gap: 4,
                     }}
                   >
-                    <Ionicons name={reaction === 1 ? 'heart' : 'heart-outline'} size={28} color={reaction === 1 ? '#348888' : '#FFFFFF'} />
+                    <Ionicons name={reaction === 1 ? 'heart' : 'heart-outline'} size={28} color={reaction === 1 ? LAWAIH_TOKENS.accentPrimary : '#FFFFFF'} />
                     <span style={{ fontSize: 12, fontWeight: 700 }}>{likeCount}</span>
                   </button>
 
@@ -586,7 +587,7 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
                     style={{
                       background: 'none',
                       border: 'none',
-                      color: '#FFFFFF',
+                      color: LAWAIH_TOKENS.textPrimary,
                       cursor: 'pointer',
                     }}
                   >
@@ -623,7 +624,7 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
-              backgroundColor: '#121212',
+              backgroundColor: LAWAIH_TOKENS.bgBase,
               border: '1px solid rgba(52, 136, 136, 0.28)',
               borderRadius: 12,
               padding: 20,
@@ -642,7 +643,7 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
                 showToast?.('Link copied to clipboard');
                 setShareItem(null);
               }}
-              style={{ padding: 10, borderRadius: 8, border: 'none', backgroundColor: '#348888', color: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}
+              style={{ padding: 10, borderRadius: 8, border: 'none', backgroundColor: LAWAIH_TOKENS.accentPrimary, color: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}
             >
               Copy Link
             </button>
@@ -650,7 +651,7 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
               href={`https://wa.me/?text=${encodeURIComponent(`${shareItem.title} ${window.location.origin}/lamhat/${shareItem.track_id}`)}`}
               target="_blank"
               rel="noreferrer"
-              style={{ padding: 10, borderRadius: 8, backgroundColor: '#162424', color: '#FFFFFF', textAlign: 'center', textDecoration: 'none', fontWeight: 600 }}
+              style={{ padding: 10, borderRadius: 8, backgroundColor: LAWAIH_TOKENS.bgEditorial, color: '#FFFFFF', textAlign: 'center', textDecoration: 'none', fontWeight: 600 }}
             >
               Share on WhatsApp
             </a>
@@ -658,7 +659,7 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
               href={`https://t.me/share/url?url=${encodeURIComponent(`${window.location.origin}/lamhat/${shareItem.track_id}`)}&text=${encodeURIComponent(shareItem.title)}`}
               target="_blank"
               rel="noreferrer"
-              style={{ padding: 10, borderRadius: 8, backgroundColor: '#162424', color: '#FFFFFF', textAlign: 'center', textDecoration: 'none', fontWeight: 600 }}
+              style={{ padding: 10, borderRadius: 8, backgroundColor: LAWAIH_TOKENS.bgEditorial, color: LAWAIH_TOKENS.textPrimary, textAlign: 'center', textDecoration: 'none', fontWeight: 600 }}
             >
               Share on Telegram
             </a>

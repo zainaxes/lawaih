@@ -16,6 +16,7 @@ import { ENCORE } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { submitContentReport } from '../services/catalogService';
 import { submitStructuredReport } from '../services/exploreAndPlaylistService';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 const REASONS = [
   'Contains musical instruments',
@@ -213,18 +214,18 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   title: {
-    color: '#E5E5E7',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 18,
     fontWeight: '800',
   },
   trackLabel: {
-    color: '#6FB3B3',
+    color: LAWAIH_TOKENS.accentPrimaryHover,
     fontSize: 13,
     fontWeight: '600',
     marginBottom: 12,
   },
   label: {
-    color: '#8E9696',
+    color: LAWAIH_TOKENS.textSubdued,
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.8,
@@ -243,15 +244,15 @@ const styles = StyleSheet.create({
   },
   reasonActive: {
     borderWidth: 1,
-    borderColor: '#348888',
+    borderColor: LAWAIH_TOKENS.accentPrimary,
   },
   reasonText: {
-    color: '#E5E5E7',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 13.5,
   },
   textarea: {
     backgroundColor: '#141416',
-    color: '#E5E5E7',
+    color: LAWAIH_TOKENS.textPrimary,
     borderRadius: 8,
     padding: 10,
     minHeight: 72,
@@ -262,7 +263,7 @@ const styles = StyleSheet.create({
   },
   input: {
     backgroundColor: '#141416',
-    color: '#E5E5E7',
+    color: LAWAIH_TOKENS.textPrimary,
     borderRadius: 8,
     paddingHorizontal: 10,
     height: 42,

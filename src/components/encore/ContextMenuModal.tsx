@@ -6,6 +6,7 @@ import { useLawaih } from '../../context/LawaihContext';
 import { Track } from '../../types/catalog';
 import { SmartArtwork } from '../SmartArtwork';
 import { getScholarRoleLabel, resolveScholarRole } from '../../utils/catalogHygiene';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 export interface ContextMenuModalProps {
   track: Track | null;
@@ -149,14 +150,14 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
         borderRadius: 6,
         border: 'none',
         backgroundColor: 'transparent',
-        color: options?.accent ? '#6FB3B3' : '#E5E5E7',
+        color: options?.accent ? LAWAIH_TOKENS.accentPrimaryHover : LAWAIH_TOKENS.textPrimary,
         fontSize: 13.5,
         fontWeight: 500,
         cursor: 'pointer',
         textAlign: 'left',
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.backgroundColor = '#242528';
+        e.currentTarget.style.backgroundColor = LAWAIH_TOKENS.bgCharcoal;
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.backgroundColor = 'transparent';
@@ -165,7 +166,7 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
       <Ionicons
         name={icon}
         size={17}
-        color={options?.active || options?.accent ? '#6FB3B3' : '#B3BABA'}
+        color={options?.active || options?.accent ? LAWAIH_TOKENS.accentPrimaryHover : LAWAIH_TOKENS.textSecondary}
       />
       <span
         style={{
@@ -183,7 +184,7 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
             ...TABULAR_NUMS_STYLE,
             fontSize: 11,
             fontWeight: 700,
-            color: '#6FB3B3',
+            color: LAWAIH_TOKENS.accentPrimaryHover,
             backgroundColor: 'rgba(52, 136, 136, 0.16)',
             padding: '2px 7px',
             borderRadius: 9999,
@@ -262,7 +263,7 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
             <div
               dir="auto"
               style={{
-                color: '#E5E5E7',
+                color: LAWAIH_TOKENS.textPrimary,
                 fontSize: 13,
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
@@ -274,7 +275,7 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
             </div>
             <div
               style={{
-                color: '#8E9696',
+                color: LAWAIH_TOKENS.textSubdued,
                 fontSize: 11.5,
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
@@ -380,9 +381,9 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
                       style={{
                         padding: '4px 10px',
                         borderRadius: 9999,
-                        border: `1px solid ${isSelected ? '#348888' : 'rgba(229,229,231,0.12)'}`,
+                        border: `1px solid ${isSelected ? LAWAIH_TOKENS.accentPrimary : 'rgba(229,229,231,0.12)'}`,
                         backgroundColor: isSelected ? 'rgba(52,136,136,0.22)' : '#141416',
-                        color: isSelected ? '#E5E5E7' : '#B3BABA',
+                        color: isSelected ? LAWAIH_TOKENS.textPrimary : LAWAIH_TOKENS.textSecondary,
                         fontSize: 11.5,
                         fontWeight: 600,
                         cursor: 'pointer',
@@ -431,7 +432,7 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
                         borderRadius: 6,
                         border: '1px solid rgba(229,229,231,0.12)',
                         backgroundColor: playback.abLoop.aMillis !== null ? 'rgba(52,136,136,0.22)' : '#141416',
-                        color: '#E5E5E7',
+                        color: LAWAIH_TOKENS.textPrimary,
                         fontSize: 11.5,
                         fontWeight: 700,
                         cursor: 'pointer',
@@ -451,7 +452,7 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
                         borderRadius: 6,
                         border: '1px solid rgba(229,229,231,0.12)',
                         backgroundColor: playback.abLoop.bMillis !== null ? 'rgba(52,136,136,0.22)' : '#141416',
-                        color: '#E5E5E7',
+                        color: LAWAIH_TOKENS.textPrimary,
                         fontSize: 11.5,
                         fontWeight: 700,
                         cursor: 'pointer',
@@ -470,7 +471,7 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
                         borderRadius: 6,
                         border: '1px solid rgba(229,229,231,0.08)',
                         backgroundColor: '#141416',
-                        color: '#8E9696',
+                        color: LAWAIH_TOKENS.textSubdued,
                         fontSize: 11.5,
                         fontWeight: 600,
                         cursor: 'pointer',
@@ -542,7 +543,7 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
                 alignItems: 'center',
                 gap: 8,
                 padding: '4px 14px 8px 40px',
-                color: '#8E9696',
+                color: LAWAIH_TOKENS.textSubdued,
                 fontSize: 11.5,
                 cursor: 'pointer',
                 userSelect: 'none',
@@ -552,7 +553,7 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
                 type="checkbox"
                 checked={includeTimestamp}
                 onChange={(e) => setIncludeTimestamp(e.target.checked)}
-                style={{ accentColor: '#348888', cursor: 'pointer' }}
+                style={{ accentColor: LAWAIH_TOKENS.accentPrimary, cursor: 'pointer' }}
               />
               <span style={TABULAR_NUMS_STYLE}>
                 Include timestamp ({formatPosition(Math.floor(playback.positionMillis / 1000))})

@@ -12,9 +12,12 @@
  */
 
 export const LAWAIH_TOKENS = {
-  // 5-Step Surface Elevation Ladder
+  // 5-Step Surface Elevation Ladder + Dull Matte Black Home Canvas
   bgVoid: '#0F1112',
   bgBase: '#121212',
+  bgCanvas: '#141416',
+  bgSurface: '#1C1D20',
+  bgSurfaceHover: '#242528',
   bgEditorial: '#162424',
   bgElevated: '#1F3333',
   bgCharcoal: '#242528',
@@ -30,12 +33,14 @@ export const LAWAIH_TOKENS = {
 
   // Text Hierarchy (WCAG AA compliant)
   textPrimary: '#E5E5E7',
+  textHeading: '#F4F4F5',
   textEmphasis: '#FFFFFF',
   textSecondary: '#B3BABA',
   textSubdued: '#8E9696',
 
   // Borders
   borderSubtle: 'rgba(229, 229, 231, 0.08)',
+  borderHover: 'rgba(229, 229, 231, 0.16)',
   borderStrong: 'rgba(111, 179, 179, 0.24)',
 
   // Radii (px)
@@ -66,6 +71,9 @@ export const LAWAIH_TOKENS = {
 export const LAWAIH_CSS_VARS_DECLARATION = `
   --bg-void: ${LAWAIH_TOKENS.bgVoid};
   --bg-base: ${LAWAIH_TOKENS.bgBase};
+  --bg-canvas: ${LAWAIH_TOKENS.bgCanvas};
+  --bg-surface: ${LAWAIH_TOKENS.bgSurface};
+  --bg-surface-hover: ${LAWAIH_TOKENS.bgSurfaceHover};
   --bg-editorial: ${LAWAIH_TOKENS.bgEditorial};
   --bg-elevated: ${LAWAIH_TOKENS.bgElevated};
   --bg-charcoal: ${LAWAIH_TOKENS.bgCharcoal};
@@ -75,9 +83,11 @@ export const LAWAIH_CSS_VARS_DECLARATION = `
   --accent-live: ${LAWAIH_TOKENS.accentLive};
   --accent-verified: ${LAWAIH_TOKENS.accentVerified};
   --text-primary: ${LAWAIH_TOKENS.textPrimary};
+  --text-heading: ${LAWAIH_TOKENS.textHeading};
   --text-secondary: ${LAWAIH_TOKENS.textSecondary};
   --text-subdued: ${LAWAIH_TOKENS.textSubdued};
   --border-subtle: ${LAWAIH_TOKENS.borderSubtle};
+  --border-hover: ${LAWAIH_TOKENS.borderHover};
   --border-strong: ${LAWAIH_TOKENS.borderStrong};
   --radius-thumb-sm: ${LAWAIH_TOKENS.radiusThumbSm}px;
   --radius-card: ${LAWAIH_TOKENS.radiusCard}px;

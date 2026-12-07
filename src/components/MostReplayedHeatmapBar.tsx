@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import { fetchTrackHeatmap } from '../services/recommendationSdk';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface MostReplayedHeatmapBarProps {
   trackId?: string;
@@ -91,7 +92,7 @@ export const MostReplayedHeatmapBar: React.FC<MostReplayedHeatmapBarProps> = ({
           y1={0}
           x2={(peakInfo.peakSec / Math.max(1, durationSec)) * 100}
           y2={22}
-          stroke="#348888"
+          stroke={LAWAIH_TOKENS.accentPrimary}
           strokeWidth={0.9}
         />
       </svg>
@@ -104,8 +105,8 @@ export const MostReplayedHeatmapBar: React.FC<MostReplayedHeatmapBarProps> = ({
             position: 'absolute',
             top: -26,
             right: 0,
-            backgroundColor: '#162424',
-            color: '#FFFFFF',
+            backgroundColor: LAWAIH_TOKENS.bgEditorial,
+            color: LAWAIH_TOKENS.textPrimary,
             border: '1px solid rgba(52, 136, 136, 0.28)',
             borderRadius: 6,
             padding: '2px 8px',

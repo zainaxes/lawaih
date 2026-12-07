@@ -19,6 +19,7 @@ import {
 import { getSalahSettings, saveSalahSettings } from '../../services/localUserData';
 
 import { Track } from '../../types/catalog';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 interface HijriScreenProps {
   onBack: () => void;
@@ -219,7 +220,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#181818',
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -234,7 +235,7 @@ const styles = StyleSheet.create({
   },
   stepper: {
     flexDirection: 'row',
-    backgroundColor: '#181818',
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
     borderRadius: 14,
     padding: 3,
     gap: 2,

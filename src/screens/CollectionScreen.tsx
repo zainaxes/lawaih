@@ -24,6 +24,8 @@ import { Track } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
 import { CoverMosaic } from '../components/encore/CoverMosaic';
 import { EncoreTrackRow } from '../components/encore/EncoreTrackRow';
+import { LAWAIH_TOKENS } from '../theme/tokens';
+import { Z_INDEX } from '../theme/zIndex';
 
 interface CollectionScreenProps {
   mode: 'collection' | 'playlist' | 'track';
@@ -508,7 +510,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
               <Ionicons
                 name={isPlayingHere ? 'pause' : 'play'}
                 size={24}
-                color="#000000"
+                color={LAWAIH_TOKENS.bgVoid}
                 style={isPlayingHere ? undefined : { marginLeft: 3 }}
               />
             </button>
@@ -564,7 +566,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
                   borderRadius: 9999,
                   border: '1px solid rgba(229, 229, 231, 0.14)',
                   backgroundColor: '#1C1D20',
-                  color: '#E5E5E7',
+                  color: LAWAIH_TOKENS.textPrimary,
                   fontSize: 12.5,
                   fontWeight: 600,
                   cursor: 'pointer',
@@ -573,7 +575,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
                   gap: 6,
                 }}
               >
-                <Ionicons name="radio-outline" size={14} color="#6FB3B3" />
+                <Ionicons name="radio-outline" size={14} color={LAWAIH_TOKENS.accentPrimaryHover} />
                 <span>Start mix</span>
               </button>
             ) : null}
@@ -597,7 +599,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
                         borderRadius: 9999,
                         border: `1px solid ${isPublic ? 'rgba(111,179,179,0.4)' : 'rgba(229,229,231,0.12)'}`,
                         backgroundColor: isPublic ? 'rgba(52,136,136,0.2)' : '#1C1D20',
-                        color: '#E5E5E7',
+                        color: LAWAIH_TOKENS.textPrimary,
                         fontSize: 12.5,
                         fontWeight: 600,
                         cursor: 'pointer',
@@ -609,7 +611,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
                       <Ionicons
                         name={isPublic ? 'globe-outline' : 'lock-closed-outline'}
                         size={14}
-                        color={isPublic ? '#6FB3B3' : '#8E9696'}
+                        color={isPublic ? LAWAIH_TOKENS.accentPrimaryHover : LAWAIH_TOKENS.textSubdued}
                       />
                       <span>{isPublic ? 'Public' : 'Private'}</span>
                     </button>
@@ -718,7 +720,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
               style={{
                 position: 'sticky',
                 top: 0,
-                zIndex: 10,
+                zIndex: Z_INDEX.STICKY_HEADER,
                 backgroundColor: ENCORE.bgBase,
                 height: 36,
                 padding: '0 16px',
@@ -802,7 +804,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   nativeTitle: {
-    color: '#FFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 24,
     fontWeight: '800',
   },

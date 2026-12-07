@@ -1,3 +1,4 @@
+import { LAWAIH_TOKENS } from '../theme/tokens';
 /**
  * Lawaih Phase 3 — High-Resolution Client-Side Share Card Generator
  *
@@ -76,7 +77,7 @@ function loadCorsImage(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
-function extractAmbientColors(img: HTMLImageElement | null, fallbackAccent = '#348888'): {
+function extractAmbientColors(img: HTMLImageElement | null, fallbackAccent: string = LAWAIH_TOKENS.accentPrimary): {
   topRgb: string;
   bottomRgb: string;
   accentHex: string;
@@ -216,7 +217,7 @@ export async function generateQuoteShareCard(
 
   const proxiedUrl = toProxiedImageUrl(payload.artworkUrl);
   const artImg = proxiedUrl ? await loadCorsImage(proxiedUrl) : null;
-  const palette = extractAmbientColors(artImg, payload.accentOverride || '#348888');
+  const palette = extractAmbientColors(artImg, payload.accentOverride || LAWAIH_TOKENS.accentPrimary);
 
   // 1. Ambient gradient background
   const bgGrad = ctx.createLinearGradient(0, 0, width * 0.25, height);
@@ -262,7 +263,7 @@ export async function generateQuoteShareCard(
   } else {
     ctx.fillStyle = '#1E3A2F';
     ctx.fillRect(innerX, headerY, artSize, artSize);
-    ctx.fillStyle = '#348888';
+    ctx.fillStyle = LAWAIH_TOKENS.accentPrimary;
     ctx.font = '700 44px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -352,7 +353,7 @@ export async function generateQuoteShareCard(
   ctx.arc(innerX + 22, footerY + 26, 22, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#000000';
+  ctx.fillStyle = LAWAIH_TOKENS.bgVoid;
   ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -397,7 +398,7 @@ export async function generateRecapStoryCard(
   const ctx = canvas.getContext('2d');
   if (!ctx) return { dataUrl: '', blob: null };
 
-  const accent = payload.accentHex || '#348888';
+  const accent = payload.accentHex || LAWAIH_TOKENS.accentPrimary;
   const proxiedUrl = toProxiedImageUrl(payload.artworkUrl);
   const artImg = proxiedUrl ? await loadCorsImage(proxiedUrl) : null;
   const palette = extractAmbientColors(artImg, accent);

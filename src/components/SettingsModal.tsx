@@ -17,6 +17,7 @@ import { colors } from '../constants';
 import { ENCORE } from '../constants/encoreTheme';
 import { Z_INDEX } from '../theme/zIndex';
 import { useLawaih } from '../context/LawaihContext';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 const LAWAIH_LOGO = require('../assets/images/lawaih-logo.png');
 
@@ -165,7 +166,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               style={styles.closeBtn}
               accessibilityLabel="Close Settings"
             >
-              <Ionicons name="close" size={20} color="#E5E5E7" />
+              <Ionicons name="close" size={20} color={LAWAIH_TOKENS.textPrimary} />
             </TouchableOpacity>
           </View>
 

@@ -12,6 +12,7 @@ import {
   updateCreatorProfile,
   uploadCreatorImageAsset,
 } from '../../services/creatorService';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 interface CreatorOnboardingScreenProps {
   profile: CreatorProfile;
@@ -156,8 +157,8 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
     <div
       style={{
         minHeight: '100dvh',
-        backgroundColor: '#121212',
-        color: '#FFFFFF',
+        backgroundColor: LAWAIH_TOKENS.bgBase,
+        color: LAWAIH_TOKENS.textPrimary,
         display: 'flex',
         flexDirection: 'column',
       }}
@@ -166,7 +167,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
         style={{
           height: 68,
           padding: '0 24px',
-          backgroundColor: '#000000',
+          backgroundColor: LAWAIH_TOKENS.bgVoid,
           borderBottom: '1px solid rgba(255,255,255,0.08)',
           display: 'flex',
           alignItems: 'center',
@@ -228,7 +229,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
               lineHeight: 1.6,
             }}
           >
-            This profile appears live on <strong style={{ color: '#FFFFFF' }}>lawaih.zainaxes.com</strong> using Lawaih&apos;s exact public scholar layout. You can edit it anytime from Studio.
+            This profile appears live on <strong style={{ color: LAWAIH_TOKENS.textPrimary }}>lawaih.zainaxes.com</strong> using Lawaih&apos;s exact public scholar layout. You can edit it anytime from Studio.
           </p>
 
           {error ? (
@@ -252,7 +253,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
             {/* Avatar & Banner Upload Card */}
             <div
               style={{
-                backgroundColor: '#181818',
+                backgroundColor: LAWAIH_TOKENS.bgEditorial,
                 borderRadius: 12,
                 border: '1px solid rgba(255,255,255,0.08)',
                 padding: 20,
@@ -267,7 +268,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                     width: 96,
                     height: 96,
                     borderRadius: 9999,
-                    backgroundColor: '#282828',
+                    backgroundColor: LAWAIH_TOKENS.bgCharcoal,
                     overflow: 'hidden',
                     display: 'flex',
                     alignItems: 'center',
@@ -303,7 +304,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                       padding: '0 16px',
                       borderRadius: 9999,
                       border: `1px solid ${ENCORE.borderStrong}`,
-                      color: '#FFFFFF',
+                      color: LAWAIH_TOKENS.textPrimary,
                       fontSize: 13.5,
                       fontWeight: 700,
                       cursor: uploadingAvatar ? 'wait' : 'pointer',
@@ -339,7 +340,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                       padding: '0 14px',
                       borderRadius: 9999,
                       border: `1px solid ${ENCORE.borderStrong}`,
-                      color: '#FFFFFF',
+                      color: LAWAIH_TOKENS.textPrimary,
                       fontSize: 12.5,
                       fontWeight: 700,
                       cursor: uploadingBanner ? 'wait' : 'pointer',
@@ -356,7 +357,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                   </label>
                 </div>
                 {bannerUrl ? (
-                  <div style={{ borderRadius: 8, overflow: 'hidden', height: 92, backgroundColor: '#121212' }}>
+                  <div style={{ borderRadius: 8, overflow: 'hidden', height: 92, backgroundColor: LAWAIH_TOKENS.bgBase }}>
                     <img
                       src={bannerUrl}
                       alt="Profile banner preview"
@@ -392,8 +393,8 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                     padding: '0 14px',
                     borderRadius: 6,
                     border: `1px solid ${ENCORE.borderStrong}`,
-                    backgroundColor: '#181818',
-                    color: '#FFFFFF',
+                    backgroundColor: LAWAIH_TOKENS.bgEditorial,
+                    color: LAWAIH_TOKENS.textPrimary,
                     fontSize: 15,
                     boxSizing: 'border-box',
                   }}
@@ -419,7 +420,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                         : slugStatus.available === true
                         ? `1px solid ${ENCORE.accentGreen}`
                         : `1px solid ${ENCORE.borderStrong}`,
-                    backgroundColor: '#181818',
+                    backgroundColor: LAWAIH_TOKENS.bgEditorial,
                     overflow: 'hidden',
                   }}
                 >
@@ -455,7 +456,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                       border: 'none',
                       outline: 'none',
                       backgroundColor: 'transparent',
-                      color: '#FFFFFF',
+                      color: LAWAIH_TOKENS.textPrimary,
                       fontSize: 14.5,
                       fontWeight: 600,
                     }}
@@ -498,7 +499,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                           padding: '0 16px',
                           borderRadius: 9999,
                           border: active ? `1.5px solid ${ENCORE.accentGreen}` : `1px solid ${ENCORE.borderStrong}`,
-                          backgroundColor: active ? 'rgba(52, 136, 136,0.14)' : '#181818',
+                          backgroundColor: active ? 'rgba(52, 136, 136,0.14)' : LAWAIH_TOKENS.bgEditorial,
                           color: active ? '#FFFFFF' : ENCORE.textSecondary,
                           fontSize: 13.5,
                           fontWeight: 700,
@@ -533,8 +534,8 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                     padding: 14,
                     borderRadius: 6,
                     border: `1px solid ${ENCORE.borderStrong}`,
-                    backgroundColor: '#181818',
-                    color: '#FFFFFF',
+                    backgroundColor: LAWAIH_TOKENS.bgEditorial,
+                    color: LAWAIH_TOKENS.textPrimary,
                     fontSize: 14.5,
                     lineHeight: 1.65,
                     boxSizing: 'border-box',
@@ -554,7 +555,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                   borderRadius: 9999,
                   border: 'none',
                   backgroundColor: ENCORE.accentGreen,
-                  color: '#000000',
+                  color: LAWAIH_TOKENS.bgVoid,
                   fontSize: 15,
                   fontWeight: 800,
                   cursor: saving ? 'wait' : 'pointer',

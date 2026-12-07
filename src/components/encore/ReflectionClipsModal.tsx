@@ -14,6 +14,7 @@ import { useLawaih } from '../../context/LawaihContext';
 import { ReflectionClipItem } from '../../services/recommendationService';
 import { telemetryService } from '../../services/telemetryService';
 import { SmartArtwork } from '../SmartArtwork';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 interface ReflectionClipsModalProps {
   visible: boolean;
@@ -353,7 +354,7 @@ export const ReflectionClipsModal: React.FC<ReflectionClipsModalProps> = ({
                   borderRadius: '50%',
                   border: 'none',
                   backgroundColor: 'rgba(255,255,255,0.1)',
-                  color: '#FFFFFF',
+                  color: LAWAIH_TOKENS.textPrimary,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -427,7 +428,7 @@ export const ReflectionClipsModal: React.FC<ReflectionClipsModalProps> = ({
                   <Ionicons
                     name={isPlayingClip ? 'pause' : 'play'}
                     size={24}
-                    color="#000000"
+                    color={LAWAIH_TOKENS.bgVoid}
                     style={isPlayingClip ? undefined : { marginLeft: 3 }}
                   />
                 </div>
@@ -441,7 +442,7 @@ export const ReflectionClipsModal: React.FC<ReflectionClipsModalProps> = ({
                   fontFamily: "'Amiri Quran', 'Noto Naskh Arabic', serif",
                   fontSize: 22,
                   lineHeight: 1.7,
-                  color: '#FFFFFF',
+                  color: LAWAIH_TOKENS.textPrimary,
                 }}
               >
                 {clip.excerptArabic}
@@ -545,7 +546,7 @@ export const ReflectionClipsModal: React.FC<ReflectionClipsModalProps> = ({
                   borderRadius: 9999,
                   border: '1px solid rgba(255,255,255,0.14)',
                   backgroundColor: '#1E1E1E',
-                  color: '#FFFFFF',
+                  color: LAWAIH_TOKENS.textPrimary,
                   fontSize: 12.5,
                   fontWeight: 700,
                   display: 'flex',
@@ -596,7 +597,7 @@ export const ReflectionClipsModal: React.FC<ReflectionClipsModalProps> = ({
                   borderRadius: '50%',
                   border: '1px solid rgba(255,255,255,0.14)',
                   backgroundColor: '#1E1E1E',
-                  color: '#FFFFFF',
+                  color: LAWAIH_TOKENS.textPrimary,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -616,7 +617,7 @@ export const ReflectionClipsModal: React.FC<ReflectionClipsModalProps> = ({
                   borderRadius: '50%',
                   border: '1px solid rgba(255,255,255,0.14)',
                   backgroundColor: '#1E1E1E',
-                  color: '#FFFFFF',
+                  color: LAWAIH_TOKENS.textPrimary,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -636,7 +637,7 @@ export const ReflectionClipsModal: React.FC<ReflectionClipsModalProps> = ({
                 borderRadius: 9999,
                 border: 'none',
                 backgroundColor: ENCORE.accentGreen,
-                color: '#000000',
+                color: LAWAIH_TOKENS.bgVoid,
                 fontSize: 14,
                 fontWeight: 800,
                 display: 'flex',
@@ -646,7 +647,7 @@ export const ReflectionClipsModal: React.FC<ReflectionClipsModalProps> = ({
                 cursor: 'pointer',
               }}
             >
-              <Ionicons name="play" size={16} color="#000000" />
+              <Ionicons name="play" size={16} color={LAWAIH_TOKENS.bgVoid} />
               <span>Play Full Surah / Lecture</span>
             </button>
           </div>
@@ -703,7 +704,7 @@ export const ReflectionClipsModal: React.FC<ReflectionClipsModalProps> = ({
 const styles = StyleSheet.create({
   nativeContainer: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: LAWAIH_TOKENS.bgVoid,
     justifyContent: 'space-between',
     padding: 20,
   },
@@ -721,7 +722,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#242424',
+    backgroundColor: LAWAIH_TOKENS.bgCharcoal,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -730,7 +731,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   nativeTitle: {
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 20,
     fontWeight: '800',
     textAlign: 'center',
@@ -773,7 +774,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   nativePrimaryText: {
-    color: '#000000',
+    color: LAWAIH_TOKENS.bgVoid,
     fontSize: 15,
     fontWeight: '800',
   },

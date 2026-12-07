@@ -20,6 +20,7 @@ import {
   resolveScholarRole,
   ScholarRole,
 } from '../utils/catalogHygiene';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface ScholarsScreenProps {
   onNavigate: (path: string) => void;
@@ -285,7 +286,7 @@ export const ScholarsScreen: React.FC<ScholarsScreenProps> = ({ onNavigate }) =>
                   fontSize: 13,
                   fontWeight: 600,
                   backgroundColor: active ? '#FFFFFF' : ENCORE.bgChip,
-                  color: active ? '#000000' : ENCORE.textPrimary,
+                  color: active ? LAWAIH_TOKENS.bgVoid : ENCORE.textPrimary,
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
@@ -514,7 +515,7 @@ export const ScholarsScreen: React.FC<ScholarsScreenProps> = ({ onNavigate }) =>
                 backgroundColor: ENCORE.bgElevated,
               }}
             >
-              <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 13 }}>
+              <Text style={{ color: LAWAIH_TOKENS.textPrimary, fontWeight: '700', fontSize: 13 }}>
                 Load more ({remainingCount} remaining)
               </Text>
             </TouchableOpacity>

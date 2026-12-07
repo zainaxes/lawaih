@@ -77,7 +77,7 @@ UPDATE public.reciters
 SET role = 'qari'
 WHERE role = 'scholar'
   AND (
-    lower(name) ~ '(^qari\b|alafasy|al-?afasy|alafasi|minshawi|al-?minshawi|sudais|alsudaes|shuraim|shuraym|juhani|johany|hussary|husary|abdul\s*basit|abdulbasit|ghamdi|dosari|mueaqly|meaqli|fares abbad|hasan saleh|hassan saleh|al-?ajmy|al-?ajmi|qahtani|kurdi|islam sobhi|huthaify|huthaifi|budair|balilah|baleela|khalbany|kalbani|ali jaber|albanna|al-?banna|mustafa ismail|refat|muamar|swaid|souaid|koshi|qatami|thubaity|toubayti|kamel|deban|al-?nufais|hawashi|shaheen|swailem|alalaqmi|omran|alzubair|alsouasi|alemadi|kandari|benkirane|alasiri|alturki|kanakeri|alhazmi|yahya hawwa|saleh al-?talib|abdulmohsen al-?qasim|hazza al-?balushi)'
+    lower(name) ~ '(^qari\y|alafasy|al-?afasy|alafasi|minshawi|al-?minshawi|sudais|alsudaes|shuraim|shuraym|juhani|johany|hussary|husary|abdul\s*basit|abdulbasit|ghamdi|dosari|mueaqly|meaqli|fares abbad|hasan saleh|hassan saleh|al-?ajmy|al-?ajmi|qahtani|kurdi|islam sobhi|huthaify|huthaifi|budair|balilah|baleela|khalbany|kalbani|ali jaber|albanna|al-?banna|mustafa ismail|refat|muamar|swaid|souaid|koshi|qatami|thubaity|toubayti|kamel|deban|al-?nufais|hawashi|shaheen|swailem|alalaqmi|omran|alzubair|alsouasi|alemadi|kandari|benkirane|alasiri|alturki|kanakeri|alhazmi|yahya hawwa|saleh al-?talib|abdulmohsen al-?qasim|hazza al-?balushi)'
     OR EXISTS (
       SELECT 1
       FROM public.tracks t
@@ -89,13 +89,13 @@ WHERE role = 'scholar'
       HAVING count(*) >= 3
     )
   )
-  AND lower(name) !~ '\b(mufti|allama|allamah|maulana|molana|imam|peer|pir|haji muhammad imran|ilyas attar)\b';
+  AND lower(name) !~ '\y(mufti|allama|allamah|maulana|molana|imam|peer|pir|haji muhammad imran|ilyas attar)\y';
 
 -- Auto-classify remaining Naat Khwans whose tracks are predominantly naats/nasheeds
 UPDATE public.reciters r
 SET role = 'naat_khwan'
 WHERE r.role = 'scholar'
-  AND lower(r.name) !~ '\b(mufti|allama|allamah|maulana|molana|imam|peer|pir|shaykh|sheikh|dr\.?)\b'
+  AND lower(r.name) !~ '\y(mufti|allama|allamah|maulana|molana|imam|peer|pir|shaykh|sheikh|dr\.?)\y'
   AND (
     SELECT count(*) FILTER (WHERE c.slug IN ('naats', 'nasheeds'))::float / GREATEST(count(*), 1)
     FROM public.tracks t
@@ -158,6 +158,11 @@ BEGIN
   WHERE reciter_id = v_dup_id
     AND is_quarantined = false;
 
+  -- Re-point any creator profiles linked to the duplicate reciter
+  UPDATE public.creator_profiles
+  SET linked_reciter_id = v_canon_id
+  WHERE linked_reciter_id = v_dup_id;
+
   -- Delete the merged duplicate reciter row (cascade removes quarantined dup tracks)
   DELETE FROM public.reciters WHERE id = v_dup_id;
 END;
@@ -165,7 +170,8 @@ $$;
 
 SELECT pg_temp.merge_duplicate_reciter('abdullah-al-johany', 'abdullah-awad-al-juhani');
 SELECT pg_temp.merge_duplicate_reciter('abdulrahman-alsudaes', 'abdur-rahman-as-sudais');
-SELECT pg_temp.merge_duplicate_reciter('mishary-alafasi', 'mishari-rashid-al-afasy');
+SELECT pg_temp.merge_duplicate_reciter('mishary-alafasi', 'mishary-rashid-alafasy');
+SELECT pg_temp.merge_duplicate_reciter('mishari-rashid-al-afasy', 'mishary-rashid-alafasy');
 SELECT pg_temp.merge_duplicate_reciter('mohammed-siddiq-al-minshawi', 'muhammad-siddiq-al-minshawi');
 SELECT pg_temp.merge_duplicate_reciter('khaled-al-qahtani', 'khalid-al-qahtani');
 SELECT pg_temp.merge_duplicate_reciter('saud-al-shuraim', 'sa-ud-ash-shuraym');
@@ -219,7 +225,7 @@ BEGIN
   FROM public.reciters
   WHERE lower(slug) IN ('mishari-rashid-al-afasy', 'mishary-rashid-alafasy', 'mishary-alafasi')
      OR lower(name) LIKE '%mishar%afas%'
-  ORDER BY created_at ASC
+  ORDER BY CASE WHEN lower(slug) = 'mishary-rashid-alafasy' THEN 0 ELSE 1 END, created_at ASC
   LIMIT 1;
 
   IF v_mishary_id IS NULL OR v_quran_cat_id IS NULL THEN
@@ -258,6 +264,8 @@ BEGIN
         title,
         reciter_id,
         category_id,
+        category_slug,
+        status,
         surah_number,
         quran_com_reciter_id,
         genre_tags,
@@ -274,19 +282,24 @@ BEGIN
         'Surah ' || v_surah_names[v_num],
         v_mishary_id,
         v_quran_cat_id,
+        'quran',
+        'live',
         v_num,
         7,
         ARRAY['Quran', 'Murattal', 'Tilawat'],
         'Complete Quran — Sheikh Mishary Rashid Alafasy',
         'https://server8.mp3quran.net/afs/' || v_padded || '.mp3',
         'https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/' || v_padded || '.mp3',
-        0,
+        CASE WHEN v_num = 1 THEN 45 WHEN v_num >= 78 THEN 60 ELSE 300 END,
         v_num IN (1, 18, 36, 55, 56, 67),
         true,
         false
       )
       ON CONFLICT (external_id) DO UPDATE SET
         is_quarantined = false,
+        status = 'live',
+        category_slug = 'quran',
+        duration_sec = GREATEST(public.tracks.duration_sec, EXCLUDED.duration_sec),
         surah_number = EXCLUDED.surah_number,
         reciter_id = EXCLUDED.reciter_id,
         category_id = EXCLUDED.category_id;
@@ -308,7 +321,7 @@ BEGIN
   FROM public.reciters
   WHERE lower(slug) IN ('mishari-rashid-al-afasy', 'mishary-rashid-alafasy', 'mishary-alafasi')
      OR lower(name) LIKE '%mishar%afas%'
-  ORDER BY created_at ASC
+  ORDER BY CASE WHEN lower(slug) = 'mishary-rashid-alafasy' THEN 0 ELSE 1 END, created_at ASC
   LIMIT 1;
 
   -- Ensure Sheikh Hasan Saleh exists as a verified Qari
@@ -335,7 +348,8 @@ BEGIN
   UPDATE public.tracks
   SET title = 'Mishary Rashid Alafasy — Azkar (مشاري بن راشد العفاسي)',
       reciter_id = COALESCE(v_mishary_id, reciter_id),
-      category_id = COALESCE(v_azkar_cat_id, category_id)
+      category_id = COALESCE(v_azkar_cat_id, category_id),
+      category_slug = CASE WHEN v_azkar_cat_id IS NOT NULL THEN 'azkar' ELSE category_slug END
   WHERE title LIKE '%ãÔÇÑí%'
      OR title LIKE '%ÇáÚÝÇÓí%'
      OR title = 'ãÔÇÑí Èä ÑÇÔÏ ÇáÚÝÇÓí';
@@ -344,14 +358,16 @@ BEGIN
   UPDATE public.tracks
   SET title = 'Hasan Saleh — Morning Azkar (Sabah)',
       reciter_id = v_hasan_saleh_id,
-      category_id = COALESCE(v_azkar_cat_id, category_id)
+      category_id = COALESCE(v_azkar_cat_id, category_id),
+      category_slug = CASE WHEN v_azkar_cat_id IS NOT NULL THEN 'azkar' ELSE category_slug END
   WHERE lower(trim(title)) IN ('hasn saleh sabah', 'hassan saleh sabah', 'hasan saleh sabah')
      OR lower(title) ~ 'has[ae]?n\s+saleh.*sabah';
 
   UPDATE public.tracks
   SET title = 'Hasan Saleh — Evening Azkar (Masaa)',
       reciter_id = v_hasan_saleh_id,
-      category_id = COALESCE(v_azkar_cat_id, category_id)
+      category_id = COALESCE(v_azkar_cat_id, category_id),
+      category_slug = CASE WHEN v_azkar_cat_id IS NOT NULL THEN 'azkar' ELSE category_slug END
   WHERE lower(trim(title)) IN ('hasn saleh masaa', 'hassan saleh masaa', 'hasan saleh masaa', 'hasn saleh masa')
      OR lower(title) ~ 'has[ae]?n\s+saleh.*masaa?';
 
@@ -391,25 +407,27 @@ BEGIN
   -- Move Duas / Azkar leaked into Bayans -> Azkar
   IF v_azkar_cat_id IS NOT NULL AND v_bayans_cat_id IS NOT NULL THEN
     UPDATE public.tracks
-    SET category_id = v_azkar_cat_id
+    SET category_id = v_azkar_cat_id,
+        category_slug = 'azkar'
     WHERE category_id = v_bayans_cat_id
       AND is_quarantined = false
       AND (
         title LIKE '%رقت انگیز دعا%'
         OR title LIKE '%دعا%' AND lower(title) !~ '(bayan|lecture|dars|tafsir|speech)'
-        OR lower(title) ~ '\b(morning azkar|evening azkar|adhkar|wazaif|sabah|masaa)\b'
+        OR lower(title) ~ '\y(morning azkar|evening azkar|adhkar|wazaif|sabah|masaa)\y'
       );
   END IF;
 
   -- Move Naats / Kalams leaked into Bayans -> Naats
   IF v_naats_cat_id IS NOT NULL AND v_bayans_cat_id IS NOT NULL THEN
     UPDATE public.tracks
-    SET category_id = v_naats_cat_id
+    SET category_id = v_naats_cat_id,
+        category_slug = 'naats'
     WHERE category_id = v_bayans_cat_id
       AND is_quarantined = false
       AND (
         lower(title) LIKE '%aye sabz gumbad wale%'
-        OR lower(title) ~ '\b(emotional naat|emotional kalam|naat sharif|manqabat|hamd-?e-?bari|ya nabi salam)\b'
+        OR lower(title) ~ '\y(emotional naat|emotional kalam|naat sharif|manqabat|hamd-?e-?bari|ya nabi salam)\y'
       );
   END IF;
 
@@ -508,18 +526,25 @@ BEGIN
   -- 2. Quarantine patriotic songs / poetry clickbait automatically
   IF lower(NEW.title) ~ '(watan ki mitti gawah rehna|top 30 poetry you must read)' THEN
     NEW.is_quarantined := true;
+    NEW.status := 'rejected';
   END IF;
 
   -- 3. Prevent Bayans cross-category leakage on insert/update
   SELECT id INTO v_bayans_id FROM public.categories WHERE slug = 'bayans' LIMIT 1;
   IF NEW.category_id = v_bayans_id THEN
     IF NEW.title LIKE '%رقت انگیز دعا%'
-       OR lower(NEW.title) ~ '\b(morning azkar|evening azkar|adhkar|wazaif|sabah|masaa)\b' THEN
+       OR lower(NEW.title) ~ '\y(morning azkar|evening azkar|adhkar|wazaif|sabah|masaa)\y' THEN
       SELECT id INTO v_azkar_id FROM public.categories WHERE slug = 'azkar' LIMIT 1;
-      IF v_azkar_id IS NOT NULL THEN NEW.category_id := v_azkar_id; END IF;
-    ELSIF lower(NEW.title) ~ '\b(aye sabz gumbad|emotional naat|emotional kalam|naat sharif|manqabat|ya nabi salam)\b' THEN
+      IF v_azkar_id IS NOT NULL THEN
+        NEW.category_id := v_azkar_id;
+        NEW.category_slug := 'azkar';
+      END IF;
+    ELSIF lower(NEW.title) ~ '\y(aye sabz gumbad|emotional naat|emotional kalam|naat sharif|manqabat|ya nabi salam)\y' THEN
       SELECT id INTO v_naats_id FROM public.categories WHERE slug = 'naats' LIMIT 1;
-      IF v_naats_id IS NOT NULL THEN NEW.category_id := v_naats_id; END IF;
+      IF v_naats_id IS NOT NULL THEN
+        NEW.category_id := v_naats_id;
+        NEW.category_slug := 'naats';
+      END IF;
     END IF;
   END IF;
 
@@ -540,6 +565,7 @@ BEGIN
         AND abs(COALESCE(existing.duration_sec, 0) - COALESCE(NEW.duration_sec, 0)) <= 3
     ) THEN
       NEW.is_quarantined := true;
+      NEW.status := 'rejected';
     END IF;
   END IF;
 
@@ -557,9 +583,34 @@ CREATE TRIGGER trg_tracks_integrity_guardrail
 -- 7. REFRESH PUBLIC VERIFIED VIEWS (EXPOSE role & EXCLUDE UNVERIFIED RECITERS)
 -- ============================================================================
 CREATE OR REPLACE VIEW public.public_verified_reciters AS
-SELECT r.*
+SELECT
+  r.id,
+  r.name,
+  r.slug,
+  r.bio,
+  r.avatar_url,
+  r.banner_url,
+  r.verified_badge,
+  r.monthly_listeners_display,
+  r.created_at,
+  r.is_verified_sunni,
+  r.is_creator,
+  r.badge_tier_id,
+  r.is_official,
+  bt.slug AS badge_tier_slug,
+  bt.name AS badge_tier_name,
+  bt.color_hex AS badge_tier_color_hex,
+  bt.label_text AS badge_tier_label_text,
+  bt.tooltip_text AS badge_tier_tooltip_text,
+  r.role
 FROM public.reciters r
+LEFT JOIN public.badge_tiers bt
+  ON bt.id = r.badge_tier_id AND bt.is_active = true
 WHERE r.is_verified_sunni = true
+  AND NOT EXISTS (
+    SELECT 1 FROM public.creator_profiles cp
+    WHERE cp.linked_reciter_id = r.id AND cp.is_banned = true
+  )
   AND NOT EXISTS (
     SELECT 1 FROM public.moderation_rules mr
     WHERE mr.is_active = true
@@ -567,33 +618,63 @@ WHERE r.is_verified_sunni = true
       AND lower(r.name) LIKE '%' || mr.pattern || '%'
   );
 
-DROP VIEW IF EXISTS public.public_verified_tracks;
-CREATE VIEW public.public_verified_tracks AS
+CREATE OR REPLACE VIEW public.public_verified_tracks AS
 SELECT
-  t.*,
+  t.id,
+  t.title,
+  t.reciter_id,
+  t.category_id,
+  t.category_slug,
+  t.surah_number,
+  t.quran_com_reciter_id,
+  t.ayah_timestamps,
+  t.is_live_stream,
+  t.status,
+  t.genre_tags,
+  t.album_or_collection,
+  t.cover_url,
+  t.audio_64k_url,
+  t.audio_320k_url,
+  t.video_480p_url,
+  t.video_720p_url,
+  t.duration_sec,
+  t.lyrics_or_translation,
+  t.is_featured,
+  t.is_verified_sunni,
+  t.is_verified_partner,
+  t.related_book_id,
+  t.created_at,
   r.name AS reciter_name,
   r.slug AS reciter_slug,
-  r.role AS reciter_role,
   r.avatar_url AS reciter_avatar_url,
   r.verified_badge AS reciter_verified,
   r.monthly_listeners_display AS reciter_listeners,
   c.name AS category_name,
-  c.slug AS category_slug
+  r.role AS reciter_role
 FROM public.tracks t
 JOIN public.reciters r ON r.id = t.reciter_id
 JOIN public.categories c ON c.id = t.category_id
+LEFT JOIN public.creator_profiles cp ON cp.id = t.uploaded_by
 WHERE t.is_quarantined = false
   AND t.is_verified_sunni = true
+  AND t.status = 'live'
   AND r.is_verified_sunni = true
   AND c.is_active = true
+  AND COALESCE(cp.is_banned, false) = false
   AND NOT EXISTS (
     SELECT 1 FROM public.moderation_rules mr
     WHERE mr.is_active = true
-      AND mr.rule_type IN ('BLOCK_SPEAKER', 'BLOCK_KEYWORD', 'BLOCK_SOURCE_TAG')
       AND (
-        lower(t.title) LIKE '%' || mr.pattern || '%'
-        OR lower(r.name) LIKE '%' || mr.pattern || '%'
-        OR lower(t.album_or_collection) LIKE '%' || mr.pattern || '%'
+        (mr.rule_type = 'BLOCK_SPEAKER' AND lower(r.name) LIKE '%' || mr.pattern || '%')
+        OR (
+          t.category_slug <> 'quran'
+          AND mr.rule_type IN ('BLOCK_SPEAKER', 'BLOCK_KEYWORD', 'BLOCK_SOURCE_TAG')
+          AND (
+            lower(t.title) LIKE '%' || mr.pattern || '%'
+            OR lower(r.name) LIKE '%' || mr.pattern || '%'
+            OR lower(t.album_or_collection) LIKE '%' || mr.pattern || '%'
+          )
+        )
       )
   );
 

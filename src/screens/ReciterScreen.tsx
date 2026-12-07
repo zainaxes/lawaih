@@ -40,6 +40,7 @@ import {
   normalizeBookTitle,
   resolveScholarRole,
 } from '../utils/catalogHygiene';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface ReciterScreenProps {
   reciterSlug: string;
@@ -360,7 +361,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
               style={{
                 width: '100%',
                 maxWidth: 520,
-                backgroundColor: '#181818',
+                backgroundColor: LAWAIH_TOKENS.bgEditorial,
                 borderRadius: 14,
                 border: '1px solid rgba(233,20,41,0.4)',
                 padding: 28,
@@ -382,7 +383,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
               >
                 Profile Banned
               </span>
-              <h1 style={{ color: '#FFFFFF', fontSize: 24, fontWeight: 800, margin: '0 0 6px' }}>
+              <h1 style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 24, fontWeight: 800, margin: '0 0 6px' }}>
                 {bannedNotice.display_name}
               </h1>
               <div style={{ color: ENCORE.textSecondary, fontSize: 13.5, marginBottom: 14 }}>
@@ -435,8 +436,8 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                       padding: '0 12px',
                       borderRadius: 8,
                       border: '1px solid rgba(255,255,255,0.12)',
-                      backgroundColor: '#121212',
-                      color: '#FFFFFF',
+                      backgroundColor: LAWAIH_TOKENS.bgBase,
+                      color: LAWAIH_TOKENS.textPrimary,
                       fontSize: 13,
                     }}
                   />
@@ -449,8 +450,8 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                       padding: '10px 12px',
                       borderRadius: 8,
                       border: '1px solid rgba(255,255,255,0.12)',
-                      backgroundColor: '#121212',
-                      color: '#FFFFFF',
+                      backgroundColor: LAWAIH_TOKENS.bgBase,
+                      color: LAWAIH_TOKENS.textPrimary,
                       fontSize: 13,
                       resize: 'vertical',
                     }}
@@ -465,8 +466,8 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                       padding: '0 12px',
                       borderRadius: 8,
                       border: '1px solid rgba(255,255,255,0.12)',
-                      backgroundColor: '#121212',
-                      color: '#FFFFFF',
+                      backgroundColor: LAWAIH_TOKENS.bgBase,
+                      color: LAWAIH_TOKENS.textPrimary,
                       fontSize: 13,
                     }}
                   />
@@ -483,7 +484,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                         borderRadius: 9999,
                         border: 'none',
                         backgroundColor: '#FFFFFF',
-                        color: '#000000',
+                        color: LAWAIH_TOKENS.bgVoid,
                         fontSize: 13,
                         fontWeight: 700,
                         cursor: banReportSubmitting ? 'wait' : 'pointer',
@@ -500,7 +501,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                         borderRadius: 9999,
                         border: 'none',
                         backgroundColor: 'rgba(255,255,255,0.08)',
-                        color: '#FFFFFF',
+                        color: LAWAIH_TOKENS.textPrimary,
                         fontSize: 13,
                         fontWeight: 600,
                         cursor: 'pointer',
@@ -521,7 +522,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                       borderRadius: 9999,
                       border: 'none',
                       backgroundColor: '#FFFFFF',
-                      color: '#000000',
+                      color: LAWAIH_TOKENS.bgVoid,
                       fontSize: 13,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -538,7 +539,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                       borderRadius: 9999,
                       border: 'none',
                       backgroundColor: 'rgba(255,255,255,0.08)',
-                      color: '#FFFFFF',
+                      color: LAWAIH_TOKENS.textPrimary,
                       fontSize: 13,
                       fontWeight: 600,
                       cursor: 'pointer',
@@ -834,7 +835,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
             <Ionicons
               name={isPlayingReciter ? 'pause' : 'play'}
               size={24}
-              color="#000000"
+              color={LAWAIH_TOKENS.bgVoid}
               style={isPlayingReciter ? undefined : { marginLeft: 3 }}
             />
           </button>
@@ -1389,7 +1390,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   nativeName: {
-    color: '#FFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 26,
     fontWeight: '800',
   },
@@ -1415,7 +1416,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   nativeFollowText: {
-    color: '#FFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 13,
     fontWeight: '700',
   },

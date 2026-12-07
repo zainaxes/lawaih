@@ -112,14 +112,14 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
             gap: 8,
             padding: '8px 14px',
             borderRadius: 9999,
-            backgroundColor: '#1F3333',
+            backgroundColor: LAWAIH_TOKENS.bgElevated,
             border: '1px solid rgba(111, 179, 179, 0.45)',
-            color: '#E5E5E7',
+            color: LAWAIH_TOKENS.textPrimary,
             fontSize: 13.5,
             fontWeight: 700,
           }}
         >
-          <Ionicons name="car-sport-outline" size={18} color="#6FB3B3" />
+          <Ionicons name="car-sport-outline" size={18} color={LAWAIH_TOKENS.accentPrimaryHover} />
           <span>Car Mode</span>
         </div>
 
@@ -131,8 +131,8 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
             padding: '0 22px',
             borderRadius: 9999,
             border: '1px solid rgba(111, 179, 179, 0.35)',
-            backgroundColor: '#1F3333',
-            color: '#FFFFFF',
+            backgroundColor: LAWAIH_TOKENS.bgElevated,
+            color: LAWAIH_TOKENS.textPrimary,
             fontSize: 16,
             fontWeight: 700,
             cursor: 'pointer',
@@ -185,7 +185,7 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
             fontSize: 'clamp(1.75rem, 5vw, 3rem)',
             fontWeight: 800,
             lineHeight: 1.15,
-            color: '#FFFFFF',
+            color: LAWAIH_TOKENS.textPrimary,
             letterSpacing: '-0.02em',
           }}
         >
@@ -196,7 +196,7 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
             margin: '12px 0 0',
             fontSize: 'clamp(1.1rem, 3vw, 1.5rem)',
             fontWeight: 600,
-            color: track ? '#B8C4C4' : '#8E9696',
+            color: track ? '#B8C4C4' : LAWAIH_TOKENS.textSubdued,
           }}
         >
           {scholarLabel}
@@ -242,7 +242,7 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
                     width: isLive ? '100%' : `${progressPct}%`,
                     height: '100%',
                     borderRadius: 9999,
-                    backgroundColor: isLive ? '#E91429' : '#6FB3B3',
+                    backgroundColor: isLive ? '#E91429' : LAWAIH_TOKENS.accentPrimaryHover,
                     transition: 'width 150ms linear',
                   }}
                 />
@@ -255,13 +255,13 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
                 alignItems: 'center',
                 fontSize: 15,
                 fontWeight: 700,
-                color: '#E5E5E7',
+                color: LAWAIH_TOKENS.textPrimary,
                 fontVariantNumeric: 'tabular-nums',
                 letterSpacing: '0.01em',
               }}
             >
               <span>{isLive ? 'LIVE' : formatPosition(posSec)}</span>
-              <span style={{ color: '#8E9696' }}>
+              <span style={{ color: LAWAIH_TOKENS.textSubdued }}>
                 {isLive ? '24/7 Stream' : formatDuration(durSec, isLive)}
               </span>
             </div>
@@ -289,8 +289,8 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
             height: 72,
             borderRadius: 9999,
             border: '1px solid rgba(111, 179, 179, 0.3)',
-            backgroundColor: '#162424',
-            color: '#FFFFFF',
+            backgroundColor: LAWAIH_TOKENS.bgEditorial,
+            color: LAWAIH_TOKENS.textPrimary,
             opacity: !track || isLive ? 0.4 : 1,
             display: 'flex',
             alignItems: 'center',
@@ -311,8 +311,8 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
             height: 76,
             borderRadius: 9999,
             border: '1px solid rgba(111, 179, 179, 0.3)',
-            backgroundColor: '#162424',
-            color: '#FFFFFF',
+            backgroundColor: LAWAIH_TOKENS.bgEditorial,
+            color: LAWAIH_TOKENS.textPrimary,
             opacity: !track || isLive ? 0.4 : 1,
             fontSize: 18,
             fontWeight: 800,
@@ -332,7 +332,7 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
             height: 108,
             borderRadius: 9999,
             border: 'none',
-            backgroundColor: '#348888',
+            backgroundColor: LAWAIH_TOKENS.accentPrimary,
             color: '#FFFFFF',
             opacity: !track ? 0.45 : 1,
             display: 'flex',
@@ -359,8 +359,8 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
             height: 76,
             borderRadius: 9999,
             border: '1px solid rgba(111, 179, 179, 0.3)',
-            backgroundColor: '#162424',
-            color: '#FFFFFF',
+            backgroundColor: LAWAIH_TOKENS.bgEditorial,
+            color: LAWAIH_TOKENS.textPrimary,
             opacity: !track || isLive ? 0.4 : 1,
             fontSize: 18,
             fontWeight: 800,
@@ -380,8 +380,8 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
             height: 72,
             borderRadius: 9999,
             border: '1px solid rgba(111, 179, 179, 0.3)',
-            backgroundColor: '#162424',
-            color: '#FFFFFF',
+            backgroundColor: LAWAIH_TOKENS.bgEditorial,
+            color: LAWAIH_TOKENS.textPrimary,
             opacity: !track ? 0.4 : 1,
             display: 'flex',
             alignItems: 'center',

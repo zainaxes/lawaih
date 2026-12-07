@@ -428,14 +428,14 @@ BEGIN
     CREATE POLICY chart_snapshots_public_read ON public.chart_snapshots FOR SELECT USING (true);
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'playlists' AND policyname = 'playlists_public_or_editorial_read') THEN
-    CREATE POLICY playlists_public_or_editorial_read ON public.playlists FOR SELECT USING (visibility = 'public' OR is_editorial = true OR auth.uid() = user_id);
+    CREATE POLICY playlists_public_or_editorial_read ON public.playlists FOR SELECT USING (visibility = 'public' OR is_editorial = true OR (select auth.uid()) = user_id);
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'playlist_items' AND policyname = 'playlist_items_public_read') THEN
     CREATE POLICY playlist_items_public_read ON public.playlist_items FOR SELECT USING (
       EXISTS (
         SELECT 1 FROM public.playlists p
         WHERE p.id = playlist_id
-          AND (p.visibility = 'public' OR p.is_editorial = true OR p.user_id = auth.uid())
+          AND (p.visibility = 'public' OR p.is_editorial = true OR p.user_id = (select auth.uid()))
       )
     );
   END IF;
@@ -445,9 +445,37 @@ END $$;
 -- 9. REFRESH PUBLIC VERIFIED VIEWS TO EXPOSE NEW COLUMNS
 -- ============================================================================
 CREATE OR REPLACE VIEW public.public_verified_reciters AS
-SELECT r.*
+SELECT
+  r.id,
+  r.name,
+  r.slug,
+  r.bio,
+  r.avatar_url,
+  r.banner_url,
+  r.verified_badge,
+  r.monthly_listeners_display,
+  r.created_at,
+  r.is_verified_sunni,
+  r.is_creator,
+  r.badge_tier_id,
+  r.is_official,
+  bt.slug AS badge_tier_slug,
+  bt.name AS badge_tier_name,
+  bt.color_hex AS badge_tier_color_hex,
+  bt.label_text AS badge_tier_label_text,
+  bt.tooltip_text AS badge_tier_tooltip_text,
+  r.role,
+  r.creator_role,
+  r.country_code,
+  r.monthly_listeners
 FROM public.reciters r
+LEFT JOIN public.badge_tiers bt
+  ON bt.id = r.badge_tier_id AND bt.is_active = true
 WHERE r.is_verified_sunni = true
+  AND NOT EXISTS (
+    SELECT 1 FROM public.creator_profiles cp
+    WHERE cp.linked_reciter_id = r.id AND cp.is_banned = true
+  )
   AND NOT EXISTS (
     SELECT 1 FROM public.moderation_rules mr
     WHERE mr.is_active = true
@@ -455,37 +483,72 @@ WHERE r.is_verified_sunni = true
       AND lower(r.name) LIKE '%' || mr.pattern || '%'
   );
 
-DROP VIEW IF EXISTS public.public_verified_tracks;
-CREATE VIEW public.public_verified_tracks AS
+CREATE OR REPLACE VIEW public.public_verified_tracks AS
 SELECT
-  t.*,
+  t.id,
+  t.title,
+  t.reciter_id,
+  t.category_id,
+  t.category_slug,
+  t.surah_number,
+  t.quran_com_reciter_id,
+  t.ayah_timestamps,
+  t.is_live_stream,
+  t.status,
+  t.genre_tags,
+  t.album_or_collection,
+  t.cover_url,
+  t.audio_64k_url,
+  t.audio_320k_url,
+  t.video_480p_url,
+  t.video_720p_url,
+  t.duration_sec,
+  t.lyrics_or_translation,
+  t.is_featured,
+  t.is_verified_sunni,
+  t.is_verified_partner,
+  t.related_book_id,
+  t.created_at,
   r.name AS reciter_name,
   r.slug AS reciter_slug,
-  r.role AS reciter_role,
-  r.creator_role AS reciter_creator_role,
   r.avatar_url AS reciter_avatar_url,
   r.verified_badge AS reciter_verified,
   r.monthly_listeners_display AS reciter_listeners,
   c.name AS category_name,
-  c.slug AS category_slug
+  r.role AS reciter_role,
+  r.creator_role AS reciter_creator_role,
+  t.release_id,
+  t.track_number,
+  t.mood_tags,
+  t.published_at
 FROM public.tracks t
 JOIN public.reciters r ON r.id = t.reciter_id
 JOIN public.categories c ON c.id = t.category_id
+LEFT JOIN public.creator_profiles cp ON cp.id = t.uploaded_by
 WHERE t.is_quarantined = false
   AND t.is_verified_sunni = true
+  AND t.status = 'live'
   AND r.is_verified_sunni = true
   AND c.is_active = true
+  AND COALESCE(cp.is_banned, false) = false
   AND NOT EXISTS (
     SELECT 1 FROM public.moderation_rules mr
     WHERE mr.is_active = true
-      AND mr.rule_type IN ('BLOCK_SPEAKER', 'BLOCK_KEYWORD', 'BLOCK_SOURCE_TAG')
       AND (
-        lower(t.title) LIKE '%' || mr.pattern || '%'
-        OR lower(r.name) LIKE '%' || mr.pattern || '%'
-        OR lower(t.album_or_collection) LIKE '%' || mr.pattern || '%'
+        (mr.rule_type = 'BLOCK_SPEAKER' AND lower(r.name) LIKE '%' || mr.pattern || '%')
+        OR (
+          t.category_slug <> 'quran'
+          AND mr.rule_type IN ('BLOCK_SPEAKER', 'BLOCK_KEYWORD', 'BLOCK_SOURCE_TAG')
+          AND (
+            lower(t.title) LIKE '%' || mr.pattern || '%'
+            OR lower(r.name) LIKE '%' || mr.pattern || '%'
+            OR lower(t.album_or_collection) LIKE '%' || mr.pattern || '%'
+          )
+        )
       )
   );
 
-GRANT SELECT ON public.releases, public.explore_tags, public.chart_snapshots, public.public_verified_reciters, public.public_verified_tracks TO anon, authenticated;
+GRANT SELECT ON public.releases, public.explore_tags, public.chart_snapshots, public.playlists, public.playlist_items, public.public_verified_reciters, public.public_verified_tracks TO anon, authenticated;
+GRANT ALL ON public.releases, public.explore_tags, public.chart_snapshots, public.playlists, public.playlist_items, public.content_reports TO service_role;
 
 COMMIT;

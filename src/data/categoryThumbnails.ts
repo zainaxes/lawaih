@@ -1,13 +1,14 @@
 import { Track } from '../types/catalog';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 /**
  * Cohesive Lawaih dark editorial palette for 24/7 Haramain & Scholar Radio cards
  * (Deep Ceramic Teal, Deep Slate Teal, Dull Matte Charcoal & restrained warm gold accents).
  */
 export const RADIO_CARD_PALETTE: string[] = [
-  '#162424', // Deep Ceramic Teal
-  '#1F3333', // Deep Slate Teal
-  '#242528', // Dull Matte Charcoal
+  LAWAIH_TOKENS.bgEditorial, // Deep Ceramic Teal
+  LAWAIH_TOKENS.bgElevated, // Deep Slate Teal
+  LAWAIH_TOKENS.bgCharcoal, // Dull Matte Charcoal
   '#1A2B2B', // Muted Lagoon Teal
   '#1B252B', // Deep Nocturne Slate
   '#212726', // Charcoal Pine
@@ -15,13 +16,13 @@ export const RADIO_CARD_PALETTE: string[] = [
 ];
 
 export const RADIO_CARD_ACCENTS: string[] = [
-  '#348888', // Deep Ceramic Teal
-  '#C8A97E', // Restrained Warm Gold
-  '#6FB3B3', // Mist Teal
-  '#C8A97E', // Restrained Warm Gold
-  '#348888', // Deep Ceramic Teal
-  '#6FB3B3', // Mist Teal
-  '#C8A97E', // Restrained Warm Gold
+  LAWAIH_TOKENS.accentPrimary, // Deep Ceramic Teal
+  LAWAIH_TOKENS.accentWarm, // Restrained Warm Gold
+  LAWAIH_TOKENS.accentPrimaryHover, // Mist Teal
+  LAWAIH_TOKENS.accentWarm, // Restrained Warm Gold
+  LAWAIH_TOKENS.accentPrimary, // Deep Ceramic Teal
+  LAWAIH_TOKENS.accentPrimaryHover, // Mist Teal
+  LAWAIH_TOKENS.accentWarm, // Restrained Warm Gold
 ];
 
 const CAT_IMG = {

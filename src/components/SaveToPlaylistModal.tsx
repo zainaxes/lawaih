@@ -5,6 +5,7 @@ import { Z_INDEX } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { PlaylistVisibility } from '../types/catalog';
 import { SmartArtwork } from './SmartArtwork';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 export const SaveToPlaylistModal: React.FC = () => {
   const {
@@ -109,7 +110,7 @@ export const SaveToPlaylistModal: React.FC = () => {
         >
           <span
             style={{
-              color: '#E5E5E7',
+              color: LAWAIH_TOKENS.textPrimary,
               fontSize: 16,
               fontWeight: 700,
               letterSpacing: -0.2,
@@ -127,7 +128,7 @@ export const SaveToPlaylistModal: React.FC = () => {
               borderRadius: '50%',
               border: 'none',
               background: 'transparent',
-              color: '#8E9696',
+              color: LAWAIH_TOKENS.textSubdued,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -163,7 +164,7 @@ export const SaveToPlaylistModal: React.FC = () => {
             <div
               dir="auto"
               style={{
-                color: '#E5E5E7',
+                color: LAWAIH_TOKENS.textPrimary,
                 fontSize: 13.5,
                 fontWeight: 600,
                 whiteSpace: 'nowrap',
@@ -175,7 +176,7 @@ export const SaveToPlaylistModal: React.FC = () => {
             </div>
             <div
               style={{
-                color: '#8E9696',
+                color: LAWAIH_TOKENS.textSubdued,
                 fontSize: 12,
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
@@ -200,7 +201,7 @@ export const SaveToPlaylistModal: React.FC = () => {
               style={{
                 padding: '28px 16px',
                 textAlign: 'center',
-                color: '#8E9696',
+                color: LAWAIH_TOKENS.textSubdued,
                 fontSize: 13,
               }}
             >
@@ -224,12 +225,12 @@ export const SaveToPlaylistModal: React.FC = () => {
                     borderRadius: 8,
                     border: 'none',
                     background: 'transparent',
-                    color: '#E5E5E7',
+                    color: LAWAIH_TOKENS.textPrimary,
                     cursor: 'pointer',
                     textAlign: 'left',
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = '#242528';
+                    e.currentTarget.style.backgroundColor = LAWAIH_TOKENS.bgCharcoal;
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.backgroundColor = 'transparent';
@@ -240,8 +241,8 @@ export const SaveToPlaylistModal: React.FC = () => {
                       width: 20,
                       height: 20,
                       borderRadius: 4,
-                      border: `1.5px solid ${isIncluded ? '#348888' : '#8E9696'}`,
-                      backgroundColor: isIncluded ? '#348888' : 'transparent',
+                      border: `1.5px solid ${isIncluded ? LAWAIH_TOKENS.accentPrimary : LAWAIH_TOKENS.textSubdued}`,
+                      backgroundColor: isIncluded ? LAWAIH_TOKENS.accentPrimary : 'transparent',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -254,7 +255,7 @@ export const SaveToPlaylistModal: React.FC = () => {
                     <div
                       dir="auto"
                       style={{
-                        color: '#E5E5E7',
+                        color: LAWAIH_TOKENS.textPrimary,
                         fontSize: 14,
                         fontWeight: 600,
                         whiteSpace: 'nowrap',
@@ -264,14 +265,14 @@ export const SaveToPlaylistModal: React.FC = () => {
                     >
                       {pl.name}
                     </div>
-                    <div style={{ color: '#8E9696', fontSize: 12, marginTop: 1 }}>
+                    <div style={{ color: LAWAIH_TOKENS.textSubdued, fontSize: 12, marginTop: 1 }}>
                       {pl.trackIds.length} {pl.trackIds.length === 1 ? 'track' : 'tracks'} · {visLabel}
                     </div>
                   </div>
                   <Ionicons
                     name={pl.visibility === 'public' ? 'globe-outline' : 'lock-closed-outline'}
                     size={15}
-                    color="#8E9696"
+                    color={LAWAIH_TOKENS.textSubdued}
                   />
                 </button>
               );
@@ -296,8 +297,8 @@ export const SaveToPlaylistModal: React.FC = () => {
                 height: 40,
                 borderRadius: 9999,
                 border: '1px solid rgba(229, 229, 231, 0.14)',
-                backgroundColor: '#242528',
-                color: '#E5E5E7',
+                backgroundColor: LAWAIH_TOKENS.bgCharcoal,
+                color: LAWAIH_TOKENS.textPrimary,
                 fontSize: 13.5,
                 fontWeight: 700,
                 display: 'flex',
@@ -307,7 +308,7 @@ export const SaveToPlaylistModal: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              <Ionicons name="add" size={18} color="#6FB3B3" />
+              <Ionicons name="add" size={18} color={LAWAIH_TOKENS.accentPrimaryHover} />
               <span>New playlist</span>
             </button>
           ) : (
@@ -326,7 +327,7 @@ export const SaveToPlaylistModal: React.FC = () => {
                   borderRadius: 8,
                   border: '1px solid rgba(111, 179, 179, 0.35)',
                   backgroundColor: '#1C1D20',
-                  color: '#E5E5E7',
+                  color: LAWAIH_TOKENS.textPrimary,
                   fontSize: 13.5,
                   outline: 'none',
                   boxSizing: 'border-box',
@@ -342,9 +343,9 @@ export const SaveToPlaylistModal: React.FC = () => {
                       style={{
                         padding: '5px 11px',
                         borderRadius: 9999,
-                        border: `1px solid ${visibility === vis ? '#348888' : 'rgba(229, 229, 231, 0.1)'}`,
+                        border: `1px solid ${visibility === vis ? LAWAIH_TOKENS.accentPrimary : 'rgba(229, 229, 231, 0.1)'}`,
                         backgroundColor: visibility === vis ? 'rgba(52, 136, 136, 0.2)' : '#1C1D20',
-                        color: visibility === vis ? '#E5E5E7' : '#8E9696',
+                        color: visibility === vis ? LAWAIH_TOKENS.textPrimary : LAWAIH_TOKENS.textSubdued,
                         fontSize: 12,
                         fontWeight: 600,
                         cursor: 'pointer',
@@ -364,7 +365,7 @@ export const SaveToPlaylistModal: React.FC = () => {
                       borderRadius: 9999,
                       border: 'none',
                       backgroundColor: 'transparent',
-                      color: '#8E9696',
+                      color: LAWAIH_TOKENS.textSubdued,
                       fontSize: 12.5,
                       fontWeight: 600,
                       cursor: 'pointer',
@@ -379,8 +380,8 @@ export const SaveToPlaylistModal: React.FC = () => {
                       padding: '6px 16px',
                       borderRadius: 9999,
                       border: 'none',
-                      backgroundColor: newTitle.trim() ? '#348888' : '#242528',
-                      color: newTitle.trim() ? '#FFFFFF' : '#8E9696',
+                      backgroundColor: newTitle.trim() ? LAWAIH_TOKENS.accentPrimary : LAWAIH_TOKENS.bgCharcoal,
+                      color: newTitle.trim() ? '#FFFFFF' : LAWAIH_TOKENS.textSubdued,
                       fontSize: 12.5,
                       fontWeight: 700,
                       cursor: newTitle.trim() ? 'pointer' : 'not-allowed',

@@ -18,6 +18,7 @@ import { Book, BookProgress } from '../types/catalog';
 import { EncoreCard } from '../components/encore/EncoreCard';
 import { SmartArtwork } from '../components/SmartArtwork';
 import { normalizeAuthorName, normalizeBookTitle } from '../utils/catalogHygiene';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface BooksScreenProps {
   initialSubject?: string;
@@ -634,7 +635,7 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
           onPress={handleLoadMore}
           disabled={isLoadingMore}
         >
-          <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 13 }}>
+          <Text style={{ color: LAWAIH_TOKENS.textPrimary, fontWeight: '700', fontSize: 13 }}>
             {isLoadingMore ? 'Loading...' : 'Load more books'}
           </Text>
         </TouchableOpacity>
@@ -649,7 +650,7 @@ const styles = StyleSheet.create({
     backgroundColor: ENCORE.bgBase,
   },
   nativeTitle: {
-    color: '#FFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 24,
     fontWeight: '800',
   },
@@ -657,7 +658,7 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 6,
     backgroundColor: ENCORE.bgElevated,
-    color: '#FFF',
+    color: LAWAIH_TOKENS.textPrimary,
     paddingHorizontal: 12,
     fontSize: 16,
   },

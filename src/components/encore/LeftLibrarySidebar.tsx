@@ -11,6 +11,7 @@ import {
   normalizeBookTitle,
   resolveScholarAvatar,
 } from '../../utils/catalogHygiene';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 type SidebarFilter = 'all' | 'playlists' | 'scholars' | 'books' | 'offline';
 
@@ -577,7 +578,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                   flexShrink: 0,
                 }}
               >
-                <Ionicons name="heart" size={20} color="#E5E5E7" />
+                <Ionicons name="heart" size={20} color={LAWAIH_TOKENS.textPrimary} />
               </div>
             }
           />
@@ -597,7 +598,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                   width: 48,
                   height: 48,
                   borderRadius: 4,
-                  backgroundColor: '#282828',
+                  backgroundColor: LAWAIH_TOKENS.bgCharcoal,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -624,7 +625,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                   width: 48,
                   height: 48,
                   borderRadius: 4,
-                  backgroundColor: '#282828',
+                  backgroundColor: LAWAIH_TOKENS.bgCharcoal,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',

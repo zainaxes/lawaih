@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE } from '../constants/encoreTheme';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface NotFoundScreenProps {
   attemptedPath: string;
@@ -163,7 +164,7 @@ export const NotFoundScreen: React.FC<NotFoundScreenProps> = ({
               borderRadius: 9999,
               border: 'none',
               backgroundColor: '#FFFFFF',
-              color: '#000000',
+              color: LAWAIH_TOKENS.bgVoid,
               fontSize: 13.5,
               fontWeight: 700,
               cursor: 'pointer',
@@ -180,7 +181,7 @@ export const NotFoundScreen: React.FC<NotFoundScreenProps> = ({
               borderRadius: 9999,
               border: `1px solid ${ENCORE.borderStrong}`,
               backgroundColor: 'transparent',
-              color: '#FFFFFF',
+              color: LAWAIH_TOKENS.textPrimary,
               fontSize: 13.5,
               fontWeight: 700,
               cursor: 'pointer',
@@ -197,7 +198,7 @@ export const NotFoundScreen: React.FC<NotFoundScreenProps> = ({
               borderRadius: 9999,
               border: `1px solid ${ENCORE.borderStrong}`,
               backgroundColor: 'transparent',
-              color: '#FFFFFF',
+              color: LAWAIH_TOKENS.textPrimary,
               fontSize: 13.5,
               fontWeight: 700,
               cursor: 'pointer',
@@ -226,7 +227,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   nativeTitle: {
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 24,
     fontWeight: '800',
   },
@@ -243,7 +244,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   nativeBtnText: {
-    color: '#000000',
+    color: LAWAIH_TOKENS.bgVoid,
     fontSize: 14,
     fontWeight: '700',
   },

@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE } from '../constants/encoreTheme';
 import { LawaihMarkSvg } from '../components/encore/GlobalTopBar';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface ReleaseAsset {
   name: string;
@@ -183,7 +184,7 @@ export const DownloadScreen: React.FC<{ onNavigate?: (path: string) => void }> =
                 fontWeight: 700,
                 letterSpacing: '0.08em',
                 textTransform: 'uppercase',
-                color: '#348888',
+                color: LAWAIH_TOKENS.accentPrimary,
                 backgroundColor: 'rgba(52, 136, 136,0.12)',
                 padding: '4px 10px',
                 borderRadius: 9999,
@@ -210,8 +211,8 @@ export const DownloadScreen: React.FC<{ onNavigate?: (path: string) => void }> =
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 8,
-                backgroundColor: '#348888',
-                color: '#000000',
+                backgroundColor: LAWAIH_TOKENS.accentPrimary,
+                color: LAWAIH_TOKENS.bgVoid,
                 fontWeight: 800,
                 fontSize: 14.5,
                 padding: '12px 24px',
@@ -219,7 +220,7 @@ export const DownloadScreen: React.FC<{ onNavigate?: (path: string) => void }> =
                 textDecoration: 'none',
               }}
             >
-              <Ionicons name="download-outline" size={18} color="#000000" />
+              <Ionicons name="download-outline" size={18} color={LAWAIH_TOKENS.bgVoid} />
               <span>
                 {heroCard.fallbackLabel}
                 {heroAsset?.size ? ` (${formatSize(heroAsset.size)})` : ''}
@@ -287,7 +288,7 @@ export const DownloadScreen: React.FC<{ onNavigate?: (path: string) => void }> =
             <div
               key={p.key}
               style={{
-                backgroundColor: ENCORE.bgElevated || '#181818',
+                backgroundColor: ENCORE.bgElevated || LAWAIH_TOKENS.bgEditorial,
                 border: isCurrent
                   ? '1px solid rgba(52, 136, 136,0.45)'
                   : '1px solid rgba(255,255,255,0.08)',
@@ -317,7 +318,7 @@ export const DownloadScreen: React.FC<{ onNavigate?: (path: string) => void }> =
                       style={{
                         fontSize: 11,
                         fontWeight: 700,
-                        color: '#348888',
+                        color: LAWAIH_TOKENS.accentPrimary,
                         backgroundColor: 'rgba(52, 136, 136,0.12)',
                         padding: '2px 8px',
                         borderRadius: 9999,
@@ -345,7 +346,7 @@ export const DownloadScreen: React.FC<{ onNavigate?: (path: string) => void }> =
                     minWidth: 150,
                     textAlign: 'center',
                     backgroundColor: isCurrent ? '#FFFFFF' : 'rgba(255,255,255,0.1)',
-                    color: isCurrent ? '#000000' : '#FFFFFF',
+                    color: isCurrent ? LAWAIH_TOKENS.bgVoid : '#FFFFFF',
                     fontWeight: 700,
                     fontSize: 13,
                     padding: '9px 14px',

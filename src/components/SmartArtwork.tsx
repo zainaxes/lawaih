@@ -21,6 +21,7 @@ import {
   resolveScholarAvatar,
   splitBilingualTitle,
 } from '../utils/catalogHygiene';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 export type ArtworkVariant = 'auto' | 'category' | 'track' | 'book' | 'scholar';
 
@@ -43,7 +44,7 @@ interface SmartArtworkProps {
 
 // 16 rich editorial Spotify-grade track palettes (unique deterministic pick per track.id)
 const EDITORIAL_TRACK_PALETTES: Array<{ bg: [string, string]; accent: string }> = [
-  { bg: ['#1B5E3F', '#0B2418'], accent: '#348888' },
+  { bg: ['#1B5E3F', '#0B2418'], accent: LAWAIH_TOKENS.accentPrimary },
   { bg: ['#1D4E6B', '#0A1E2B'], accent: '#56CCF2' },
   { bg: ['#6A2E35', '#260E12'], accent: '#F2994A' },
   { bg: ['#432B66', '#170D26'], accent: '#BB86FC' },
@@ -63,7 +64,7 @@ const EDITORIAL_TRACK_PALETTES: Array<{ bg: [string, string]; accent: string }> 
 
 // 12 classical Islamic hardcover bookbinding palettes (unique deterministic pick per book.id)
 const BOOKBINDING_PALETTES: Array<{ spine: string; cover: [string, string]; foil: string }> = [
-  { spine: '#0F1112', cover: ['#1F3333', '#162424'], foil: '#C8A97E' },
+  { spine: LAWAIH_TOKENS.bgVoid, cover: [LAWAIH_TOKENS.bgElevated, LAWAIH_TOKENS.bgEditorial], foil: LAWAIH_TOKENS.accentWarm },
   { spine: '#340F17', cover: ['#581B28', '#2A0B12'], foil: '#E2C275' },
   { spine: '#0E1F38', cover: ['#183661', '#0B1A30'], foil: '#D9B96B' },
   { spine: '#2D1C0E', cover: ['#4E3219', '#23150A'], foil: '#E5C37A' },
@@ -313,7 +314,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
                 <bdi
                   dir="ltr"
                   style={{
-                    color: '#E5E5E7',
+                    color: LAWAIH_TOKENS.textPrimary,
                     fontSize: 13,
                     fontWeight: 700,
                     lineHeight: 1.25,
@@ -351,7 +352,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
               <div
                 dir="auto"
                 style={{
-                  color: '#FFFFFF',
+                  color: LAWAIH_TOKENS.textPrimary,
                   fontSize: rtl ? 15 : 13.5,
                   fontWeight: 800,
                   lineHeight: rtl ? 1.55 : 1.28,
@@ -406,7 +407,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
             height: boxHeight,
             borderRadius,
             overflow: 'hidden',
-            backgroundColor: isCircle ? '#1F3333' : '#162424',
+            backgroundColor: isCircle ? LAWAIH_TOKENS.bgElevated : LAWAIH_TOKENS.bgEditorial,
             flexShrink: 0,
             position: 'relative',
           }}
@@ -420,7 +421,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#E5E5E7',
+                color: LAWAIH_TOKENS.textPrimary,
                 fontSize: monoSize,
                 fontWeight: 700,
                 letterSpacing: 0.5,
@@ -507,12 +508,12 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
           borderRadius,
           overflow: 'hidden',
           flexShrink: 0,
-          backgroundColor: '#1F3333',
+          backgroundColor: LAWAIH_TOKENS.bgElevated,
           border: '1px solid rgba(52, 136, 136, 0.35)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: '#E5E5E7',
+          color: LAWAIH_TOKENS.textPrimary,
           fontSize,
           fontWeight: 700,
           letterSpacing: 0.5,
@@ -537,7 +538,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
       ? 'linear-gradient(145deg, #162424 0%, #242528 100%)'
       : 'linear-gradient(145deg, #1B2C2D 0%, #242528 100%)';
     const motifScale = isTiny ? Math.round(size * 0.56) : Math.round(Math.min(136, size * 0.48));
-    const accentStroke = isQuranTone ? '#6FB3B3' : '#5CA6A6';
+    const accentStroke = isQuranTone ? LAWAIH_TOKENS.accentPrimaryHover : '#5CA6A6';
     return (
       <div
         style={{
@@ -580,7 +581,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
             <circle cx="60" cy="60" r="46" stroke={accentStroke} strokeOpacity="0.24" strokeWidth="1.4" />
             <rect x="31" y="50" width="6" height="20" rx="3" fill={accentStroke} fillOpacity="0.55" />
             <rect x="44" y="38" width="6" height="44" rx="3" fill={accentStroke} fillOpacity="0.82" />
-            <rect x="57" y="28" width="6" height="64" rx="3" fill="#E5E5E7" fillOpacity="0.88" />
+            <rect x="57" y="28" width="6" height="64" rx="3" fill={LAWAIH_TOKENS.textPrimary} fillOpacity="0.88" />
             <rect x="70" y="38" width="6" height="44" rx="3" fill={accentStroke} fillOpacity="0.82" />
             <rect x="83" y="50" width="6" height="20" rx="3" fill={accentStroke} fillOpacity="0.55" />
           </svg>
@@ -603,7 +604,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
               fill={accentStroke}
               fillOpacity="0.16"
             />
-            <circle cx="77" cy="48" r="4" fill="#C8A97E" fillOpacity="0.85" />
+            <circle cx="77" cy="48" r="4" fill={LAWAIH_TOKENS.accentWarm} fillOpacity="0.85" />
           </svg>
         ) : (
           /* Editorial Rub-el-Hizb geometric octagram emblem (Quran / Bayan / General) */
@@ -637,8 +638,8 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
               strokeOpacity="0.58"
               strokeWidth="1.6"
             />
-            <circle cx="60" cy="60" r="18" stroke="#E5E5E7" strokeOpacity="0.28" strokeWidth="1.2" />
-            <circle cx="60" cy="60" r="5" fill="#348888" fillOpacity="0.85" />
+            <circle cx="60" cy="60" r="18" stroke={LAWAIH_TOKENS.textPrimary} strokeOpacity="0.28" strokeWidth="1.2" />
+            <circle cx="60" cy="60" r="5" fill={LAWAIH_TOKENS.accentPrimary} fillOpacity="0.85" />
           </svg>
         )}
       </div>
@@ -647,7 +648,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
 
   return (
     <LinearGradient
-      colors={['#162424', '#0F1112']}
+      colors={[LAWAIH_TOKENS.bgEditorial, LAWAIH_TOKENS.bgVoid]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={[
@@ -668,7 +669,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
 const styles = StyleSheet.create({
   wrap: {
     overflow: 'hidden',
-    backgroundColor: '#181818',
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
   },
   fallback: {
     alignItems: 'center',

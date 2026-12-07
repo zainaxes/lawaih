@@ -74,7 +74,12 @@ WHERE name ~ '^\d{3}\s*[-–—:/]\s*\d{1,2}';
 
 -- 5. Strip stray YouTube emojis / pictographic characters from tracks.title
 UPDATE public.tracks
-SET title = btrim(regexp_replace(title, E'[\\x{1F300}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{FE0F}\\x{200D}]', '', 'g'))
-WHERE title ~ E'[\\x{1F300}-\\x{1FAFF}\\x{2600}-\\x{27BF}]';
+SET title = btrim(
+  regexp_replace(
+    regexp_replace(title, E'[\\U0001F300-\\U0001FAFF\\u2600-\\u27BF\\uFE0F\\u200D]', '', 'g'),
+    '\s{2,}', ' ', 'g'
+  )
+)
+WHERE title ~ E'[\\U0001F300-\\U0001FAFF\\u2600-\\u27BF]';
 
 COMMIT;

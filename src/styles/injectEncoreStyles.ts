@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { LAWAIH_CSS_VARS_DECLARATION } from '../theme/tokens';
+import { Z_INDEX_CSS_VARS_DECLARATION } from '../theme/zIndex';
 
 let injected = false;
 
@@ -47,7 +48,7 @@ export function injectEncoreStyles(): void {
     const style = document.createElement('style');
     style.id = 'lawaih-encore-css';
     style.textContent = `
-:root {${LAWAIH_CSS_VARS_DECLARATION}}
+:root {${LAWAIH_CSS_VARS_DECLARATION}${Z_INDEX_CSS_VARS_DECLARATION}}
 
 html:not(.is-marketing-route),
 html:not(.is-marketing-route) body,
@@ -95,6 +96,12 @@ button:disabled {
 }
 [aria-disabled="true"]:active {
   transform: none !important;
+}
+
+/* Z_INDEX registry: react-native-web <Modal> hardcodes z-index 9999 on its body portal.
+   Pin it to MODAL_CONTENT so toasts (Z_INDEX.TOAST) and Car Mode (FULLSCREEN_OVERLAY) stay on top. */
+body > div:not(#root) > div:has(> [aria-modal="true"]) {
+  z-index: var(--z-modal-content, 80) !important;
 }
 
 /* BiDi isolation for mixed English + Arabic/Urdu titles */
@@ -156,7 +163,7 @@ button:disabled {
   50% { opacity: 1; }
 }
 .encore-skeleton {
-  background: var(--bg-charcoal);
+  background: var(--bg-surface);
   animation: encorePulse 1.4s ease-in-out infinite;
 }
 
@@ -229,7 +236,7 @@ button:disabled {
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  z-index: 65;
+  z-index: var(--z-popover-menu, 65);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
   transition: opacity 140ms ease, transform 140ms ease;
 }
@@ -306,7 +313,8 @@ button:disabled {
 
 @media (hover: hover) {
   .encore-card:hover {
-    background-color: var(--bg-elevated) !important;
+    background-color: var(--bg-surface-hover) !important;
+    border-color: var(--border-hover) !important;
   }
   .encore-card:hover .encore-card-fab {
     opacity: 1;
@@ -318,9 +326,19 @@ button:disabled {
     color: var(--bg-void) !important;
     transform: translateY(0) scale(1.05);
   }
+  .lawaih-radio-card:hover {
+    background-color: var(--bg-surface-hover) !important;
+    border-color: var(--accent-primary) !important;
+  }
+  .lawaih-radio-card:hover .encore-card-fab {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
   .encore-qp-tile:hover,
   .encore-quick-tile:hover {
-    background-color: var(--bg-elevated) !important;
+    background-color: var(--bg-surface-hover) !important;
+    border-color: var(--border-hover) !important;
   }
   .encore-qp-tile:hover .encore-qp-fab,
   .encore-quick-tile:hover .encore-quick-fab {
@@ -332,6 +350,23 @@ button:disabled {
     background-color: var(--accent-primary-hover) !important;
     color: var(--bg-void) !important;
     transform: translateY(0) scale(1.05);
+  }
+  .lawaih-home-pill:not([data-active="true"]):hover {
+    background-color: var(--bg-surface-hover) !important;
+  }
+  .lawaih-play-all-btn:hover {
+    background-color: var(--bg-surface) !important;
+  }
+  .lawaih-trending-row:hover {
+    background-color: var(--bg-surface) !important;
+  }
+  .lawaih-trending-row:hover .lawaih-trending-scrim,
+  .lawaih-trending-row:focus-within .lawaih-trending-scrim {
+    opacity: 1 !important;
+  }
+  .lawaih-trending-row:hover .lawaih-trending-more,
+  .lawaih-trending-row:focus-within .lawaih-trending-more {
+    opacity: 1 !important;
   }
   .encore-track-row:hover {
     background-color: rgba(229, 229, 231, 0.08) !important;
@@ -369,7 +404,7 @@ button:disabled {
     opacity: 1;
   }
   .encore-show-all:hover {
-    color: #FFFFFF !important;
+    color: var(--text-primary) !important;
     text-decoration: underline;
   }
   .encore-link-hover:hover {

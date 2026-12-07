@@ -16,6 +16,7 @@ import { colors } from '../../constants';
 import { ENCORE } from '../../constants/encoreTheme';
 import { TasbihState } from '../../types/catalog';
 import { getTasbihState, saveTasbihState } from '../../services/localUserData';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 interface TasbihScreenProps {
   onBack: () => void;
@@ -178,9 +179,9 @@ export const TasbihScreen: React.FC<TasbihScreenProps> = ({ onBack }) => {
               cx={RING_SIZE / 2}
               cy={RING_SIZE / 2}
               r={RADIUS}
-              stroke="#282828"
+              stroke={LAWAIH_TOKENS.bgCharcoal}
               strokeWidth={STROKE_WIDTH}
-              fill="#181818"
+              fill={LAWAIH_TOKENS.bgEditorial}
             />
             <Circle
               cx={RING_SIZE / 2}
@@ -250,7 +251,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#181818',
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -265,7 +266,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   resetBtn: {
-    backgroundColor: '#242424',
+    backgroundColor: LAWAIH_TOKENS.bgCharcoal,
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 16,
@@ -286,7 +287,7 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   pill: {
-    backgroundColor: '#181818',
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
     paddingHorizontal: 13,
     paddingVertical: 7,
     borderRadius: 18,
@@ -377,13 +378,13 @@ const styles = StyleSheet.create({
   },
   targetChip: {
     flex: 1,
-    backgroundColor: '#181818',
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
     paddingVertical: 10,
     borderRadius: 10,
     alignItems: 'center',
   },
   targetChipActive: {
-    backgroundColor: '#242424',
+    backgroundColor: LAWAIH_TOKENS.bgCharcoal,
     borderWidth: 1,
     borderColor: colors.brandPrimary,
   },

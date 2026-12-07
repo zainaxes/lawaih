@@ -21,10 +21,13 @@ export {
  * Preserves existing import names across components while eliminating legacy Spotify tokens.
  */
 export const ENCORE = {
-  // 5-Step Surface Elevation Ladder
+  // 5-Step Surface Elevation Ladder + Matte Black Canvas
   bgVoid: LAWAIH_TOKENS.bgVoid,
   bgBlack: LAWAIH_TOKENS.bgVoid,
   bgBase: LAWAIH_TOKENS.bgBase,
+  bgCanvas: LAWAIH_TOKENS.bgCanvas,
+  bgSurface: LAWAIH_TOKENS.bgSurface,
+  bgSurfaceHover: LAWAIH_TOKENS.bgSurfaceHover,
   bgEditorial: LAWAIH_TOKENS.bgEditorial,
   bgElevated: LAWAIH_TOKENS.bgElevated,
   bgElevatedHover: LAWAIH_TOKENS.bgCharcoal,
@@ -49,12 +52,14 @@ export const ENCORE = {
 
   // WCAG AA Text Hierarchy
   textPrimary: LAWAIH_TOKENS.textPrimary,
+  textHeading: LAWAIH_TOKENS.textHeading,
   textEmphasis: LAWAIH_TOKENS.textEmphasis,
   textSecondary: LAWAIH_TOKENS.textSecondary,
   textSubdued: LAWAIH_TOKENS.textSubdued,
 
   // Borders & Radii
   borderSubtle: LAWAIH_TOKENS.borderSubtle,
+  borderHover: LAWAIH_TOKENS.borderHover,
   borderStrong: LAWAIH_TOKENS.borderStrong,
   radiusPanel: LAWAIH_TOKENS.radiusPanel,
   radiusCard: LAWAIH_TOKENS.radiusCard,

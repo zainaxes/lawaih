@@ -19,6 +19,8 @@ import {
   generateQuoteShareCard,
   ShareCardAspect,
 } from '../../services/shareCardGenerator';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
+import { Z_LOCAL } from '../../theme/zIndex';
 
 // Curated WCAG AA mid-dark tones (guaranteed >= 7:1 contrast with #FFFFFF)
 const LYRICS_CANVAS_PALETTE = [
@@ -359,7 +361,7 @@ async function exportSpotifyQuotePng(
   // Footer brand stamp
   ctx.direction = 'ltr';
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#348888';
+  ctx.fillStyle = LAWAIH_TOKENS.accentPrimary;
   ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('LAWAIH', 96, H - 96);
 
@@ -649,7 +651,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
       <div
         style={{
           position: 'relative',
-          zIndex: 10,
+          zIndex: Z_LOCAL.CONTENT,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -670,7 +672,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                 borderRadius: 9999,
                 backgroundColor: 'rgba(0,0,0,0.35)',
                 border: 'none',
-                color: '#FFFFFF',
+                color: LAWAIH_TOKENS.textPrimary,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -691,7 +693,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               <div
                 dir="auto"
                 style={{
-                  color: '#FFFFFF',
+                  color: LAWAIH_TOKENS.textPrimary,
                   fontSize: 14,
                   fontWeight: 700,
                   whiteSpace: 'nowrap',
@@ -766,7 +768,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                       borderRadius: 9999,
                       border: 'none',
                       backgroundColor: active ? '#FFFFFF' : 'transparent',
-                      color: active ? '#000000' : '#FFFFFF',
+                      color: active ? LAWAIH_TOKENS.bgVoid : '#FFFFFF',
                       fontSize: 12,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -786,7 +788,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                   borderRadius: 9999,
                   border: 'none',
                   backgroundColor: !showTranslation ? '#FFFFFF' : 'transparent',
-                  color: !showTranslation ? '#000000' : 'rgba(255,255,255,0.78)',
+                  color: !showTranslation ? LAWAIH_TOKENS.bgVoid : 'rgba(255,255,255,0.78)',
                   fontSize: 11.5,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -831,7 +833,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                       borderRadius: 9999,
                       border: 'none',
                       backgroundColor: active ? '#FFFFFF' : 'transparent',
-                      color: active ? '#000000' : '#FFFFFF',
+                      color: active ? LAWAIH_TOKENS.bgVoid : '#FFFFFF',
                       fontSize: 12,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -855,7 +857,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                 borderRadius: 9999,
                 border: 'none',
                 backgroundColor: showTranslation ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.35)',
-                color: '#FFFFFF',
+                color: LAWAIH_TOKENS.textPrimary,
                 fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -915,7 +917,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                 borderRadius: 9999,
                 border: 'none',
                 backgroundColor: 'rgba(0,0,0,0.42)',
-                color: '#FFFFFF',
+                color: LAWAIH_TOKENS.textPrimary,
                 fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -948,7 +950,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                 borderRadius: 9999,
                 border: 'none',
                 backgroundColor: shareMode ? '#FFFFFF' : 'rgba(0,0,0,0.42)',
-                color: shareMode ? '#000000' : '#FFFFFF',
+                color: shareMode ? LAWAIH_TOKENS.bgVoid : '#FFFFFF',
                 fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -961,7 +963,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               <Ionicons
                 name="share-outline"
                 size={14}
-                color={shareMode ? '#000000' : '#FFFFFF'}
+                color={shareMode ? LAWAIH_TOKENS.bgVoid : '#FFFFFF'}
               />
               <span>{shareMode ? 'Cancel' : 'Share Quote'}</span>
             </button>
@@ -1023,7 +1025,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
             <div style={{ paddingTop: 48, textAlign: 'center' }}>
               <div
                 style={{
-                  color: '#FFFFFF',
+                  color: LAWAIH_TOKENS.textPrimary,
                   fontSize: 26,
                   fontWeight: 700,
                   letterSpacing: '-0.02em',
@@ -1261,7 +1263,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
             left: '50%',
             bottom: compactMobileFullscreen ? 112 : 28,
             transform: 'translateX(-50%)',
-            zIndex: 20,
+            zIndex: Z_LOCAL.CHROME,
           }}
         >
           <button
@@ -1272,7 +1274,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               padding: '0 18px',
               borderRadius: 9999,
               border: 'none',
-              backgroundColor: '#348888',
+              backgroundColor: LAWAIH_TOKENS.accentPrimary,
               color: '#FFFFFF',
               fontSize: 13,
               fontWeight: 700,
@@ -1298,7 +1300,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
             left: '50%',
             bottom: compactMobileFullscreen ? 112 : 24,
             transform: 'translateX(-50%)',
-            zIndex: 25,
+            zIndex: Z_LOCAL.CHROME_TOP,
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
@@ -1311,7 +1313,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
             maxWidth: '94%',
           }}
         >
-          <span style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: 600 }}>
+          <span style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 12.5, fontWeight: 600 }}>
             {selectedIndices.length}/4 lines
           </span>
           <button
@@ -1323,7 +1325,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               borderRadius: 9999,
               border: '1px solid rgba(255,255,255,0.22)',
               backgroundColor: 'transparent',
-              color: '#FFFFFF',
+              color: LAWAIH_TOKENS.textPrimary,
               fontSize: 12,
               fontWeight: 700,
               cursor: 'pointer',
@@ -1346,7 +1348,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               borderRadius: 9999,
               border: 'none',
               backgroundColor: 'rgba(255,255,255,0.14)',
-              color: '#FFFFFF',
+              color: LAWAIH_TOKENS.textPrimary,
               fontSize: 12,
               fontWeight: 700,
               cursor: 'pointer',
@@ -1363,7 +1365,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               padding: '0 16px',
               borderRadius: 9999,
               border: 'none',
-              backgroundColor: '#348888',
+              backgroundColor: LAWAIH_TOKENS.accentPrimary,
               color: '#FFFFFF',
               fontSize: 13,
               fontWeight: 700,
@@ -1446,12 +1448,12 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               }}
             >
               {playback.isBuffering ? (
-                <ActivityIndicator size="small" color="#000000" />
+                <ActivityIndicator size="small" color={LAWAIH_TOKENS.bgVoid} />
               ) : (
                 <Ionicons
                   name={playback.isPlaying ? 'pause' : 'play'}
                   size={22}
-                  color="#000000"
+                  color={LAWAIH_TOKENS.bgVoid}
                   style={playback.isPlaying ? undefined : { marginLeft: 2 }}
                 />
               )}
@@ -1524,7 +1526,7 @@ export const MobileLyricsPreviewCard: React.FC<{
           marginBottom: 10,
         }}
       >
-        <span style={{ color: '#FFFFFF', fontSize: 15, fontWeight: 700 }}>
+        <span style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 15, fontWeight: 700 }}>
           Lyrics
         </span>
         <button
@@ -1539,7 +1541,7 @@ export const MobileLyricsPreviewCard: React.FC<{
             borderRadius: 9999,
             border: 'none',
             backgroundColor: 'rgba(0,0,0,0.35)',
-            color: '#FFFFFF',
+            color: LAWAIH_TOKENS.textPrimary,
             fontSize: 12,
             fontWeight: 700,
             cursor: 'pointer',

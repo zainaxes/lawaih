@@ -283,6 +283,8 @@ function buildSecurityHeaders() {
 function isKnownMainPath(normPath) {
   if (MAIN_STATIC_META[normPath]) return true;
   if (
+    normPath.startsWith('/explore/') ||
+    normPath.startsWith('/release/') ||
     normPath.startsWith('/books/') ||
     normPath.startsWith('/book/') ||
     normPath.startsWith('/scholar/') ||

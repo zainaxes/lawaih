@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ENCORE } from '../constants/encoreTheme';
 import { creatorSupabase } from '../services/creatorService';
 import { useLawaih } from '../context/LawaihContext';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface AdminMLOpsDashboardProps {
   onNavigate: (path: string) => void;
@@ -237,11 +238,11 @@ export const AdminMLOpsDashboard: React.FC<AdminMLOpsDashboardProps> = ({ onNavi
       </div>
 
       {loading ? (
-        <div style={{ padding: 24, backgroundColor: '#181818', borderRadius: 8, color: ENCORE.textSecondary }}>
+        <div style={{ padding: 24, backgroundColor: LAWAIH_TOKENS.bgEditorial, borderRadius: 8, color: ENCORE.textSecondary }}>
           Loading MLOps overview...
         </div>
       ) : error ? (
-        <div style={{ padding: 24, backgroundColor: '#181818', borderRadius: 8, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ padding: 24, backgroundColor: LAWAIH_TOKENS.bgEditorial, borderRadius: 8, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ color: '#F87171', fontSize: 14, fontWeight: 600 }}>{error}</div>
           <div>
             <button
@@ -253,7 +254,7 @@ export const AdminMLOpsDashboard: React.FC<AdminMLOpsDashboardProps> = ({ onNavi
                 borderRadius: 9999,
                 border: 'none',
                 backgroundColor: '#FFFFFF',
-                color: '#000000',
+                color: LAWAIH_TOKENS.bgVoid,
                 fontSize: 13,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -266,7 +267,7 @@ export const AdminMLOpsDashboard: React.FC<AdminMLOpsDashboardProps> = ({ onNavi
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           {/* Model Config Versions */}
-          <section style={{ backgroundColor: '#181818', borderRadius: 8, padding: 18 }}>
+          <section style={{ backgroundColor: LAWAIH_TOKENS.bgEditorial, borderRadius: 8, padding: 18 }}>
             <h2 style={{ margin: '0 0 12px', fontSize: 17, fontWeight: 700 }}>
               Ranking Weight Versions (Clipped SNIPS + 95% CRM LCB)
             </h2>
@@ -277,7 +278,7 @@ export const AdminMLOpsDashboard: React.FC<AdminMLOpsDashboardProps> = ({ onNavi
                   style={{
                     padding: '12px 14px',
                     borderRadius: 6,
-                    backgroundColor: cfg.is_active ? 'rgba(52, 136, 136,0.12)' : '#202020',
+                    backgroundColor: cfg.is_active ? 'rgba(52, 136, 136,0.12)' : LAWAIH_TOKENS.bgElevated,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -325,7 +326,7 @@ export const AdminMLOpsDashboard: React.FC<AdminMLOpsDashboardProps> = ({ onNavi
           </section>
 
           {/* Live A/B Experiments */}
-          <section style={{ backgroundColor: '#181818', borderRadius: 8, padding: 18 }}>
+          <section style={{ backgroundColor: LAWAIH_TOKENS.bgEditorial, borderRadius: 8, padding: 18 }}>
             <h2 style={{ margin: '0 0 12px', fontSize: 17, fontWeight: 700 }}>
               Live A/B Experiments &amp; Auto-Killswitch
             </h2>
@@ -341,7 +342,7 @@ export const AdminMLOpsDashboard: React.FC<AdminMLOpsDashboardProps> = ({ onNavi
                     style={{
                       padding: '12px 14px',
                       borderRadius: 6,
-                      backgroundColor: '#202020',
+                      backgroundColor: LAWAIH_TOKENS.bgElevated,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
@@ -384,7 +385,7 @@ export const AdminMLOpsDashboard: React.FC<AdminMLOpsDashboardProps> = ({ onNavi
           </section>
 
           {/* System Alerts */}
-          <section style={{ backgroundColor: '#181818', borderRadius: 8, padding: 18 }}>
+          <section style={{ backgroundColor: LAWAIH_TOKENS.bgEditorial, borderRadius: 8, padding: 18 }}>
             <h2 style={{ margin: '0 0 12px', fontSize: 17, fontWeight: 700 }}>
               System Alerts
             </h2>
@@ -400,7 +401,7 @@ export const AdminMLOpsDashboard: React.FC<AdminMLOpsDashboardProps> = ({ onNavi
                     style={{
                       padding: '10px 12px',
                       borderRadius: 6,
-                      backgroundColor: '#202020',
+                      backgroundColor: LAWAIH_TOKENS.bgElevated,
                       fontSize: 13,
                       display: 'flex',
                       justifyContent: 'space-between',

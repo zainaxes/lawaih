@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants';
 import { useLawaih } from '../context/LawaihContext';
 import { CompanionRoute } from '../screens/LibraryScreen';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 const LAWAIH_LOGO = require('../assets/images/lawaih-logo.png');
 
@@ -210,12 +211,12 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
 const styles = StyleSheet.create({
   sidebar: {
     width: 256,
-    backgroundColor: '#000000',
+    backgroundColor: LAWAIH_TOKENS.bgVoid,
     paddingTop: 20,
     paddingHorizontal: 14,
     paddingBottom: 16,
     borderRightWidth: 1,
-    borderRightColor: '#1f1f1f',
+    borderRightColor: LAWAIH_TOKENS.borderSubtle,
   },
   brandRow: {
     flexDirection: 'row',
@@ -263,7 +264,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   navItemActive: {
-    backgroundColor: '#242424',
+    backgroundColor: LAWAIH_TOKENS.bgCharcoal,
   },
   navLabel: {
     color: colors.greyInactive,
@@ -287,7 +288,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: '#222222',
+    backgroundColor: LAWAIH_TOKENS.bgElevated,
     marginVertical: 12,
   },
   sectionHeader: {

@@ -21,6 +21,7 @@ import {
   formatPrayerTime,
   SalahSchedule,
 } from '../../services/salahService';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 interface SalahScreenProps {
   onBack: () => void;
@@ -111,7 +112,7 @@ export const SalahScreen: React.FC<SalahScreenProps> = ({ onBack }) => {
                   <Text
                     style={[
                       styles.segText,
-                      active && { color: '#FFFFFF', fontWeight: '800' },
+                      active && { color: LAWAIH_TOKENS.textPrimary, fontWeight: '800' },
                     ]}
                   >
                     {m === 'hanafi' ? 'Hanafi' : "Shafi'i"}
@@ -140,7 +141,7 @@ export const SalahScreen: React.FC<SalahScreenProps> = ({ onBack }) => {
                 <Ionicons
                   name={item.icon}
                   size={14}
-                  color={selected ? '#000000' : colors.greyLight}
+                  color={selected ? LAWAIH_TOKENS.bgVoid : colors.greyLight}
                 />
                 <Text
                   style={[
@@ -168,7 +169,7 @@ export const SalahScreen: React.FC<SalahScreenProps> = ({ onBack }) => {
                   r={90}
                   stroke="#2E2E2E"
                   strokeWidth={3}
-                  fill="#121212"
+                  fill={LAWAIH_TOKENS.bgBase}
                 />
                 <Circle
                   cx={100}
@@ -260,7 +261,7 @@ export const SalahScreen: React.FC<SalahScreenProps> = ({ onBack }) => {
                 onValueChange={(v) =>
                   updateSettings({ ...settings, autoPauseOnAdhan: v })
                 }
-                trackColor={{ false: '#3e3e3e', true: colors.brandPrimary }}
+                trackColor={{ false: LAWAIH_TOKENS.bgCharcoal, true: colors.brandPrimary }}
                 thumbColor="#fff"
               />
             </View>
@@ -306,7 +307,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#181818',
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -321,7 +322,7 @@ const styles = StyleSheet.create({
   },
   segmented: {
     flexDirection: 'row',
-    backgroundColor: '#181818',
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
     borderRadius: 16,
     padding: 3,
   },
@@ -352,7 +353,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: '#181818',
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
   },
   sectionPillActive: {
     backgroundColor: '#FFFFFF',
@@ -363,10 +364,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   sectionPillTextActive: {
-    color: '#000000',
+    color: LAWAIH_TOKENS.bgVoid,
   },
   heroCard: {
-    backgroundColor: '#181818',
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
     marginHorizontal: 16,
     borderRadius: 12,
     paddingVertical: 14,
@@ -400,7 +401,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   tableCard: {
-    backgroundColor: '#181818',
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
     marginHorizontal: 16,
     borderRadius: 12,
     overflow: 'hidden',
@@ -412,10 +413,10 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingRight: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#222222',
+    borderBottomColor: LAWAIH_TOKENS.borderSubtle,
   },
   prayerRowActive: {
-    backgroundColor: '#202020',
+    backgroundColor: LAWAIH_TOKENS.bgElevated,
   },
   leftIndicator: {
     width: 4,
@@ -440,7 +441,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#181818',
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
     marginHorizontal: 16,
     borderRadius: 12,
     paddingHorizontal: 14,
@@ -456,7 +457,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#162424',
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
     marginHorizontal: 16,
     borderRadius: 12,
     paddingHorizontal: 14,
@@ -476,7 +477,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   compassCard: {
-    backgroundColor: '#181818',
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
     marginHorizontal: 16,
     borderRadius: 12,
     padding: 20,

@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { Platform, View, Text, StyleSheet } from 'react-native';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 export type MarketingPageKey =
   | 'home'
@@ -51,12 +52,12 @@ export const CreatorLandingScreen: React.FC<CreatorLandingScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: LAWAIH_TOKENS.bgVoid,
     alignItems: 'center',
     justifyContent: 'center',
   },
   text: {
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 16,
   },
 });

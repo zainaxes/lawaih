@@ -23,6 +23,7 @@ import {
   StreamQualityPreference,
   StreamQualityTier,
 } from '../services/adaptiveStreamService';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface DevicePickerPopoverProps {
   open: boolean;
@@ -116,7 +117,7 @@ export const DevicePickerPopover: React.FC<DevicePickerPopoverProps> = ({
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div>
-            <div style={{ color: '#FFFFFF', fontSize: 15, fontWeight: 800 }}>
+            <div style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 15, fontWeight: 800 }}>
               Lawaih Connect
             </div>
             <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>
@@ -203,7 +204,7 @@ export const DevicePickerPopover: React.FC<DevicePickerPopoverProps> = ({
                       borderRadius: 9999,
                       border: 'none',
                       backgroundColor: ENCORE.accentGreen,
-                      color: '#000000',
+                      color: LAWAIH_TOKENS.bgVoid,
                       fontSize: 11.5,
                       fontWeight: 800,
                       cursor: 'pointer',
@@ -238,7 +239,7 @@ export const DevicePickerPopover: React.FC<DevicePickerPopoverProps> = ({
                 type="button"
                 aria-label="Remote previous"
                 onClick={() => connectService.sendRemoteCommand('prev')}
-                style={{ width: 32, height: 32, borderRadius: '50%', border: 'none', backgroundColor: '#181818', color: '#FFF', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                style={{ width: 32, height: 32, borderRadius: '50%', border: 'none', backgroundColor: LAWAIH_TOKENS.bgEditorial, color: LAWAIH_TOKENS.textPrimary, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
                 <Ionicons name="play-skip-back" size={14} color="#FFF" />
               </button>
@@ -256,7 +257,7 @@ export const DevicePickerPopover: React.FC<DevicePickerPopoverProps> = ({
                 type="button"
                 aria-label="Remote next"
                 onClick={() => connectService.sendRemoteCommand('next')}
-                style={{ width: 32, height: 32, borderRadius: '50%', border: 'none', backgroundColor: '#181818', color: '#FFF', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                style={{ width: 32, height: 32, borderRadius: '50%', border: 'none', backgroundColor: LAWAIH_TOKENS.bgEditorial, color: LAWAIH_TOKENS.textPrimary, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
                 <Ionicons name="play-skip-forward" size={14} color="#FFF" />
               </button>
@@ -267,10 +268,10 @@ export const DevicePickerPopover: React.FC<DevicePickerPopoverProps> = ({
         {/* Adaptive Stream Quality Selector */}
         <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <span style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: 700 }}>
+            <span style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 12.5, fontWeight: 700 }}>
               Stream Quality
             </span>
-            <span style={{ color: '#6FB3B3', fontSize: 11.5, fontWeight: 700 }}>
+            <span style={{ color: LAWAIH_TOKENS.accentPrimaryHover, fontSize: 11.5, fontWeight: 700 }}>
               {formatQualityBadge(qualityPref, activeTier)}
             </span>
           </div>
@@ -290,7 +291,7 @@ export const DevicePickerPopover: React.FC<DevicePickerPopoverProps> = ({
                     borderRadius: 8,
                     border: 'none',
                     backgroundColor: selected ? '#FFFFFF' : 'rgba(255,255,255,0.07)',
-                    color: selected ? '#000000' : '#FFFFFF',
+                    color: selected ? LAWAIH_TOKENS.bgVoid : '#FFFFFF',
                     textAlign: 'left',
                     cursor: 'pointer',
                   }}
@@ -323,7 +324,7 @@ export const DevicePickerPopover: React.FC<DevicePickerPopoverProps> = ({
             borderRadius: 9999,
             border: 'none',
             backgroundColor: 'rgba(255,255,255,0.1)',
-            color: '#FFFFFF',
+            color: LAWAIH_TOKENS.textPrimary,
             fontSize: 13,
             fontWeight: 700,
             cursor: 'pointer',

@@ -21,6 +21,7 @@ import {
   parseImportInput,
 } from '../services/phase2Service';
 import { Track } from '../types/catalog';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface MigrationImporterProps {
   visible: boolean;
@@ -261,7 +262,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
             maxWidth: 640,
             maxHeight: '90vh',
             borderRadius: 16,
-            backgroundColor: '#121212',
+            backgroundColor: LAWAIH_TOKENS.bgBase,
             border: '1px solid rgba(255,255,255,0.1)',
             boxShadow: '0 28px 80px rgba(0,0,0,0.7)',
             display: 'flex',
@@ -283,7 +284,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Ionicons name="swap-horizontal" size={20} color={ENCORE.accentGreen} />
-                <h2 style={{ margin: 0, color: '#FFFFFF', fontSize: 19, fontWeight: 800 }}>
+                <h2 style={{ margin: 0, color: LAWAIH_TOKENS.textPrimary, fontSize: 19, fontWeight: 800 }}>
                   Import from Spotify or YouTube
                 </h2>
               </div>
@@ -300,8 +301,8 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                 height: 34,
                 borderRadius: '50%',
                 border: 'none',
-                backgroundColor: '#242424',
-                color: '#FFFFFF',
+                backgroundColor: LAWAIH_TOKENS.bgCharcoal,
+                color: LAWAIH_TOKENS.textPrimary,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
@@ -347,7 +348,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                           padding: '0 14px',
                           borderRadius: 9999,
                           border: active ? '1px solid rgba(52, 136, 136,0.65)' : '1px solid rgba(255,255,255,0.12)',
-                          backgroundColor: active ? 'rgba(52, 136, 136,0.16)' : '#1C1C1C',
+                          backgroundColor: active ? 'rgba(52, 136, 136,0.16)' : LAWAIH_TOKENS.bgEditorial,
                           color: active ? ENCORE.accentGreen : '#FFFFFF',
                           fontSize: 13,
                           fontWeight: 700,
@@ -381,8 +382,8 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                         padding: '0 14px',
                         borderRadius: 10,
                         border: '1px solid rgba(255,255,255,0.16)',
-                        backgroundColor: '#1B1B1B',
-                        color: '#FFFFFF',
+                        backgroundColor: LAWAIH_TOKENS.bgEditorial,
+                        color: LAWAIH_TOKENS.textPrimary,
                         fontSize: 14,
                         outline: 'none',
                       }}
@@ -412,7 +413,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                               border: selected
                                 ? '1px solid rgba(52, 136, 136,0.75)'
                                 : '1px solid rgba(255,255,255,0.12)',
-                              backgroundColor: selected ? 'rgba(52, 136, 136,0.2)' : '#1C1C1C',
+                              backgroundColor: selected ? 'rgba(52, 136, 136,0.2)' : LAWAIH_TOKENS.bgEditorial,
                               color: selected ? ENCORE.accentGreen : '#FFFFFF',
                               fontSize: 12.5,
                               fontWeight: 700,
@@ -446,8 +447,8 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                         padding: 12,
                         borderRadius: 10,
                         border: '1px solid rgba(255,255,255,0.16)',
-                        backgroundColor: '#1B1B1B',
-                        color: '#FFFFFF',
+                        backgroundColor: LAWAIH_TOKENS.bgEditorial,
+                        color: LAWAIH_TOKENS.textPrimary,
                         fontSize: 13.5,
                         lineHeight: 1.5,
                         resize: 'vertical',
@@ -483,7 +484,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                       borderRadius: 9999,
                       border: '1px solid rgba(255,255,255,0.14)',
                       backgroundColor: 'transparent',
-                      color: '#FFFFFF',
+                      color: LAWAIH_TOKENS.textPrimary,
                       fontSize: 13.5,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -500,7 +501,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                       borderRadius: 9999,
                       border: 'none',
                       backgroundColor: ENCORE.accentGreen,
-                      color: '#000000',
+                      color: LAWAIH_TOKENS.bgVoid,
                       fontSize: 14,
                       fontWeight: 800,
                       cursor: 'pointer',
@@ -524,7 +525,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                 }}
               >
                 <Ionicons name="sparkles" size={34} color={ENCORE.accentGreen} />
-                <span style={{ color: '#FFFFFF', fontSize: 17, fontWeight: 800 }}>
+                <span style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 17, fontWeight: 800 }}>
                   Matching to verified Ahl-us-Sunnah catalog…
                 </span>
                 <span style={{ color: ENCORE.textSecondary, fontSize: 13 }}>
@@ -559,8 +560,8 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                         padding: '0 12px',
                         borderRadius: 8,
                         border: '1px solid rgba(255,255,255,0.14)',
-                        backgroundColor: '#1B1B1B',
-                        color: '#FFFFFF',
+                        backgroundColor: LAWAIH_TOKENS.bgEditorial,
+                        color: LAWAIH_TOKENS.textPrimary,
                         fontSize: 14,
                         fontWeight: 700,
                       }}
@@ -641,7 +642,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div
                             style={{
-                              color: '#FFFFFF',
+                              color: LAWAIH_TOKENS.textPrimary,
                               fontSize: 13.5,
                               fontWeight: 700,
                               whiteSpace: 'nowrap',
@@ -707,7 +708,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                       borderRadius: 9999,
                       border: '1px solid rgba(255,255,255,0.16)',
                       backgroundColor: 'transparent',
-                      color: '#FFFFFF',
+                      color: LAWAIH_TOKENS.textPrimary,
                       fontSize: 13,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -724,7 +725,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                       borderRadius: 9999,
                       border: 'none',
                       backgroundColor: ENCORE.accentGreen,
-                      color: '#000000',
+                      color: LAWAIH_TOKENS.bgVoid,
                       fontSize: 14,
                       fontWeight: 800,
                       cursor: 'pointer',
@@ -761,7 +762,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                 >
                   <Ionicons name="checkmark-done" size={34} color={ENCORE.accentGreen} />
                 </div>
-                <h3 style={{ margin: 0, color: '#FFFFFF', fontSize: 21, fontWeight: 800 }}>
+                <h3 style={{ margin: 0, color: LAWAIH_TOKENS.textPrimary, fontSize: 21, fontWeight: 800 }}>
                   Welcome Home to Lawaih
                 </h3>
                 <p style={{ margin: 0, color: ENCORE.textSecondary, fontSize: 14, maxWidth: 440, lineHeight: 1.5 }}>
@@ -777,7 +778,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                       borderRadius: 9999,
                       border: 'none',
                       backgroundColor: ENCORE.accentGreen,
-                      color: '#000000',
+                      color: LAWAIH_TOKENS.bgVoid,
                       fontSize: 15,
                       fontWeight: 800,
                       display: 'inline-flex',
@@ -787,7 +788,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                       boxShadow: '0 0 24px rgba(52, 136, 136,0.4)',
                     }}
                   >
-                    <Ionicons name="play" size={18} color="#000000" />
+                    <Ionicons name="play" size={18} color={LAWAIH_TOKENS.bgVoid} />
                     <span>Play Now</span>
                   </button>
                   <button
@@ -799,7 +800,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                       borderRadius: 9999,
                       border: '1px solid rgba(255,255,255,0.18)',
                       backgroundColor: 'transparent',
-                      color: '#FFFFFF',
+                      color: LAWAIH_TOKENS.textPrimary,
                       fontSize: 14,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -853,7 +854,7 @@ const nativeStyles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: '#121212',
+    backgroundColor: LAWAIH_TOKENS.bgBase,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 20,
@@ -866,13 +867,13 @@ const nativeStyles = StyleSheet.create({
     marginBottom: 16,
   },
   heading: {
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 18,
     fontWeight: '800',
   },
   input: {
-    backgroundColor: '#1F1F1F',
-    color: '#FFFFFF',
+    backgroundColor: LAWAIH_TOKENS.bgElevated,
+    color: LAWAIH_TOKENS.textPrimary,
     borderRadius: 10,
     padding: 12,
     fontSize: 14,
@@ -889,7 +890,7 @@ const nativeStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   primaryBtnText: {
-    color: '#000000',
+    color: LAWAIH_TOKENS.bgVoid,
     fontSize: 15,
     fontWeight: '800',
   },

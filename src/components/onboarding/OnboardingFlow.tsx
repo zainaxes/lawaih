@@ -29,6 +29,8 @@ import {
   ImportTasteResult,
   importTasteFromInput,
 } from '../../services/recommendationService';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
+import { Z_LOCAL } from '../../theme/zIndex';
 
 const OnboardingScholarAvatar: React.FC<{
   scholar: OnboardingScholar;
@@ -77,7 +79,7 @@ const OnboardingScholarAvatar: React.FC<{
         height: '100%',
         borderRadius: '50%',
         overflow: 'hidden',
-        backgroundColor: '#1F3333',
+        backgroundColor: LAWAIH_TOKENS.bgElevated,
         border: '1px solid rgba(52, 136, 136, 0.35)',
         display: 'flex',
         alignItems: 'center',
@@ -88,7 +90,7 @@ const OnboardingScholarAvatar: React.FC<{
       <span
         aria-hidden={Boolean(activeSrc && !failed && loaded)}
         style={{
-          color: '#E5E5E7',
+          color: LAWAIH_TOKENS.textPrimary,
           fontSize: 24,
           fontWeight: 700,
           letterSpacing: 0.5,
@@ -572,7 +574,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                   ))}
                 </View>
                 <LinearGradient
-                  colors={['rgba(18,18,18,0.1)', 'rgba(18,18,18,0.72)', '#121212', '#121212']}
+                  colors={['rgba(18,18,18,0.1)', 'rgba(18,18,18,0.72)', LAWAIH_TOKENS.bgBase, LAWAIH_TOKENS.bgBase]}
                   locations={[0, 0.54, 0.78, 1]}
                   style={StyleSheet.absoluteFill}
                 />
@@ -635,7 +637,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                             width: avatarSize,
                             height: avatarSize,
                             borderRadius: avatarSize / 2,
-                            borderColor: selected ? '#348888' : 'transparent',
+                            borderColor: selected ? LAWAIH_TOKENS.accentPrimary : 'transparent',
                           },
                         ]}
                       >
@@ -650,7 +652,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                         />
                         {selected ? (
                           <View style={nativeStyles.checkBadge}>
-                            <Ionicons name="checkmark" size={14} color="#000000" />
+                            <Ionicons name="checkmark" size={14} color={LAWAIH_TOKENS.bgVoid} />
                           </View>
                         ) : null}
                       </View>
@@ -714,7 +716,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                       <Text style={nativeStyles.langLabel}>{lang.display}</Text>
                       {selected ? (
                         <View style={nativeStyles.checkBadgeLang}>
-                          <Ionicons name="checkmark" size={14} color="#000000" />
+                          <Ionicons name="checkmark" size={14} color={LAWAIH_TOKENS.bgVoid} />
                         </View>
                       ) : null}
                     </TouchableOpacity>
@@ -741,7 +743,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                 resizeMode="cover"
               />
               <LinearGradient
-                colors={['rgba(16,58,36,0.68)', 'rgba(18,18,18,0.90)', '#000000']}
+                colors={['rgba(16,58,36,0.68)', 'rgba(18,18,18,0.90)', LAWAIH_TOKENS.bgVoid]}
                 locations={[0, 0.62, 1]}
                 style={StyleSheet.absoluteFill}
               />
@@ -800,7 +802,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
       display: 'flex',
       flexDirection: 'column',
       overflow: 'hidden',
-      backgroundColor: '#121212',
+      backgroundColor: LAWAIH_TOKENS.bgBase,
       pointerEvents: isExiting ? 'none' : 'auto',
       zIndex: isExiting ? 1 : 2,
     };
@@ -819,12 +821,12 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
               position: 'absolute',
               top: 'calc(14px + env(safe-area-inset-top, 0px))',
               right: 16,
-              zIndex: 20,
+              zIndex: Z_LOCAL.CHROME,
               background: 'rgba(18, 18, 18, 0.56)',
               backdropFilter: 'blur(8px)',
               border: '1px solid rgba(255, 255, 255, 0.14)',
               borderRadius: 9999,
-              color: '#FFFFFF',
+              color: LAWAIH_TOKENS.textPrimary,
               fontSize: 13,
               fontWeight: 600,
               padding: '6px 14px',
@@ -882,7 +884,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                           aspectRatio: '1 / 1',
                           borderRadius: 10,
                           overflow: 'hidden',
-                          backgroundColor: '#1B1B1B',
+                          backgroundColor: LAWAIH_TOKENS.bgEditorial,
                           flexShrink: 0,
                         }}
                       >
@@ -922,13 +924,13 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
           <div
             style={{
               flex: 1,
-              backgroundColor: '#121212',
+              backgroundColor: LAWAIH_TOKENS.bgBase,
               paddingLeft: 24,
               paddingRight: 24,
               paddingBottom: 'calc(24px + env(safe-area-inset-bottom, 0px))',
               marginTop: -44,
               position: 'relative',
-              zIndex: 10,
+              zIndex: Z_LOCAL.CONTENT,
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -965,7 +967,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                   fontWeight: 800,
                   lineHeight: 1.15,
                   letterSpacing: '-0.03em',
-                  color: '#FFFFFF',
+                  color: LAWAIH_TOKENS.textPrimary,
                   maxWidth: 320,
                 }}
               >
@@ -994,8 +996,8 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                 height: 52,
                 borderRadius: 9999,
                 border: 'none',
-                backgroundColor: '#348888',
-                color: '#000000',
+                backgroundColor: LAWAIH_TOKENS.accentPrimary,
+                color: LAWAIH_TOKENS.bgVoid,
                 fontSize: 16,
                 fontWeight: 800,
                 letterSpacing: '-0.01em',
@@ -1029,9 +1031,9 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
           <div
             style={{
               padding: '16px 20px 14px',
-              backgroundColor: '#121212',
+              backgroundColor: LAWAIH_TOKENS.bgBase,
               flexShrink: 0,
-              zIndex: 10,
+              zIndex: Z_LOCAL.CONTENT,
             }}
           >
             <div
@@ -1051,8 +1053,8 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                   height: 34,
                   borderRadius: '50%',
                   border: 'none',
-                  backgroundColor: '#242424',
-                  color: '#FFFFFF',
+                  backgroundColor: LAWAIH_TOKENS.bgCharcoal,
+                  color: LAWAIH_TOKENS.textPrimary,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1086,7 +1088,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                 fontWeight: 800,
                 lineHeight: 1.2,
                 letterSpacing: '-0.025em',
-                color: '#FFFFFF',
+                color: LAWAIH_TOKENS.textPrimary,
               }}
             >
               Pick 3 or more you like.
@@ -1110,7 +1112,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                 display: 'flex',
                 alignItems: 'center',
                 height: 44,
-                backgroundColor: '#242424',
+                backgroundColor: LAWAIH_TOKENS.bgCharcoal,
                 borderRadius: 9999,
                 padding: '0 14px',
                 gap: 10,
@@ -1130,7 +1132,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                   background: 'transparent',
                   border: 'none',
                   outline: 'none',
-                  color: '#FFFFFF',
+                  color: LAWAIH_TOKENS.textPrimary,
                   fontSize: 16,
                   fontWeight: 500,
                   fontFamily: 'inherit',
@@ -1307,7 +1309,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                                 width: 24,
                                 height: 24,
                                 borderRadius: '50%',
-                                backgroundColor: '#348888',
+                                backgroundColor: LAWAIH_TOKENS.accentPrimary,
                                 color: '#FFFFFF',
                                 display: 'flex',
                                 alignItems: 'center',
@@ -1358,7 +1360,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                 display: 'flex',
                 justifyContent: 'center',
                 pointerEvents: 'none',
-                zIndex: 15,
+                zIndex: Z_LOCAL.CONTROLS,
               }}
             >
               <button
@@ -1374,7 +1376,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                   borderRadius: 9999,
                   border: 'none',
                   backgroundColor: '#FFFFFF',
-                  color: '#000000',
+                  color: LAWAIH_TOKENS.bgVoid,
                   fontSize: 15,
                   fontWeight: 800,
                   opacity: canContinue ? 1 : 0.35,
@@ -1428,8 +1430,8 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                   height: 34,
                   borderRadius: '50%',
                   border: 'none',
-                  backgroundColor: '#242424',
-                  color: '#FFFFFF',
+                  backgroundColor: LAWAIH_TOKENS.bgCharcoal,
+                  color: LAWAIH_TOKENS.textPrimary,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1463,7 +1465,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                 fontWeight: 800,
                 lineHeight: 1.2,
                 letterSpacing: '-0.025em',
-                color: '#FFFFFF',
+                color: LAWAIH_TOKENS.textPrimary,
               }}
             >
               Choose your languages.
@@ -1523,7 +1525,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                         backgroundColor: active
                           ? 'rgba(52, 136, 136, 0.18)'
                           : '#1E1E1E',
-                        color: active ? '#348888' : '#FFFFFF',
+                        color: active ? LAWAIH_TOKENS.accentPrimary : '#FFFFFF',
                         fontSize: 13,
                         fontWeight: 700,
                         display: 'inline-flex',
@@ -1535,7 +1537,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                       <Ionicons
                         name={intent.icon as any}
                         size={14}
-                        color={active ? '#348888' : '#B3B3B3'}
+                        color={active ? LAWAIH_TOKENS.accentPrimary : '#B3B3B3'}
                       />
                       <span>{intent.label}</span>
                     </button>
@@ -1618,7 +1620,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                     >
                       <span
                         style={{
-                          color: '#E5E5E7',
+                          color: LAWAIH_TOKENS.textPrimary,
                           fontSize: 16,
                           fontWeight: 700,
                           lineHeight: 1.3,
@@ -1634,7 +1636,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                           lang={nativeLangAttr}
                           dir="auto"
                           style={{
-                            color: '#E5E5E7',
+                            color: LAWAIH_TOKENS.textPrimary,
                             fontSize: isUrduScript ? 15.5 : 16,
                             fontWeight: isUrduScript ? 600 : 700,
                             lineHeight: isUrduScript ? 1.7 : 1.35,
@@ -1656,7 +1658,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                           width: 24,
                           height: 24,
                           borderRadius: '50%',
-                          backgroundColor: '#348888',
+                          backgroundColor: LAWAIH_TOKENS.accentPrimary,
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -1682,7 +1684,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
               padding: '20px 24px calc(24px + env(safe-area-inset-bottom, 0px))',
               background:
                 'linear-gradient(180deg, rgba(18,18,18,0) 0%, rgba(18,18,18,0.92) 38%, #121212 100%)',
-              zIndex: 15,
+              zIndex: Z_LOCAL.CONTROLS,
             }}
           >
             <button
@@ -1695,8 +1697,8 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                 height: 52,
                 borderRadius: 9999,
                 border: 'none',
-                backgroundColor: '#348888',
-                color: '#000000',
+                backgroundColor: LAWAIH_TOKENS.accentPrimary,
+                color: LAWAIH_TOKENS.bgVoid,
                 fontSize: 16,
                 fontWeight: 800,
                 opacity: canContinue ? 1 : 0.35,
@@ -1719,7 +1721,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
         className={animClass}
         style={{
           ...commonLayerStyle,
-          backgroundColor: '#000000',
+          backgroundColor: LAWAIH_TOKENS.bgVoid,
         }}
       >
         {/* Full-bleed Real Dark Editorial Background Photo + Subtle Ken Burns */}
@@ -1753,7 +1755,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
         <div
           style={{
             position: 'relative',
-            zIndex: 10,
+            zIndex: Z_LOCAL.CONTENT,
             paddingTop: 'calc(16px + env(safe-area-inset-top, 0px))',
             paddingLeft: 20,
             paddingRight: 20,
@@ -1772,7 +1774,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
               borderRadius: '50%',
               border: 'none',
               backgroundColor: 'rgba(0, 0, 0, 0.45)',
-              color: '#FFFFFF',
+              color: LAWAIH_TOKENS.textPrimary,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -1787,7 +1789,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
         <div
           style={{
             position: 'relative',
-            zIndex: 10,
+            zIndex: Z_LOCAL.CONTENT,
             flex: 1,
             display: 'flex',
             alignItems: 'center',
@@ -1857,7 +1859,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                   ) : (
                     <span
                       style={{
-                        color: '#FFFFFF',
+                        color: LAWAIH_TOKENS.textPrimary,
                         fontSize: 34,
                         fontWeight: 800,
                         letterSpacing: 1,
@@ -1879,7 +1881,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                     >
                       <div
                         style={{
-                          color: '#FFFFFF',
+                          color: LAWAIH_TOKENS.textPrimary,
                           fontSize: 11.5,
                           fontWeight: 700,
                           lineHeight: 1.25,
@@ -1914,7 +1916,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                 style={{
                   backgroundColor: 'rgba(255,255,255,0.1)',
                   border: '1px solid rgba(255,255,255,0.16)',
-                  color: '#FFFFFF',
+                  color: LAWAIH_TOKENS.textPrimary,
                   fontSize: 11.5,
                   fontWeight: 600,
                   padding: '4px 10px',
@@ -1935,7 +1937,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
         <div
           style={{
             position: 'relative',
-            zIndex: 10,
+            zIndex: Z_LOCAL.CONTENT,
             paddingLeft: 24,
             paddingRight: 24,
             paddingBottom: 'calc(28px + env(safe-area-inset-bottom, 0px))',
@@ -1953,7 +1955,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
               fontWeight: 800,
               lineHeight: 1.15,
               letterSpacing: '-0.03em',
-              color: '#FFFFFF',
+              color: LAWAIH_TOKENS.textPrimary,
             }}
           >
             Your library is ready.
@@ -1980,8 +1982,8 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
               height: 52,
               borderRadius: 9999,
               border: 'none',
-              backgroundColor: '#348888',
-              color: '#000000',
+              backgroundColor: LAWAIH_TOKENS.accentPrimary,
+              color: LAWAIH_TOKENS.bgVoid,
               fontSize: 16,
               fontWeight: 800,
               cursor: submitting ? 'wait' : 'pointer',
@@ -2020,7 +2022,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
           height: isDesktop ? 'min(840px, 92dvh)' : '100dvh',
           borderRadius: isDesktop ? 20 : 0,
           overflow: 'hidden',
-          backgroundColor: '#121212',
+          backgroundColor: LAWAIH_TOKENS.bgBase,
           boxShadow: isDesktop ? '0 28px 80px rgba(0, 0, 0, 0.78)' : 'none',
           border: isDesktop ? `1px solid ${ENCORE.borderSubtle}` : 'none',
         }}
@@ -2035,17 +2037,17 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
 const nativeStyles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#121212',
+    backgroundColor: LAWAIH_TOKENS.bgBase,
   },
   screen: {
     flex: 1,
-    backgroundColor: '#121212',
+    backgroundColor: LAWAIH_TOKENS.bgBase,
   },
   skipFloating: {
     position: 'absolute',
     top: 16,
     right: 16,
-    zIndex: 20,
+    zIndex: Z_LOCAL.CHROME,
     backgroundColor: 'rgba(18,18,18,0.62)',
     borderRadius: 999,
     paddingHorizontal: 14,
@@ -2054,7 +2056,7 @@ const nativeStyles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.16)',
   },
   skipText: {
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -2080,7 +2082,7 @@ const nativeStyles = StyleSheet.create({
     width: '31%',
     aspectRatio: 1,
     borderRadius: 10,
-    backgroundColor: '#1B1B1B',
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
   },
   screen1Footer: {
     flex: 1,
@@ -2095,7 +2097,7 @@ const nativeStyles = StyleSheet.create({
     gap: 12,
   },
   h1Center: {
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 28,
     fontWeight: '800',
     textAlign: 'center',
@@ -2110,7 +2112,7 @@ const nativeStyles = StyleSheet.create({
     width: '100%',
     height: 52,
     borderRadius: 999,
-    backgroundColor: '#348888',
+    backgroundColor: LAWAIH_TOKENS.accentPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2124,7 +2126,7 @@ const nativeStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   ctaTextDark: {
-    color: '#000000',
+    color: LAWAIH_TOKENS.bgVoid,
     fontSize: 16,
     fontWeight: '800',
   },
@@ -2132,7 +2134,7 @@ const nativeStyles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 14,
     paddingBottom: 14,
-    backgroundColor: '#121212',
+    backgroundColor: LAWAIH_TOKENS.bgBase,
   },
   navRow: {
     flexDirection: 'row',
@@ -2144,12 +2146,12 @@ const nativeStyles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#242424',
+    backgroundColor: LAWAIH_TOKENS.bgCharcoal,
     alignItems: 'center',
     justifyContent: 'center',
   },
   h2: {
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 24,
     fontWeight: '800',
     letterSpacing: -0.5,
@@ -2165,13 +2167,13 @@ const nativeStyles = StyleSheet.create({
     alignItems: 'center',
     height: 44,
     borderRadius: 999,
-    backgroundColor: '#242424',
+    backgroundColor: LAWAIH_TOKENS.bgCharcoal,
     paddingHorizontal: 14,
     gap: 10,
   },
   searchInput: {
     flex: 1,
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 16,
   },
   scholarGrid: {
@@ -2198,7 +2200,7 @@ const nativeStyles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#348888',
+    backgroundColor: LAWAIH_TOKENS.accentPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2234,7 +2236,7 @@ const nativeStyles = StyleSheet.create({
     position: 'relative',
   },
   langLabel: {
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 16,
     fontWeight: '800',
     paddingRight: 26,
@@ -2246,7 +2248,7 @@ const nativeStyles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#348888',
+    backgroundColor: LAWAIH_TOKENS.accentPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2254,7 +2256,7 @@ const nativeStyles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingBottom: 24,
     paddingTop: 12,
-    backgroundColor: '#121212',
+    backgroundColor: LAWAIH_TOKENS.bgBase,
   },
   fanCenter: {
     flex: 1,
@@ -2273,7 +2275,7 @@ const nativeStyles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
-    backgroundColor: '#181818',
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
   },
   fanImg: {
     width: '100%',

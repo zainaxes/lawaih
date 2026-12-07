@@ -18,6 +18,7 @@ import { EncoreCard } from '../components/encore/EncoreCard';
 import { EncoreTrackRow } from '../components/encore/EncoreTrackRow';
 import { MigrationImporter } from '../components/MigrationImporter';
 import { getCanonicalScholarAvatar, normalizeBookTitle } from '../utils/catalogHygiene';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 export type CompanionRoute = 'salah' | 'tasbih' | 'hijri';
 
@@ -225,7 +226,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                 borderRadius: 9999,
                 border: 'none',
                 backgroundColor: ENCORE.accentGreen,
-                color: '#000000',
+                color: LAWAIH_TOKENS.bgVoid,
                 fontSize: 13,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -235,7 +236,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                 whiteSpace: 'nowrap',
               }}
             >
-              <Ionicons name="add" size={18} color="#000000" />
+              <Ionicons name="add" size={18} color={LAWAIH_TOKENS.bgVoid} />
               <span>New Playlist</span>
             </button>
 
@@ -249,7 +250,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                 height: 36,
                 borderRadius: '50%',
                 border: `1px solid ${ENCORE.borderSubtle}`,
-                backgroundColor: moreMenuOpen ? '#2A2A2A' : ENCORE.bgElevated,
+                backgroundColor: moreMenuOpen ? LAWAIH_TOKENS.bgCharcoal : ENCORE.bgElevated,
                 color: ENCORE.textPrimary,
                 cursor: 'pointer',
                 display: 'inline-flex',
@@ -859,7 +860,7 @@ const styles = StyleSheet.create({
     backgroundColor: ENCORE.bgBase,
   },
   nativeTitle: {
-    color: '#FFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 24,
     fontWeight: '800',
   },

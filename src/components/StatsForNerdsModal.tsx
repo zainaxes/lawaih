@@ -5,6 +5,7 @@ import { TABULAR_NUMS_STYLE, Z_INDEX, formatDuration } from '../constants/encore
 import { useLawaih } from '../context/LawaihContext';
 import { adaptiveStreamService, formatQualityBadge } from '../services/adaptiveStreamService';
 import { getScholarRoleLabel, resolveScholarRole } from '../utils/catalogHygiene';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 function detectAudioOrigin(url?: string | null): string {
   if (!url) return 'Unavailable';
@@ -101,8 +102,8 @@ export const StatsForNerdsModal: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Ionicons name="analytics-outline" size={18} color="#6FB3B3" />
-            <span style={{ color: '#E5E5E7', fontSize: 15, fontWeight: 700 }}>Stats for nerds</span>
+            <Ionicons name="analytics-outline" size={18} color={LAWAIH_TOKENS.accentPrimaryHover} />
+            <span style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 15, fontWeight: 700 }}>Stats for nerds</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <button
@@ -112,8 +113,8 @@ export const StatsForNerdsModal: React.FC = () => {
                 padding: '4px 10px',
                 borderRadius: 6,
                 border: '1px solid rgba(229, 229, 231, 0.12)',
-                backgroundColor: '#242528',
-                color: '#E5E5E7',
+                backgroundColor: LAWAIH_TOKENS.bgCharcoal,
+                color: LAWAIH_TOKENS.textPrimary,
                 fontSize: 11.5,
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -131,7 +132,7 @@ export const StatsForNerdsModal: React.FC = () => {
                 borderRadius: '50%',
                 border: 'none',
                 background: 'transparent',
-                color: '#8E9696',
+                color: LAWAIH_TOKENS.textSubdued,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -156,11 +157,11 @@ export const StatsForNerdsModal: React.FC = () => {
                 lineHeight: 1.45,
               }}
             >
-              <span style={{ color: '#8E9696', flexShrink: 0 }}>{row.label}</span>
+              <span style={{ color: LAWAIH_TOKENS.textSubdued, flexShrink: 0 }}>{row.label}</span>
               <span
                 style={{
                   ...TABULAR_NUMS_STYLE,
-                  color: '#E5E5E7',
+                  color: LAWAIH_TOKENS.textPrimary,
                   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
                   fontSize: 11.5,
                   textAlign: 'right',

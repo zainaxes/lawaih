@@ -20,6 +20,7 @@ import {
 import { ShareCardModal } from '../components/ShareCardModal';
 import { NativePdfView } from '../components/NativePdfView';
 import { normalizeAuthorName, normalizeBookTitle } from '../utils/catalogHygiene';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface BookReaderScreenProps {
   book: Book;
@@ -186,8 +187,8 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
   const isBookmarked = bookmarks.includes(currentPage);
 
   const bgSurface =
-    theme === 'dark' ? '#121212' : theme === 'sepia' ? '#F4ECD8' : '#F5F5F5';
-  const fgColor = theme === 'dark' ? '#FFFFFF' : '#121212';
+    theme === 'dark' ? LAWAIH_TOKENS.bgBase : theme === 'sepia' ? '#F4ECD8' : '#F5F5F5';
+  const fgColor = theme === 'dark' ? '#FFFFFF' : LAWAIH_TOKENS.bgBase;
   const mutedColor = theme === 'dark' ? ENCORE.textSecondary : '#555555';
 
   if (Platform.OS === 'web') {
@@ -213,7 +214,7 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
             justifyContent: 'space-between',
             gap: 10,
             flexShrink: 0,
-            backgroundColor: theme === 'dark' ? '#181818' : bgSurface,
+            backgroundColor: theme === 'dark' ? LAWAIH_TOKENS.bgEditorial : bgSurface,
           }}
         >
           {/* Left: Back + Title */}
@@ -337,7 +338,7 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
                       height: 22,
                       borderRadius: 4,
                       border: `1px solid ${ENCORE.accentGreen}`,
-                      backgroundColor: theme === 'dark' ? '#121212' : '#FFFFFF',
+                      backgroundColor: theme === 'dark' ? LAWAIH_TOKENS.bgBase : '#FFFFFF',
                       color: fgColor,
                       fontSize: 12,
                       fontWeight: 700,
@@ -471,7 +472,7 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
                           : theme === 'dark'
                           ? ENCORE.bgChip
                           : 'rgba(0,0,0,0.08)',
-                      color: theme === mode ? '#000000' : fgColor,
+                      color: theme === mode ? LAWAIH_TOKENS.bgVoid : fgColor,
                       fontSize: 11.5,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -516,7 +517,7 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
                   borderRadius: 9999,
                   border: 'none',
                   backgroundColor: ENCORE.accentGreen,
-                  color: '#000000',
+                  color: LAWAIH_TOKENS.bgVoid,
                   fontSize: 11.5,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -525,7 +526,7 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
                   gap: 4,
                 }}
               >
-                <Ionicons name="headset" size={13} color="#000000" />
+                <Ionicons name="headset" size={13} color={LAWAIH_TOKENS.bgVoid} />
                 {isDesktop ? <span>Dars</span> : null}
               </button>
             ) : null}
@@ -545,7 +546,7 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
                     : theme === 'dark'
                     ? ENCORE.bgChip
                     : 'rgba(0,0,0,0.08)',
-                  color: showBookmarks ? '#000000' : fgColor,
+                  color: showBookmarks ? LAWAIH_TOKENS.bgVoid : fgColor,
                   fontSize: 11.5,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -558,7 +559,7 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
                 <Ionicons
                   name="bookmarks-outline"
                   size={13}
-                  color={showBookmarks ? '#000000' : fgColor}
+                  color={showBookmarks ? LAWAIH_TOKENS.bgVoid : fgColor}
                 />
                 <span>{bookmarks.length}</span>
               </button>
@@ -671,7 +672,7 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
           <div
             style={{
               padding: '8px 16px',
-              backgroundColor: '#1F1F1F',
+              backgroundColor: LAWAIH_TOKENS.bgElevated,
               borderBottom: `1px solid ${ENCORE.borderSubtle}`,
               display: 'flex',
               flexWrap: 'wrap',
@@ -681,7 +682,7 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
               flexShrink: 0,
             }}
           >
-            <span style={{ color: '#FFFFFF', fontSize: 12.5 }}>
+            <span style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 12.5 }}>
               This volume is ~{Math.round(book.file_size_mb)} MB. Save full PDF for offline reading?
             </span>
             <div style={{ display: 'flex', gap: 8 }}>
@@ -699,7 +700,7 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
                   borderRadius: 9999,
                   border: 'none',
                   backgroundColor: ENCORE.accentGreen,
-                  color: '#000000',
+                  color: LAWAIH_TOKENS.bgVoid,
                   fontSize: 12,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -715,8 +716,8 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
                   padding: '0 10px',
                   borderRadius: 9999,
                   border: 'none',
-                  backgroundColor: '#282828',
-                  color: '#FFFFFF',
+                  backgroundColor: LAWAIH_TOKENS.bgCharcoal,
+                  color: LAWAIH_TOKENS.textPrimary,
                   fontSize: 12,
                   fontWeight: 600,
                   cursor: 'pointer',

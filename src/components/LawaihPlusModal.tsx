@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE, Z_INDEX } from '../constants/encoreTheme';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface LawaihPlusModalProps {
   visible: boolean;
@@ -63,7 +64,7 @@ export const LawaihPlusModal: React.FC<LawaihPlusModalProps> = ({
         style={{
           width: '100%',
           maxWidth: 420,
-          backgroundColor: '#121212',
+          backgroundColor: LAWAIH_TOKENS.bgBase,
           borderRadius: 14,
           overflow: 'hidden',
           boxShadow: '0 24px 64px rgba(0, 0, 0, 0.7)',
@@ -136,7 +137,7 @@ export const LawaihPlusModal: React.FC<LawaihPlusModalProps> = ({
         <div style={{ padding: '4px 24px 24px', display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div
             style={{
-              backgroundColor: '#181818',
+              backgroundColor: LAWAIH_TOKENS.bgEditorial,
               borderRadius: 10,
               padding: '6px 14px',
               display: 'flex',
@@ -175,7 +176,7 @@ export const LawaihPlusModal: React.FC<LawaihPlusModalProps> = ({
               borderRadius: 9999,
               border: 'none',
               backgroundColor: '#FFFFFF',
-              color: '#000000',
+              color: LAWAIH_TOKENS.bgVoid,
               fontSize: 13.5,
               fontWeight: 700,
               cursor: 'pointer',

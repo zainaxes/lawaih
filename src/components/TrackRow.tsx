@@ -14,6 +14,7 @@ import { useLawaih } from '../context/LawaihContext';
 import { Track } from '../types/catalog';
 import { SmartArtwork } from './SmartArtwork';
 import { formatDuration } from '../utils/formatDuration';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 export { formatDuration };
 
@@ -106,7 +107,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             ) : null}
             <Text style={styles.artist} numberOfLines={1}>
               {track.reciter?.name || 'Lawaih'} ·{' '}
-              {formatDuration(track.duration_sec)}
+              <Text style={{ fontVariant: ['tabular-nums'] }}>{formatDuration(track.duration_sec)}</Text>
             </Text>
           </View>
         </View>
@@ -333,7 +334,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   menuCard: {
-    backgroundColor: '#222222',
+    backgroundColor: LAWAIH_TOKENS.bgElevated,
     borderRadius: 14,
     padding: 18,
     maxWidth: 400,

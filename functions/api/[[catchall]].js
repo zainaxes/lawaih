@@ -1,9 +1,94 @@
 /**
- * Cloudflare Pages Catch-All for unknown /api/* paths.
- * Guarantees unmatched API routes (e.g. /api/broadcast, /api/nonexistent) return
- * HTTP 404 application/json and NEVER leak index.html.
+ * Cloudflare Pages Catch-All for /api/* paths not handled by dedicated Pages Functions.
+ * - Forwards Worker-backed API routes (/api/explore/*, /api/playlists*, /api/releases/*,
+ *   /api/mix/*, /api/reports, /api/v1/*) to the deployed Lawaih Worker.
+ * - Returns HTTP 404 application/json for all other unmatched /api/* routes.
  */
-export async function onRequest() {
+const WORKER_ORIGIN = 'https://lawaih.help-zyd.workers.dev';
+
+const WORKER_API_PREFIXES = [
+  '/api/explore',
+  '/api/playlists',
+  '/api/releases',
+  '/api/mix',
+  '/api/reports',
+  '/api/v1',
+];
+
+const HOP_BY_HOP_REQUEST_HEADERS = new Set([
+  'host',
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+  'content-length',
+  'cf-connecting-ip',
+  'cf-ipcountry',
+  'cf-ray',
+  'cf-visitor',
+  'cf-ew-via',
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'x-forwarded-proto',
+  'x-real-ip',
+]);
+
+const HOP_BY_HOP_RESPONSE_HEADERS = new Set([
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+]);
+
+function shouldProxyToWorker(pathname) {
+  return WORKER_API_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+export async function onRequest({ request }) {
+  const incomingUrl = new URL(request.url);
+
+  if (shouldProxyToWorker(incomingUrl.pathname)) {
+    const upstreamUrl = `${WORKER_ORIGIN}${incomingUrl.pathname}${incomingUrl.search}`;
+    const upstreamHeaders = new Headers();
+    for (const [key, value] of request.headers.entries()) {
+      if (!HOP_BY_HOP_REQUEST_HEADERS.has(key.toLowerCase())) {
+        upstreamHeaders.set(key, value);
+      }
+    }
+
+    const hasBody = !['GET', 'HEAD'].includes(request.method.toUpperCase());
+    const upstreamRes = await fetch(upstreamUrl, {
+      method: request.method,
+      headers: upstreamHeaders,
+      body: hasBody ? request.body : undefined,
+      redirect: 'manual',
+      ...(hasBody ? { duplex: 'half' } : {}),
+    });
+
+    const responseHeaders = new Headers();
+    for (const [key, value] of upstreamRes.headers.entries()) {
+      if (!HOP_BY_HOP_RESPONSE_HEADERS.has(key.toLowerCase())) {
+        responseHeaders.set(key, value);
+      }
+    }
+
+    return new Response(upstreamRes.body, {
+      status: upstreamRes.status,
+      statusText: upstreamRes.statusText,
+      headers: responseHeaders,
+    });
+  }
+
   return new Response(JSON.stringify({ error: 'Not found' }), {
     status: 404,
     headers: {

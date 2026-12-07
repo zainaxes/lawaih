@@ -15,6 +15,7 @@ import { useLawaih } from '../context/LawaihContext';
 import { getAvailableQualities, formatBytes } from '../services/offlineStorage';
 import { DownloadQuality } from '../types/catalog';
 import { SmartArtwork } from './SmartArtwork';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 export const QualityPickerSheet: React.FC = () => {
   const {
@@ -225,7 +226,7 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 6,
     marginRight: 12,
-    backgroundColor: '#282828',
+    backgroundColor: LAWAIH_TOKENS.bgCharcoal,
   },
   headerMeta: {
     flex: 1,

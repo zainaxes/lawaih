@@ -30,6 +30,7 @@ import {
   CanonicalCategorySlug,
   normalizeRouteCategorySlug,
 } from '../constants/canonicalCategories';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 type CategorySortKey = 'surah' | 'qari' | 'popular' | 'newest' | 'az' | 'duration';
 
@@ -566,7 +567,7 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
                       <option
                         key={opt.key}
                         value={opt.key}
-                        style={{ backgroundColor: '#181818', color: '#E5E5E7' }}
+                        style={{ backgroundColor: LAWAIH_TOKENS.bgEditorial, color: LAWAIH_TOKENS.textPrimary }}
                       >
                         {opt.label}
                       </option>
@@ -835,7 +836,7 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
             onPress={handleLoadMore}
             disabled={loadingMore}
           >
-            <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 13 }}>
+            <Text style={{ color: LAWAIH_TOKENS.textPrimary, fontWeight: '700', fontSize: 13 }}>
               {loadingMore ? 'Loading...' : 'Load more tracks'}
             </Text>
           </TouchableOpacity>
@@ -861,7 +862,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   nativeTitle: {
-    color: '#FFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 28,
     fontWeight: '800',
     marginTop: 6,

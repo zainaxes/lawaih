@@ -22,6 +22,7 @@ import { Book } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
 import { MostReplayedHeatmapBar } from '../components/MostReplayedHeatmapBar';
 import { LyricsView, MobileLyricsPreviewCard } from '../components/encore/LyricsView';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface NowPlayingModalProps {
   visible: boolean;
@@ -539,12 +540,12 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
               }}
             >
               {playback.isBuffering ? (
-                <ActivityIndicator size="small" color="#000000" />
+                <ActivityIndicator size="small" color={LAWAIH_TOKENS.bgVoid} />
               ) : (
                 <Ionicons
                   name={playback.isPlaying ? 'pause' : 'play'}
                   size={28}
-                  color="#000000"
+                  color={LAWAIH_TOKENS.bgVoid}
                   style={playback.isPlaying ? undefined : { marginLeft: 3 }}
                 />
               )}
@@ -865,7 +866,7 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
                     borderRadius: 9999,
                     border: '1px solid rgba(255,255,255,0.4)',
                     background: 'transparent',
-                    color: '#FFFFFF',
+                    color: LAWAIH_TOKENS.textPrimary,
                     fontSize: 12,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -958,7 +959,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   nativeTitle: {
-    color: '#FFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 22,
     fontWeight: '800',
   },

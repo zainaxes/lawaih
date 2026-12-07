@@ -13,6 +13,7 @@ import {
 import { CatalogSnapshot, sanitizeBook, sanitizeTrack } from './catalogService';
 import { telemetryService } from './telemetryService';
 import { slugifyLabel } from '../constants/encoreTheme';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 const API_BASE = Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
 
@@ -29,27 +30,27 @@ export const DEFAULT_CHART_COUNTRIES: ChartCountryOption[] = [
 ];
 
 export const DEFAULT_EXPLORE_TAGS: ExploreTag[] = [
-  { slug: 'sukun', label: 'Sukun & Tranquility', group_type: 'mood', accent_hex: '#348888', sort_order: 10 },
+  { slug: 'sukun', label: 'Sukun & Tranquility', group_type: 'mood', accent_hex: LAWAIH_TOKENS.accentPrimary, sort_order: 10 },
   { slug: 'tahajjud', label: 'Tahajjud & Night', group_type: 'mood', accent_hex: '#4A6FA5', sort_order: 20 },
-  { slug: 'fajr-morning', label: 'Fajr & Morning Azkar', group_type: 'mood', accent_hex: '#6FB3B3', sort_order: 30 },
+  { slug: 'fajr-morning', label: 'Fajr & Morning Azkar', group_type: 'mood', accent_hex: LAWAIH_TOKENS.accentPrimaryHover, sort_order: 30 },
   { slug: 'tawbah', label: 'Tawbah & Reflection', group_type: 'mood', accent_hex: '#7D6E96', sort_order: 40 },
   { slug: 'ishq-e-rasool', label: 'Ishq-e-Rasool ﷺ', group_type: 'mood', accent_hex: '#3F8C78', sort_order: 50 },
   { slug: 'tajwid-study', label: 'Focus & Tajwid Study', group_type: 'mood', accent_hex: '#5D8099', sort_order: 60 },
   { slug: 'ramadan', label: 'Ramadan & Taraweeh', group_type: 'occasion', accent_hex: '#B69262', sort_order: 110 },
-  { slug: 'jummah', label: 'Jummah & Surah Al-Kahf', group_type: 'occasion', accent_hex: '#348888', sort_order: 120 },
+  { slug: 'jummah', label: 'Jummah & Surah Al-Kahf', group_type: 'occasion', accent_hex: LAWAIH_TOKENS.accentPrimary, sort_order: 120 },
   { slug: 'rabi-ul-awwal', label: 'Rabi ul-Awwal & Milad', group_type: 'occasion', accent_hex: '#4C8B64', sort_order: 130 },
   { slug: 'eid-blessed-nights', label: 'Eid & Blessed Nights', group_type: 'occasion', accent_hex: '#A88252', sort_order: 140 },
   { slug: 'dars-e-nizami', label: 'Dars-e-Nizami Study', group_type: 'occasion', accent_hex: '#587A8A', sort_order: 150 },
-  { slug: 'quran-tilawat', label: 'Quran Tilawat', group_type: 'genre', accent_hex: '#348888', sort_order: 210 },
+  { slug: 'quran-tilawat', label: 'Quran Tilawat', group_type: 'genre', accent_hex: LAWAIH_TOKENS.accentPrimary, sort_order: 210 },
   { slug: 'naat-sharif', label: 'Naat Sharif', group_type: 'genre', accent_hex: '#4C8B64', sort_order: 220 },
-  { slug: 'bayans', label: 'Bayans & Lectures', group_type: 'genre', accent_hex: '#6FB3B3', sort_order: 230 },
+  { slug: 'bayans', label: 'Bayans & Lectures', group_type: 'genre', accent_hex: LAWAIH_TOKENS.accentPrimaryHover, sort_order: 230 },
   { slug: 'azkar-duas', label: 'Azkar & Duas', group_type: 'genre', accent_hex: '#5C7C99', sort_order: 240 },
   { slug: 'seerah', label: 'Seerah & History', group_type: 'genre', accent_hex: '#B69262', sort_order: 250 },
   { slug: 'fiqh-aqidah', label: 'Fiqh & Aqidah', group_type: 'genre', accent_hex: '#8E735B', sort_order: 260 },
   { slug: 'tasawwuf', label: 'Tasawwuf & Ihsan', group_type: 'genre', accent_hex: '#7D6E96', sort_order: 270 },
   { slug: 'manqabat', label: 'Manqabat', group_type: 'genre', accent_hex: '#5A8577', sort_order: 280 },
-  { slug: 'arabic', label: 'Arabic · العربية', group_type: 'language', accent_hex: '#348888', sort_order: 310 },
-  { slug: 'urdu', label: 'Urdu · اردو', group_type: 'language', accent_hex: '#6FB3B3', sort_order: 320 },
+  { slug: 'arabic', label: 'Arabic · العربية', group_type: 'language', accent_hex: LAWAIH_TOKENS.accentPrimary, sort_order: 310 },
+  { slug: 'urdu', label: 'Urdu · اردو', group_type: 'language', accent_hex: LAWAIH_TOKENS.accentPrimaryHover, sort_order: 320 },
   { slug: 'english', label: 'English', group_type: 'language', accent_hex: '#5D8099', sort_order: 330 },
   { slug: 'punjabi', label: 'Punjabi · پنجابی', group_type: 'language', accent_hex: '#8C7A5B', sort_order: 340 },
   { slug: 'farsi', label: 'Farsi · فارسی', group_type: 'language', accent_hex: '#7D6E96', sort_order: 350 },
@@ -504,7 +505,7 @@ export async function fetchMoodDetail(
       slug,
       label: slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
       group_type: 'mood' as const,
-      accent_hex: '#348888',
+      accent_hex: LAWAIH_TOKENS.accentPrimary,
       sort_order: 999,
     };
   const tracks = enforceLocalCreatorDiversity(catalog?.tracks || [], 40);

@@ -21,6 +21,8 @@ import {
   sendLamhatEvent,
 } from '../services/phase2Service';
 import { Track } from '../types/catalog';
+import { LAWAIH_TOKENS } from '../theme/tokens';
+import { Z_LOCAL } from '../theme/zIndex';
 
 interface LamhatPlayerProps {
   seedTrackId?: string;
@@ -622,7 +624,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
               style={nativeStyles.fullBtn}
               onPress={() => handleConvertToFullTrack(activeClip)}
             >
-              <Ionicons name="play" size={18} color="#000000" />
+              <Ionicons name="play" size={18} color={LAWAIH_TOKENS.bgVoid} />
               <Text style={nativeStyles.fullBtnText}>
                 {activeClip.category_slug === 'quran' ? 'Listen to Full Surah' : 'Listen to Full Lecture'}
               </Text>
@@ -662,7 +664,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
           top: 0,
           left: 0,
           right: 0,
-          zIndex: 20,
+          zIndex: Z_LOCAL.CHROME,
           padding:
             'calc(16px + var(--sat)) max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left))',
           background: 'linear-gradient(180deg, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0) 100%)',
@@ -688,7 +690,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
               display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
-              color: '#FFFFFF',
+              color: LAWAIH_TOKENS.textPrimary,
               fontSize: 16,
               fontWeight: 800,
               letterSpacing: -0.3,
@@ -740,7 +742,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
               border: '1px solid rgba(255,255,255,0.16)',
               backgroundColor: 'rgba(18,18,18,0.65)',
               backdropFilter: 'blur(12px)',
-              color: '#FFFFFF',
+              color: LAWAIH_TOKENS.textPrimary,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -762,7 +764,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                 border: '1px solid rgba(255,255,255,0.16)',
                 backgroundColor: 'rgba(18,18,18,0.65)',
                 backdropFilter: 'blur(12px)',
-                color: '#FFFFFF',
+                color: LAWAIH_TOKENS.textPrimary,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -789,7 +791,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
           }}
         >
           <Ionicons name="sparkles" size={32} color={ENCORE.accentGreen} />
-          <span style={{ fontSize: 15, fontWeight: 700, color: '#FFFFFF' }}>
+          <span style={{ fontSize: 15, fontWeight: 700, color: LAWAIH_TOKENS.textPrimary }}>
             Preparing your Lamhat reflections…
           </span>
         </div>
@@ -805,7 +807,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
             color: ENCORE.textSecondary,
           }}
         >
-          <span style={{ fontSize: 16, fontWeight: 700, color: '#FFFFFF' }}>
+          <span style={{ fontSize: 16, fontWeight: 700, color: LAWAIH_TOKENS.textPrimary }}>
             No clips available for this mood yet
           </span>
           <button
@@ -817,7 +819,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
               borderRadius: 9999,
               border: 'none',
               backgroundColor: ENCORE.accentGreen,
-              color: '#000000',
+              color: LAWAIH_TOKENS.bgVoid,
               fontWeight: 800,
               cursor: 'pointer',
             }}
@@ -992,7 +994,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                             fontSize: isQuran ? 28 : 22,
                             lineHeight: isQuran ? 1.75 : 1.45,
                             fontWeight: 700,
-                            color: '#FFFFFF',
+                            color: LAWAIH_TOKENS.textPrimary,
                             fontFamily: isQuran
                               ? "'Noto Naskh Arabic', 'Amiri', serif"
                               : "'Plus Jakarta Sans', 'Noto Nastaliq Urdu', sans-serif",
@@ -1046,7 +1048,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                             fontSize: 22,
                             lineHeight: 1.4,
                             fontWeight: 800,
-                            color: '#FFFFFF',
+                            color: LAWAIH_TOKENS.textPrimary,
                             textShadow: '0 4px 18px rgba(0,0,0,0.6)',
                           }}
                         >
@@ -1091,7 +1093,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                           margin: 0,
                           fontSize: 19,
                           fontWeight: 800,
-                          color: '#FFFFFF',
+                          color: LAWAIH_TOKENS.textPrimary,
                           letterSpacing: -0.3,
                         }}
                       >
@@ -1137,7 +1139,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                           borderRadius: 9999,
                           border: 'none',
                           backgroundColor: ENCORE.accentGreen,
-                          color: '#000000',
+                          color: LAWAIH_TOKENS.bgVoid,
                           fontSize: 14,
                           fontWeight: 800,
                           display: 'inline-flex',
@@ -1147,7 +1149,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                           boxShadow: '0 0 24px rgba(52, 136, 136,0.45)',
                         }}
                       >
-                        <Ionicons name="play-circle" size={20} color="#000000" />
+                        <Ionicons name="play-circle" size={20} color={LAWAIH_TOKENS.bgVoid} />
                         <span>
                           {isQuran
                             ? 'Listen to Full Surah'
@@ -1167,7 +1169,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                             borderRadius: 9999,
                             border: '1px solid rgba(255,255,255,0.2)',
                             backgroundColor: 'rgba(18,18,18,0.55)',
-                            color: '#FFFFFF',
+                            color: LAWAIH_TOKENS.textPrimary,
                             fontSize: 12,
                             fontWeight: 700,
                             cursor: 'pointer',
@@ -1187,7 +1189,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                     position: 'absolute',
                     right: 'max(16px, env(safe-area-inset-right))',
                     bottom: 'calc(112px + var(--sab))',
-                    zIndex: 12,
+                    zIndex: Z_LOCAL.CONTENT_RAISED,
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
@@ -1208,7 +1210,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                       gap: 4,
                       background: 'transparent',
                       border: 'none',
-                      color: '#FFFFFF',
+                      color: LAWAIH_TOKENS.textPrimary,
                       cursor: 'pointer',
                     }}
                   >
@@ -1245,7 +1247,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                       gap: 4,
                       background: 'transparent',
                       border: 'none',
-                      color: '#FFFFFF',
+                      color: LAWAIH_TOKENS.textPrimary,
                       cursor: 'pointer',
                     }}
                   >
@@ -1278,7 +1280,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                       gap: 4,
                       background: 'transparent',
                       border: 'none',
-                      color: '#FFFFFF',
+                      color: LAWAIH_TOKENS.textPrimary,
                       cursor: 'pointer',
                     }}
                   >
@@ -1313,7 +1315,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                         borderRadius: '50%',
                         backgroundColor: 'rgba(18,18,18,0.6)',
                         border: '1px solid rgba(255,255,255,0.12)',
-                        color: '#FFFFFF',
+                        color: LAWAIH_TOKENS.textPrimary,
                         opacity: idx === 0 ? 0.3 : 0.9,
                         cursor: idx === 0 ? 'default' : 'pointer',
                         display: 'flex',
@@ -1334,7 +1336,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                         borderRadius: '50%',
                         backgroundColor: 'rgba(18,18,18,0.6)',
                         border: '1px solid rgba(255,255,255,0.12)',
-                        color: '#FFFFFF',
+                        color: LAWAIH_TOKENS.textPrimary,
                         opacity: idx >= clips.length - 1 ? 0.3 : 0.9,
                         cursor: idx >= clips.length - 1 ? 'default' : 'pointer',
                         display: 'flex',
@@ -1362,7 +1364,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                     right: 0,
                     bottom: 'var(--sab)',
                     height: 18,
-                    zIndex: 15,
+                    zIndex: Z_LOCAL.CONTROLS,
                     display: 'flex',
                     alignItems: 'flex-end',
                     cursor: 'pointer',
@@ -1421,7 +1423,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 800 }}>
+              <span style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 16, fontWeight: 800 }}>
                 Add to Playlist
               </span>
               <button
@@ -1475,7 +1477,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                     borderRadius: 8,
                     border: 'none',
                     backgroundColor: ENCORE.bgElevated,
-                    color: '#FFFFFF',
+                    color: LAWAIH_TOKENS.textPrimary,
                     textAlign: 'left',
                     fontSize: 13,
                     fontWeight: 600,
@@ -1496,7 +1498,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
 const nativeStyles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: LAWAIH_TOKENS.bgVoid,
     padding: 20,
     justifyContent: 'space-between',
   },
@@ -1507,7 +1509,7 @@ const nativeStyles = StyleSheet.create({
     marginTop: 24,
   },
   title: {
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 22,
     fontWeight: '800',
   },
@@ -1515,14 +1517,14 @@ const nativeStyles = StyleSheet.create({
     padding: 8,
   },
   card: {
-    backgroundColor: '#121212',
+    backgroundColor: LAWAIH_TOKENS.bgBase,
     borderRadius: 16,
     padding: 20,
     gap: 12,
     marginBottom: 40,
   },
   clipTitle: {
-    color: '#FFFFFF',
+    color: LAWAIH_TOKENS.textPrimary,
     fontSize: 20,
     fontWeight: '800',
   },
@@ -1541,7 +1543,7 @@ const nativeStyles = StyleSheet.create({
     gap: 8,
   },
   fullBtnText: {
-    color: '#000000',
+    color: LAWAIH_TOKENS.bgVoid,
     fontWeight: '800',
     fontSize: 15,
   },

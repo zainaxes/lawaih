@@ -35,6 +35,8 @@ import {
   normalizeBookTitle,
   resolveScholarAvatar,
 } from '../utils/catalogHygiene';
+import { LAWAIH_TOKENS } from '../theme/tokens';
+import { Z_INDEX } from '../theme/zIndex';
 
 const ObservedShelfSlot: React.FC<{
   track: Track;
@@ -884,7 +886,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             style={{
               position: 'sticky',
               top: 0,
-              zIndex: 25,
+              zIndex: Z_INDEX.STICKY_HEADER,
               height: 56,
               padding: '0 24px',
               display: 'flex',
@@ -915,7 +917,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     borderRadius: ENCORE.radiusPill,
                     border: 'none',
                     backgroundColor: active ? '#FFFFFF' : 'rgba(255, 255, 255, 0.08)',
-                    color: active ? '#000000' : '#FFFFFF',
+                    color: active ? LAWAIH_TOKENS.bgVoid : '#FFFFFF',
                     fontSize: 13,
                     fontWeight: active ? 700 : 500,
                     whiteSpace: 'nowrap',
@@ -1022,7 +1024,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                             justifyContent: 'center',
                           }}
                         >
-                          <Ionicons name="heart" size={20} color="#E5E5E7" />
+                          <Ionicons name="heart" size={20} color={LAWAIH_TOKENS.textPrimary} />
                         </div>
                       ) : (
                         <SmartArtwork
@@ -1073,7 +1075,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                             width: 36,
                             height: 36,
                             borderRadius: '50%',
-                            backgroundColor: '#348888',
+                            backgroundColor: LAWAIH_TOKENS.accentPrimary,
                             border: 'none',
                             display: 'flex',
                             alignItems: 'center',

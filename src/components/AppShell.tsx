@@ -83,6 +83,7 @@ import {
   fetchUserModerationAlerts,
   UserModerationNotification,
 } from '../services/creatorService';
+import { LAWAIH_TOKENS } from '../theme/tokens';
 
 const MOBILE_TOP_CHIPS = [
   { key: 'all', label: 'All', path: '/' },
@@ -167,7 +168,7 @@ export const AppShell: React.FC = () => {
 
     if (isCapacitorNative()) {
       StatusBar.setStyle({ style: StatusBarStyle.Dark }).catch(() => {});
-      StatusBar.setBackgroundColor({ color: '#121212' }).catch(() => {});
+      StatusBar.setBackgroundColor({ color: LAWAIH_TOKENS.bgBase }).catch(() => {});
       SplashScreen.hide().catch(() => {});
     }
 
@@ -1128,7 +1129,7 @@ export const AppShell: React.FC = () => {
           <div
             style={{
               backgroundColor: ENCORE.accentGreen,
-              color: '#000000',
+              color: LAWAIH_TOKENS.bgVoid,
               padding: '8px 16px',
               display: 'flex',
               alignItems: 'center',
@@ -1149,7 +1150,7 @@ export const AppShell: React.FC = () => {
                 }}
                 style={{
                   backgroundColor: '#000',
-                  color: '#FFF',
+                  color: LAWAIH_TOKENS.textPrimary,
                   border: 'none',
                   borderRadius: 9999,
                   padding: '4px 12px',
@@ -1263,46 +1264,50 @@ export const AppShell: React.FC = () => {
               <LawaihMarkSvg size={34} />
             </button>
 
-            <div
-              className="encore-no-scrollbar"
-              style={{
-                flex: 1,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                overflowX: 'auto',
-                minWidth: 0,
-              }}
-            >
-              {MOBILE_TOP_CHIPS.map((chip) => {
-                const targetPath = chip.path === '/' ? webPlayerHome : chip.path;
-                const active =
-                  (chip.path === '/' && router.route.name === 'home') ||
-                  router.path === targetPath;
-                return (
-                  <button
-                    key={chip.key}
-                    type="button"
-                    onClick={() => router.navigate(targetPath)}
-                    style={{
-                      height: 30,
-                      padding: '0 12px',
-                      borderRadius: 9999,
-                      border: 'none',
-                      backgroundColor: active ? '#FFFFFF' : 'rgba(255, 255, 255, 0.08)',
-                      color: active ? '#000000' : '#FFFFFF',
-                      fontSize: 12.5,
-                      fontWeight: active ? 700 : 500,
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {chip.label}
-                  </button>
-                );
-              })}
-            </div>
+            {router.route.name !== 'home' ? (
+              <div
+                className="encore-no-scrollbar"
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  overflowX: 'auto',
+                  minWidth: 0,
+                }}
+              >
+                {MOBILE_TOP_CHIPS.map((chip) => {
+                  const targetPath = chip.path === '/' ? webPlayerHome : chip.path;
+                  const active = router.path === targetPath;
+                  return (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      onClick={() => router.navigate(targetPath)}
+                      style={{
+                        height: 30,
+                        padding: '0 12px',
+                        borderRadius: 9999,
+                        border: active
+                          ? '1px solid #E5E5E7'
+                          : '1px solid rgba(229, 229, 231, 0.10)',
+                        backgroundColor: active ? '#E5E5E7' : '#1C1D20',
+                        color: active ? LAWAIH_TOKENS.bgVoid : '#E5E5E7',
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div style={{ flex: 1 }} />
+            )}
 
             <button
               type="button"
@@ -1359,7 +1364,7 @@ export const AppShell: React.FC = () => {
               flex: 1,
               minWidth: 0,
               minHeight: 0,
-              backgroundColor: ENCORE.bgBase,
+              backgroundColor: LAWAIH_TOKENS.bgCanvas,
               borderRadius: isDesktop ? ENCORE.radiusPanel : 0,
               overflowY: isDesktop && lyricsOpen && playback.currentTrack ? 'hidden' : 'auto',
               overflowX: 'hidden',
@@ -1886,9 +1891,9 @@ export const AppShell: React.FC = () => {
               left: isDesktop ? 296 : 14,
               bottom: isDesktop ? 84 : 'calc(132px + var(--sab))',
               maxWidth: 'calc(100vw - 28px)',
-              backgroundColor: '#162424',
+              backgroundColor: LAWAIH_TOKENS.bgEditorial,
               border: '1px solid rgba(52, 136, 136, 0.4)',
-              color: '#E5E5E7',
+              color: LAWAIH_TOKENS.textPrimary,
               padding: '7px 10px 7px 13px',
               borderRadius: 9999,
               fontSize: 12.5,
@@ -1905,7 +1910,7 @@ export const AppShell: React.FC = () => {
                 width: 7,
                 height: 7,
                 borderRadius: '50%',
-                backgroundColor: '#348888',
+                backgroundColor: LAWAIH_TOKENS.accentPrimary,
                 flexShrink: 0,
               }}
             />
@@ -1991,7 +1996,7 @@ export const AppShell: React.FC = () => {
                         borderRadius: 9999,
                         border: 'none',
                         backgroundColor: companionTab === t.key ? '#FFFFFF' : ENCORE.bgChip,
-                        color: companionTab === t.key ? '#000000' : ENCORE.textPrimary,
+                        color: companionTab === t.key ? LAWAIH_TOKENS.bgVoid : ENCORE.textPrimary,
                         fontSize: 12.5,
                         fontWeight: 700,
                         cursor: 'pointer',
@@ -2071,8 +2076,8 @@ export const AppShell: React.FC = () => {
               left: '50%',
               bottom: isDesktop ? 92 : 132,
               transform: 'translateX(-50%)',
-              backgroundColor: playback.error ? '#1F3333' : ENCORE.textPrimary,
-              color: playback.error ? '#E5E5E7' : ENCORE.bgVoid,
+              backgroundColor: playback.error ? LAWAIH_TOKENS.bgElevated : ENCORE.textPrimary,
+              color: playback.error ? LAWAIH_TOKENS.textPrimary : ENCORE.bgVoid,
               border: playback.error ? '1px solid rgba(111, 179, 179, 0.45)' : 'none',
               padding: playback.error ? '8px 12px 8px 18px' : '10px 20px',
               borderRadius: 9999,
@@ -2097,7 +2102,7 @@ export const AppShell: React.FC = () => {
                 style={{
                   border: 'none',
                   borderRadius: 9999,
-                  backgroundColor: '#348888',
+                  backgroundColor: LAWAIH_TOKENS.accentPrimary,
                   color: '#FFFFFF',
                   padding: '5px 12px',
                   fontSize: 12.5,
@@ -2156,7 +2161,7 @@ export const AppShell: React.FC = () => {
                 <Text
                   style={[
                     styles.nativeTabLabel,
-                    active && { color: '#FFF' },
+                    active && { color: LAWAIH_TOKENS.textPrimary },
                   ]}
                 >
                   {t.label}
