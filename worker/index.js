@@ -1542,6 +1542,15 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
     };
   }
 
+  if (cleanPath === '/import') {
+    return {
+      ...defaultMeta,
+      title: 'Import from Spotify & YouTube · Lawaih',
+      description: 'Migrate your playlists or favorite Sunni Qaris and scholars into Lawaih in 15 seconds — no login required.',
+      noindex: true,
+    };
+  }
+
   return defaultMeta;
 }
 

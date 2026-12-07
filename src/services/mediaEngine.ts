@@ -82,6 +82,7 @@ class MediaEngine {
   private bgSurvivalSentForTrackId: string | null = null;
   private prefetchedForTrackId: string | null = null;
   private lastPlayedTrack: Track | null = null;
+  private playHistory: Track[] = [];
 
   constructor() {
     this.initAudioSession();
@@ -656,11 +657,21 @@ class MediaEngine {
     queue?: Track[],
     startPositionMillis = 0,
     forcedMode?: PlaybackMode,
-    autoPlay = true
+    autoPlay = true,
+    isFromHistory = false
   ): Promise<void> {
     const prevTrackBeforeSwitch = this.state.currentTrack;
     if (prevTrackBeforeSwitch && prevTrackBeforeSwitch.id !== track.id) {
       this.evaluatePreviousTrackTelemetry('switch');
+      if (!isFromHistory && !prevTrackBeforeSwitch.is_live_stream) {
+        const lastHist = this.playHistory[this.playHistory.length - 1];
+        if (!lastHist || lastHist.id !== prevTrackBeforeSwitch.id) {
+          this.playHistory.push(prevTrackBeforeSwitch);
+          if (this.playHistory.length > 50) {
+            this.playHistory.shift();
+          }
+        }
+      }
     }
     this.lastPlayedTrack = prevTrackBeforeSwitch;
 
@@ -1020,7 +1031,7 @@ class MediaEngine {
       this.checkABLoopAndSleep(posMillis);
       this.updateTelemetryAndPrefetch(posMillis, durMillis, isPlaying);
       this.persistResumeIfNeeded(false);
-    }, 450);
+    }, 250);
   }
 
   public handleNativeStatus(status: AudioStatus) {
@@ -1157,8 +1168,9 @@ class MediaEngine {
   }
 
   public async setPlaybackRate(rate: number) {
+    if (!this.state.currentTrack) return;
     this.emit({ playbackRate: rate });
-    if (this.state.currentTrack?.is_live_stream) return;
+    if (this.state.currentTrack.is_live_stream) return;
     if (Platform.OS === 'web') {
       if (this.webAudio) this.webAudio.playbackRate = rate;
       if (this.webVideo) this.webVideo.playbackRate = rate;
@@ -1182,6 +1194,7 @@ class MediaEngine {
   }
 
   public setSleepTimer(option: number | 'end_of_track' | null) {
+    if (option !== null && !this.state.currentTrack) return;
     if (this.sleepTimeoutId) {
       clearTimeout(this.sleepTimeoutId);
       this.sleepTimeoutId = null;
@@ -1204,17 +1217,31 @@ class MediaEngine {
   }
 
   public setLoopPointA() {
+    if (!this.state.currentTrack || this.state.currentTrack.is_live_stream) return;
+    const nowMs = Math.max(0, Math.round(this.getPreciseCurrentTimeMs()));
     this.emit({
       abLoop: {
-        aMillis: this.state.positionMillis,
-        bMillis: this.state.abLoop.bMillis,
+        aMillis: nowMs,
+        bMillis: null,
       },
     });
   }
 
   public setLoopPointB() {
-    const a = this.state.abLoop.aMillis ?? 0;
-    const b = Math.max(a + 1000, this.state.positionMillis);
+    if (!this.state.currentTrack || this.state.currentTrack.is_live_stream) return;
+    const nowMs = Math.max(0, Math.round(this.getPreciseCurrentTimeMs()));
+    const aRaw = this.state.abLoop.aMillis ?? 0;
+    const durMs =
+      this.state.durationMillis || (this.state.currentTrack.duration_sec || 0) * 1000;
+    let a = aRaw;
+    let b = nowMs;
+    if (b < a) {
+      a = nowMs;
+      b = aRaw;
+    }
+    if (b - a < 1000) {
+      b = durMs > 0 ? Math.min(durMs, a + 1000) : a + 1000;
+    }
     this.emit({
       abLoop: { aMillis: a, bMillis: b },
     });
@@ -1267,14 +1294,48 @@ class MediaEngine {
   }
 
   public async playPrevious() {
-    const { queue, queueIndex, positionMillis } = this.state;
-    if (queue.length === 0) return;
-    if (positionMillis > 4000) {
+    const { queue, queueIndex, currentTrack, repeatMode } = this.state;
+    if (!currentTrack || currentTrack.is_live_stream) return;
+
+    const precisePosMs = this.getPreciseCurrentTimeMs();
+    if (precisePosMs > 3000) {
       await this.seekTo(0);
       return;
     }
-    const prevIdx = queueIndex - 1 < 0 ? queue.length - 1 : queueIndex - 1;
-    await this.playTrack(queue[prevIdx], queue, 0);
+
+    // Step back through actual listening history first (handles single-track clicks, shuffle, and queue skips)
+    while (this.playHistory.length > 0) {
+      const historyTrack = this.playHistory.pop()!;
+      if (historyTrack.id === currentTrack.id) continue;
+
+      if (queueIndex > 0 && queue[queueIndex - 1]?.id === historyTrack.id) {
+        await this.playTrack(queue[queueIndex - 1], queue, 0, undefined, true, true);
+        return;
+      }
+
+      const dedupedQueue = queue.filter((t) => t.id !== historyTrack.id);
+      const currentIdx = dedupedQueue.findIndex((t) => t.id === currentTrack.id);
+      const insertAt = currentIdx >= 0 ? currentIdx : 0;
+      const nextQueue = [
+        ...dedupedQueue.slice(0, insertAt),
+        historyTrack,
+        ...dedupedQueue.slice(insertAt),
+      ];
+      await this.playTrack(historyTrack, nextQueue, 0, undefined, true, true);
+      return;
+    }
+
+    if (queueIndex > 0 && queue[queueIndex - 1]) {
+      await this.playTrack(queue[queueIndex - 1], queue, 0, undefined, true, true);
+      return;
+    }
+
+    if (repeatMode === 'all' && queue.length > 1) {
+      await this.playTrack(queue[queue.length - 1], queue, 0, undefined, true, true);
+      return;
+    }
+
+    await this.seekTo(0);
   }
 
   public toggleShuffle() {

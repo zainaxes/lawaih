@@ -25,6 +25,9 @@ interface GlobalTopBarProps {
   onInstallApp: () => void;
   isInstalled?: boolean;
   searchInputRef?: React.RefObject<HTMLInputElement | null>;
+  profileMenuOpen?: boolean;
+  onToggleProfileMenu?: () => void;
+  onClosePopover?: () => void;
 }
 
 export const LawaihMarkSvg: React.FC<{ size?: number }> = ({ size = 36 }) => {
@@ -78,8 +81,27 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
   onInstallApp,
   isInstalled = false,
   searchInputRef,
+  profileMenuOpen,
+  onToggleProfileMenu,
+  onClosePopover,
 }) => {
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [localProfileMenuOpen, setLocalProfileMenuOpen] = useState(false);
+  const isProfileOpen = profileMenuOpen ?? localProfileMenuOpen;
+  const toggleProfileMenu = () => {
+    if (onToggleProfileMenu) {
+      onToggleProfileMenu();
+    } else {
+      setLocalProfileMenuOpen((v) => !v);
+    }
+  };
+  const closeProfileMenu = () => {
+    if (onClosePopover) {
+      onClosePopover();
+    } else {
+      setLocalProfileMenuOpen(false);
+    }
+  };
+
   const localRef = useRef<HTMLInputElement | null>(null);
   const inputRef = searchInputRef || localRef;
   const [focused, setFocused] = useState(false);
@@ -108,19 +130,29 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
   if (Platform.OS !== 'web') return null;
 
   const isMacDesktop = isTauriDesktop() && getPlatform() === 'macos';
+  const isProdMainHost =
+    typeof window !== 'undefined' &&
+    window.location.hostname.toLowerCase() === 'lawaih.zainaxes.com';
 
   return (
     <header
       data-tauri-drag-region={isTauriDesktop() ? '' : undefined}
       style={{
-        height: 64,
-        padding: isMacDesktop ? '8px 16px 8px 80px' : '8px 16px',
+        minHeight: 'calc(64px + var(--sat))',
+        paddingTop: 'max(8px, var(--sat))',
+        paddingBottom: 8,
+        paddingLeft: isMacDesktop
+          ? 'max(80px, env(safe-area-inset-left))'
+          : 'max(16px, env(safe-area-inset-left))',
+        paddingRight: 'max(16px, env(safe-area-inset-right))',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         backgroundColor: ENCORE.bgBlack,
         flexShrink: 0,
         gap: 12,
+        position: 'relative',
+        zIndex: Z_INDEX.STICKY_HEADER,
       }}
     >
       {/* Left: Logo + History Arrows (280px) */}
@@ -136,11 +168,15 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
         <a
           href="/"
           aria-label="Lawaih Home"
+          title="Lawaih Home"
+          data-tooltip="Lawaih Home"
+          data-tooltip-align="left"
           onClick={(e) => {
             e.preventDefault();
+            closeProfileMenu();
             onGoHome();
           }}
-          className="encore-icon-hover"
+          className="encore-icon-hover lawaih-tooltip"
           style={{
             marginLeft: 6,
             display: 'inline-flex',
@@ -156,10 +192,15 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
 
         <button
           type="button"
-          aria-label="Go back"
+          aria-label="Back"
+          title="Back"
+          data-tooltip="Back"
           disabled={!canGoBack}
-          onClick={onGoBack}
-          className="encore-icon-hover"
+          onClick={() => {
+            closeProfileMenu();
+            onGoBack();
+          }}
+          className="encore-icon-hover lawaih-tooltip"
           style={{
             width: 32,
             height: 32,
@@ -180,10 +221,15 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
 
         <button
           type="button"
-          aria-label="Go forward"
+          aria-label="Forward"
+          title="Forward"
+          data-tooltip="Forward"
           disabled={!canGoForward}
-          onClick={onGoForward}
-          className="encore-icon-hover"
+          onClick={() => {
+            closeProfileMenu();
+            onGoForward();
+          }}
+          className="encore-icon-hover lawaih-tooltip"
           style={{
             width: 32,
             height: 32,
@@ -217,8 +263,13 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
         <button
           type="button"
           aria-label="Home"
-          onClick={onGoHome}
-          className="encore-home-btn"
+          title="Home"
+          data-tooltip="Home"
+          onClick={() => {
+            closeProfileMenu();
+            onGoHome();
+          }}
+          className="encore-home-btn lawaih-tooltip"
           style={{
             width: 48,
             height: 48,
@@ -243,10 +294,14 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
         {onOpenLamhat ? (
           <button
             type="button"
-            aria-label="Lamhat Clips"
+            aria-label="Lamhat · Vertical Clips"
             title="Lamhat · Vertical Clips"
-            onClick={onOpenLamhat}
-            className="encore-home-btn"
+            data-tooltip="Lamhat · Vertical Clips"
+            onClick={() => {
+              closeProfileMenu();
+              onOpenLamhat();
+            }}
+            className="encore-home-btn lawaih-tooltip"
             style={{
               width: 48,
               height: 48,
@@ -294,7 +349,10 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
             ref={inputRef as any}
             type="text"
             value={searchQuery}
-            onFocus={() => setFocused(true)}
+            onFocus={() => {
+              setFocused(true);
+              closeProfileMenu();
+            }}
             onBlur={() => setFocused(false)}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="What do you want to listen to?"
@@ -322,8 +380,10 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
             <button
               type="button"
               aria-label="Clear search"
+              title="Clear search"
+              data-tooltip="Clear search"
               onClick={() => onSearchChange('')}
-              className="encore-icon-hover"
+              className="encore-icon-hover lawaih-tooltip"
               style={{
                 background: 'transparent',
                 border: 'none',
@@ -340,9 +400,14 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
           ) : (
             <button
               type="button"
-              aria-label="Browse categories"
-              onClick={onOpenBrowse}
-              className="encore-icon-hover"
+              aria-label="Browse Categories"
+              title="Browse Categories"
+              data-tooltip="Browse Categories"
+              onClick={() => {
+                closeProfileMenu();
+                onOpenBrowse();
+              }}
+              className="encore-icon-hover lawaih-tooltip"
               style={{
                 background: 'transparent',
                 border: 'none',
@@ -374,9 +439,14 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
         {onOpenCompanionTools ? (
           <button
             type="button"
-            onClick={onOpenCompanionTools}
-            title="Salah & Qibla · Tasbih · Hijri Calendar"
-            className="encore-icon-hover"
+            aria-label="Salah & Tools"
+            title="Salah & Tools"
+            data-tooltip="Salah & Tools"
+            onClick={() => {
+              closeProfileMenu();
+              onOpenCompanionTools();
+            }}
+            className="encore-icon-hover lawaih-tooltip"
             style={{
               height: 32,
               padding: '0 12px',
@@ -401,8 +471,14 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
         {!isInstalled ? (
           <button
             type="button"
-            onClick={onInstallApp}
-            className="encore-icon-hover"
+            aria-label="Install App"
+            title="Install App"
+            data-tooltip="Install App"
+            onClick={() => {
+              closeProfileMenu();
+              onInstallApp();
+            }}
+            className="encore-icon-hover lawaih-tooltip"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -423,37 +499,43 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
           </button>
         ) : null}
 
-        <div style={{ position: 'relative' }}>
+        <div data-lawaih-popover-root="profile" style={{ position: 'relative' }}>
           <button
             type="button"
-            aria-label="Profile & Settings menu"
-            onClick={() => setProfileMenuOpen((v) => !v)}
-            className="encore-home-btn"
+            aria-label="Account"
+            title="Account"
+            data-tooltip="Account"
+            data-tooltip-align="right"
+            aria-haspopup="menu"
+            aria-expanded={isProfileOpen}
+            onClick={toggleProfileMenu}
+            className="encore-home-btn lawaih-tooltip"
             style={{
               width: 36,
               height: 36,
               borderRadius: '50%',
-              backgroundColor: ENCORE.bgElevated,
+              backgroundColor: isProfileOpen ? ENCORE.bgCharcoal : ENCORE.bgElevated,
               border: 'none',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              color: profileMenuOpen ? ENCORE.textPrimary : ENCORE.textSecondary,
+              color: isProfileOpen ? ENCORE.textPrimary : ENCORE.textSecondary,
               transition: 'background-color 150ms ease',
             }}
           >
             <Ionicons name="person-circle-outline" size={20} color="currentColor" />
           </button>
 
-          {profileMenuOpen ? (
+          {isProfileOpen ? (
             <div
               role="menu"
+              aria-label="Account menu"
               style={{
                 position: 'absolute',
                 top: 44,
                 right: 0,
-                width: 236,
+                width: 244,
                 backgroundColor: ENCORE.bgCharcoal,
                 borderRadius: ENCORE.radiusCard,
                 padding: 4,
@@ -462,53 +544,77 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
                 zIndex: Z_INDEX.POPOVER_MENU,
               }}
             >
-              {[
-                {
-                  icon: 'bar-chart-outline' as const,
-                  label: 'Reflection Recap',
-                  subtitle: 'Your listening journey',
-                  action: () => {
-                    setProfileMenuOpen(false);
-                    onNavigate?.('/recap');
-                  },
-                },
-                {
-                  icon: 'analytics-outline' as const,
-                  label: 'Creator Studio',
-                  subtitle: 'Releases, clips & analytics',
-                  action: () => {
-                    setProfileMenuOpen(false);
-                    onNavigate?.('/studio');
-                  },
-                },
-                ...(onOpenLawaihPlus
-                  ? [
-                      {
-                        icon: 'sparkles-outline' as const,
-                        label: 'Lawaih Plus',
-                        subtitle: 'Coming soon',
-                        action: () => {
-                          setProfileMenuOpen(false);
-                          onOpenLawaihPlus();
-                        },
-                      },
-                    ]
-                  : []),
-                {
-                  icon: 'settings-outline' as const,
-                  label: 'Settings',
-                  subtitle: 'Playback & preferences',
-                  action: () => {
-                    setProfileMenuOpen(false);
-                    onOpenSettings();
-                  },
-                },
-              ].map((item) => (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeProfileMenu();
+                  onNavigate?.('/recap');
+                }}
+                className="encore-sidebar-row"
+                style={{
+                  width: '100%',
+                  padding: '10px 12px',
+                  borderRadius: 4,
+                  border: 'none',
+                  background: 'transparent',
+                  color: ENCORE.textPrimary,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                }}
+              >
+                <Ionicons name="bar-chart-outline" size={17} color="#B3B3B3" />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700 }}>Reflection Recap</div>
+                  <div style={{ fontSize: 11, color: ENCORE.textSecondary }}>
+                    Your listening journey
+                  </div>
+                </div>
+              </button>
+
+              {isProdMainHost ? (
+                <a
+                  href="https://creator.lawaih.zainaxes.com/dashboard"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  role="menuitem"
+                  onClick={closeProfileMenu}
+                  className="encore-sidebar-row"
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: 4,
+                    border: 'none',
+                    background: 'transparent',
+                    color: ENCORE.textPrimary,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    textAlign: 'left',
+                    textDecoration: 'none',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Ionicons name="analytics-outline" size={17} color="#B3B3B3" />
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700 }}>Lawaih for Creators</div>
+                    <div style={{ fontSize: 11, color: ENCORE.textSecondary }}>
+                      Creator portal &amp; uploads
+                    </div>
+                  </div>
+                  <Ionicons name="open-outline" size={14} color={ENCORE.textSubdued} />
+                </a>
+              ) : (
                 <button
-                  key={item.label}
                   type="button"
                   role="menuitem"
-                  onClick={item.action}
+                  onClick={() => {
+                    closeProfileMenu();
+                    onNavigate?.('/creators/dashboard');
+                  }}
                   className="encore-sidebar-row"
                   style={{
                     width: '100%',
@@ -524,13 +630,77 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
                     cursor: 'pointer',
                   }}
                 >
-                  <Ionicons name={item.icon} size={17} color="#B3B3B3" />
+                  <Ionicons name="analytics-outline" size={17} color="#B3B3B3" />
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700 }}>{item.label}</div>
-                    <div style={{ fontSize: 11, color: ENCORE.textSecondary }}>{item.subtitle}</div>
+                    <div style={{ fontSize: 13, fontWeight: 700 }}>Lawaih for Creators</div>
+                    <div style={{ fontSize: 11, color: ENCORE.textSecondary }}>
+                      Creator portal &amp; uploads
+                    </div>
                   </div>
                 </button>
-              ))}
+              )}
+
+              {onOpenLawaihPlus ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    closeProfileMenu();
+                    onOpenLawaihPlus();
+                  }}
+                  className="encore-sidebar-row"
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: 4,
+                    border: 'none',
+                    background: 'transparent',
+                    color: ENCORE.textPrimary,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Ionicons name="sparkles-outline" size={17} color="#B3B3B3" />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700 }}>Lawaih Plus</div>
+                    <div style={{ fontSize: 11, color: ENCORE.textSecondary }}>Coming soon</div>
+                  </div>
+                </button>
+              ) : null}
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeProfileMenu();
+                  onOpenSettings();
+                }}
+                className="encore-sidebar-row"
+                style={{
+                  width: '100%',
+                  padding: '10px 12px',
+                  borderRadius: 4,
+                  border: 'none',
+                  background: 'transparent',
+                  color: ENCORE.textPrimary,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                }}
+              >
+                <Ionicons name="settings-outline" size={17} color="#B3B3B3" />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700 }}>Settings</div>
+                  <div style={{ fontSize: 11, color: ENCORE.textSecondary }}>
+                    Playback &amp; preferences
+                  </div>
+                </div>
+              </button>
             </div>
           ) : null}
         </div>

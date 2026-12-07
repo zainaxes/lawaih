@@ -38,6 +38,7 @@ import { BlendView } from './BlendView';
 import { RecapStories } from './RecapStories';
 import { CreatorStudio } from './CreatorStudio';
 import { LawaihPlusModal } from './LawaihPlusModal';
+import { MigrationImporter } from './MigrationImporter';
 import { AdminMLOpsDashboard } from './AdminMLOpsDashboard';
 import { DevicePickerPopover } from './DevicePickerPopover';
 import { DriveModeOverlay } from './DriveModeOverlay';
@@ -140,6 +141,7 @@ export const AppShell: React.FC = () => {
   const [fullPlayerVisible, setFullPlayerVisible] = useState<boolean>(false);
   const [mushafModalVisible, setMushafModalVisible] = useState<boolean>(false);
   const [lyricsOpen, setLyricsOpen] = useState<boolean>(false);
+  const [activePopover, setActivePopover] = useState<'profile' | 'library-create' | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     track: Track;
     coords?: { x: number; y: number };
@@ -248,19 +250,35 @@ export const AppShell: React.FC = () => {
     }
   }, [router.route.name, settingsOpen, openSettings]);
 
-  // Reset offline toast dismissal whenever browser returns online
+  // Offline mode detection: strictly bound to real browser offline status (online/offline events)
+  // so the pill NEVER stays stuck when online and streaming.
+  const isBrowserOffline =
+    Platform.OS === 'web'
+      ? !pwa.isWebOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)
+      : !isOnline;
   const isEffectivelyOffline =
-    !isOnline &&
-    !pwa.isWebOnline &&
-    !(playback.isPlaying && !playback.isOfflinePlayback) &&
-    (Platform.OS !== 'web' || typeof navigator === 'undefined' || navigator.onLine === false);
-  const isPlayingOfflineTrack = Boolean(playback.currentTrack && playback.isOfflinePlayback);
+    isBrowserOffline && !(playback.isPlaying && !playback.isOfflinePlayback);
+  const isPlayingOfflineTrack = Boolean(
+    isBrowserOffline && playback.currentTrack && playback.isOfflinePlayback
+  );
 
   useEffect(() => {
-    if (!isEffectivelyOffline && !isPlayingOfflineTrack) {
+    if (!isBrowserOffline) {
       setOfflineToastDismissed(false);
     }
-  }, [isEffectivelyOffline, isPlayingOfflineTrack]);
+  }, [isBrowserOffline]);
+
+  // Global popover manager: close Profile / Sidebar '+' menus on outside click
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !activePopover || typeof document === 'undefined') return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('[data-lawaih-popover-root]')) return;
+      setActivePopover(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [activePopover]);
 
   // Phase 4: Bind OS MediaSession lock-screen controls, headphone disconnect & cursor persistence
   const playbackRef = useRef(playback);
@@ -428,8 +446,9 @@ export const AppShell: React.FC = () => {
     }
   }, [router.route.name, togglePlayPause]);
 
-  // Reset center stage scroll & close lyrics overlay on route change
+  // Reset center stage scroll, close popovers & lyrics overlay on route change
   useEffect(() => {
+    setActivePopover(null);
     setLyricsOpen(false);
     if (mainStageRef.current) {
       mainStageRef.current.scrollTop = 0;
@@ -441,7 +460,9 @@ export const AppShell: React.FC = () => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (driveModeOpen) setDriveModeOpen(false);
+        if (activePopover) setActivePopover(null);
+        else if (companionDrawerOpen) setCompanionDrawerOpen(false);
+        else if (driveModeOpen) setDriveModeOpen(false);
         else if (connectOpen) setConnectOpen(false);
         else if (shortcutsModalVisible) setShortcutsModalVisible(false);
         else if (iosInstallModalOpen) setIosInstallModalOpen(false);
@@ -505,6 +526,8 @@ export const AppShell: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    activePopover,
+    companionDrawerOpen,
     driveModeOpen,
     connectOpen,
     shortcutsModalVisible,
@@ -715,6 +738,9 @@ export const AppShell: React.FC = () => {
         hijri: 'Hijri Calendar · Lawaih',
       };
       title = toolTitles[route.tool];
+    } else if (route.name === 'import') {
+      title = 'Import from Spotify & YouTube · Lawaih';
+      desc = 'Migrate your playlists or favorite Sunni Qaris and scholars into Lawaih in 15 seconds — no login required.';
     } else if (route.name === 'settings') {
       title = 'Settings · Lawaih';
       desc = 'Manage Lawaih library backups, feed preferences, and offline settings.';
@@ -758,7 +784,7 @@ export const AppShell: React.FC = () => {
 
     let robotsMeta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
     const existingCanonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
-    const isNoIndex = isNotFound || route.name === 'settings';
+    const isNoIndex = isNotFound || route.name === 'settings' || route.name === 'import';
 
     if (isNoIndex) {
       if (isNotFound && existingCanonical) existingCanonical.remove();
@@ -986,6 +1012,7 @@ export const AppShell: React.FC = () => {
             onNavigate={router.navigate}
           />
         );
+      case 'import':
       case 'settings':
         return (
           <HomeScreen
@@ -1015,8 +1042,7 @@ export const AppShell: React.FC = () => {
 
   // WEB SHELL (Desktop 4-Region & Mobile Touch Shell + Editorial Landing + Creators Portal)
   if (Platform.OS === 'web') {
-    const isWebBrowser = !isCapacitorNative() && !isTauriDesktop();
-    const webPlayerHome = isWebBrowser ? '/listen' : '/';
+    const webPlayerHome = '/';
 
     if (router.route.name === 'landing') {
       return (
@@ -1161,14 +1187,19 @@ export const AppShell: React.FC = () => {
             onInstallApp={handleInstallApp}
             isInstalled={pwa.isInstalled}
             searchInputRef={searchInputRef}
+            profileMenuOpen={activePopover === 'profile'}
+            onToggleProfileMenu={() =>
+              setActivePopover((prev) => (prev === 'profile' ? null : 'profile'))
+            }
+            onClosePopover={() => setActivePopover(null)}
           />
         ) : (
           <header
             style={{
               minHeight: 'calc(56px + var(--sat))',
               paddingTop: 'var(--sat)',
-              paddingLeft: 12,
-              paddingRight: 12,
+              paddingLeft: 'max(12px, env(safe-area-inset-left))',
+              paddingRight: 'max(12px, env(safe-area-inset-right))',
               backgroundColor: 'rgba(18, 18, 18, 0.96)',
               backdropFilter: 'blur(12px)',
               WebkitBackdropFilter: 'blur(12px)',
@@ -1275,6 +1306,13 @@ export const AppShell: React.FC = () => {
               currentPath={router.path}
               onNavigate={router.navigate}
               onOpenLawaihPlus={() => setPlusModalOpen(true)}
+              createMenuOpen={activePopover === 'library-create'}
+              onToggleCreateMenu={() =>
+                setActivePopover((prev) =>
+                  prev === 'library-create' ? null : 'library-create'
+                )
+              }
+              onClosePopover={() => setActivePopover(null)}
             />
           ) : null}
 
@@ -1387,7 +1425,10 @@ export const AppShell: React.FC = () => {
               setFullPlayerVisible(true);
             }
           }}
-          onOpenFullPlayer={() => setFullPlayerVisible(true)}
+          onOpenFullPlayer={() => {
+            if (!playback.currentTrack) return;
+            setFullPlayerVisible(true);
+          }}
           onOpenMushaf={() => setMushafModalVisible(true)}
           onNavigate={router.navigate}
           connectOpen={connectOpen}
@@ -1612,6 +1653,20 @@ export const AppShell: React.FC = () => {
           onClose={() => setPlusModalOpen(false)}
           onShowToast={showToast}
         />
+        <MigrationImporter
+          visible={router.route.name === 'import'}
+          onClose={() => {
+            if (router.canGoBack) router.goBack();
+            else router.replace('/');
+          }}
+          onComplete={({ playlistId }) => {
+            if (playlistId) {
+              router.navigate(`/playlist/${encodeURIComponent(playlistId)}`);
+            } else {
+              router.navigate('/library');
+            }
+          }}
+        />
 
         {/* Desktop Keyboard Shortcuts Overlay (?) */}
         {shortcutsModalVisible ? (
@@ -1768,15 +1823,17 @@ export const AppShell: React.FC = () => {
           </div>
         ) : null}
 
-        {/* Offline Connectivity Pill — bound strictly to true offline state or local offline playback */}
-        {(isEffectivelyOffline || isPlayingOfflineTrack) && !offlineToastDismissed ? (
+        {/* Offline Connectivity Pill — shown ONLY when truly offline (never online, never overlapping /lamhat) */}
+        {(isEffectivelyOffline || isPlayingOfflineTrack) &&
+        !offlineToastDismissed &&
+        router.route.name !== 'lamhat' ? (
           <div
             role="status"
             aria-live="polite"
             style={{
               position: 'fixed',
               left: isDesktop ? 296 : 14,
-              bottom: isDesktop ? 84 : 132,
+              bottom: isDesktop ? 84 : 'calc(132px + var(--sab))',
               maxWidth: 'calc(100vw - 28px)',
               backgroundColor: '#162424',
               border: '1px solid rgba(52, 136, 136, 0.4)',

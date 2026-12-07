@@ -14,12 +14,18 @@ interface LeftLibrarySidebarProps {
   currentPath: string;
   onNavigate: (path: string) => void;
   onOpenLawaihPlus?: () => void;
+  createMenuOpen?: boolean;
+  onToggleCreateMenu?: () => void;
+  onClosePopover?: () => void;
 }
 
 export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
   currentPath,
   onNavigate,
   onOpenLawaihPlus,
+  createMenuOpen,
+  onToggleCreateMenu,
+  onClosePopover,
 }) => {
   const {
     catalog,
@@ -35,11 +41,27 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
   const [filter, setFilter] = useState<SidebarFilter>('all');
   const [miniSearchOpen, setMiniSearchOpen] = useState(false);
   const [miniQuery, setMiniQuery] = useState('');
-  const [createMenuOpen, setCreateMenuOpen] = useState(false);
+  const [localCreateMenuOpen, setLocalCreateMenuOpen] = useState(false);
   const [sortOrder, setSortOrder] = useState<'recents' | 'alpha'>('recents');
   const chipRailRef = useRef<HTMLDivElement | null>(null);
   const [canScrollChipsRight, setCanScrollChipsRight] = useState(false);
   const [canScrollChipsLeft, setCanScrollChipsLeft] = useState(false);
+
+  const isCreateMenuOpen = createMenuOpen ?? localCreateMenuOpen;
+  const toggleCreateMenu = () => {
+    if (onToggleCreateMenu) {
+      onToggleCreateMenu();
+    } else {
+      setLocalCreateMenuOpen((v) => !v);
+    }
+  };
+  const closeCreateMenu = () => {
+    if (onClosePopover) {
+      onClosePopover();
+    } else {
+      setLocalCreateMenuOpen(false);
+    }
+  };
 
   const totalOffline = downloads.length + offlineBooks.length;
 
@@ -53,7 +75,11 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
   useEffect(() => {
     if (Platform.OS !== 'web' || collapsed) return;
     const id = requestAnimationFrame(updateChipScrollState);
-    return () => cancelAnimationFrame(id);
+    window.addEventListener('resize', updateChipScrollState);
+    return () => {
+      cancelAnimationFrame(id);
+      window.removeEventListener('resize', updateChipScrollState);
+    };
   }, [collapsed, totalOffline]);
 
   const tracksById = useMemo(() => {
@@ -144,36 +170,40 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
         </button>
 
         {!collapsed ? (
-          <div style={{ position: 'relative' }}>
+          <div data-lawaih-popover-root="library-create" style={{ position: 'relative' }}>
             <button
               type="button"
               aria-label="Create in Your Library"
-              onClick={() => setCreateMenuOpen((v) => !v)}
+              title="Create playlist, Blend, or import"
+              aria-haspopup="menu"
+              aria-expanded={isCreateMenuOpen}
+              onClick={toggleCreateMenu}
               className="encore-sidebar-row"
               style={{
                 width: 32,
                 height: 32,
                 borderRadius: '50%',
                 border: 'none',
-                background: 'transparent',
+                background: isCreateMenuOpen ? ENCORE.bgElevated : 'transparent',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: createMenuOpen ? ENCORE.textPrimary : ENCORE.textSecondary,
+                color: isCreateMenuOpen ? ENCORE.textPrimary : ENCORE.textSecondary,
                 cursor: 'pointer',
               }}
             >
               <Ionicons name="add" size={20} color="currentColor" />
             </button>
 
-            {createMenuOpen ? (
+            {isCreateMenuOpen ? (
               <div
                 role="menu"
+                aria-label="Create in Your Library"
                 style={{
                   position: 'absolute',
                   top: 38,
                   right: 0,
-                  width: 224,
+                  width: 232,
                   backgroundColor: ENCORE.bgCharcoal,
                   borderRadius: ENCORE.radiusCard,
                   padding: 4,
@@ -187,7 +217,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                     icon: 'musical-notes-outline' as const,
                     label: 'Create Playlist',
                     action: () => {
-                      setCreateMenuOpen(false);
+                      closeCreateMenu();
                       handleCreatePlaylist();
                     },
                   },
@@ -195,7 +225,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                     icon: 'sparkles-outline' as const,
                     label: 'Create a Lawaih Blend',
                     action: () => {
-                      setCreateMenuOpen(false);
+                      closeCreateMenu();
                       onNavigate('/blend');
                     },
                   },
@@ -203,7 +233,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                     icon: 'download-outline' as const,
                     label: 'Import from Spotify / YouTube',
                     action: () => {
-                      setCreateMenuOpen(false);
+                      closeCreateMenu();
                       onNavigate('/import');
                     },
                   },
@@ -240,7 +270,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
         ) : null}
       </div>
 
-      {/* Filter Chips (all 4 chips fit cleanly without mid-letter clipping) */}
+      {/* Filter Chips — single-row horizontal scroll with subtle edge fade masks */}
       {!collapsed ? (
         <div
           style={{
@@ -249,6 +279,21 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
             flexShrink: 0,
           }}
         >
+          {canScrollChipsLeft ? (
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                left: 12,
+                top: 0,
+                bottom: 10,
+                width: 24,
+                pointerEvents: 'none',
+                zIndex: 2,
+                background: `linear-gradient(90deg, ${ENCORE.bgBase} 20%, rgba(18,18,18,0) 100%)`,
+              }}
+            />
+          ) : null}
           <div
             ref={chipRailRef}
             onScroll={updateChipScrollState}
@@ -256,8 +301,10 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
             style={{
               display: 'flex',
               alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 5,
+              flexWrap: 'nowrap',
+              overflowX: 'auto',
+              gap: 6,
+              paddingRight: 20,
             }}
           >
             {(
@@ -278,13 +325,13 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                   type="button"
                   onClick={() => setFilter(active ? 'all' : chip.key)}
                   style={{
-                    height: 27,
-                    padding: '0 9px',
+                    height: 28,
+                    padding: '0 10px',
                     borderRadius: ENCORE.radiusPill,
                     border: 'none',
                     backgroundColor: active ? ENCORE.textPrimary : ENCORE.bgChip,
                     color: active ? ENCORE.bgBlack : ENCORE.textPrimary,
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontWeight: 500,
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
@@ -296,6 +343,21 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
               );
             })}
           </div>
+          {canScrollChipsRight ? (
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                right: 12,
+                top: 0,
+                bottom: 10,
+                width: 28,
+                pointerEvents: 'none',
+                zIndex: 2,
+                background: `linear-gradient(270deg, ${ENCORE.bgBase} 22%, rgba(18,18,18,0) 100%)`,
+              }}
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -309,30 +371,47 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
             justifyContent: 'space-between',
             gap: 8,
             flexShrink: 0,
+            minWidth: 0,
           }}
         >
           {miniSearchOpen ? (
             <div
               style={{
                 flex: 1,
+                minWidth: 0,
+                overflow: 'hidden',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6,
                 backgroundColor: ENCORE.bgElevated,
                 borderRadius: 4,
-                padding: '4px 8px',
+                padding: '5px 8px',
               }}
             >
-              <Ionicons name="search" size={14} color={ENCORE.textSecondary} />
+              <Ionicons
+                name="search"
+                size={14}
+                color={ENCORE.textSecondary}
+                style={{ flexShrink: 0 }}
+              />
               <input
                 type="text"
                 value={miniQuery}
                 onChange={(e) => setMiniQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    setMiniQuery('');
+                    setMiniSearchOpen(false);
+                  }
+                }}
                 placeholder="Search in Your Library"
+                aria-label="Search in Your Library"
                 autoFocus
                 style={{
                   flex: 1,
                   minWidth: 0,
+                  width: '100%',
                   border: 'none',
                   outline: 'none',
                   background: 'transparent',
@@ -342,6 +421,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
               />
               <button
                 type="button"
+                aria-label="Close library search"
                 onClick={() => {
                   setMiniQuery('');
                   setMiniSearchOpen(false);
@@ -352,6 +432,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                   padding: 0,
                   cursor: 'pointer',
                   display: 'flex',
+                  flexShrink: 0,
                 }}
               >
                 <Ionicons name="close" size={14} color={ENCORE.textSecondary} />
@@ -361,6 +442,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
             <button
               type="button"
               aria-label="Search in Your Library"
+              title="Search in Your Library"
               onClick={() => setMiniSearchOpen(true)}
               className="encore-icon-hover"
               style={{
@@ -370,6 +452,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                 cursor: 'pointer',
                 display: 'flex',
                 color: ENCORE.textSecondary,
+                flexShrink: 0,
               }}
             >
               <Ionicons name="search" size={16} color="currentColor" />
@@ -378,6 +461,8 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
 
           <button
             type="button"
+            aria-label={`Sort: ${sortOrder === 'recents' ? 'Recents' : 'A–Z'}`}
+            title={`Sort: ${sortOrder === 'recents' ? 'Recents' : 'A–Z'}`}
             onClick={() =>
               setSortOrder((s) => (s === 'recents' ? 'alpha' : 'recents'))
             }
@@ -385,17 +470,21 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
             style={{
               display: 'inline-flex',
               alignItems: 'center',
+              justifyContent: 'center',
               gap: 5,
               background: 'transparent',
               border: 'none',
               color: ENCORE.textSecondary,
               fontSize: 13,
               cursor: 'pointer',
-              padding: 4,
+              padding: miniSearchOpen ? 5 : 4,
               whiteSpace: 'nowrap',
+              flexShrink: 0,
             }}
           >
-            <span>{sortOrder === 'recents' ? 'Recents' : 'A–Z'}</span>
+            {!miniSearchOpen ? (
+              <span>{sortOrder === 'recents' ? 'Recents' : 'A–Z'}</span>
+            ) : null}
             <Ionicons name="reorder-three-outline" size={16} color="currentColor" />
           </button>
         </div>
@@ -699,15 +788,21 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
               window.location.hostname.toLowerCase() === 'lawaih.zainaxes.com' ? (
                 <a
                   href="https://creator.lawaih.zainaxes.com/dashboard"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="encore-link-hover"
                   style={{
                     color: ENCORE.accentGreen,
                     fontSize: 12,
                     fontWeight: 700,
                     textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
                   }}
                 >
-                  Lawaih for Creators
+                  <span>Lawaih for Creators</span>
+                  <Ionicons name="open-outline" size={12} color="currentColor" />
                 </a>
               ) : (
                 <button

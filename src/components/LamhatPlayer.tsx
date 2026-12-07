@@ -663,7 +663,8 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
           left: 0,
           right: 0,
           zIndex: 20,
-          padding: '16px 18px 12px',
+          padding:
+            'calc(16px + var(--sat)) max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left))',
           background: 'linear-gradient(180deg, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0) 100%)',
           display: 'flex',
           alignItems: 'center',
@@ -910,7 +911,8 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                     width: '100%',
                     maxWidth: 680,
                     height: '100%',
-                    padding: '84px 86px 110px 24px',
+                    padding:
+                      'calc(84px + var(--sat)) max(86px, calc(76px + env(safe-area-inset-right))) calc(110px + var(--sab)) max(24px, env(safe-area-inset-left))',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
@@ -1183,8 +1185,8 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                   onClick={(e) => e.stopPropagation()}
                   style={{
                     position: 'absolute',
-                    right: 16,
-                    bottom: 112,
+                    right: 'max(16px, env(safe-area-inset-right))',
+                    bottom: 'calc(112px + var(--sab))',
                     zIndex: 12,
                     display: 'flex',
                     flexDirection: 'column',
@@ -1358,7 +1360,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                     position: 'absolute',
                     left: 0,
                     right: 0,
-                    bottom: 0,
+                    bottom: 'var(--sab)',
                     height: 18,
                     zIndex: 15,
                     display: 'flex',

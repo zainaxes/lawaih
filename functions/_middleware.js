@@ -219,6 +219,31 @@ const MAIN_STATIC_META = {
     description:
       'Download Lawaih native desktop and mobile apps for Android, iPhone, iPadOS, Windows, macOS, and Linux.',
   },
+  '/import': {
+    title: 'Import from Spotify & YouTube · Lawaih',
+    description:
+      'Migrate your playlists and favorite Sunni Qaris, scholars, and Naat Khawans into Lawaih in 15 seconds — no login required.',
+  },
+  '/lamhat': {
+    title: 'Lamhat — Reflection Clips · Lawaih',
+    description: 'Short emotional Quran recitation and scholarly reflection clips on Lawaih.',
+  },
+  '/blend': {
+    title: 'Lawaih Blend — Shared Spiritual Taste Mix',
+    description: 'Fuse your favorite Sunni Qaris, scholars, and Naat Khawans into a shared Lawaih Blend.',
+  },
+  '/halqah': {
+    title: 'Lawaih Halqah — Live Synced Listening Room',
+    description: 'Join a live synchronized Quran, Bayan, or Naat listening circle on Lawaih.',
+  },
+  '/recap': {
+    title: 'Lawaih Reflection Recap',
+    description: 'Explore your listening journey across Quran Tilawat, Bayans, and Naats on Lawaih.',
+  },
+  '/studio': {
+    title: 'Lawaih Creator Studio',
+    description: 'Analytics and clip publishing for verified Ahl-us-Sunnah scholars on Lawaih.',
+  },
 };
 
 function escHtml(s) {
@@ -264,6 +289,10 @@ function isKnownMainPath(normPath) {
     normPath.startsWith('/collection/') ||
     normPath.startsWith('/playlist/') ||
     normPath.startsWith('/track/') ||
+    normPath.startsWith('/category/') ||
+    normPath.startsWith('/blend/') ||
+    normPath.startsWith('/halqah/') ||
+    normPath.startsWith('/recap/') ||
     normPath === '/creators' ||
     normPath.startsWith('/creators/')
   ) {
@@ -358,6 +387,7 @@ function resolvePageMeta(hostname, normPath) {
     normPath === '/offline' ||
     normPath === '/search' ||
     normPath === '/settings' ||
+    normPath === '/import' ||
     normPath.startsWith('/creators');
   const title = staticMeta
     ? staticMeta.title
