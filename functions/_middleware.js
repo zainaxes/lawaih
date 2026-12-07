@@ -434,6 +434,7 @@ export async function onRequest(context) {
   // 1. Skip API & static files quickly
   if (
     normPath.startsWith('/api/') ||
+    normPath.startsWith('/marketing') ||
     normPath === '/robots.txt' ||
     normPath === '/sitemap.xml' ||
     /\.(js|css|json|png|jpg|jpeg|webp|svg|ico|ttf|woff2?|map|txt|xml)$/i.test(normPath)
