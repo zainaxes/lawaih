@@ -1744,9 +1744,21 @@ export default {
         pathname === '/about-us/' ||
         pathname === '/events/' ||
         pathname === '/legal-notice/' ||
-        pathname.startsWith('/wp-content/')
+        pathname.startsWith('/wp-content/') ||
+        pathname.startsWith('/wp-includes/')
       ) {
-        const assetPath = `/marketing${pathname}`;
+        const cleanPath = pathname.split('%3F')[0];
+        if (
+          cleanPath.startsWith('/wp-content/themes/creatorspc/build/css/components/') ||
+          cleanPath.startsWith('/wp-content/themes/creatorspc/build/css/layouts/') ||
+          cleanPath.endsWith('/no-script.css')
+        ) {
+          return new Response('', {
+            status: 200,
+            headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'public, max-age=86400' },
+          });
+        }
+        const assetPath = `/marketing${cleanPath}`;
         const assetUrl = new URL(assetPath + url.search, url.origin);
         return env.ASSETS.fetch(new Request(assetUrl.toString(), request));
       }

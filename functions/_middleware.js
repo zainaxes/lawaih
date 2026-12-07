@@ -459,11 +459,28 @@ export async function onRequest(context) {
       p === '/about-us/' ||
       p === '/events/' ||
       p === '/legal-notice/' ||
-      p.startsWith('/wp-content/')
+      p.startsWith('/wp-content/') ||
+      p.startsWith('/wp-includes/')
     ) {
-      const assetPath = `/marketing${p}`;
+      const cleanPath = p.split('%3F')[0];
+      if (
+        cleanPath.startsWith('/wp-content/themes/creatorspc/build/css/components/') ||
+        cleanPath.startsWith('/wp-content/themes/creatorspc/build/css/layouts/') ||
+        cleanPath.endsWith('/no-script.css')
+      ) {
+        return new Response('', {
+          status: 200,
+          headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'public, max-age=86400' },
+        });
+      }
+      const assetPath = `/marketing${cleanPath}`;
       const assetUrl = new URL(assetPath + url.search, url.origin);
-      return env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+      const res = await env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+      const resCt = (res.headers.get('content-type') || '').toLowerCase();
+      if ((cleanPath.endsWith('.css') || p.includes('.css')) && resCt.includes('text/html')) {
+        return new Response('', { status: 200, headers: { 'Content-Type': 'text/css; charset=utf-8' } });
+      }
+      return res;
     }
   }
 
