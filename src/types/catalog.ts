@@ -20,10 +20,16 @@ export interface BadgeTier {
   sort_priority?: number;
 }
 
+export type ScholarRole = 'scholar' | 'qari' | 'naat_khwan' | 'author' | 'institution';
+
 export interface Reciter {
   id: string;
   name: string;
   slug: string;
+  role?: ScholarRole | null;
+  creator_role?: ScholarRole | null;
+  country_code?: string | null;
+  monthly_listeners?: number | null;
   bio?: string | null;
   avatar_url?: string | null;
   banner_url?: string | null;
@@ -43,6 +49,9 @@ export interface Track {
   category_id: string;
   category_slug?: string | null;
   surah_number?: number | null;
+  release_id?: string | null;
+  track_number?: number | null;
+  mood_tags?: string[];
   quran_com_reciter_id?: number | null;
   ayah_timestamps?: any;
   status?: string | null;
@@ -60,6 +69,7 @@ export interface Track {
   is_verified_partner?: boolean;
   related_book_id?: string | null;
   is_live_stream?: boolean;
+  published_at?: string | null;
   created_at?: string;
   reciter?: Reciter | null;
   category?: Category | null;
@@ -144,11 +154,67 @@ export interface RemoteAppConfig {
   store_update_url?: string | null;
 }
 
+export type PlaylistVisibility = 'private' | 'public' | 'unlisted';
+
 export interface CustomPlaylist {
   id: string;
   name: string;
+  description?: string;
+  visibility?: PlaylistVisibility;
+  coverUrl?: string | null;
+  artworkUrls?: string[];
+  isSynced?: boolean;
   trackIds: string[];
   createdAt: number;
+  updatedAt?: number;
+}
+
+export type ReleaseType = 'album' | 'series' | 'mushaf' | 'kitab_audio';
+
+export interface Release {
+  id: string;
+  slug: string;
+  creator_id?: string | null;
+  release_type: ReleaseType;
+  title: string;
+  description?: string | null;
+  cover_url?: string | null;
+  release_year?: number | null;
+  language?: string | null;
+  published_at?: string | null;
+  track_count?: number;
+  creator?: Reciter | null;
+}
+
+export interface ExploreTag {
+  slug: string;
+  label: string;
+  group_type: 'mood' | 'occasion' | 'genre' | 'language';
+  accent_hex: string;
+  sort_order: number;
+}
+
+export interface ChartCountryOption {
+  code: string;
+  label: string;
+}
+
+export interface ChartTrackEntry {
+  rank: number;
+  prev_rank?: number | null;
+  rank_delta: number;
+  plays_count: number;
+  score: number;
+  track: Track;
+}
+
+export interface ChartCreatorEntry {
+  rank: number;
+  prev_rank?: number | null;
+  rank_delta: number;
+  plays_count: number;
+  score: number;
+  creator: Reciter;
 }
 
 export interface BookProgress {

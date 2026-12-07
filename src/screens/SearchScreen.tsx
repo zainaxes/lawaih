@@ -293,14 +293,34 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
   };
 
   const matchedReciters = useMemo<Reciter[]>(() => {
-    if (!trimmed || !catalog) return [];
-    const q = trimmed.toLowerCase();
-    return catalog.reciters.filter(
-      (r) =>
-        r.name.toLowerCase().includes(q) ||
-        (r.bio && r.bio.toLowerCase().includes(q))
-    );
-  }, [trimmed, catalog]);
+    if (!trimmed) return [];
+    const norm = (s: string) =>
+      String(s || '')
+        .toLowerCase()
+        .replace(/\b(mishari|meshary)\b/g, 'mishary')
+        .replace(/\b(alafasi|afasi|afasy)\b/g, 'alafasy')
+        .replace(/\b(sudaes|assudais|alsudaes)\b/g, 'sudais')
+        .replace(/\b(husary)\b/g, 'hussary')
+        .replace(/\b(minshavi)\b/g, 'minshawi');
+    const q = norm(trimmed);
+    const byId = new Map<string, Reciter>();
+
+    for (const r of catalog?.reciters || []) {
+      const hay = norm(`${r.name} ${r.slug.replace(/-/g, ' ')} ${r.bio || ''}`);
+      if (hay.includes(q)) {
+        byId.set(r.id, r);
+      }
+    }
+    for (const t of tracks) {
+      const r = t.reciter;
+      if (!r || byId.has(r.id)) continue;
+      const hay = norm(`${r.name} ${(r.slug || '').replace(/-/g, ' ')} ${r.bio || ''}`);
+      if (hay.includes(q)) {
+        byId.set(r.id, r);
+      }
+    }
+    return Array.from(byId.values());
+  }, [trimmed, catalog, tracks]);
 
   const matchedBooks = useMemo<Book[]>(() => {
     if (!trimmed) return [];

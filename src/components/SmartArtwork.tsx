@@ -175,8 +175,17 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
     const el = imgRef.current;
     if (el && el.complete && el.naturalWidth > 0) {
       setLoaded(true);
+      return;
     }
-  }, [activeSrc]);
+    if (!activeSrc || !isBookCard) return;
+    // Prevent slow/stalled third-party book cover scans from keeping an image pending forever
+    const timer = setTimeout(() => {
+      if (!imgRef.current || !imgRef.current.complete || imgRef.current.naturalWidth === 0) {
+        setFailed(true);
+      }
+    }, 7500);
+    return () => clearTimeout(timer);
+  }, [activeSrc, isBookCard]);
 
   const handleImageError = () => {
     if (!retryDirect && directHttpsFallback) {
@@ -199,101 +208,18 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
         )
     );
 
-  if (!showFallback && activeSrc) {
-    if (Platform.OS === 'web') {
-      const initials = isCircle ? getScholarInitials(title) : '';
-      const monoSize = Math.max(13, Math.min(44, Math.round(size * 0.36)));
-      return (
-        <div
-          style={{
-            width: size,
-            height: boxHeight,
-            borderRadius,
-            overflow: 'hidden',
-            backgroundColor: isCircle ? '#1F3333' : '#162424',
-            flexShrink: 0,
-            position: 'relative',
-          }}
-        >
-          {isCircle ? (
-            <div
-              aria-hidden="true"
-              style={{
-                position: 'absolute',
-                inset: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#E5E5E7',
-                fontSize: monoSize,
-                fontWeight: 700,
-                letterSpacing: 0.5,
-                userSelect: 'none',
-                borderRadius,
-                border: '1px solid rgba(52, 136, 136, 0.28)',
-                boxSizing: 'border-box',
-              }}
-            >
-              {initials}
-            </div>
-          ) : null}
-          <img
-            ref={imgRef}
-            key={activeSrc}
-            src={activeSrc}
-            alt={title || subtitle || 'Lawaih artwork'}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onLoad={() => setLoaded(true)}
-            onError={handleImageError}
-            style={{
-              position: 'relative',
-              zIndex: 1,
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              objectPosition: useTopCrop ? 'top center' : 'center',
-              display: 'block',
-              borderRadius,
-              opacity: isCircle ? (loaded ? 1 : 0) : 1,
-              transition: isCircle ? 'opacity 180ms ease' : undefined,
-            }}
-          />
-        </div>
-      );
-    }
-
-    return (
-      <View
-        style={[
-          styles.wrap,
-          { width: size, height: boxHeight, borderRadius },
-          style,
-        ]}
-      >
-        <Image
-          key={activeSrc}
-          source={{ uri: activeSrc }}
-          style={[{ width: '100%', height: '100%', borderRadius }, imageStyle]}
-          resizeMode="cover"
-          onError={() => setFailed(true)}
-        />
-      </View>
-    );
-  }
-
   const seed = `${seedId || ''}|${title || ''}|${subtitle || ''}|${categoryHint || ''}`;
   const hash = hashSeed(seed);
 
-  // ============================================================================
-  // UNIQUE PER-BOOK TYPOGRAPHIC HARDCOVER BINDING (seeded by book.id)
-  // ============================================================================
-  if (Platform.OS === 'web' && isBookCard) {
+  const renderEditorialBookCover = (asUnderlay = false) => {
     const pal = BOOKBINDING_PALETTES[hash % BOOKBINDING_PALETTES.length];
     const rtl = isRtlText(title || '');
     const isTiny = size < 72;
-    const cleanSubject = (subject || (categoryHint && categoryHint !== 'books' ? categoryHint : '') || 'SUNNI KUTUB')
+    const cleanSubject = (
+      subject ||
+      (categoryHint && categoryHint !== 'books' ? categoryHint : '') ||
+      'SUNNI KUTUB'
+    )
       .toUpperCase()
       .slice(0, 18);
     const authorLine = normalizeAuthorName((subtitle || '').split('·')[0].trim(), 'Classical Scholar');
@@ -302,15 +228,17 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
 
     return (
       <div
+        aria-hidden={asUnderlay ? 'true' : undefined}
         style={{
-          width: size,
-          height: boxHeight,
+          position: asUnderlay ? 'absolute' : 'relative',
+          inset: asUnderlay ? 0 : undefined,
+          width: asUnderlay ? '100%' : size,
+          height: asUnderlay ? '100%' : boxHeight,
           borderRadius,
           overflow: 'hidden',
-          position: 'relative',
           flexShrink: 0,
           background: `linear-gradient(145deg, ${pal.cover[0]} 0%, ${pal.cover[1]} 100%)`,
-          border: '1px solid rgba(255,255,255,0.1)',
+          border: '1px solid rgba(111, 179, 179, 0.18)',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
@@ -318,7 +246,6 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
           boxSizing: 'border-box',
         }}
       >
-        {/* Left hardcover spine strip */}
         <div
           aria-hidden="true"
           style={{
@@ -331,7 +258,6 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
             borderRight: '1px solid rgba(255,255,255,0.12)',
           }}
         />
-        {/* Subtle inner gold foil frame */}
         {!isTiny ? (
           <div
             aria-hidden="true"
@@ -349,14 +275,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
         ) : null}
 
         {isTiny ? (
-          <div
-            style={{
-              flex: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg width="20" height="20" viewBox="0 0 40 40" fill="none" aria-hidden="true">
               <rect x="9" y="9" width="22" height="22" rx="2" stroke={pal.foil} strokeWidth="1.6" />
               <rect
@@ -473,6 +392,100 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
         )}
       </div>
     );
+  };
+
+  if (!showFallback && activeSrc) {
+    if (Platform.OS === 'web') {
+      const initials = isCircle ? getScholarInitials(title) : '';
+      const monoSize = Math.max(13, Math.min(44, Math.round(size * 0.36)));
+      const fadeUntilLoaded = isCircle || isBookCard;
+      return (
+        <div
+          style={{
+            width: size,
+            height: boxHeight,
+            borderRadius,
+            overflow: 'hidden',
+            backgroundColor: isCircle ? '#1F3333' : '#162424',
+            flexShrink: 0,
+            position: 'relative',
+          }}
+        >
+          {isCircle ? (
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#E5E5E7',
+                fontSize: monoSize,
+                fontWeight: 700,
+                letterSpacing: 0.5,
+                userSelect: 'none',
+                borderRadius,
+                border: '1px solid rgba(52, 136, 136, 0.28)',
+                boxSizing: 'border-box',
+              }}
+            >
+              {initials}
+            </div>
+          ) : isBookCard ? (
+            renderEditorialBookCover(true)
+          ) : null}
+          <img
+            ref={imgRef}
+            key={activeSrc}
+            src={activeSrc}
+            alt={title || subtitle || 'Lawaih artwork'}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onLoad={() => setLoaded(true)}
+            onError={handleImageError}
+            style={{
+              position: 'relative',
+              zIndex: 1,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: useTopCrop ? 'top center' : 'center',
+              display: 'block',
+              borderRadius,
+              opacity: fadeUntilLoaded ? (loaded ? 1 : 0) : 1,
+              transition: fadeUntilLoaded ? 'opacity 200ms ease' : undefined,
+            }}
+          />
+        </div>
+      );
+    }
+
+    return (
+      <View
+        style={[
+          styles.wrap,
+          { width: size, height: boxHeight, borderRadius },
+          style,
+        ]}
+      >
+        <Image
+          key={activeSrc}
+          source={{ uri: activeSrc }}
+          style={[{ width: '100%', height: '100%', borderRadius }, imageStyle]}
+          resizeMode="cover"
+          onError={() => setFailed(true)}
+        />
+      </View>
+    );
+  }
+
+  // ============================================================================
+  // UNIQUE PER-BOOK TYPOGRAPHIC HARDCOVER BINDING (seeded by book.id)
+  // ============================================================================
+  if (Platform.OS === 'web' && isBookCard) {
+    return renderEditorialBookCover(false);
   }
 
   // ============================================================================

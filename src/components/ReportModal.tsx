@@ -15,6 +15,7 @@ import { colors } from '../constants';
 import { ENCORE } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { submitContentReport } from '../services/catalogService';
+import { submitStructuredReport } from '../services/exploreAndPlaylistService';
 
 const REASONS = [
   'Contains musical instruments',
@@ -51,19 +52,29 @@ export const ReportModal: React.FC = () => {
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      await submitContentReport({
-        trackId: reportModalTrack?.id || null,
-        trackTitle: reportModalTrack?.title || 'General / Rights Request',
-        itemUrl:
-          reportModalTrack?.audio_320k_url ||
-          reportModalTrack?.audio_64k_url ||
-          reportModalTrack?.video_720p_url ||
-          reportModalTrack?.video_480p_url ||
-          null,
-        reason,
-        details: details.trim(),
-        reporterEmail: email.trim(),
-      });
+      await Promise.allSettled([
+        submitStructuredReport({
+          entityType: 'track',
+          entityId: reportModalTrack?.id || null,
+          reason,
+          notes: [details.trim(), email.trim() ? `Contact: ${email.trim()}` : '']
+            .filter(Boolean)
+            .join(' | '),
+        }),
+        submitContentReport({
+          trackId: reportModalTrack?.id || null,
+          trackTitle: reportModalTrack?.title || 'General / Rights Request',
+          itemUrl:
+            reportModalTrack?.audio_320k_url ||
+            reportModalTrack?.audio_64k_url ||
+            reportModalTrack?.video_720p_url ||
+            reportModalTrack?.video_480p_url ||
+            null,
+          reason,
+          details: details.trim(),
+          reporterEmail: email.trim(),
+        }),
+      ]);
       setSubmitted(true);
       setDetails('');
     } catch (e: any) {
@@ -186,14 +197,14 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   card: {
-    backgroundColor: ENCORE.bgCardSolid,
+    backgroundColor: '#1C1D20',
     borderRadius: 12,
     padding: 20,
     maxWidth: 480,
     width: '100%',
     alignSelf: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(229,229,231,0.08)',
   },
   headerRow: {
     flexDirection: 'row',
@@ -202,18 +213,18 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   title: {
-    color: colors.white,
+    color: '#E5E5E7',
     fontSize: 18,
     fontWeight: '800',
   },
   trackLabel: {
-    color: colors.brandPrimary,
+    color: '#6FB3B3',
     fontSize: 13,
     fontWeight: '600',
     marginBottom: 12,
   },
   label: {
-    color: colors.greyInactive,
+    color: '#8E9696',
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.8,
@@ -227,33 +238,37 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 10,
     borderRadius: 8,
-    backgroundColor: '#262626',
+    backgroundColor: '#141416',
     marginBottom: 6,
   },
   reasonActive: {
     borderWidth: 1,
-    borderColor: colors.brandPrimary,
+    borderColor: '#348888',
   },
   reasonText: {
-    color: colors.white,
+    color: '#E5E5E7',
     fontSize: 13.5,
   },
   textarea: {
-    backgroundColor: '#262626',
-    color: colors.white,
+    backgroundColor: '#141416',
+    color: '#E5E5E7',
     borderRadius: 8,
     padding: 10,
     minHeight: 72,
     textAlignVertical: 'top',
     fontSize: 13.5,
+    borderWidth: 1,
+    borderColor: 'rgba(229,229,231,0.08)',
   },
   input: {
-    backgroundColor: '#262626',
-    color: colors.white,
+    backgroundColor: '#141416',
+    color: '#E5E5E7',
     borderRadius: 8,
     paddingHorizontal: 10,
     height: 42,
     fontSize: 13.5,
+    borderWidth: 1,
+    borderColor: 'rgba(229,229,231,0.08)',
   },
   errorText: {
     color: colors.danger,

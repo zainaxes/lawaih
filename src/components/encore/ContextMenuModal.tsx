@@ -1,40 +1,75 @@
-import React, { useEffect } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Platform, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ENCORE, Z_INDEX } from '../../constants/encoreTheme';
+import { TABULAR_NUMS_STYLE, Z_INDEX, formatPosition, slugifyLabel } from '../../constants/encoreTheme';
 import { useLawaih } from '../../context/LawaihContext';
 import { Track } from '../../types/catalog';
-import { createHalqahRoom } from '../../services/phase3Service';
-import {
-  downloadOrShareCardPng,
-  generateQuoteShareCard,
-} from '../../services/shareCardGenerator';
+import { SmartArtwork } from '../SmartArtwork';
+import { getScholarRoleLabel, resolveScholarRole } from '../../utils/catalogHygiene';
 
-interface ContextMenuModalProps {
+export interface ContextMenuModalProps {
   track: Track | null;
-  position?: { x: number; y: number } | null;
+  coords?: { x: number; y: number } | null;
+  source?: 'row' | 'player';
   onClose: () => void;
   onNavigate: (path: string) => void;
+  onToggleQueue?: () => void;
+  onOpenCarMode?: () => void;
+  onOpenConnect?: () => void;
 }
+
+const SLEEP_OPTIONS: { label: string; value: number | 'end_of_track' | null }[] = [
+  { label: 'Off', value: null },
+  { label: '15m', value: 15 },
+  { label: '30m', value: 30 },
+  { label: '45m', value: 45 },
+  { label: '60m', value: 60 },
+  { label: 'End', value: 'end_of_track' },
+];
 
 export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
   track,
-  position,
+  coords,
+  source = 'row',
   onClose,
   onNavigate,
+  onToggleQueue,
+  onOpenCarMode,
+  onOpenConnect,
 }) => {
   const {
+    playback,
     likedTrackIds,
     toggleLike,
     addToQueue,
     playNextInQueue,
-    playlists,
-    addTrackToPlaylist,
-    createPlaylist,
+    removeTrackFromQueueById,
+    startTrackMix,
+    openSaveToPlaylist,
     openDownloadSheet,
     openReportModal,
+    openStatsForNerds,
+    setSleepTimer,
+    setLoopPointA,
+    setLoopPointB,
+    clearABLoop,
+    downloads,
     showToast,
   } = useLawaih();
+
+  const { width, height } = useWindowDimensions();
+  const isDesktop = width >= 768;
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const [sleepExpanded, setSleepExpanded] = useState(false);
+  const [abExpanded, setAbExpanded] = useState(false);
+  const [includeTimestamp, setIncludeTimestamp] = useState(false);
+
+  useEffect(() => {
+    setSleepExpanded(false);
+    setAbExpanded(false);
+    setIncludeTimestamp(false);
+  }, [track?.id]);
 
   useEffect(() => {
     if (!track || Platform.OS !== 'web') return;
@@ -45,371 +80,495 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [track, onClose]);
 
-  if (!track) return null;
+  if (!track || Platform.OS !== 'web') return null;
+
   const isLiked = likedTrackIds.includes(track.id);
+  const isDownloaded = downloads.some((d) => d.trackId === track.id);
+  const isCurrentTrack = playback.currentTrack?.id === track.id;
+  const isInUpcomingQueue = playback.queue.some(
+    (q, idx) => q.id === track.id && idx !== playback.queueIndex
+  );
+  const showPlayerTools = source === 'player' || isCurrentTrack;
 
-  const handleSaveToDevice = () => {
-    const mediaUrl = track.audio_320k_url || track.audio_64k_url;
-    if (Platform.OS === 'web' && mediaUrl && typeof document !== 'undefined') {
-      const sameOriginHref =
-        mediaUrl.startsWith('http://') || mediaUrl.startsWith('https://')
-          ? `/api/media?url=${encodeURIComponent(mediaUrl)}`
-          : mediaUrl;
-      const a = document.createElement('a');
-      a.href = sameOriginHref;
-      a.download = `${track.title.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-+|-+$/g, '') || 'lawaih-audio'}.mp3`;
-      a.rel = 'noopener noreferrer';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      showToast('Started download to device');
-    } else {
-      openDownloadSheet(track);
+  const creatorRole = resolveScholarRole(track.reciter);
+  const creatorRoleLabel = getScholarRoleLabel(creatorRole);
+  const hasAlbumRelease =
+    Boolean(track.album_or_collection) &&
+    !/^(single|singles|lawaih|general|unknown)$/i.test(track.album_or_collection.trim());
+
+  const hasActiveSleep = Boolean(playback.sleepTimerEndsAt || playback.sleepTimerEndOfTrack);
+  const hasActiveAB = playback.abLoop.aMillis !== null || playback.abLoop.bMillis !== null;
+
+  const menuW = 286;
+  const estMenuH = showPlayerTools ? 520 : 420;
+  let left = coords ? coords.x - menuW + 24 : width / 2 - menuW / 2;
+  let top = coords ? coords.y + 8 : height / 2 - estMenuH / 2;
+  if (source === 'player' && coords) {
+    // Open cleanly upward above bottom player bar
+    top = Math.max(16, coords.y - estMenuH - 12);
+    left = Math.min(width - menuW - 12, Math.max(12, coords.x - menuW + 32));
+  } else {
+    if (left + menuW > width - 12) left = width - menuW - 12;
+    if (left < 12) left = 12;
+    if (top + estMenuH > height - 16) top = Math.max(16, height - estMenuH - 16);
+  }
+
+  const handleShare = () => {
+    const baseUrl = `${window.location.origin}/track/${encodeURIComponent(track.id)}`;
+    const sec = Math.floor((playback.positionMillis || 0) / 1000);
+    const url = includeTimestamp && isCurrentTrack && sec > 0 ? `${baseUrl}?t=${sec}` : baseUrl;
+    if (navigator.share && !isDesktop) {
+      navigator.share({ title: track.title, url }).catch(() => {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).catch(() => {});
+      showToast(
+        includeTimestamp && isCurrentTrack && sec > 0
+          ? `Copied link at ${formatPosition(sec)}`
+          : 'Track link copied'
+      );
     }
     onClose();
   };
 
-  const handleCopyLink = async () => {
-    const shareUrl =
-      Platform.OS === 'web' && typeof window !== 'undefined'
-        ? `${window.location.origin}/track/${encodeURIComponent(track.id)}`
-        : `https://lawaih.zainaxes.com/track/${encodeURIComponent(track.id)}`;
-    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
-      await navigator.clipboard.writeText(shareUrl).catch(() => {});
-      showToast('Link copied to clipboard');
-    }
-    onClose();
-  };
-
-  const menuItems: Array<{
-    label: string;
-    icon: keyof typeof Ionicons.glyphMap;
-    action: () => void;
-  }> = [
-    {
-      label: 'Play Next',
-      icon: 'play-forward-outline',
-      action: () => {
-        playNextInQueue(track);
-        onClose();
-      },
-    },
-    {
-      label: 'Add to Queue',
-      icon: 'list-outline',
-      action: () => {
-        addToQueue(track);
-        onClose();
-      },
-    },
-    {
-      label: isLiked ? 'Remove from Liked' : 'Save to Liked',
-      icon: isLiked ? 'heart' : 'heart-outline',
-      action: () => {
-        toggleLike(track.id);
-        onClose();
-      },
-    },
-    {
-      label: 'Save Offline',
-      icon: 'arrow-down-circle-outline',
-      action: () => {
-        onClose();
-        openDownloadSheet(track);
-      },
-    },
-    {
-      label: 'Save to Device',
-      icon: 'download-outline',
-      action: handleSaveToDevice,
-    },
-    ...(track.reciter?.slug
-      ? [
-          {
-            label: 'Go to Scholar',
-            icon: 'person-outline' as const,
-            action: () => {
-              onClose();
-              onNavigate(`/scholar/${encodeURIComponent(track.reciter!.slug)}`);
-            },
-          },
-        ]
-      : []),
-    {
-      label: 'Start Live Halqah',
-      icon: 'radio-outline',
-      action: async () => {
-        onClose();
-        const res = await createHalqahRoom({
-          templateType: 'custom',
-          track,
-        });
-        if (res.ok && res.room_code) {
-          showToast('Halqah room ready — invite link available');
-          onNavigate(`/halqah/${encodeURIComponent(res.room_code)}`);
-        } else {
-          onNavigate('/halqah');
-        }
-      },
-    },
-    {
-      label: 'Share Quote Card',
-      icon: 'image-outline',
-      action: async () => {
-        onClose();
-        const { dataUrl, blob, deepLink } = await generateQuoteShareCard({
-          quoteLines: [track.title],
-          title: track.title,
-          subtitle: track.reciter?.name || 'Verified Ahl-us-Sunnah Scholar',
-          surahOrReference: track.category?.name || 'Lawaih Reflection',
-          artworkUrl: track.cover_url || track.reciter?.avatar_url || null,
-          trackId: track.id,
-          aspect: 'story',
-        });
-        await downloadOrShareCardPng(
-          dataUrl,
-          blob,
-          `lawaih-card-${track.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32)}.png`,
-          `Listen to ${track.title} free on Lawaih`,
-          deepLink
-        );
-        if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
-          navigator.clipboard.writeText(deepLink).catch(() => {});
-        }
-        showToast('Share card saved & clip link copied');
-      },
-    },
-    {
-      label: 'Copy Link',
-      icon: 'link-outline',
-      action: handleCopyLink,
-    },
-    {
-      label: 'Report Audio',
-      icon: 'flag-outline',
-      action: () => {
-        onClose();
-        openReportModal(track);
-      },
-    },
-  ];
-
-  const computeWebPos = (): React.CSSProperties => {
-    if (typeof window === 'undefined' || !position) {
-      return {
-        position: 'fixed',
-        top: '50%',
-        left: '50%',
-        transform: 'translate(-50%, -50%)',
-      };
-    }
-    const menuW = 224;
-    const menuH = 340;
-    const left = Math.max(12, Math.min(position.x - menuW, window.innerWidth - menuW - 12));
-    const top = Math.max(12, Math.min(position.y, window.innerHeight - menuH - 12));
-    return { position: 'fixed', top, left };
-  };
-
-  if (Platform.OS === 'web') {
-    return (
-      <div
-        onClick={onClose}
+  const renderRow = (
+    icon: keyof typeof Ionicons.glyphMap,
+    label: string,
+    onPress: () => void,
+    options?: { active?: boolean; rightBadge?: string; accent?: boolean }
+  ) => (
+    <button
+      key={label}
+      type="button"
+      onClick={onPress}
+      style={{
+        width: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+        padding: '9px 12px',
+        borderRadius: 6,
+        border: 'none',
+        backgroundColor: 'transparent',
+        color: options?.accent ? '#6FB3B3' : '#E5E5E7',
+        fontSize: 13.5,
+        fontWeight: 500,
+        cursor: 'pointer',
+        textAlign: 'left',
+      }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.backgroundColor = '#242528';
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.backgroundColor = 'transparent';
+      }}
+    >
+      <Ionicons
+        name={icon}
+        size={17}
+        color={options?.active || options?.accent ? '#6FB3B3' : '#B3BABA'}
+      />
+      <span
         style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: Z_INDEX.POPOVER_MENU,
-          backgroundColor: 'rgba(15, 17, 18, 0.25)',
+          flex: 1,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
         }}
       >
-        <div
-          onClick={(e) => e.stopPropagation()}
+        {label}
+      </span>
+      {options?.rightBadge ? (
+        <span
           style={{
-            ...computeWebPos(),
-            width: 224,
-            backgroundColor: ENCORE.bgCharcoal,
-            borderRadius: ENCORE.radiusCard,
-            padding: 4,
-            boxShadow: '0 16px 32px rgba(0, 0, 0, 0.55)',
-            border: `1px solid ${ENCORE.borderSubtle}`,
-            display: 'flex',
-            flexDirection: 'column',
-            maxHeight: '75vh',
-            overflowY: 'auto',
+            ...TABULAR_NUMS_STYLE,
+            fontSize: 11,
+            fontWeight: 700,
+            color: '#6FB3B3',
+            backgroundColor: 'rgba(52, 136, 136, 0.16)',
+            padding: '2px 7px',
+            borderRadius: 9999,
           }}
         >
-          {menuItems.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={item.action}
-              className="encore-sidebar-row"
+          {options.rightBadge}
+        </span>
+      ) : null}
+    </button>
+  );
+
+  const divider = (
+    <div
+      style={{
+        height: 1,
+        backgroundColor: 'rgba(229, 229, 231, 0.08)',
+        margin: '4px 8px',
+      }}
+    />
+  );
+
+  return (
+    <div
+      role="presentation"
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: Z_INDEX.POPOVER_MENU + 5,
+        backgroundColor: isDesktop ? 'transparent' : 'rgba(0, 0, 0, 0.65)',
+        display: isDesktop ? 'block' : 'flex',
+        alignItems: isDesktop ? undefined : 'flex-end',
+      }}
+    >
+      <div
+        ref={menuRef}
+        role="menu"
+        aria-label={`Actions for ${track.title}`}
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          position: isDesktop ? 'fixed' : 'relative',
+          left: isDesktop ? left : undefined,
+          top: isDesktop ? top : undefined,
+          width: isDesktop ? menuW : '100%',
+          maxHeight: isDesktop ? 'min(80vh, 600px)' : '82vh',
+          overflowY: 'auto',
+          backgroundColor: '#1C1D20',
+          border: '1px solid rgba(229, 229, 231, 0.08)',
+          borderRadius: isDesktop ? 10 : '16px 16px 0 0',
+          boxShadow: '0 20px 48px rgba(0, 0, 0, 0.72)',
+          padding: isDesktop ? 6 : '10px 10px 24px',
+        }}
+      >
+        {/* Track Mini Header */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '8px 10px 10px',
+            borderBottom: '1px solid rgba(229, 229, 231, 0.08)',
+            marginBottom: 4,
+          }}
+        >
+          <div style={{ width: 38, height: 38, borderRadius: 4, overflow: 'hidden', flexShrink: 0 }}>
+            <SmartArtwork
+              uri={track.cover_url || track.reciter?.avatar_url}
+              title={track.title}
+              subtitle={track.reciter?.name}
+              categoryHint={track.category?.slug || track.category_slug}
+              size={38}
+              borderRadius={4}
+            />
+          </div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div
+              dir="auto"
+              style={{
+                color: '#E5E5E7',
+                fontSize: 13,
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {track.title}
+            </div>
+            <div
+              style={{
+                color: '#8E9696',
+                fontSize: 11.5,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {track.reciter?.name || 'Lawaih'}
+            </div>
+          </div>
+        </div>
+
+        {/* Radio & Queue Actions */}
+        {renderRow('radio-outline', 'Start mix', () => {
+          onClose();
+          startTrackMix(track);
+        }, { accent: true })}
+        {renderRow('play-skip-forward-outline', 'Play next', () => {
+          playNextInQueue(track);
+          onClose();
+        })}
+        {renderRow('list-outline', 'Add to queue', () => {
+          addToQueue(track);
+          onClose();
+        })}
+        {isInUpcomingQueue
+          ? renderRow('remove-circle-outline', 'Remove from queue', () => {
+              removeTrackFromQueueById(track.id);
+              onClose();
+            })
+          : null}
+
+        {divider}
+
+        {/* Library & Offline Actions */}
+        {renderRow(
+          isLiked ? 'heart' : 'heart-outline',
+          isLiked ? 'Remove from liked reflections' : 'Add to liked reflections',
+          () => {
+            toggleLike(track.id);
+            onClose();
+          },
+          { active: isLiked }
+        )}
+        {renderRow('bookmark-outline', 'Save to playlist', () => {
+          onClose();
+          openSaveToPlaylist(track);
+        })}
+        {renderRow(
+          isDownloaded ? 'checkmark-circle' : 'download-outline',
+          isDownloaded ? 'Saved for offline' : 'Download',
+          () => {
+            onClose();
+            openDownloadSheet(track);
+          },
+          { active: isDownloaded }
+        )}
+
+        {/* Secondary Player Tools (Sleep Timer, A-B Loop, Queue, Car Mode, Connect) */}
+        {showPlayerTools ? (
+          <>
+            {divider}
+            {renderRow(
+              'moon-outline',
+              'Sleep timer',
+              () => setSleepExpanded((v) => !v),
+              {
+                active: hasActiveSleep,
+                rightBadge: playback.sleepTimerEndOfTrack
+                  ? 'End'
+                  : playback.sleepTimerEndsAt
+                  ? `${Math.max(1, Math.ceil((playback.sleepTimerEndsAt - Date.now()) / 60000))}m`
+                  : undefined,
+              }
+            )}
+            {sleepExpanded ? (
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 6,
+                  padding: '6px 12px 10px',
+                }}
+              >
+                {SLEEP_OPTIONS.map((opt) => {
+                  const isSelected =
+                    (opt.value === null && !hasActiveSleep) ||
+                    (opt.value === 'end_of_track' && playback.sleepTimerEndOfTrack);
+                  return (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => {
+                        setSleepTimer(opt.value);
+                        showToast(
+                          opt.value === null
+                            ? 'Sleep timer off'
+                            : opt.value === 'end_of_track'
+                            ? 'Pausing at end of track'
+                            : `Sleep timer set for ${opt.value} min`
+                        );
+                        setSleepExpanded(false);
+                      }}
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: 9999,
+                        border: `1px solid ${isSelected ? '#348888' : 'rgba(229,229,231,0.12)'}`,
+                        backgroundColor: isSelected ? 'rgba(52,136,136,0.22)' : '#141416',
+                        color: isSelected ? '#E5E5E7' : '#B3BABA',
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {!track.is_live_stream ? (
+              <>
+                {renderRow(
+                  'repeat-outline',
+                  'A–B Loop (Memorization)',
+                  () => setAbExpanded((v) => !v),
+                  {
+                    active: hasActiveAB,
+                    rightBadge: hasActiveAB
+                      ? `${playback.abLoop.aMillis !== null ? formatPosition(Math.floor(playback.abLoop.aMillis / 1000)) : 'A'}–${
+                          playback.abLoop.bMillis !== null ? formatPosition(Math.floor(playback.abLoop.bMillis / 1000)) : 'B'
+                        }`
+                      : undefined,
+                  }
+                )}
+                {abExpanded ? (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '6px 12px 10px',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLoopPointA();
+                        showToast(`Loop point A set at ${formatPosition(Math.floor(playback.positionMillis / 1000))}`);
+                      }}
+                      style={{
+                        flex: 1,
+                        padding: '5px 8px',
+                        borderRadius: 6,
+                        border: '1px solid rgba(229,229,231,0.12)',
+                        backgroundColor: playback.abLoop.aMillis !== null ? 'rgba(52,136,136,0.22)' : '#141416',
+                        color: '#E5E5E7',
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Set A
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLoopPointB();
+                        showToast(`Loop point B set at ${formatPosition(Math.floor(playback.positionMillis / 1000))}`);
+                      }}
+                      style={{
+                        flex: 1,
+                        padding: '5px 8px',
+                        borderRadius: 6,
+                        border: '1px solid rgba(229,229,231,0.12)',
+                        backgroundColor: playback.abLoop.bMillis !== null ? 'rgba(52,136,136,0.22)' : '#141416',
+                        color: '#E5E5E7',
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Set B
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearABLoop();
+                        showToast('A–B Loop cleared');
+                      }}
+                      style={{
+                        padding: '5px 10px',
+                        borderRadius: 6,
+                        border: '1px solid rgba(229,229,231,0.08)',
+                        backgroundColor: '#141416',
+                        color: '#8E9696',
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Clear
+                    </button>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+
+            {onToggleQueue
+              ? renderRow('layers-outline', `Queue (${playback.queue.length})`, () => {
+                  onClose();
+                  onToggleQueue();
+                })
+              : null}
+            {onOpenCarMode
+              ? renderRow('car-outline', 'Car Mode', () => {
+                  onClose();
+                  onOpenCarMode();
+                })
+              : null}
+            {onOpenConnect
+              ? renderRow('hardware-chip-outline', 'Lawaih Connect & Quality', () => {
+                  onClose();
+                  onOpenConnect();
+                })
+              : null}
+          </>
+        ) : null}
+
+        {divider}
+
+        {/* Entity Navigation */}
+        {track.reciter?.slug || track.reciter?.name
+          ? renderRow('person-outline', `Go to ${creatorRoleLabel}`, () => {
+              const slug = track.reciter?.slug || slugifyLabel(track.reciter?.name || 'scholar');
+              onClose();
+              onNavigate(`/scholar/${encodeURIComponent(slug)}`);
+            })
+          : null}
+        {hasAlbumRelease
+          ? renderRow(
+              'albums-outline',
+              `Go to ${
+                (track.category?.slug || track.category_slug) === 'bayans' ? 'Series' : 'Album'
+              }`,
+              () => {
+                const relSlug = slugifyLabel(
+                  `${track.reciter?.slug || track.reciter?.name || ''}-${track.album_or_collection}`
+                ).slice(0, 96);
+                onClose();
+                onNavigate(`/release/${encodeURIComponent(relSlug)}`);
+              }
+            )
+          : null}
+
+        {divider}
+
+        {/* Share (with optional timestamp toggle), Report, Stats for nerds */}
+        <div style={{ padding: '2px 0' }}>
+          {renderRow('share-social-outline', 'Share', handleShare)}
+          {isCurrentTrack && playback.positionMillis > 1000 && !track.is_live_stream ? (
+            <label
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 10,
-                width: '100%',
-                padding: '10px 12px',
-                border: 'none',
-                borderRadius: 4,
-                background: 'transparent',
-                color: '#FFFFFF',
-                fontSize: 13,
-                fontWeight: 500,
+                gap: 8,
+                padding: '4px 14px 8px 40px',
+                color: '#8E9696',
+                fontSize: 11.5,
                 cursor: 'pointer',
-                textAlign: 'left',
+                userSelect: 'none',
               }}
             >
-              <Ionicons name={item.icon} size={16} color={ENCORE.textSecondary} />
-              <span>{item.label}</span>
-            </button>
-          ))}
-
-          <div
-            style={{
-              height: 1,
-              backgroundColor: 'rgba(255,255,255,0.08)',
-              margin: '4px 8px',
-            }}
-          />
-
-          <button
-            type="button"
-            className="encore-sidebar-row"
-            onClick={async () => {
-              await createPlaylist(track.album_or_collection || 'Saved Reflections', track.id);
-              onClose();
-            }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              width: '100%',
-              padding: '10px 12px',
-              border: 'none',
-              borderRadius: 4,
-              background: 'transparent',
-              color: '#FFFFFF',
-              fontSize: 13,
-              fontWeight: 500,
-              cursor: 'pointer',
-              textAlign: 'left',
-            }}
-          >
-            <Ionicons name="add-outline" size={16} color={ENCORE.accentGreen} />
-            <span>New Playlist</span>
-          </button>
-
-          {playlists.map((pl) => {
-            const alreadyIn = pl.trackIds.includes(track.id);
-            return (
-              <button
-                key={pl.id}
-                type="button"
-                className="encore-sidebar-row"
-                onClick={async () => {
-                  if (!alreadyIn) {
-                    await addTrackToPlaylist(pl.id, track.id);
-                  } else {
-                    showToast(`Already in "${pl.name}"`);
-                  }
-                  onClose();
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  width: '100%',
-                  padding: '9px 12px',
-                  border: 'none',
-                  borderRadius: 4,
-                  background: 'transparent',
-                  color: alreadyIn ? ENCORE.accentGreen : ENCORE.textSecondary,
-                  fontSize: 13,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-              >
-                <Ionicons
-                  name={alreadyIn ? 'checkmark-circle' : 'musical-notes-outline'}
-                  size={15}
-                  color={alreadyIn ? ENCORE.accentGreen : ENCORE.textSecondary}
-                />
-                <span
-                  style={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {alreadyIn ? `In ${pl.name}` : `Add to ${pl.name}`}
-                </span>
-              </button>
-            );
-          })}
+              <input
+                type="checkbox"
+                checked={includeTimestamp}
+                onChange={(e) => setIncludeTimestamp(e.target.checked)}
+                style={{ accentColor: '#348888', cursor: 'pointer' }}
+              />
+              <span style={TABULAR_NUMS_STYLE}>
+                Include timestamp ({formatPosition(Math.floor(playback.positionMillis / 1000))})
+              </span>
+            </label>
+          ) : null}
         </div>
+        {renderRow('flag-outline', 'Report', () => {
+          onClose();
+          openReportModal(track);
+        })}
+        {renderRow('analytics-outline', 'Stats for nerds', () => {
+          onClose();
+          openStatsForNerds(track);
+        })}
       </div>
-    );
-  }
-
-  return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            {track.title}
-          </Text>
-          <Text style={styles.headerSub} numberOfLines={1}>
-            {track.reciter?.name || 'Lawaih'}
-          </Text>
-          {menuItems.map((item) => (
-            <TouchableOpacity
-              key={item.label}
-              style={styles.row}
-              onPress={item.action}
-            >
-              <Ionicons name={item.icon} size={18} color={ENCORE.textSecondary} />
-              <Text style={styles.rowLabel}>{item.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </Pressable>
-      </Pressable>
-    </Modal>
+    </div>
   );
 };
-
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: '#282828',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    padding: 16,
-    paddingBottom: 28,
-  },
-  headerTitle: {
-    color: ENCORE.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  headerSub: {
-    color: ENCORE.textSecondary,
-    fontSize: 13,
-    marginTop: 2,
-    marginBottom: 12,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 44,
-  },
-  rowLabel: {
-    color: ENCORE.textPrimary,
-    fontSize: 14,
-    fontWeight: '500',
-  },
-});

@@ -41,6 +41,8 @@ import { withEdgeSwrCache } from './edgeCache.js';
 import { handlePhaseUpgradeRoutes } from './phaseUpgradeRoutes.js';
 import { handleRecommenderRoutes } from './src/recommender/routes.ts';
 import { runTrendAndMaintenanceCron } from './src/recommender/trendCron.ts';
+import { handlePlaylistsRoutes } from './src/playlists.ts';
+import { handleExploreAndMixRoutes, recomputeCharts } from './src/explore.ts';
 export { HalqahRoomDO } from './halqahRoomDO.js';
 export { UserConnectDO } from './userConnectDO.js';
 
@@ -49,8 +51,8 @@ const SITE_ORIGIN = 'https://lawaih.zainaxes.com';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, HEAD, PATCH, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Range, Authorization, X-Lawaih-User',
+  'Access-Control-Allow-Methods': 'GET, POST, HEAD, PATCH, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Range, Authorization, X-Lawaih-User, X-Lawaih-Actor',
   'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges, Content-Type',
 };
 
@@ -1588,6 +1590,62 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
     };
   }
 
+  if (cleanPath === '/explore') {
+    return {
+      ...defaultMeta,
+      title: 'Explore — New Releases, Charts & Spiritual Moods | Lawaih',
+      description: 'Discover new verified Sunni releases, Global & country listening charts, and curated moods & occasions on Lawaih — 100% free and ad-free.',
+    };
+  }
+
+  if (cleanPath === '/explore/new-releases') {
+    return {
+      ...defaultMeta,
+      title: 'New Releases — Albums, Series, Mushafs & Kutub | Lawaih',
+      description: 'Browse the latest verified Quran Mushafs, Bayan lecture series, Naat releases, and Sunni Kutub added to Lawaih.',
+    };
+  }
+
+  if (cleanPath === '/explore/charts') {
+    return {
+      ...defaultMeta,
+      title: 'Charts — Daily, Weekly & Monthly Top Tracks & Creators | Lawaih',
+      description: 'Explore Global and country-specific Top 100 Quran, Naat, and Bayan charts alongside top verified Qaris and Scholars.',
+    };
+  }
+
+  if (cleanPath === '/explore/moods' || cleanPath.startsWith('/explore/moods/')) {
+    const slug = cleanPath.startsWith('/explore/moods/')
+      ? decodeURIComponent(cleanPath.slice('/explore/moods/'.length))
+      : '';
+    const label = slug ? slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : 'Moods & Genres';
+    return {
+      ...defaultMeta,
+      title: `${label} — Explore | Lawaih`,
+      description: `Listen to verified Ahl-us-Sunnah Quran tilawat, Naat Sharif, and Bayans curated for ${label} on Lawaih.`,
+    };
+  }
+
+  if (cleanPath.startsWith('/release/')) {
+    const slug = decodeURIComponent(cleanPath.slice('/release/'.length));
+    const label = slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    return {
+      ...defaultMeta,
+      title: `${label} — Official Release | Lawaih`,
+      description: `Stream ${label} free and ad-free on Lawaih.`,
+    };
+  }
+
+  if (cleanPath.startsWith('/creator/')) {
+    const slug = decodeURIComponent(cleanPath.slice('/creator/'.length));
+    const label = slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    return {
+      ...defaultMeta,
+      title: `${label} — Verified Creator | Lawaih`,
+      description: `Explore verified recordings, albums, and collections by ${label} on Lawaih.`,
+    };
+  }
+
   return defaultMeta;
 }
 
@@ -1927,6 +1985,16 @@ export default {
     const recommenderResp = await handleRecommenderRoutes(request, env, ctx, url, CORS_HEADERS);
     if (recommenderResp) {
       return recommenderResp;
+    }
+
+    const playlistsResp = await handlePlaylistsRoutes(request, env, url, CORS_HEADERS);
+    if (playlistsResp) {
+      return playlistsResp;
+    }
+
+    const exploreResp = await handleExploreAndMixRoutes(request, env, ctx, url, CORS_HEADERS);
+    if (exploreResp) {
+      return exploreResp;
     }
 
     // -------------------------------------------------------------------------
@@ -2310,9 +2378,10 @@ export default {
     if (cron === '0 * * * *' || !cron) {
       ctx.waitUntil(runHourlyExperimentKillswitch(env));
     }
-    // 6-hour Trend Radar + Hijri Context + Nightly Matrix & Heatmap Maintenance
+    // 6-hour Trend Radar + Hijri Context + Charts Recompute + Nightly Matrix & Heatmap Maintenance
     if (cron === '0 */6 * * *' || cron === '0 3 * * *' || !cron) {
       ctx.waitUntil(runTrendAndMaintenanceCron(env, cron));
+      ctx.waitUntil(recomputeCharts(env));
     }
     // Nightly (03:00 UTC) off-policy clipped SNIPS + 95% CRM LCB ranking weight tuner
     if (cron === '0 3 * * *') {

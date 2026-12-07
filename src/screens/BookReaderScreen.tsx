@@ -19,6 +19,7 @@ import {
 } from '../services/bookStorage';
 import { ShareCardModal } from '../components/ShareCardModal';
 import { NativePdfView } from '../components/NativePdfView';
+import { normalizeAuthorName, normalizeBookTitle } from '../utils/catalogHygiene';
 
 interface BookReaderScreenProps {
   book: Book;
@@ -43,11 +44,20 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
     showToast,
   } = useLawaih();
 
+  const getKnownPageCount = (pc?: number | null): number | null => {
+    const n = Number(pc || 0);
+    if (!Number.isFinite(n) || n <= 0 || n === 100 || n === 120) return null;
+    return n;
+  };
+
+  const displayTitle = normalizeBookTitle(book.title, 'Sunni Manuscript');
+  const displayAuthor = normalizeAuthorName(book.author?.name, 'Verified Sunni Scholar');
+
   const [theme, setTheme] = useState<ReaderTheme>('dark');
   const [zoom, setZoom] = useState<number>(1);
   const [sourceUri, setSourceUri] = useState<string>(book.pdf_url);
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [totalPages, setTotalPages] = useState<number>(book.page_count || 120);
+  const [totalPages, setTotalPages] = useState<number | null>(() => getKnownPageCount(book.page_count));
   const [bookmarks, setBookmarks] = useState<number[]>([]);
   const [showBookmarks, setShowBookmarks] = useState<boolean>(false);
   const [showShareModal, setShowShareModal] = useState<boolean>(false);
@@ -66,7 +76,7 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
     let mounted = true;
     setSourceUri(book.pdf_url);
     setCurrentPage(1);
-    setTotalPages(book.page_count || 120);
+    setTotalPages(getKnownPageCount(book.page_count));
     setBookmarks([]);
     setShowBookmarks(false);
     setEditingPage(false);
@@ -79,7 +89,8 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
         const saved = allProgress[book.id];
         if (saved) {
           setCurrentPage(saved.lastPage || 1);
-          setTotalPages(saved.totalPages || book.page_count || 120);
+          const savedTotal = getKnownPageCount(saved.totalPages) ?? getKnownPageCount(book.page_count);
+          if (savedTotal) setTotalPages(savedTotal);
           setBookmarks(saved.bookmarks || []);
         }
       }
@@ -89,17 +100,18 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
     };
   }, [book.id, book.pdf_url, book.page_count]);
 
-  const persistProgress = (page: number, total: number, marks: number[]) => {
+  const persistProgress = (page: number, total: number | null, marks: number[]) => {
     saveBookProgress({
       bookId: book.id,
       lastPage: page,
-      totalPages: total,
+      totalPages: total || 0,
       bookmarks: marks,
       updatedAt: Date.now(),
     }).catch(() => {});
   };
 
   const goToPage = (nextPage: number) => {
+    if (!totalPages || totalPages <= 0) return;
     const clamped = Math.max(1, Math.min(totalPages, nextPage));
     setCurrentPage(clamped);
     persistProgress(clamped, totalPages, bookmarks);
@@ -230,18 +242,18 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
             <div style={{ minWidth: 0 }}>
               <div
                 dir="auto"
-                lang={isRtlText(book.title) ? 'ur' : 'en'}
+                lang={isRtlText(displayTitle) ? 'ur' : 'en'}
                 style={{
                   color: fgColor,
                   fontSize: 15,
                   fontWeight: 700,
-                  lineHeight: isRtlText(book.title) ? 1.45 : 1.25,
+                  lineHeight: isRtlText(displayTitle) ? 1.45 : 1.25,
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                 }}
               >
-                {book.title}
+                {displayTitle}
               </div>
               <div
                 style={{
@@ -252,7 +264,7 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
                   textOverflow: 'ellipsis',
                 }}
               >
-                {book.author?.name || 'Verified Sunni Scholar'}
+                {displayAuthor}
               </div>
             </div>
           </div>
@@ -273,18 +285,32 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
               <button
                 type="button"
                 aria-label="Previous page"
+                disabled={!totalPages || currentPage <= 1}
                 onClick={() => goToPage(currentPage - 1)}
                 style={{
                   background: 'transparent',
                   border: 'none',
                   padding: 4,
-                  cursor: 'pointer',
+                  cursor: !totalPages || currentPage <= 1 ? 'default' : 'pointer',
+                  opacity: !totalPages || currentPage <= 1 ? 0.4 : 1,
                   display: 'flex',
                 }}
               >
                 <Ionicons name="chevron-back" size={14} color={fgColor} />
               </button>
-              {editingPage ? (
+              {!totalPages ? (
+                <span
+                  aria-label="Loading page count"
+                  className="encore-skeleton"
+                  style={{
+                    display: 'inline-block',
+                    width: 54,
+                    height: 16,
+                    borderRadius: 9999,
+                    margin: '2px 4px',
+                  }}
+                />
+              ) : editingPage ? (
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -350,12 +376,14 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
               <button
                 type="button"
                 aria-label="Next page"
+                disabled={!totalPages || currentPage >= totalPages}
                 onClick={() => goToPage(currentPage + 1)}
                 style={{
                   background: 'transparent',
                   border: 'none',
                   padding: 4,
-                  cursor: 'pointer',
+                  cursor: !totalPages || currentPage >= totalPages ? 'default' : 'pointer',
+                  opacity: !totalPages || currentPage >= totalPages ? 0.4 : 1,
                   display: 'flex',
                 }}
               >
@@ -754,7 +782,7 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
             page={currentPage}
             theme={theme}
             zoom={zoom}
-            title={book.title}
+            title={displayTitle}
             onLoadComplete={(num) => {
               setTotalPages(num);
               persistProgress(currentPage, num, bookmarks);
@@ -769,8 +797,8 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
 
         <ShareCardModal
           visible={showShareModal}
-          quoteText={book.description || `${book.title} — Page ${currentPage}`}
-          attribution={`${book.title} — ${book.author?.name || 'Lawaih Kutub'}`}
+          quoteText={book.description || `${displayTitle} — Page ${currentPage}`}
+          attribution={`${displayTitle} — ${displayAuthor}`}
           onClose={() => setShowShareModal(false)}
         />
       </div>

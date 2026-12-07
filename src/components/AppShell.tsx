@@ -29,6 +29,8 @@ import { LyricsView } from './encore/LyricsView';
 
 import { QualityPickerSheet } from './QualityPickerSheet';
 import { ReportModal } from './ReportModal';
+import { SaveToPlaylistModal } from './SaveToPlaylistModal';
+import { StatsForNerdsModal } from './StatsForNerdsModal';
 import { SettingsModal } from './SettingsModal';
 import { SyncedMushafSheet } from './SyncedMushafSheet';
 import { OnboardingFlow } from './onboarding/OnboardingFlow';
@@ -50,6 +52,8 @@ import { prewarmLamhatFirstClip } from '../services/phase2Service';
 import { recommendationSdk } from '../services/recommendationSdk';
 
 import { HomeScreen } from '../screens/HomeScreen';
+import { ExploreScreen } from '../screens/ExploreScreen';
+import { ReleaseScreen } from '../screens/ReleaseScreen';
 import { CategoryScreen } from '../screens/CategoryScreen';
 import { SearchScreen } from '../screens/SearchScreen';
 import { BooksScreen } from '../screens/BooksScreen';
@@ -694,6 +698,18 @@ export const AppShell: React.FC = () => {
     } else if (isNotFound) {
       title = 'Page Not Found · Lawaih';
       desc = 'The requested Lawaih page could not be found.';
+    } else if (route.name === 'explore') {
+      const exploreTitles = {
+        home: 'Explore — New Releases, Charts & Moods · Lawaih',
+        'new-releases': 'New Releases · Lawaih',
+        charts: 'Charts — Top Tracks & Creators · Lawaih',
+        moods: 'Moods & Genres · Lawaih',
+        'mood-detail': `${(route.moodSlug || 'Mood').replace(/-/g, ' ')} · Explore · Lawaih`,
+      };
+      title = exploreTitles[route.mode];
+      desc = 'Discover verified Ahl-us-Sunnah releases, daily/weekly/monthly charts, and curated spiritual moods on Lawaih.';
+    } else if (route.name === 'release') {
+      title = `${route.slug.replace(/-/g, ' ')} · Official Release · Lawaih`;
     } else if (route.name === 'search') {
       title = route.query.trim()
         ? `Search: ${route.query.trim()} · Lawaih`
@@ -827,6 +843,23 @@ export const AppShell: React.FC = () => {
       case 'home':
         return (
           <HomeScreen
+            onNavigate={router.navigate}
+            onOpenMenu={handleOpenMenu}
+          />
+        );
+      case 'explore':
+        return (
+          <ExploreScreen
+            mode={route.mode}
+            moodSlug={route.moodSlug}
+            onNavigate={router.navigate}
+            onOpenMenu={handleOpenMenu}
+          />
+        );
+      case 'release':
+        return (
+          <ReleaseScreen
+            releaseSlug={route.slug}
             onNavigate={router.navigate}
             onOpenMenu={handleOpenMenu}
           />
@@ -1063,8 +1096,9 @@ export const AppShell: React.FC = () => {
         />
       );
     }
-    const mobileTabActive = (tab: 'home' | 'lamhat' | 'search' | 'library') => {
+    const mobileTabActive = (tab: 'home' | 'explore' | 'lamhat' | 'search' | 'library') => {
       if (tab === 'home') return router.route.name === 'home';
+      if (tab === 'explore') return router.route.name === 'explore' || router.route.name === 'release';
       if (tab === 'lamhat') return router.route.name === 'lamhat';
       if (tab === 'search') return router.route.name === 'search';
       return (
@@ -1171,11 +1205,13 @@ export const AppShell: React.FC = () => {
         {isDesktop ? (
           <GlobalTopBar
             isHome={router.route.name === 'home'}
+            isExplore={router.route.name === 'explore' || router.route.name === 'release'}
             isLamhat={router.route.name === 'lamhat'}
             searchQuery={searchQuery}
             canGoBack={router.canGoBack}
             canGoForward={router.canGoForward}
             onGoHome={() => router.navigate(webPlayerHome)}
+            onOpenExplore={() => router.navigate('/explore')}
             onGoBack={router.goBack}
             onGoForward={router.goForward}
             onSearchChange={handleSearchChange}
@@ -1449,9 +1485,10 @@ export const AppShell: React.FC = () => {
               height: 'calc(60px + var(--sab))',
               paddingBottom: 'var(--sab)',
               background:
-                'linear-gradient(180deg, rgba(18, 18, 18, 0.96) 0%, #0F1112 100%)',
+                'linear-gradient(180deg, rgba(20, 20, 22, 0.98) 0%, #0F1112 100%)',
+              borderTop: '1px solid rgba(229, 229, 231, 0.08)',
               display: 'grid',
-              gridTemplateColumns: 'repeat(4, 1fr)',
+              gridTemplateColumns: 'repeat(5, 1fr)',
               alignItems: 'center',
               zIndex: Z_INDEX.PLAYER_BAR,
             }}
@@ -1464,6 +1501,13 @@ export const AppShell: React.FC = () => {
                   path: webPlayerHome,
                   icon: 'home-outline' as const,
                   iconActive: 'home' as const,
+                },
+                {
+                  key: 'explore',
+                  label: 'Explore',
+                  path: '/explore',
+                  icon: 'compass-outline' as const,
+                  iconActive: 'compass' as const,
                 },
                 {
                   key: 'lamhat',
@@ -1593,10 +1637,16 @@ export const AppShell: React.FC = () => {
         {/* Global Overlays */}
         <ContextMenuModal
           track={contextMenu?.track || null}
-          position={contextMenu?.coords || null}
+          coords={contextMenu?.coords || null}
+          source="row"
           onClose={() => setContextMenu(null)}
           onNavigate={router.navigate}
+          onToggleQueue={() => handleToggleRightPanel('queue')}
+          onOpenCarMode={() => setDriveModeOpen(true)}
+          onOpenConnect={() => setConnectOpen((v) => !v)}
         />
+        <SaveToPlaylistModal />
+        <StatsForNerdsModal />
         <QualityPickerSheet />
         <ReportModal />
         <SettingsModal
@@ -2119,7 +2169,7 @@ export const AppShell: React.FC = () => {
 
       <ContextMenuModal
         track={contextMenu?.track || null}
-        position={null}
+        coords={null}
         onClose={() => setContextMenu(null)}
         onNavigate={router.navigate}
       />

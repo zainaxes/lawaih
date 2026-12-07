@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Image,
   Modal,
@@ -12,6 +12,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants';
+import { isRtlText } from '../constants/encoreTheme';
 
 const LAWAIH_LOGO = require('../assets/images/lawaih-logo.png');
 
@@ -22,6 +23,106 @@ interface ShareCardModalProps {
   onClose: () => void;
 }
 
+const ARABIC_URDU_FONT_STACK =
+  "'Noto Naskh Arabic', 'Noto Nastaliq Urdu', 'Amiri', 'Plus Jakarta Sans', system-ui, sans-serif";
+const LATIN_FONT_STACK =
+  "'Plus Jakarta Sans', 'Noto Naskh Arabic', 'Noto Nastaliq Urdu', system-ui, sans-serif";
+
+/**
+ * Clamps text cleanly at a whole-word boundary (never cuts mid-word like "more t").
+ */
+function clampWords(raw: string, maxChars: number): string {
+  const clean = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxChars) return clean;
+  const slice = clean.slice(0, maxChars);
+  const lastSpace = slice.lastIndexOf(' ');
+  const trimmed = (lastSpace > Math.floor(maxChars * 0.55) ? slice.slice(0, lastSpace) : slice)
+    .replace(/[,;:\-–—/|]+$/, '')
+    .trim();
+  return `${trimmed}…`;
+}
+
+/**
+ * Ensures Noto Naskh Arabic, Noto Nastaliq Urdu, and Plus Jakarta Sans are loaded
+ * before drawing onto <canvas> so zero missing-glyph tofu boxes (▯▯▯▯▯) render.
+ */
+async function ensureMultilingualCanvasFonts(): Promise<void> {
+  if (typeof document === 'undefined' || !('fonts' in document)) return;
+  try {
+    const loads = [
+      document.fonts.ready,
+      document.fonts.load('600 42px "Noto Naskh Arabic"', 'لوائح بسم الله کنز الایمان'),
+      document.fonts.load('400 42px "Noto Nastaliq Urdu"', 'کنز الایمان فتاوی رضویہ'),
+      document.fonts.load('700 42px "Plus Jakarta Sans"', 'Lawaih Sunni Kutub'),
+    ];
+    await Promise.race([
+      Promise.allSettled(loads),
+      new Promise((resolve) => setTimeout(resolve, 2600)),
+    ]);
+  } catch {
+    // Proceed cleanly even if browser Font Loading API rejects a single variant
+  }
+}
+
+/**
+ * Word-boundary canvas text wrapper with clean whole-word ellipsis clamping.
+ */
+function wrapCanvasTextWithClamp(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const words = String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean);
+  if (words.length === 0) return [];
+
+  const lines: string[] = [];
+  let current = '';
+  let truncated = false;
+
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else {
+      if (current) {
+        if (lines.length + 1 >= maxLines) {
+          truncated = true;
+          break;
+        }
+        lines.push(current);
+        current = word;
+      } else {
+        // Single long token exceeds maxWidth: keep intact on its own line
+        lines.push(word);
+        if (lines.length >= maxLines) {
+          truncated = i < words.length - 1;
+          current = '';
+          break;
+        }
+      }
+    }
+  }
+  if (current && lines.length < maxLines) {
+    lines.push(current);
+  }
+
+  if (truncated && lines.length > 0) {
+    let last = lines[lines.length - 1];
+    while (last.includes(' ') && ctx.measureText(`${last}…`).width > maxWidth) {
+      last = last.slice(0, last.lastIndexOf(' ')).replace(/[,;:\-–—/|]+$/, '').trim();
+    }
+    lines[lines.length - 1] = `${last.replace(/[.…,:;]+$/, '').trim()}…`;
+  }
+
+  return lines;
+}
+
 export const ShareCardModal: React.FC<ShareCardModalProps> = ({
   visible,
   quoteText,
@@ -30,14 +131,29 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
 }) => {
   const [format, setFormat] = useState<'square' | 'story'>('square');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<boolean>(false);
   const cardRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (visible && Platform.OS === 'web') {
+      ensureMultilingualCanvasFonts().catch(() => {});
+    }
+  }, [visible]);
 
   if (!visible) return null;
 
+  const hasRtlQuote = isRtlText(quoteText);
+  const hasRtlAttr = isRtlText(attribution);
+  const previewQuote = clampWords(quoteText, format === 'story' ? 280 : 210);
+  const previewAttr = clampWords(attribution, 110);
+
   const handleExportImage = async () => {
     setStatusMsg(null);
+    setExporting(true);
     try {
       if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        await ensureMultilingualCanvasFonts();
+
         const w = 1080;
         const h = format === 'story' ? 1920 : 1080;
         const canvas = document.createElement('canvas');
@@ -46,43 +162,50 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
+        // Dull editorial dark ceramic-teal gradient
         const grad = ctx.createLinearGradient(0, 0, w, h);
-        grad.addColorStop(0, '#121212');
+        grad.addColorStop(0, '#0F1112');
+        grad.addColorStop(0.55, '#141819');
         grad.addColorStop(1, '#162424');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
 
-        ctx.strokeStyle = 'rgba(200, 169, 126, 0.38)';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(48, 48, w - 96, h - 96);
+        ctx.strokeStyle = 'rgba(200, 169, 126, 0.36)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(52, 52, w - 104, h - 104);
 
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = '600 42px sans-serif';
+        // Quote typography with explicit Arabic/Urdu + Plus Jakarta Sans font stack
+        const quoteFontSize = hasRtlQuote ? 44 : 38;
+        const quoteFont = `600 ${quoteFontSize}px ${hasRtlQuote ? ARABIC_URDU_FONT_STACK : LATIN_FONT_STACK}`;
+        ctx.fillStyle = '#E5E5E7';
+        ctx.font = quoteFont;
         ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        (ctx as any).direction = hasRtlQuote ? 'rtl' : 'ltr';
 
-        const words = quoteText.split(/\s+/);
-        const lines: string[] = [];
-        let line = '';
-        for (const word of words) {
-          const test = line ? `${line} ${word}` : word;
-          if (ctx.measureText(test).width > w - 180) {
-            lines.push(line);
-            line = word;
-          } else {
-            line = test;
-          }
-        }
-        if (line) lines.push(line);
+        const maxTextWidth = w - 200;
+        const maxLines = format === 'story' ? 13 : 8;
+        const lines = wrapCanvasTextWithClamp(ctx, quoteText, maxTextWidth, maxLines);
 
-        const lineHeight = 64;
-        const startY = Math.max(220, h / 2 - (lines.length * lineHeight) / 2);
-        lines.slice(0, 14).forEach((l, i) => {
+        const lineHeight = hasRtlQuote ? 74 : 58;
+        const blockHeight = lines.length * lineHeight;
+        const quoteCenterY = format === 'story' ? h * 0.44 : h * 0.42;
+        const startY = Math.max(190, quoteCenterY - blockHeight / 2 + lineHeight / 2);
+
+        lines.forEach((l, i) => {
           ctx.fillText(l, w / 2, startY + i * lineHeight);
         });
 
+        // Attribution wrapped cleanly at word boundary (up to 2 lines)
+        const attrFont = `700 28px ${hasRtlAttr ? ARABIC_URDU_FONT_STACK : LATIN_FONT_STACK}`;
         ctx.fillStyle = '#C8A97E';
-        ctx.font = '700 30px sans-serif';
-        ctx.fillText(attribution, w / 2, h - 220);
+        ctx.font = attrFont;
+        (ctx as any).direction = hasRtlAttr ? 'rtl' : 'ltr';
+        const attrLines = wrapCanvasTextWithClamp(ctx, attribution, w - 220, 2);
+        const attrBaseY = h - 255;
+        attrLines.forEach((l, i) => {
+          ctx.fillText(l, w / 2, attrBaseY + i * 42);
+        });
 
         try {
           const logoImg = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -92,14 +215,16 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
             img.onerror = reject;
             img.src = '/logo-mark.png';
           });
-          ctx.drawImage(logoImg, w / 2 - 44, h - 190, 88, 88);
+          ctx.drawImage(logoImg, w / 2 - 40, h - 186, 80, 80);
         } catch {
           // Proceed cleanly if logo asset fails to decode
         }
 
-        ctx.fillStyle = '#348888';
-        ctx.font = '800 30px sans-serif';
-        ctx.fillText('LAWAIH · لوائح', w / 2, h - 72);
+        // Brand footer with explicit Arabic font for "لوائح"
+        (ctx as any).direction = 'ltr';
+        ctx.fillStyle = '#6FB3B3';
+        ctx.font = `800 30px ${ARABIC_URDU_FONT_STACK}`;
+        ctx.fillText('LAWAIH · لوائح', w / 2, h - 76);
 
         const pngUrl = canvas.toDataURL('image/png');
         const a = document.createElement('a');
@@ -123,6 +248,8 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
       }
     } catch (e: any) {
       setStatusMsg(e?.message || 'Could not export image.');
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -132,8 +259,8 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
         <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
           <View style={styles.topRow}>
             <Text style={styles.modalTitle}>Share Lawaih Card</Text>
-            <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close" size={22} color={colors.greyInactive} />
+            <TouchableOpacity onPress={onClose} accessibilityLabel="Close share card">
+              <Ionicons name="close" size={22} color="#8E9696" />
             </TouchableOpacity>
           </View>
 
@@ -145,7 +272,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
               <Text
                 style={[
                   styles.fmtText,
-                  format === 'square' && { color: '#000' },
+                  format === 'square' && { color: '#FFFFFF' },
                 ]}
               >
                 Square (1080×1080)
@@ -158,7 +285,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
               <Text
                 style={[
                   styles.fmtText,
-                  format === 'story' && { color: '#000' },
+                  format === 'story' && { color: '#FFFFFF' },
                 ]}
               >
                 Status / Story (9:16)
@@ -175,23 +302,70 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
             ]}
           >
             <LinearGradient
-              colors={['#121212', '#162424']}
+              colors={['#0F1112', '#162424']}
               style={styles.previewCard}
             >
               <View style={styles.innerFrame}>
-                <Text style={styles.quoteText} numberOfLines={10}>
-                  {quoteText}
-                </Text>
-                <Text style={styles.attrText} numberOfLines={2}>
-                  {attribution}
-                </Text>
+                {Platform.OS === 'web' ? (
+                  <div
+                    dir="auto"
+                    lang={hasRtlQuote ? 'ur' : 'en'}
+                    style={{
+                      color: '#E5E5E7',
+                      fontSize: hasRtlQuote ? 16 : 14.5,
+                      lineHeight: hasRtlQuote ? 1.75 : 1.55,
+                      textAlign: 'center',
+                      fontWeight: 600,
+                      marginTop: 8,
+                      fontFamily: hasRtlQuote ? ARABIC_URDU_FONT_STACK : LATIN_FONT_STACK,
+                      wordBreak: 'break-word',
+                    }}
+                  >
+                    {previewQuote}
+                  </div>
+                ) : (
+                  <Text style={styles.quoteText}>{previewQuote}</Text>
+                )}
+
+                {Platform.OS === 'web' ? (
+                  <div
+                    dir="auto"
+                    lang={hasRtlAttr ? 'ur' : 'en'}
+                    style={{
+                      color: '#C8A97E',
+                      fontSize: 12.5,
+                      lineHeight: 1.5,
+                      fontWeight: 700,
+                      textAlign: 'center',
+                      fontFamily: hasRtlAttr ? ARABIC_URDU_FONT_STACK : LATIN_FONT_STACK,
+                    }}
+                  >
+                    {previewAttr}
+                  </div>
+                ) : (
+                  <Text style={styles.attrText}>{previewAttr}</Text>
+                )}
+
                 <View style={styles.footerBrand}>
                   <Image
                     source={LAWAIH_LOGO}
                     style={styles.footerLogo}
                     resizeMode="contain"
                   />
-                  <Text style={styles.footerBrandText}>Lawaih · لوائح</Text>
+                  {Platform.OS === 'web' ? (
+                    <span
+                      style={{
+                        color: '#6FB3B3',
+                        fontSize: 13,
+                        fontWeight: 800,
+                        fontFamily: ARABIC_URDU_FONT_STACK,
+                      }}
+                    >
+                      Lawaih · لوائح
+                    </span>
+                  ) : (
+                    <Text style={styles.footerBrandText}>Lawaih · لوائح</Text>
+                  )}
                 </View>
               </View>
             </LinearGradient>
@@ -199,10 +373,18 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
 
           {statusMsg ? <Text style={styles.status}>{statusMsg}</Text> : null}
 
-          <TouchableOpacity style={styles.shareBtn} onPress={handleExportImage}>
+          <TouchableOpacity
+            style={[styles.shareBtn, exporting && { opacity: 0.65 }]}
+            onPress={handleExportImage}
+            disabled={exporting}
+          >
             <Ionicons name="share-social" size={18} color="#FFFFFF" />
             <Text style={styles.shareBtnText}>
-              {Platform.OS === 'web' ? 'Download PNG Card' : 'Share to WhatsApp / Status'}
+              {exporting
+                ? 'Rendering PNG...'
+                : Platform.OS === 'web'
+                ? 'Download PNG Card'
+                : 'Share to WhatsApp / Status'}
             </Text>
           </TouchableOpacity>
         </Pressable>
@@ -214,13 +396,15 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.8)',
+    backgroundColor: 'rgba(0,0,0,0.82)',
     justifyContent: 'center',
     padding: 18,
   },
   modalCard: {
-    backgroundColor: '#1E1E1E',
+    backgroundColor: '#1C1D20',
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(229, 229, 231, 0.08)',
     padding: 18,
     maxWidth: 460,
     width: '100%',
@@ -233,7 +417,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   modalTitle: {
-    color: colors.white,
+    color: '#E5E5E7',
     fontSize: 17,
     fontWeight: '800',
   },
@@ -244,16 +428,16 @@ const styles = StyleSheet.create({
   },
   fmtBtn: {
     flex: 1,
-    backgroundColor: '#2A2A2A',
+    backgroundColor: '#242528',
     paddingVertical: 8,
     borderRadius: 10,
     alignItems: 'center',
   },
   fmtBtnActive: {
-    backgroundColor: colors.brandPrimary,
+    backgroundColor: '#348888',
   },
   fmtText: {
-    color: colors.white,
+    color: '#E5E5E7',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -271,14 +455,14 @@ const styles = StyleSheet.create({
   innerFrame: {
     flex: 1,
     borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.35)',
+    borderColor: 'rgba(200, 169, 126, 0.35)',
     borderRadius: 10,
     padding: 16,
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   quoteText: {
-    color: colors.white,
+    color: '#E5E5E7',
     fontSize: 15,
     lineHeight: 24,
     textAlign: 'center',
@@ -301,12 +485,12 @@ const styles = StyleSheet.create({
     height: 28,
   },
   footerBrandText: {
-    color: colors.brandPrimary,
+    color: '#6FB3B3',
     fontSize: 13,
     fontWeight: '800',
   },
   status: {
-    color: colors.brandPrimary,
+    color: '#6FB3B3',
     fontSize: 12.5,
     textAlign: 'center',
     marginTop: 10,
@@ -316,7 +500,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: colors.brandPrimary,
+    backgroundColor: '#348888',
     borderRadius: 24,
     paddingVertical: 12,
     marginTop: 14,

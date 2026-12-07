@@ -9,7 +9,15 @@ import {
   sanitizeAvatarUrl,
 } from './artworkResolver';
 import { resolveVerifiedDurationSec } from '../utils/formatDuration';
-import { normalizeAuthorName, normalizeBookTitle } from '../utils/catalogHygiene';
+import {
+  enforceTrackCategoryGuardrail,
+  enforceUniqueScholarAvatars,
+  isExcludedScholar,
+  isQuarantinedTrackTitle,
+  normalizeAuthorName,
+  normalizeBookTitle,
+  resolveScholarRole,
+} from '../utils/catalogHygiene';
 import { getCategoryThumbnail, isGarbageTrack } from '../data/categoryThumbnails';
 import {
   isCanonicalCategorySlug,
@@ -32,7 +40,7 @@ import {
   Track,
 } from '../types/catalog';
 
-const CACHE_KEY = 'lawaih_remote_catalog_v14';
+const CACHE_KEY = 'lawaih_remote_catalog_v16';
 
 function withTimeout<T>(promise: PromiseLike<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -109,8 +117,19 @@ function normalizeScholarKey(name: string): string {
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(SCHOLAR_HONORIFICS_RE, ' ')
     .replace(/\b(muhammad|mohammad|mohammed|muhammed|mohd|md)\b/g, 'muhammad')
+    .replace(/\b(abdul\s*rahman|abdur\s*rahman|abdel\s*rahman|abdulrahman|abdurrahman)\b/g, 'abdurrahman')
     .replace(/\b(abdul|abdel)\b/g, 'abdul')
-    .replace(/\b(al|el|ul)\b/g, ' ')
+    .replace(/\b(alsudaes|assudais|sudaes|sudays|sudais)\b/g, 'sudais')
+    .replace(/\b(johany|juhany|juhani)\b/g, 'juhani')
+    .replace(/\b(abdullah)\s+awad\s+(juhani)\b/g, '$1 $2')
+    .replace(/\b(mishari|mishary|meshary)\b/g, 'mishary')
+    .replace(/\b(alafasi|alafasy|afasi|afasy)\b/g, 'alafasy')
+    .replace(/\b(minshavi|minshawi)\b/g, 'minshawi')
+    .replace(/\b(shuraym|shuraim)\b/g, 'shuraim')
+    .replace(/\b(alhuthaifi|huthaifi|hudaifi|huthaify)\b/g, 'huthaify')
+    .replace(/\b(khaled|khalid)\b/g, 'khalid')
+    .replace(/\b(hassan|hasan|hasn)\b/g, 'hasan')
+    .replace(/\b(al|el|ul|as|ash|ar|ad|an|at|az)\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -131,6 +150,12 @@ export function normalizeDedupTitle(title: string): string {
     .trim();
 }
 
+function normalizeFuzzyTrackTitle(title: string): string {
+  return normalizeDedupTitle(title)
+    .replace(/^(?:naat|kalam|nasheed|hamd|manqabat|tilawat|bayan|speech)\s+/i, '')
+    .trim();
+}
+
 function normalizeMediaUrlKey(url?: string | null): string {
   if (!url) return '';
   return url.trim().replace(/^http:\/\//i, 'https://').replace(/\/+$/, '').toLowerCase();
@@ -145,14 +170,25 @@ function deduplicateRecitersList(reciters: Reciter[]): {
   const byNorm = new Map<string, Reciter>();
   const out: Reciter[] = [];
 
-  for (const r of reciters) {
-    if (DROP_RECITER_IDS.has(r.id)) continue;
-    if (byId.has(r.id)) continue;
+  for (const raw of reciters) {
+    if (DROP_RECITER_IDS.has(raw.id)) continue;
+    if (isExcludedScholar(raw.name, raw.slug)) continue;
+    if (byId.has(raw.id)) continue;
+
+    const r: Reciter = {
+      ...raw,
+      role: resolveScholarRole(raw),
+    };
+
     const norm = normalizeScholarKey(r.name);
     if (norm.length >= 4 && byNorm.has(norm)) {
       const existing = byNorm.get(norm)!;
-      // Prefer whichever has a verified portrait photo
-      if (!existing.avatar_url && r.avatar_url) {
+      // Prefer whichever has a verified portrait photo (or more canonical name when tied)
+      const preferNew =
+        (!existing.avatar_url && Boolean(r.avatar_url)) ||
+        (Boolean(existing.avatar_url) === Boolean(r.avatar_url) &&
+          r.name.length > existing.name.length);
+      if (preferNew) {
         const idx = out.findIndex((item) => item.id === existing.id);
         if (idx >= 0) out[idx] = r;
         byId.delete(existing.id);
@@ -169,7 +205,7 @@ function deduplicateRecitersList(reciters: Reciter[]): {
     out.push(r);
   }
 
-  return { reciters: out, redirectMap };
+  return { reciters: enforceUniqueScholarAvatars(out), redirectMap };
 }
 
 function deduplicateTracksList(
@@ -179,25 +215,56 @@ function deduplicateTracksList(
 ): Track[] {
   const seenUrls = new Set<string>();
   const seenMeta = new Set<string>();
+  const seenFuzzyByReciter = new Map<string, number[]>();
   const deduped: Track[] = [];
 
   for (const raw of tracks) {
     if (isGarbageTrack(raw)) continue;
+    if (isQuarantinedTrackTitle(raw.title)) continue;
     const canonicalReciterId = redirectMap[raw.reciter_id] || raw.reciter_id;
+    const resolvedReciter = recitersById.get(canonicalReciterId) || raw.reciter || null;
+    if (resolvedReciter && isExcludedScholar(resolvedReciter.name, resolvedReciter.slug)) {
+      continue;
+    }
+
     const track: Track =
       canonicalReciterId !== raw.reciter_id
         ? {
             ...raw,
             reciter_id: canonicalReciterId,
-            reciter: recitersById.get(canonicalReciterId) || raw.reciter,
+            reciter: resolvedReciter,
           }
         : raw;
 
     const urlKey = normalizeMediaUrlKey(track.audio_320k_url || track.audio_64k_url);
     if (urlKey && seenUrls.has(urlKey)) continue;
 
-    const metaKey = `${normalizeDedupTitle(track.title)}::${track.reciter_id}::${track.category_id}`;
+    const exactNormTitle = normalizeDedupTitle(track.title);
+    const metaKey = `${exactNormTitle}::${track.reciter_id}::${track.category_id}`;
     if (seenMeta.has(metaKey)) continue;
+
+    // Normalized-title (stripping leading "Naat "/"Kalam ") + reciter + duration (±3s) dedup
+    const fuzzyTitle = normalizeFuzzyTrackTitle(track.title);
+    if (fuzzyTitle.length >= 4) {
+      const fuzzyKey = `${fuzzyTitle}::${track.reciter_id}`;
+      const existingDurations = seenFuzzyByReciter.get(fuzzyKey);
+      const dur = Number(track.duration_sec) || 0;
+      if (
+        existingDurations &&
+        existingDurations.some(
+          (prevDur) =>
+            (prevDur > 0 && dur > 0 && Math.abs(prevDur - dur) <= 3) ||
+            (prevDur === 0 && dur === 0)
+        )
+      ) {
+        continue;
+      }
+      if (existingDurations) {
+        existingDurations.push(dur);
+      } else {
+        seenFuzzyByReciter.set(fuzzyKey, [dur]);
+      }
+    }
 
     if (urlKey) seenUrls.add(urlKey);
     seenMeta.add(metaKey);
@@ -207,23 +274,46 @@ function deduplicateTracksList(
   return enforceUniqueCovers(deduped);
 }
 
+function normalizeBookDedupKey(title: string): string {
+  return normalizeDedupTitle(title)
+    .replace(/\b(?:v|vol|volume|jild)\.?\s*(\d{1,3})\b/gi, 'vol $1')
+    .replace(/\b(?:text|pdf|scan|scanned|complete|full|ebook|book|copy|edition|ed|revised)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function deduplicateBooksList(books: Book[]): Book[] {
   const seenPdf = new Set<string>();
-  const seenTitle = new Set<string>();
+  const byTitleIdx = new Map<string, number>();
   const deduped: Book[] = [];
 
   for (const b of books) {
     if (EXCLUDED_BOOK_IDS.has(b.id)) continue;
     if (/^Marfat Book [0-9a-f]{6,}/i.test(b.title || '')) continue;
     if (/\.aspx(\?|$)/i.test(b.pdf_url || '')) continue;
-    const cleanTitle = normalizeDedupTitle(b.title);
+    const cleanTitle = normalizeBookDedupKey(b.title);
     if (cleanTitle.length <= 2 || !b.pdf_url) continue;
     const pdfKey = normalizeMediaUrlKey(b.pdf_url);
     if (pdfKey && seenPdf.has(pdfKey)) continue;
-    if (seenTitle.has(cleanTitle)) continue;
+
+    if (byTitleIdx.has(cleanTitle)) {
+      // Prefer the cleaner title (e.g. without raw "text" suffix, or with higher cover/page quality)
+      const existingIdx = byTitleIdx.get(cleanTitle)!;
+      const existing = deduped[existingIdx];
+      const existingHasText = /\btext\b/i.test(existing.title);
+      const nextHasText = /\btext\b/i.test(b.title);
+      const preferNext =
+        (existingHasText && !nextHasText) ||
+        (!existing.cover_url && Boolean(b.cover_url) && existingHasText === nextHasText);
+      if (preferNext) {
+        deduped[existingIdx] = b;
+        if (pdfKey) seenPdf.add(pdfKey);
+      }
+      continue;
+    }
 
     if (pdfKey) seenPdf.add(pdfKey);
-    seenTitle.add(cleanTitle);
+    byTitleIdx.set(cleanTitle, deduped.length);
     deduped.push(b);
   }
 
@@ -378,15 +468,64 @@ export function sanitizeTrack(
       : null);
 
   const cleanedTitle = cleanTrackTitle(raw.title, 'Untitled Recitation');
+  const rawTitleStr = String(raw.title || '');
   const dbCategorySlug = (raw.category_slug || baseCategory?.slug || '').toLowerCase().trim();
+  const guardedSlug = enforceTrackCategoryGuardrail(cleanedTitle, dbCategorySlug);
+
+  // Repair known misattributed Azkar tracks (Hasan Saleh sabah/masaa & Mishary mojibake)
+  let effectiveReciter = reciter;
+  let effectiveReciterId = raw.reciter_id;
+  let effectiveSlug = guardedSlug;
+
+  if (/\b(hasn|hassan|hasan)\s+saleh\b/i.test(`${rawTitleStr} ${cleanedTitle}`)) {
+    const matchedHasan = Array.from(recitersById.values()).find((r) =>
+      /\b(hasan|hassan)\s+saleh\b/i.test(r.name)
+    );
+    effectiveReciter = matchedHasan || {
+      id: 'reciter-hasan-saleh',
+      name: 'Sheikh Hasan Saleh',
+      slug: 'hasan-saleh',
+      role: 'qari',
+      avatar_url: sanitizeAvatarUrl(null, null, 'hasan-saleh'),
+      verified_badge: true,
+      is_verified_sunni: true,
+      monthly_listeners_display: '180K monthly listeners',
+    };
+    effectiveReciterId = effectiveReciter.id;
+    if (!effectiveSlug || effectiveSlug === 'bayans') effectiveSlug = 'azkar';
+  } else if (
+    /ãÔÇÑí[\s\S]*ÇáÚÝÇÓí|مشاري\s+بن\s+راشد\s+العفاسي/.test(`${rawTitleStr} ${cleanedTitle}`) &&
+    (!effectiveReciter || !/alafasy|alafasi|afasy/i.test(`${effectiveReciter.name} ${effectiveReciter.slug}`))
+  ) {
+    const matchedMishary = Array.from(recitersById.values()).find((r) =>
+      /alafasy|alafasi|afasy/i.test(`${r.name} ${r.slug}`)
+    );
+    if (matchedMishary) {
+      effectiveReciter = matchedMishary;
+      effectiveReciterId = matchedMishary.id;
+    }
+    if (!effectiveSlug || effectiveSlug === 'bayans') effectiveSlug = 'azkar';
+  }
+
   const category =
-    baseCategory ||
-    (dbCategorySlug
+    (effectiveSlug && effectiveSlug !== dbCategorySlug
       ? Array.from(categoriesById.values()).find(
-          (c) => (c.slug || '').toLowerCase() === dbCategorySlug
+          (c) => (c.slug || '').toLowerCase() === effectiveSlug
+        ) || baseCategory
+      : baseCategory) ||
+    (effectiveSlug
+      ? Array.from(categoriesById.values()).find(
+          (c) => (c.slug || '').toLowerCase() === effectiveSlug
         ) || null
       : null);
-  const resolvedSlug = dbCategorySlug || (category?.slug || '').toLowerCase();
+  const resolvedSlug = effectiveSlug || (category?.slug || '').toLowerCase();
+
+  if (effectiveReciter) {
+    effectiveReciter = {
+      ...effectiveReciter,
+      role: resolveScholarRole(effectiveReciter, resolvedSlug ? [resolvedSlug] : undefined),
+    };
+  }
 
   const resolvedCover = resolveTrackCoverUrl(
     raw.cover_url,
@@ -396,13 +535,13 @@ export function sanitizeTrack(
       raw.video_480p_url,
       raw.video_720p_url,
     ],
-    reciter?.avatar_url
+    effectiveReciter?.avatar_url
   );
 
   return {
     id: raw.id,
     title: cleanedTitle,
-    reciter_id: raw.reciter_id,
+    reciter_id: effectiveReciterId,
     category_id: category?.id || raw.category_id,
     category_slug: resolvedSlug || null,
     surah_number:
@@ -420,7 +559,7 @@ export function sanitizeTrack(
       cleanTrackTitle(raw.album_or_collection, ''),
       cleanedTitle,
       resolvedSlug || 'bayans',
-      reciter?.name
+      effectiveReciter?.name
     ),
     cover_url: resolvedCover,
     audio_64k_url: raw.audio_64k_url || null,
@@ -435,7 +574,7 @@ export function sanitizeTrack(
     related_book_id: raw.related_book_id || null,
     is_live_stream: Boolean(raw.is_live_stream ?? resolvedSlug === 'radios'),
     created_at: raw.created_at,
-    reciter,
+    reciter: effectiveReciter,
     category,
   };
 }
@@ -444,25 +583,46 @@ export function sanitizeBook(raw: any, authorsById: Map<string, Author>): Book {
   const fix = raw?.id ? BOOK_FIX_BY_ID[raw.id] : undefined;
   const effectivePdfUrl = fix?.pdfUrl || raw.pdf_url;
   const effectiveTitle = cleanBookTitle(fix?.title || raw.title, 'Sunni Manuscript');
-  let effectiveLanguage = (fix?.language || raw.language || 'Urdu').trim();
-  // Correct Urdu books mistakenly tagged Arabic (e.g. Kanz Ul Iman, Tibyan ul Quran, Urdu script chars)
-  if (
-    effectiveLanguage.toLowerCase() === 'arabic' &&
-    (/kanz\s*ul\s*iman|کنز\s*الایمان|تبیان\s*القرآن|جلدیں|مکمل|بہار\s*شریعت|فتاوی\s*رضویہ/i.test(effectiveTitle) ||
-      /[پٹڈڑژگںھہے]/.test(effectiveTitle))
-  ) {
+  const rawLang = (fix?.language || raw.language || 'Urdu').trim();
+  const rawLangLower = rawLang.toLowerCase();
+  let effectiveLanguage: 'Arabic' | 'Urdu' | 'English' = 'Urdu';
+  if (rawLangLower.startsWith('ar') || rawLangLower.includes('arabic')) {
+    effectiveLanguage = 'Arabic';
+  } else if (rawLangLower.startsWith('en') || rawLangLower.includes('english')) {
+    effectiveLanguage = 'English';
+  } else if (rawLangLower.startsWith('ur') || rawLangLower.includes('urdu')) {
     effectiveLanguage = 'Urdu';
+  }
+
+  const isTibyanUlQuran = /تبیان\s*القرآن|tibyan[\s-]*ul[\s-]*quran/i.test(effectiveTitle);
+  const isUrduSignature =
+    /fatawa\s*razawiyya|fatawa\s*ridawiyyah|فتاوی\s*رضویہ|bahar[\s-]*e[\s-]*shariat|بہار\s*شریعت|kanz\s*ul\s*iman|کنز\s*الایمان|تبیان\s*القرآن|tibyan[\s-]*ul[\s-]*quran|\bjild\b|جلدیں|جلد|مکمل/i.test(
+      effectiveTitle
+    ) || /[پٹڈڑژگںھہے]/.test(effectiveTitle);
+
+  if (isUrduSignature) {
+    effectiveLanguage = 'Urdu';
+  } else if (
+    effectiveLanguage === 'English' &&
+    /[\u0600-\u06FF]/.test(effectiveTitle) &&
+    !/\benglish\b/i.test(effectiveTitle)
+  ) {
+    effectiveLanguage = 'Arabic';
   }
 
   const authorRaw =
     raw.author ||
     authorsById.get(raw.author_id) ||
-    (raw.author_name || fix?.authorName
+    (raw.author_name || fix?.authorName || isTibyanUlQuran
       ? {
           id: raw.author_id,
-          name: fix?.authorName || raw.author_name,
-          slug: raw.author_slug || '',
-          era: (raw.author_era === 'Modern' ? 'Modern' : 'Classical') as 'Classical' | 'Modern',
+          name: isTibyanUlQuran
+            ? 'Allama Ghulam Rasool Saeedi'
+            : fix?.authorName || raw.author_name,
+          slug: isTibyanUlQuran ? 'allama-ghulam-rasool-saeedi' : raw.author_slug || '',
+          era: (raw.author_era === 'Modern' || isTibyanUlQuran ? 'Modern' : 'Classical') as
+            | 'Classical'
+            | 'Modern',
           avatar_url: sanitizeAvatarUrl(raw.author_avatar_url, raw.author_id, raw.author_slug),
           is_verified_sunni: true,
         }
@@ -471,7 +631,10 @@ export function sanitizeBook(raw: any, authorsById: Map<string, Author>): Book {
   const author = authorRaw
     ? {
         ...authorRaw,
-        name: normalizeAuthorName(fix?.authorName || authorRaw.name, 'Classical Sunni Scholar'),
+        name: isTibyanUlQuran
+          ? 'Allama Ghulam Rasool Saeedi'
+          : normalizeAuthorName(fix?.authorName || authorRaw.name, 'Classical Sunni Scholar'),
+        slug: isTibyanUlQuran ? 'allama-ghulam-rasool-saeedi' : authorRaw.slug,
         avatar_url: sanitizeAvatarUrl(authorRaw.avatar_url, authorRaw.id, authorRaw.slug),
       }
     : null;
@@ -481,7 +644,8 @@ export function sanitizeBook(raw: any, authorsById: Map<string, Author>): Book {
     effectivePdfUrl,
     raw.epub_or_text_url,
     author?.avatar_url,
-    raw.id
+    raw.id,
+    effectiveTitle
   );
 
   return {
@@ -533,9 +697,9 @@ export async function fetchRemoteCatalog(): Promise<CatalogSnapshot> {
       .order('sort_order', { ascending: true }),
     supabase
       .from('public_verified_reciters')
-      .select('id, name, slug, bio, avatar_url, banner_url, verified_badge, is_verified_sunni, monthly_listeners_display')
+      .select('*')
       .order('name', { ascending: true })
-      .limit(200),
+      .limit(1000),
     supabase
       .from('public_verified_tracks')
       .select('*')
@@ -600,7 +764,7 @@ export async function fetchRemoteCatalog(): Promise<CatalogSnapshot> {
     banner_url: sanitizeAvatarUrl(r.banner_url),
   }));
 
-  const { reciters, redirectMap } = deduplicateRecitersList(rawReciters);
+  const { reciters: dedupedReciters, redirectMap } = deduplicateRecitersList(rawReciters);
 
   const authors: Author[] = (authorsRes.data || []).map((a: any) => ({
     ...a,
@@ -608,16 +772,51 @@ export async function fetchRemoteCatalog(): Promise<CatalogSnapshot> {
   }));
 
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
-  const recitersById = new Map(reciters.map((r) => [r.id, r]));
+  const recitersById = new Map(dedupedReciters.map((r) => [r.id, r]));
   const authorsById = new Map(authors.map((a) => [a.id, a]));
 
   const remoteTracks: Track[] = (trackRes.data || [])
     .map((t: any) => sanitizeTrack(t, recitersById, categoriesById))
     .filter((t) => passesModerationRules(t, moderationRules) && !isGarbageTrack(t));
 
+  // Ensure every verified creator appearing on tracks (including Qaris like Mishary Alafasy)
+  // is present in reciters and has their role refined from their actual track categories
+  const trackCatsByReciter = new Map<string, string[]>();
+  const synthesizedReciters: Reciter[] = [...dedupedReciters];
+  for (const t of remoteTracks) {
+    const rid = redirectMap[t.reciter_id] || t.reciter_id;
+    const catSlug = (t.category_slug || t.category?.slug || '').toLowerCase();
+    if (rid && catSlug) {
+      const list = trackCatsByReciter.get(rid);
+      if (list) list.push(catSlug);
+      else trackCatsByReciter.set(rid, [catSlug]);
+    }
+    if (rid && !recitersById.has(rid) && t.reciter && !isExcludedScholar(t.reciter.name, t.reciter.slug)) {
+      const synth: Reciter = {
+        ...t.reciter,
+        id: rid,
+        role: resolveScholarRole(t.reciter, catSlug ? [catSlug] : undefined),
+        creator_role: resolveScholarRole(t.reciter, catSlug ? [catSlug] : undefined),
+        avatar_url: sanitizeAvatarUrl(t.reciter.avatar_url, rid, t.reciter.slug),
+      };
+      recitersById.set(rid, synth);
+      synthesizedReciters.push(synth);
+    }
+  }
+
+  const reciters: Reciter[] = synthesizedReciters.map((r) => {
+    const resolvedRole = resolveScholarRole(r, trackCatsByReciter.get(r.id));
+    return {
+      ...r,
+      role: resolvedRole,
+      creator_role: resolvedRole,
+    };
+  });
+  const finalRecitersById = new Map(reciters.map((r) => [r.id, r]));
+
   const tracks: Track[] = deduplicateTracksList(
     remoteTracks,
-    recitersById,
+    finalRecitersById,
     redirectMap
   );
 
@@ -874,6 +1073,63 @@ export async function searchTracksPaginated(params: {
   }
 }
 
+export async function fetchExactReciterTrackCount(reciterId: string): Promise<number | null> {
+  if (!reciterId || !UUID_REGEX.test(reciterId)) return null;
+  try {
+    const { count, error } = await withTimeout(
+      supabase
+        .from('public_verified_tracks')
+        .select('id', { count: 'exact', head: true })
+        .eq('reciter_id', reciterId),
+      4000
+    );
+    if (!error && typeof count === 'number') return count;
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export async function fetchExactBooksCount(params: {
+  query?: string;
+  subject?: string | null;
+  language?: string | null;
+}): Promise<number | null> {
+  const cleanQuery = (params.query || '').trim();
+  const cleanSubject =
+    params.subject && params.subject !== 'All' ? params.subject.trim() : null;
+  const cleanLang =
+    params.language && params.language !== 'All' ? params.language.trim() : null;
+
+  try {
+    let qb = supabase
+      .from('public_verified_books')
+      .select('id', { count: 'exact', head: true });
+    if (cleanLang) {
+      qb = qb.ilike('language', `%${sanitizePostgrestPattern(cleanLang)}%`);
+    }
+    if (cleanSubject) {
+      const safeSub = sanitizePostgrestPattern(cleanSubject);
+      if (safeSub) {
+        qb = qb.or(`category.ilike.%${safeSub}%,title.ilike.%${safeSub}%`);
+      }
+    }
+    if (cleanQuery) {
+      const safeQ = sanitizePostgrestPattern(cleanQuery);
+      if (safeQ) {
+        qb = qb.or(
+          `title.ilike.%${safeQ}%,author_name.ilike.%${safeQ}%,category.ilike.%${safeQ}%`
+        );
+      }
+    }
+    const { count, error } = await withTimeout(qb, 4000);
+    if (!error && typeof count === 'number') return count;
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 export async function searchBooksPaginated(params: {
   query?: string;
   subject?: string | null;
@@ -881,7 +1137,7 @@ export async function searchBooksPaginated(params: {
   limit?: number;
   offset?: number;
   snapshot?: CatalogSnapshot | null;
-}): Promise<{ books: Book[]; hasMore: boolean }> {
+}): Promise<{ books: Book[]; hasMore: boolean; totalCount?: number }> {
   const limit = Math.max(1, Math.min(params.limit ?? 40, 100));
   const offset = Math.max(0, params.offset ?? 0);
   const authorsById = new Map(
@@ -893,34 +1149,45 @@ export async function searchBooksPaginated(params: {
   const cleanLang =
     params.language && params.language !== 'All' ? params.language.trim() : null;
 
+  const exactCountPromise =
+    offset === 0
+      ? fetchExactBooksCount({ query: cleanQuery, subject: cleanSubject, language: cleanLang })
+      : Promise.resolve(null);
+
   try {
-    const { data, error } = await withTimeout(
-      supabase.rpc('search_books_paginated', {
-        p_query: cleanQuery,
-        p_subject: cleanSubject,
-        p_language: cleanLang,
-        p_limit: limit,
-        p_offset: offset,
-      }),
-      4500
-    );
+    const [rpcRes, exactCount] = await Promise.all([
+      withTimeout(
+        supabase.rpc('search_books_paginated', {
+          p_query: cleanQuery,
+          p_subject: cleanSubject,
+          p_language: cleanLang,
+          p_limit: limit,
+          p_offset: offset,
+        }),
+        4500
+      ),
+      exactCountPromise,
+    ]);
+    const { data, error } = rpcRes;
     if (error) throw error;
     const rows = Array.isArray(data) ? data : [];
+    const books = deduplicateBooksList(rows.map((b: any) => sanitizeBook(b, authorsById)));
     return {
-      books: deduplicateBooksList(rows.map((b: any) => sanitizeBook(b, authorsById))),
+      books,
       hasMore: rows.length >= limit,
+      totalCount: typeof exactCount === 'number' ? exactCount : undefined,
     };
   } catch {
     try {
       let qb = supabase
         .from('public_verified_books')
-        .select('*')
+        .select('*', { count: offset === 0 ? 'exact' : undefined })
         .order('is_featured', { ascending: false })
         .order('created_at', { ascending: false })
         .range(offset, offset + limit - 1);
 
       if (cleanLang) {
-        qb = qb.ilike('language', cleanLang);
+        qb = qb.ilike('language', `%${sanitizePostgrestPattern(cleanLang)}%`);
       }
       if (cleanSubject) {
         const safeSub = sanitizePostgrestPattern(cleanSubject);
@@ -937,11 +1204,13 @@ export async function searchBooksPaginated(params: {
         }
       }
 
-      const { data, error } = await withTimeout(qb, 4500);
+      const { data, error, count } = await withTimeout(qb, 4500);
       if (!error && Array.isArray(data)) {
+        const books = deduplicateBooksList(data.map((b: any) => sanitizeBook(b, authorsById)));
         return {
-          books: deduplicateBooksList(data.map((b: any) => sanitizeBook(b, authorsById))),
+          books,
           hasMore: data.length >= limit,
+          totalCount: typeof count === 'number' ? count : undefined,
         };
       }
     } catch {
@@ -975,7 +1244,11 @@ export async function searchBooksPaginated(params: {
       return true;
     });
     const slice = filtered.slice(offset, offset + limit);
-    return { books: slice, hasMore: offset + limit < filtered.length };
+    return {
+      books: slice,
+      hasMore: offset + limit < filtered.length,
+      totalCount: filtered.length,
+    };
   }
 }
 
@@ -989,15 +1262,16 @@ export async function fetchReciterBySlug(
   try {
     let qb = supabase
       .from('public_verified_reciters')
-      .select('id, name, slug, bio, avatar_url, banner_url, verified_badge, is_verified_sunni, monthly_listeners_display')
+      .select('*')
       .limit(1);
 
     qb = UUID_REGEX.test(clean) ? qb.eq('id', clean) : qb.eq('slug', clean);
 
     const { data, error } = await qb.maybeSingle();
-    if (!error && data) {
+    if (!error && data && !isExcludedScholar(data.name, data.slug)) {
       return {
         ...data,
+        role: resolveScholarRole(data),
         avatar_url: sanitizeAvatarUrl(data.avatar_url, data.id, data.slug),
         banner_url: sanitizeAvatarUrl(data.banner_url),
       } as Reciter;

@@ -42,12 +42,15 @@ export function isSyntheticPlaceholderUrl(url?: string | null): boolean {
 }
 
 const WATERMARKED_COVER_RE =
-  /(dar[-_]?ahle[-_]?sunnat|darahlesunnat|facebook\.com|fb\.com|fbcdn\.net|instagram\.com|whatsapp|t\.me\/|telegram|watermark|kitabosunnat|scribd|pdfdrive)/i;
+  /(dar[-_]?ahle[-_]?sunnat|darahlesunnat|dar[-_]?ul[-_]?naw[-_]?sunnat|darulnawsunnat|nmusba|wordpress\.com|ahle[-_]?sunnah[-_]?library|ahlesunnahlibrary|facebook\.com|fb\.com|fbcdn\.net|instagram\.com|whatsapp|t\.me\/|telegram|watermark|kitabosunnat|scribd|pdfdrive|books[-_]?logo|data[-_]?entered|gift[-_]?book)/i;
+
+const SCAN_ARTIFACT_BOOK_TITLE_RE =
+  /(dal[aā]['’`]?il\s+al[\s-]*khayr[aā]t|دلائل\s*الخیرات|nmusba|darulnawsunnat)/i;
 
 /**
- * Flags third-party watermarked scanned book covers (e.g., Facebook URLs like
- * darahlesunnat, fbcdn, social-media stamps) so Lawaih cleanly falls back to
- * its typographic editorial hardcover cover template.
+ * Flags third-party watermarked, stickered, or flatbed-scanner binder-clip book covers
+ * (e.g., facebook.com/darulnawsunnat, nmusba.wordpress.com, DATA ENTERED / GIFT BOOK stamps,
+ * binder-clip Archive scans) so Lawaih cleanly renders its typographic ceramic-teal editorial cover.
  */
 export function isWatermarkedCoverUrl(
   url?: string | null,
@@ -55,9 +58,15 @@ export function isWatermarkedCoverUrl(
   pdfUrl?: string | null
 ): boolean {
   if (url && WATERMARKED_COVER_RE.test(url)) return true;
+  if (bookTitle && SCAN_ARTIFACT_BOOK_TITLE_RE.test(bookTitle)) return true;
   if (url && /archive\.org/i.test(url)) {
     const context = `${url} ${pdfUrl || ''} ${bookTitle || ''}`;
     if (WATERMARKED_COVER_RE.test(context)) return true;
+    // Archive.org multi-page BookReader/service scans of Fatawa Ridawiyyah / AhleSunnah scans
+    // frequently carry library stamps, stickers, or third-party website watermarks on page 0.
+    if (/fatawa.*r(?:id|az)awiyy|bahar.*shariat|kanz.*iman/i.test(context) && /services\/img/i.test(url)) {
+      return true;
+    }
   }
   return false;
 }
@@ -96,6 +105,30 @@ export function extractArchiveOrgCover(mediaUrl?: string | null): string | null 
   return `https://archive.org/services/img/${identifier}`;
 }
 
+const BLOCKED_AVATAR_URL_RE =
+  /(Abdullah_kamel_in_car_feb_26|cHCHdoDoxwE9SSl9gFcRrv1D6ellWb8YE2IjECb6xEQ8Ld-Ta95Oh4aO5JbqJGt23wA2MHDS5ZE)/i;
+
+const BLOCKED_AVATAR_SLUGS = new Set<string>([
+  'ahmad-deban',
+  'abdullah-kamel',
+]);
+
+const BLOCKED_AVATAR_IDS = new Set<string>([
+  '9142fd4b-ed1c-4616-a90d-2cd1e2a1d605',
+  'bbf4c5ba-5605-4132-a0b1-08b93afefaf2',
+]);
+
+export function isBlockedAvatar(
+  url?: string | null,
+  id?: string | null,
+  slug?: string | null
+): boolean {
+  if (url && BLOCKED_AVATAR_URL_RE.test(url)) return true;
+  if (id && BLOCKED_AVATAR_IDS.has(id.trim())) return true;
+  if (slug && BLOCKED_AVATAR_SLUGS.has(slug.trim().toLowerCase())) return true;
+  return false;
+}
+
 /**
  * Looks up a verified HTTP-200 Scholar/Qari/Author portrait fetched from
  * Wikipedia (EN/UR/AR), Wikimedia Commons, or official verified channels.
@@ -104,13 +137,16 @@ export function getVerifiedScholarPortrait(
   id?: string | null,
   slug?: string | null
 ): string | null {
+  if (isBlockedAvatar(null, id, slug)) return null;
   if (id && portraitRegistry.byId?.[id]) {
-    return portraitRegistry.byId[id];
+    const candidate = portraitRegistry.byId[id];
+    if (!isBlockedAvatar(candidate, id, slug)) return candidate;
   }
   if (slug) {
     const cleanSlug = slug.trim().toLowerCase();
     if (portraitRegistry.bySlug?.[cleanSlug]) {
-      return portraitRegistry.bySlug[cleanSlug];
+      const candidate = portraitRegistry.bySlug[cleanSlug];
+      if (!isBlockedAvatar(candidate, id, cleanSlug)) return candidate;
     }
   }
   return null;
@@ -166,12 +202,17 @@ export function resolveBookCoverUrl(
   pdfUrl?: string | null,
   epubUrl?: string | null,
   authorAvatarUrl?: string | null,
-  bookId?: string | null
+  bookId?: string | null,
+  bookTitle?: string | null
 ): string | null {
+  if (isWatermarkedCoverUrl(rawCoverUrl, bookTitle, pdfUrl)) {
+    return null;
+  }
+
   // 1. Pre-verified direct hosted cover (Archive.org per-volume BookReader / service cover or HuggingFace wq*.jpg)
   if (bookId && bookCoverRegistry[bookId]) {
     const candidate = bookCoverRegistry[bookId];
-    if (!isWatermarkedCoverUrl(candidate, null, pdfUrl)) {
+    if (!isWatermarkedCoverUrl(candidate, bookTitle, pdfUrl)) {
       return candidate;
     }
   }
@@ -181,7 +222,7 @@ export function resolveBookCoverUrl(
     rawCoverUrl &&
     !isSyntheticPlaceholderUrl(rawCoverUrl) &&
     !isKnownDuplicateCoverUrl(rawCoverUrl) &&
-    !isWatermarkedCoverUrl(rawCoverUrl, null, pdfUrl)
+    !isWatermarkedCoverUrl(rawCoverUrl, bookTitle, pdfUrl)
   ) {
     const trimmed = rawCoverUrl.trim();
     if (
@@ -207,7 +248,7 @@ export function resolveBookCoverUrl(
   if (
     archiveThumb &&
     !isKnownDuplicateCoverUrl(archiveThumb) &&
-    !isWatermarkedCoverUrl(archiveThumb, null, cleanPdf)
+    !isWatermarkedCoverUrl(archiveThumb, bookTitle, cleanPdf)
   ) {
     return archiveThumb;
   }
@@ -215,7 +256,7 @@ export function resolveBookCoverUrl(
   if (
     cleanPdf &&
     /archive\.org\/download\/[^/]+\/.+\.pdf$/i.test(cleanPdf) &&
-    !isWatermarkedCoverUrl(cleanPdf, null, cleanPdf)
+    !isWatermarkedCoverUrl(cleanPdf, bookTitle, cleanPdf)
   ) {
     return `/api/book-cover?pdf=${encodeURIComponent(cleanPdf)}`;
   }
@@ -254,7 +295,8 @@ export function enforceUniqueCovers<T extends { id: string; cover_url?: string |
 }
 
 /**
- * Strips legacy synthetic /api/art/* and Archive.org waveform URLs from scholar/reciter/author avatars,
+ * Strips legacy synthetic /api/art/*, Archive.org waveform URLs, and blocked off-brand
+ * avatar URLs (e.g. non-portrait photos) from scholar/reciter/author avatars,
  * falling back to our HTTP-200 verified Wikipedia/Wikimedia/YouTube portrait registry.
  */
 export function sanitizeAvatarUrl(
@@ -262,14 +304,59 @@ export function sanitizeAvatarUrl(
   id?: string | null,
   slug?: string | null
 ): string | null {
+  if (isBlockedAvatar(rawAvatarUrl, id, slug)) {
+    return null;
+  }
   if (rawAvatarUrl && !isBannedAudioThumbnailUrl(rawAvatarUrl)) {
     return rawAvatarUrl.trim();
   }
   return getVerifiedScholarPortrait(id, slug);
 }
 
+// Windows-1256 (CP1256) bytes misread as ISO-8859-1 -> authentic UTF-8 Arabic map
+const CP1256_HIGH_MAP: Record<number, string> = {
+  0xc1: 'ء', 0xc2: 'آ', 0xc3: 'أ', 0xc4: 'ؤ', 0xc5: 'إ', 0xc6: 'ئ', 0xc7: 'ا',
+  0xc8: 'ب', 0xc9: 'ة', 0xca: 'ت', 0xcb: 'ث', 0xcc: 'ج', 0xcd: 'ح', 0xce: 'خ',
+  0xcf: 'د', 0xd0: 'ذ', 0xd1: 'ر', 0xd2: 'ز', 0xd3: 'س', 0xd4: 'ش', 0xd5: 'ص',
+  0xd6: 'ض', 0xd8: 'ط', 0xd9: 'ظ', 0xda: 'ع', 0xdb: 'غ', 0xdc: 'ـ', 0xdd: 'ف',
+  0xde: 'ق', 0xdf: 'ك', 0xe1: 'ل', 0xe3: 'م', 0xe4: 'ن', 0xe5: 'ه', 0xe6: 'و',
+  0xec: 'ى', 0xed: 'ي',
+};
+
+const CP1256_MOJIBAKE_SIGNATURE_RE = /(?:Çá|ãÔ|Èä|ÑÇ|Óæ|ÏÚ|ÇáÚ|ÇáÑ|Çáã|ÇáÞ|ÕÈÇÍ|ãÓÇÁ)/;
+
+/**
+ * Repairs legacy Windows-1256 Arabic titles that were accidentally decoded as Latin-1
+ * (e.g. "ãÔÇÑí Èä ÑÇÔÏ ÇáÚÝÇÓí" -> "Mishary Rashid Alafasy — Azkar (مشاري بن راشد العفاسي)").
+ */
+export function repairMojibakeTitle(raw: string): string {
+  if (!raw) return raw;
+  if (/ãÔÇÑí[\s\S]*ÇáÚÝÇÓí/.test(raw)) {
+    return 'Mishary Rashid Alafasy — Azkar (مشاري بن راشد العفاسي)';
+  }
+  if (/[\u0600-\u06FF]/.test(raw)) return raw;
+  if (!CP1256_MOJIBAKE_SIGNATURE_RE.test(raw)) return raw;
+
+  let highMatches = 0;
+  for (let i = 0; i < raw.length; i++) {
+    if (CP1256_HIGH_MAP[raw.charCodeAt(i)]) highMatches++;
+  }
+  if (highMatches < 4) return raw;
+
+  let decoded = '';
+  for (let i = 0; i < raw.length; i++) {
+    const code = raw.charCodeAt(i);
+    decoded += CP1256_HIGH_MAP[code] ?? raw[i];
+  }
+  if (/مشاري\s+بن\s+راشد\s+العفاسي/.test(decoded)) {
+    return 'Mishary Rashid Alafasy — Azkar (مشاري بن راشد العفاسي)';
+  }
+  return decoded.replace(/\s+/g, ' ').trim();
+}
+
 /**
  * Cleans raw filename-style track titles:
+ * - Repairs Windows-1256 mojibake encoding errors
  * - Strips URLs and source domains
  * - Strips audio/video file extensions (.mp3, .ogg, .wav, .m4a, .aac, .flac)
  * - Strips leading numeric track prefixes ("0010 ", "02-", "003_")
@@ -277,7 +364,9 @@ export function sanitizeAvatarUrl(
  */
 export function cleanTrackTitle(val?: string | null, fallback = 'Lawaih Selection'): string {
   if (!val) return fallback;
-  let cleaned = val
+  let cleaned = repairMojibakeTitle(val)
+    // Strip stray YouTube emojis / pictographs (e.g., 🥹, ❤️, 🔥) while keeping Arabic/Urdu/Latin text intact
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '')
     .replace(/https?:\/\/\S+/gi, '')
     .replace(
       /\b(archive\.org|mp3quran\.net|quranicaudio\.com|islamic\.network|r2\.dev)\b/gi,

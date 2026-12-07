@@ -51,7 +51,9 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
     togglePlayPause,
     playlists,
     renamePlaylist,
+    updatePlaylistMeta,
     deletePlaylist,
+    startTrackMix,
     likedTrackIds,
     toggleLike,
     startDownload,
@@ -552,8 +554,67 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
               <Ionicons name="arrow-down-circle-outline" size={28} color="currentColor" />
             </button>
 
+            {resolved.primaryTrack ? (
+              <button
+                type="button"
+                onClick={() => startTrackMix(resolved.primaryTrack!)}
+                style={{
+                  height: 32,
+                  padding: '0 14px',
+                  borderRadius: 9999,
+                  border: '1px solid rgba(229, 229, 231, 0.14)',
+                  backgroundColor: '#1C1D20',
+                  color: '#E5E5E7',
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Ionicons name="radio-outline" size={14} color="#6FB3B3" />
+                <span>Start mix</span>
+              </button>
+            ) : null}
+
             {resolved.playlistId ? (
               <>
+                {(() => {
+                  const activePl = playlists.find((p) => p.id === resolved.playlistId);
+                  const isPublic = activePl?.visibility === 'public';
+                  return (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updatePlaylistMeta(resolved.playlistId!, {
+                          visibility: isPublic ? 'private' : 'public',
+                        })
+                      }
+                      style={{
+                        height: 32,
+                        padding: '0 14px',
+                        borderRadius: 9999,
+                        border: `1px solid ${isPublic ? 'rgba(111,179,179,0.4)' : 'rgba(229,229,231,0.12)'}`,
+                        backgroundColor: isPublic ? 'rgba(52,136,136,0.2)' : '#1C1D20',
+                        color: '#E5E5E7',
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <Ionicons
+                        name={isPublic ? 'globe-outline' : 'lock-closed-outline'}
+                        size={14}
+                        color={isPublic ? '#6FB3B3' : '#8E9696'}
+                      />
+                      <span>{isPublic ? 'Public' : 'Private'}</span>
+                    </button>
+                  );
+                })()}
                 <button
                   type="button"
                   onClick={handleSharePlaylist}

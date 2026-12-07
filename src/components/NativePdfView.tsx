@@ -100,6 +100,9 @@ export const NativePdfView: React.FC<NativePdfViewProps> = ({
   const [pdfDoc, setPdfDoc] = useState<any>(null);
   const [numPages, setNumPages] = useState<number>(0);
   const [loadingDoc, setLoadingDoc] = useState<boolean>(true);
+  const [loadingStatus, setLoadingStatus] = useState<string>('Opening book via PDF.js reader...');
+  const [showSlowFallbackBar, setShowSlowFallbackBar] = useState<boolean>(false);
+  const [reloadAttempt, setReloadAttempt] = useState<number>(0);
   const [renderingPage, setRenderingPage] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [fitMode, setFitMode] = useState<'width' | 'page'>('width');
@@ -124,19 +127,43 @@ export const NativePdfView: React.FC<NativePdfViewProps> = ({
     setRtlOrder(isRtlText(title));
   }, [title]);
 
-  // 1. Load PDF document via PDF.js byte-range streaming (HTTP 206 Partial Content)
+  // 1. Load PDF document via PDF.js byte-range streaming (HTTP 206) with 12s stall watchdog
+  //    and automatic fallback to full-stream fetch via /api/media?url=...
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     let cancelled = false;
     let loadedDoc: any = null;
+    let activeTask: any = null;
+    const abortCtrl = new AbortController();
 
     setLoadingDoc(true);
+    setLoadingStatus('Opening book via PDF.js reader...');
+    setShowSlowFallbackBar(false);
     setLoadError(null);
     setPdfDoc(null);
     setNumPages(0);
     setOutline([]);
     setSearchResults([]);
     setScannedBookDetected(false);
+
+    const slowHintTimer = setTimeout(() => {
+      if (!cancelled) setShowSlowFallbackBar(true);
+    }, 5500);
+
+    const loadWithTimeout = <T,>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> =>
+      new Promise<T>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(label)), timeoutMs);
+        promise.then(
+          (val) => {
+            clearTimeout(timer);
+            resolve(val);
+          },
+          (err) => {
+            clearTimeout(timer);
+            reject(err);
+          }
+        );
+      });
 
     (async () => {
       try {
@@ -146,17 +173,67 @@ export const NativePdfView: React.FC<NativePdfViewProps> = ({
           pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${version}/build/pdf.worker.min.mjs`;
         }
 
-        const loadingTask = pdfjsLib.getDocument({
-          url: proxiedPdfUrl,
-          disableAutoFetch: true,
-          disableStream: false,
-          rangeChunkSize: 65536,
-          withCredentials: false,
-        });
+        // Attempt 1: HTTP 206 byte-range streaming with 12s stall timeout
+        try {
+          const rangeTask = pdfjsLib.getDocument({
+            url: proxiedPdfUrl,
+            disableAutoFetch: true,
+            disableStream: false,
+            rangeChunkSize: 65536,
+            withCredentials: false,
+          });
+          activeTask = rangeTask;
+          loadedDoc = await loadWithTimeout(
+            rangeTask.promise,
+            12000,
+            'PDF byte-range stream stalled (>12s)'
+          );
+        } catch (rangeErr) {
+          if (cancelled) return;
+          try {
+            activeTask?.destroy?.();
+          } catch {
+            // ignore cleanup
+          }
+          // Attempt 2: Automatic fallback to direct full-stream fetch via /api/media?url=...
+          setLoadingStatus('Byte-range stream stalled — switching to direct full-stream PDF...');
+          setShowSlowFallbackBar(true);
 
-        loadedDoc = await loadingTask.promise;
+          const fetchTimer = setTimeout(() => abortCtrl.abort(), 28000);
+          let pdfBytes: Uint8Array;
+          try {
+            const resp = await fetch(proxiedPdfUrl, {
+              signal: abortCtrl.signal,
+              credentials: 'omit',
+            });
+            if (!resp.ok) {
+              throw new Error(`Direct PDF stream returned HTTP ${resp.status}`);
+            }
+            const buf = await resp.arrayBuffer();
+            if (!buf || buf.byteLength < 64) {
+              throw new Error('Received empty PDF response');
+            }
+            pdfBytes = new Uint8Array(buf);
+          } finally {
+            clearTimeout(fetchTimer);
+          }
+
+          if (cancelled) return;
+          const directTask = pdfjsLib.getDocument({
+            data: pdfBytes,
+            disableAutoFetch: false,
+            disableStream: true,
+          });
+          activeTask = directTask;
+          loadedDoc = await loadWithTimeout(
+            directTask.promise,
+            15000,
+            rangeErr instanceof Error ? rangeErr.message : 'Could not parse PDF stream'
+          );
+        }
+
         if (cancelled) {
-          loadedDoc.destroy?.();
+          loadedDoc?.destroy?.();
           return;
         }
 
@@ -164,6 +241,7 @@ export const NativePdfView: React.FC<NativePdfViewProps> = ({
         setNumPages(loadedDoc.numPages);
         onLoadComplete(loadedDoc.numPages);
         setLoadingDoc(false);
+        setShowSlowFallbackBar(false);
 
         // Extract Outline / Table of Contents asynchronously
         try {
@@ -203,10 +281,12 @@ export const NativePdfView: React.FC<NativePdfViewProps> = ({
         }
       } catch (err: any) {
         if (!cancelled) {
-          setLoadError(
-            err?.message ||
-              'Unable to stream this PDF right now. You can download it directly below.'
-          );
+          const msg =
+            err?.name === 'AbortError'
+              ? 'This volume took too long to stream over the current connection. You can retry or open the direct PDF below.'
+              : err?.message ||
+                'Unable to stream this PDF right now. You can retry or open the direct PDF below.';
+          setLoadError(msg);
           setLoadingDoc(false);
         }
       }
@@ -214,15 +294,18 @@ export const NativePdfView: React.FC<NativePdfViewProps> = ({
 
     return () => {
       cancelled = true;
+      clearTimeout(slowHintTimer);
       try {
+        abortCtrl.abort();
         renderTaskRef.current?.cancel?.();
         renderTask2Ref.current?.cancel?.();
+        activeTask?.destroy?.();
         loadedDoc?.destroy?.();
       } catch {
         // Ignore cleanup errors
       }
     };
-  }, [proxiedPdfUrl]);
+  }, [proxiedPdfUrl, reloadAttempt]);
 
   // 2. Render active page (and companion page in two-page spread mode) onto high-DPI canvas
   const renderPageToCanvas = useCallback(
@@ -563,8 +646,8 @@ export const NativePdfView: React.FC<NativePdfViewProps> = ({
           <aside
             aria-label="Book navigation panel"
             style={{
-              width: 264,
-              maxWidth: '75vw',
+              width: drawerMode === 'search' ? 324 : 268,
+              maxWidth: '82vw',
               backgroundColor: panelBg,
               border: `1px solid ${borderCol}`,
               borderRadius: 6,
@@ -581,7 +664,9 @@ export const NativePdfView: React.FC<NativePdfViewProps> = ({
                 {drawerMode === 'outline'
                   ? 'Table of Contents'
                   : drawerMode === 'thumbs'
-                  ? `Pages (${numPages})`
+                  ? numPages > 0
+                    ? `Pages (${numPages})`
+                    : 'Pages'
                   : 'Search in Book'}
               </span>
               <button
@@ -693,23 +778,23 @@ export const NativePdfView: React.FC<NativePdfViewProps> = ({
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Search Arabic, Urdu, or English..."
+                    placeholder="Search Arabic, Urdu, or English"
                     dir="auto"
                     style={{
                       flex: 1,
-                      minWidth: 0,
+                      minWidth: 210,
                       height: 34,
                       borderRadius: 6,
                       border: `1px solid ${borderCol}`,
                       backgroundColor: theme === 'dark' ? '#121212' : '#FFFFFF',
                       color: fg,
                       fontSize: 12.5,
-                      padding: '0 8px',
+                      padding: '0 10px',
                     }}
                   />
                   <button
                     type="submit"
-                    disabled={searching}
+                    disabled={searching || !pdfDoc}
                     style={{
                       height: 34,
                       padding: '0 12px',
@@ -719,7 +804,9 @@ export const NativePdfView: React.FC<NativePdfViewProps> = ({
                       color: '#000000',
                       fontSize: 12,
                       fontWeight: 700,
-                      cursor: 'pointer',
+                      cursor: searching || !pdfDoc ? 'not-allowed' : 'pointer',
+                      opacity: !pdfDoc ? 0.55 : 1,
+                      flexShrink: 0,
                     }}
                   >
                     {searching ? '...' : 'Go'}
@@ -804,11 +891,51 @@ export const NativePdfView: React.FC<NativePdfViewProps> = ({
               />
               <div
                 className="encore-skeleton"
-                style={{ width: '100%', height: 460, borderRadius: 6 }}
+                style={{ width: '100%', height: 420, borderRadius: 6 }}
               />
-              <div style={{ color: muted, fontSize: 13 }}>
-                Streaming page via HTTP 206 byte-range PDF.js engine...
+              <div style={{ color: muted, fontSize: 13, textAlign: 'center' }}>
+                {loadingStatus}
               </div>
+              {showSlowFallbackBar ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center', marginTop: 4 }}>
+                  <button
+                    type="button"
+                    onClick={() => setReloadAttempt((n) => n + 1)}
+                    style={{
+                      height: 34,
+                      padding: '0 16px',
+                      borderRadius: 9999,
+                      border: `1px solid ${borderCol}`,
+                      backgroundColor: panelBg,
+                      color: fg,
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Retry
+                  </button>
+                  <a
+                    href={proxiedPdfUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      height: 34,
+                      padding: '0 16px',
+                      borderRadius: 9999,
+                      backgroundColor: ENCORE.accentGreen,
+                      color: '#000000',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                    }}
+                  >
+                    Open Direct PDF
+                  </a>
+                </div>
+              ) : null}
             </div>
           ) : loadError ? (
             <div
@@ -821,34 +948,71 @@ export const NativePdfView: React.FC<NativePdfViewProps> = ({
                 border: `1px solid ${borderCol}`,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 12,
+                gap: 14,
               }}
             >
               <div style={{ color: fg, fontSize: 16, fontWeight: 700 }}>
-                Could not stream PDF pages
+                Could not load PDF in reader
               </div>
               <div style={{ color: muted, fontSize: 13.5, lineHeight: 1.6 }}>
                 {loadError}
               </div>
-              <a
-                href={proxiedPdfUrl}
-                download={`${title.replace(/[^a-z0-9-_ ]/gi, '').trim() || 'lawaih-book'}.pdf`}
-                style={{
-                  alignSelf: 'flex-start',
-                  height: 36,
-                  padding: '0 16px',
-                  borderRadius: 9999,
-                  backgroundColor: ENCORE.accentGreen,
-                  color: '#000000',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                }}
-              >
-                Download PDF directly
-              </a>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => setReloadAttempt((n) => n + 1)}
+                  style={{
+                    height: 36,
+                    padding: '0 18px',
+                    borderRadius: 9999,
+                    border: 'none',
+                    backgroundColor: ENCORE.accentGreen,
+                    color: '#000000',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Retry
+                </button>
+                <a
+                  href={proxiedPdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    height: 36,
+                    padding: '0 16px',
+                    borderRadius: 9999,
+                    border: `1px solid ${borderCol}`,
+                    backgroundColor: 'transparent',
+                    color: fg,
+                    fontSize: 13,
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                  }}
+                >
+                  Open Direct PDF
+                </a>
+                <a
+                  href={proxiedPdfUrl}
+                  download={`${title.replace(/[^a-z0-9-_ ]/gi, '').trim() || 'lawaih-book'}.pdf`}
+                  style={{
+                    height: 36,
+                    padding: '0 14px',
+                    borderRadius: 9999,
+                    color: ENCORE.accentGreen,
+                    fontSize: 13,
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                  }}
+                >
+                  Download
+                </a>
+              </div>
             </div>
           ) : (
             <div

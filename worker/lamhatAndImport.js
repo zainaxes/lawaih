@@ -558,6 +558,87 @@ async function fetchSafePublicPlaylistHtml(validatedUrl, timeoutMs = 6000) {
 // ============================================================================
 // 3. ROUTE 1: GET /api/lamhat/feed
 // ============================================================================
+const EXCLUDED_LAMHAT_SPEAKER_RE =
+  /aamir\s*liaquat|amir\s*liaquat|abida\s*parveen|rahat\s*fateh\s*ali|nusrat\s*fateh\s*ali/i;
+const QUARANTINED_LAMHAT_TITLE_RE =
+  /watan\s+ki\s+mitti\s+gawah\s+rehna|top\s+\d+\s+poetry\s+you\s+must\s+read|milli\s+naghma|dj\s+remix/i;
+
+function isExcludedLamhatItem(item) {
+  if (!item) return true;
+  const speaker = `${item.reciter_name || ''} ${item.reciter_slug || ''}`;
+  if (EXCLUDED_LAMHAT_SPEAKER_RE.test(speaker)) return true;
+  if (QUARANTINED_LAMHAT_TITLE_RE.test(String(item.title || ''))) return true;
+  return false;
+}
+
+function matchesLamhatMood(categorySlug, mood) {
+  const cleanMood = String(mood || '').toLowerCase().trim();
+  if (!cleanMood) return true;
+  const cat = String(categorySlug || '').toLowerCase().trim();
+  if (cleanMood === 'quran') return cat === 'quran';
+  if (cleanMood === 'naats' || cleanMood === 'naat') return cat === 'naats' || cat === 'nasheeds';
+  if (cleanMood === 'bayans' || cleanMood === 'bayan' || cleanMood === 'tafsir') {
+    return cat === 'bayans' || cat === 'tafsir-dars';
+  }
+  if (cleanMood === 'calm' || cleanMood === 'serene') {
+    return cat === 'azkar' || cat === 'quran';
+  }
+  return cat === cleanMood;
+}
+
+function buildLamhatCategoryQueryFilter(mood) {
+  const cleanMood = String(mood || '').toLowerCase().trim();
+  if (cleanMood === 'quran') return '&category_slug=eq.quran';
+  if (cleanMood === 'naats' || cleanMood === 'naat') return '&category_slug=in.(naats,nasheeds)';
+  if (cleanMood === 'bayans' || cleanMood === 'bayan' || cleanMood === 'tafsir') {
+    return '&category_slug=in.(bayans,tafsir-dars)';
+  }
+  if (cleanMood === 'calm' || cleanMood === 'serene') return '&category_slug=in.(azkar,quran)';
+  return '';
+}
+
+function trackRowToLamhatClip(t, idx) {
+  const audioUrl = t.audio_320k_url || t.audio_64k_url;
+  const durSec = Math.max(30, Number(t.duration_sec) || 180);
+  const catSlug = String(t.category_slug || 'quran').toLowerCase();
+  const win = computeLamhatClipWindow({
+    durationSec: durSec,
+    categorySlug: catSlug,
+  });
+  const isExploration = idx === 3 || idx === 10;
+  return {
+    clip_id: t.id,
+    track_id: t.id,
+    title: t.title,
+    reciter_id: t.reciter_id,
+    category_id: t.category_id,
+    reciter_name: t.reciter_name || 'Verified Sunni Scholar',
+    reciter_slug: t.reciter_slug,
+    reciter_avatar_url: t.reciter_avatar_url,
+    category_slug: catSlug,
+    language: 'Arabic',
+    surah_number: t.surah_number,
+    quran_com_reciter_id: t.quran_com_reciter_id,
+    duration_sec: durSec,
+    audio_url: audioUrl,
+    artwork_url: t.cover_url || t.reciter_avatar_url,
+    clip_start_sec: win.clip_start_sec,
+    clip_end_sec: win.clip_end_sec,
+    hook_source: win.hook_source,
+    caption_preview: t.title,
+    mood_tags: [catSlug],
+    lufs: -14.0,
+    replay_rate: 0.12,
+    fast_skip_rate: 0.08,
+    conversion_to_full_rate: 0.15,
+    cosine_sim: 0.72,
+    cold_start_stage: isExploration ? 1 : 3,
+    is_exploration: isExploration,
+    logging_propensity: isExploration ? 0.14 : 0.85,
+    rank_score: 2.5 - idx * 0.04,
+  };
+}
+
 export async function handleLamhatFeedApi(request, env, ctx) {
   if (request.method !== 'GET') return p2Json({ error: 'Method not allowed' }, 405);
 
@@ -569,6 +650,8 @@ export async function handleLamhatFeedApi(request, env, ctx) {
   const seedTrackId = UUID_RE.test(rawSeed) ? rawSeed : null;
 
   let clips = [];
+  const seenTrackIds = new Set();
+
   const rpcRes = await sbFetch(env, 'rpc/get_lamhat_feed', {
     method: 'POST',
     body: {
@@ -581,58 +664,36 @@ export async function handleLamhatFeedApi(request, env, ctx) {
   });
 
   if (rpcRes.ok && Array.isArray(rpcRes.data) && rpcRes.data.length > 0) {
-    clips = rpcRes.data;
-  } else {
-    // Graceful fallback before Phase 2 SQL migration is run: derive clips live from public_verified_tracks
-    const catFilter = mood === 'quran' ? '&category_slug=eq.quran' : mood === 'naat' ? '&category_slug=eq.naats' : '';
+    for (const c of rpcRes.data) {
+      if (isExcludedLamhatItem(c)) continue;
+      if (!matchesLamhatMood(c.category_slug, mood)) continue;
+      if (!c.track_id || seenTrackIds.has(c.track_id)) continue;
+      seenTrackIds.add(c.track_id);
+      clips.push(c);
+    }
+  }
+
+  // Always backfill Virtual Highlight Moments strictly within the active tab's category
+  // when native clips are absent or sparse — never leak Surah Al-Fatihah into Naat/Bayan tabs.
+  if (clips.length < limit) {
+    const catFilter = buildLamhatCategoryQueryFilter(mood);
+    const needed = limit - clips.length;
     const fallbackRes = await sbFetch(
       env,
-      `public_verified_tracks?is_live_stream=eq.false${catFilter}&select=id,title,reciter_id,category_id,reciter_name,reciter_slug,reciter_avatar_url,category_slug,surah_number,quran_com_reciter_id,duration_sec,audio_320k_url,audio_64k_url,cover_url&limit=${limit * 2}`
+      `public_verified_tracks?is_live_stream=eq.false${catFilter}&select=id,title,reciter_id,category_id,reciter_name,reciter_slug,reciter_avatar_url,category_slug,surah_number,quran_com_reciter_id,duration_sec,audio_320k_url,audio_64k_url,cover_url&order=is_featured.desc,created_at.desc&limit=${Math.max(needed * 3, 24)}`
     );
     const rows = Array.isArray(fallbackRes.data) ? fallbackRes.data : [];
-    clips = rows
-      .filter((t) => Boolean(t?.audio_320k_url || t?.audio_64k_url))
-      .slice(0, limit)
-      .map((t, idx) => {
-        const audioUrl = t.audio_320k_url || t.audio_64k_url;
-        const durSec = Math.max(30, Number(t.duration_sec) || 180);
-        const win = computeLamhatClipWindow({
-          durationSec: durSec,
-          categorySlug: t.category_slug || 'quran',
-        });
-        const isExploration = idx === 3 || idx === 10;
-        return {
-          clip_id: t.id,
-          track_id: t.id,
-          title: t.title,
-          reciter_id: t.reciter_id,
-          category_id: t.category_id,
-          reciter_name: t.reciter_name || 'Verified Sunni Scholar',
-          reciter_slug: t.reciter_slug,
-          reciter_avatar_url: t.reciter_avatar_url,
-          category_slug: t.category_slug || 'quran',
-          language: 'Arabic',
-          surah_number: t.surah_number,
-          quran_com_reciter_id: t.quran_com_reciter_id,
-          duration_sec: durSec,
-          audio_url: audioUrl,
-          artwork_url: t.cover_url || t.reciter_avatar_url,
-          clip_start_sec: win.clip_start_sec,
-          clip_end_sec: win.clip_end_sec,
-          hook_source: win.hook_source,
-          caption_preview: t.title,
-          mood_tags: [t.category_slug || 'quran'],
-          lufs: -14.0,
-          replay_rate: 0.12,
-          fast_skip_rate: 0.08,
-          conversion_to_full_rate: 0.15,
-          cosine_sim: 0.72,
-          cold_start_stage: isExploration ? 1 : 3,
-          is_exploration: isExploration,
-          logging_propensity: isExploration ? 0.14 : 0.85,
-          rank_score: 2.5 - idx * 0.04,
-        };
-      });
+    const backfill = [];
+    for (const t of rows) {
+      if (!t?.id || seenTrackIds.has(t.id)) continue;
+      if (!(t.audio_320k_url || t.audio_64k_url)) continue;
+      if (isExcludedLamhatItem(t)) continue;
+      if (!matchesLamhatMood(t.category_slug, mood)) continue;
+      seenTrackIds.add(t.id);
+      backfill.push(trackRowToLamhatClip(t, clips.length + backfill.length));
+      if (backfill.length >= needed) break;
+    }
+    clips = [...clips, ...backfill];
   }
 
   const ordered = interleaveLamhatFeed(clips, limit).map((c) => ({

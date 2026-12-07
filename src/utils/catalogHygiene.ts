@@ -32,6 +32,8 @@ const MARC_PREFIX_RE =
 export function normalizeBookTitle(raw?: string | null, fallback = 'Sunni Manuscript'): string {
   if (!raw) return fallback;
   let s = String(raw)
+    .replace(/[\u00A0\u200B-\u200F\uFEFF]/g, ' ')
+    .trim()
     .replace(/^(?:\[?PDF\]?\s*)+/i, '')
     // Strip MARC / library cataloging prefixes including en-dash/em-dash with or without trailing space
     .replace(MARC_PREFIX_RE, '')
@@ -43,11 +45,15 @@ export function normalizeBookTitle(raw?: string | null, fallback = 'Sunni Manusc
     .replace(/\s+/g, ' ')
     .trim();
 
-  // Normalize volume suffixes like "old-12vol", "12vol", "vol-3"
+  // Strip raw Archive.org duplicate suffix like "ihya v1 English text" -> "ihya v1 English"
+  s = s.replace(/\s+\btext\b$/i, '').trim();
+
+  // Normalize volume suffixes like "old-12vol", "12vol", "vol-3", "v1"
   s = s
     .replace(/\bold[-\s_]*(\d+)\s*vols?\b/gi, '($1 Volumes)')
     .replace(/\b(\d+)\s*vols?\b/gi, '($1 Volumes)')
     .replace(/\bold\b(?=\s*\(\d+\s+Volumes\))/gi, '')
+    .replace(/\bv(\d{1,2})\b/gi, 'Vol. $1')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -141,18 +147,199 @@ export function splitBilingualTitle(text?: string | null): { latin: string; rtl:
 }
 
 /**
- * Excludes test/garbage records and non-scholar entertainment/TV figures
- * from featured Scholar carousels and Onboarding pickers.
+ * Excludes test/garbage records and non-scholar entertainment/TV/music figures
+ * from all Scholar directories, carousels, search results, and Onboarding pickers.
  */
 const EXCLUDED_SCHOLAR_RE =
-  /^(?:greentech|test|unknown|admin|demo|sample)$|aamir\s+liaquat|amir\s+liaquat/i;
+  /^(?:greentech|test|unknown|admin|demo|sample)$|aamir\s*liaquat|amir\s*liaquat|abida\s*parveen|rahat\s*fateh\s*ali|nusrat\s*fateh\s*ali/i;
 
 export function isExcludedScholar(name?: string | null, slug?: string | null): boolean {
   const n = (name || '').trim();
   if (n.length <= 3) return true;
   if (EXCLUDED_SCHOLAR_RE.test(n)) return true;
-  if (slug && EXCLUDED_SCHOLAR_RE.test(slug)) return true;
+  if (slug && EXCLUDED_SCHOLAR_RE.test(slug.replace(/-/g, ' '))) return true;
   return false;
+}
+
+export type ScholarRole = 'scholar' | 'qari' | 'naat_khwan' | 'author' | 'institution';
+
+const VALID_SCHOLAR_ROLES = new Set<ScholarRole>([
+  'scholar',
+  'qari',
+  'naat_khwan',
+  'author',
+  'institution',
+]);
+
+const INSTITUTION_RE =
+  /\b(dawat[\s-]*e[\s-]*islami|madani\s*channel|sunni\s*dawat|jamia|academy|foundation|network|trust|markaz|institute|official\s*channel|alahazrat\s*network)\b/i;
+
+const KNOWN_NAAT_KHWAN_RE =
+  /\b(aayat\s*(arfat|arif|fatima)|abdul\s*(muqeet|rauf\s*rufi|qadir\s*attari|aziz\s*attari|wahab\s*naqshbandi|wahab\s*thaheem|rehman\s*khwajgi)|owais\s*raza|fasihuddin|waheed\s*zafar|tahir\s*qadri|ahmad\s*raza\s*qadri|shahbaz\s*qamar|siddiq\s*ismail|farhan\s*ali\s*qadri|ghulam\s*mustafa\s*qadri|zulfiqar\s*ali|hafiz\s*bilal|junaid\s*jamshed|naat\s*khwan|sana\s*khwan|qari\s*rizwan|asif\s*chishti|hassan\s*bin\s*khurshid|syed\s*furqan|alhaaj\s*yousuf\s*memon|yousuf\s*memon)\b/i;
+
+const KNOWN_ULAMA_SCHOLAR_RE =
+  /\b(mufti|allama|allamah|alama|maulana|molana|mawlana|moulana|pir\b|peer\b|muhaddis|muhaddith|imam\s*ahmad\s*raza|imam\s*ghazali|ilyas\s*(attar|qadri)|imran\s*attari|abdul\s*habib\s*attari|asif\s*jalali|saqib\s*raza|ajmal\s*raza|khadim\s*hussain|karam\s*shah|suleman\s*misbahi|ubaid\s*raza|kokab\s*noorani|akmal\s*qadri|hanif\s*qureshi|raza\s*saqib|dr\.?\s*ashraf|tahir\s*ul\s*qadri|syed\s*shah\s*turab|shah\s*ahmad\s*noorani)\b/i;
+
+const KNOWN_QARI_RE =
+  /\b(qari|qaari|qori|sudais|sudaes|shuraim|shuraym|mishary|mishari|meshary|alafasy|alafasi|afasy|afasi|minshawi|minshavi|hussary|husary|abdul\s*basit|abdulbasit|ghamdi|mueaqly|muaiqly|meaqli|dosari|juhani|johany|huthaify|huthaifi|hudaifi|ajmy|ajmi|baleela|balilah|budair|qahtani|al[\s-]*kurdi|islam\s*sobhi|fares\s*abbad|abdullah\s*kamel|hasan\s*saleh|hassan\s*saleh|balushi|qatami|swaid|neinaa|nauina|al[\s-]*banna|albanna|refat|rifat|mustafa\s*ismail|yahya\s*hawwa|saleh\s*al[\s-]*talib|kalbani|khalbany|ali\s*jaber|abdulmohsen\s*al[\s-]*qasim|kandari|benkirane|ahmad\s*deban|al[\s-]*nufais|hawashi|shaheen|swailem|kanakeri|alhazmi|alturki|alasiri|sheim|alsouasi|alzubair|omran|alalaqmi|rawa|alemadi|dawood\s*hamza|emad\s*hafez|al[\s-]*koshi|alzain|al[\s-]*ahmad|toubayti|thubaity|maasaraawi|qaulan|muamar|muammar|shatri|jibril|jibreel|ayyub|ayyoub|basfar|tablawi|rifai|luhaidan|matrood|bukhatir|akhdar|al[\s-]*jalil|al[\s-]*jaleel|sayegh|idrees\s*abkar|idris\s*abkar|yamani|qazabri|tunaiji|noreen|al[\s-]*hashim|rashid\s*sufi|arkani|daghistani|hatem\s*farid|abdullah\s*matroud|muhammad\s*siddiq|mahmoud\s*khalil|maher\s*al|saad\s*al|yasser\s*al|nasser\s*al)\b/i;
+
+/**
+ * Classifies a profile into its authentic Islamic directory role so Naat Khwans,
+ * child reciters, and Quran Qaris are never mislabeled as "Verified Scholar".
+ * Note: Generic DB default `role = 'scholar'` does NOT short-circuit Qari / Naat Khwan
+ * detection; explicit specialized roles (`qari`, `naat_khwan`, `author`, `institution`)
+ * are honored directly.
+ */
+export function resolveScholarRole(
+  reciter?: {
+    name?: string | null;
+    slug?: string | null;
+    role?: string | null;
+    creator_role?: string | null;
+    bio?: string | null;
+  } | null,
+  trackCategorySlugs?: Iterable<string> | null
+): ScholarRole {
+  if (!reciter) return 'scholar';
+  const explicitRaw = (reciter.creator_role || reciter.role || '').trim().toLowerCase() as ScholarRole;
+  // Honor explicit specialized roles directly, but allow default 'scholar' to be refined by signals below
+  if (VALID_SCHOLAR_ROLES.has(explicitRaw) && explicitRaw !== 'scholar') {
+    return explicitRaw;
+  }
+
+  const hay = `${reciter.name || ''} ${(reciter.slug || '').replace(/-/g, ' ')}`.trim();
+  const bio = (reciter.bio || '').trim();
+
+  if (INSTITUTION_RE.test(hay)) return 'institution';
+  if (KNOWN_NAAT_KHWAN_RE.test(hay)) return 'naat_khwan';
+  if (KNOWN_QARI_RE.test(hay) && !KNOWN_ULAMA_SCHOLAR_RE.test(hay)) return 'qari';
+  if (KNOWN_ULAMA_SCHOLAR_RE.test(hay)) return 'scholar';
+  if (KNOWN_QARI_RE.test(hay)) return 'qari';
+
+  // Inspect actual track categories when available
+  if (trackCategorySlugs) {
+    const counts = { quran: 0, naats: 0, bayans: 0, azkar: 0 };
+    for (const rawSlug of trackCategorySlugs) {
+      const s = (rawSlug || '').toLowerCase();
+      if (s === 'quran' || s.includes('tilawat')) counts.quran++;
+      else if (s === 'naats' || s === 'nasheeds' || s.includes('naat') || s.includes('hamd') || s.includes('manqabat')) counts.naats++;
+      else if (s === 'bayans' || s.includes('tafsir') || s.includes('fiqh') || s.includes('hadees') || s.includes('seerah')) counts.bayans++;
+      else if (s === 'azkar' || s.includes('dua')) counts.azkar++;
+    }
+    if (counts.quran > 0 && counts.quran >= counts.bayans && counts.quran >= counts.naats) return 'qari';
+    if (counts.bayans > 0 && counts.bayans >= counts.naats && counts.bayans >= counts.quran) return 'scholar';
+    if (counts.naats > 0) return 'naat_khwan';
+    if (counts.azkar > 0) return 'qari';
+  }
+
+  if (/\b(naat\s*khwan|sana\s*khwan|nasheed|hamd|kalam\s*reciter)\b/i.test(bio)) return 'naat_khwan';
+  if (/\b(qari|quran\s*reciter|tilawat|imam\s*of\s*masjid|haram|mushaf|hafs|warsh)\b/i.test(bio)) return 'qari';
+  if (/\b(author|classical\s*author|jurist|muhaddith)\b/i.test(bio)) return 'author';
+
+  // Default Attari / Qadri profiles without scholarly honorifics to Naat Khwan if bio is empty
+  if (/\b(attari|qadri|chishti|naqshbandi|madani|raza)\b/i.test(hay) && !KNOWN_ULAMA_SCHOLAR_RE.test(hay)) {
+    return 'naat_khwan';
+  }
+
+  return 'scholar';
+}
+
+export function getScholarRoleLabel(role: ScholarRole): string {
+  switch (role) {
+    case 'qari':
+      return 'Qari';
+    case 'naat_khwan':
+      return 'Naat Khwan';
+    case 'author':
+      return 'Author';
+    case 'institution':
+      return 'Institution';
+    case 'scholar':
+    default:
+      return 'Scholar';
+  }
+}
+
+export function getScholarVerifiedLabel(role: ScholarRole): string {
+  switch (role) {
+    case 'qari':
+      return 'Verified Qari';
+    case 'naat_khwan':
+      return 'Verified Naat Khwan';
+    case 'author':
+      return 'Verified Author';
+    case 'institution':
+      return 'Verified Institution';
+    case 'scholar':
+    default:
+      return 'Verified Scholar';
+  }
+}
+
+/**
+ * Enforces strictly unique `avatar_url` values across distinct scholar profiles.
+ * If 2+ distinct scholars share the same placeholder or misassigned portrait URL,
+ * clears `avatar_url` to `null` so Lawaih renders clean #1F3333 monogram initials
+ * rather than displaying another person's photograph.
+ */
+export function enforceUniqueScholarAvatars<
+  T extends { id: string; avatar_url?: string | null }
+>(reciters: T[]): T[] {
+  const urlOwners = new Map<string, Set<string>>();
+  for (const r of reciters) {
+    const raw = (r.avatar_url || '').trim();
+    if (!raw) continue;
+    const key = raw.replace(/^http:\/\//i, 'https://').replace(/\/+$/, '').toLowerCase();
+    if (!urlOwners.has(key)) urlOwners.set(key, new Set());
+    urlOwners.get(key)!.add(r.id);
+  }
+
+  const sharedKeys = new Set<string>();
+  urlOwners.forEach((owners, key) => {
+    if (owners.size > 1) sharedKeys.add(key);
+  });
+  if (sharedKeys.size === 0) return reciters;
+
+  return reciters.map((r) => {
+    const raw = (r.avatar_url || '').trim();
+    if (!raw) return r;
+    const key = raw.replace(/^http:\/\//i, 'https://').replace(/\/+$/, '').toLowerCase();
+    if (sharedKeys.has(key)) {
+      return { ...r, avatar_url: null };
+    }
+    return r;
+  });
+}
+
+/**
+ * Flags off-platform / non-Sunni-catalog tracks (patriotic songs, clickbait poetry
+ * compilations, instrumental remixes) for automatic quarantine out of public feeds.
+ */
+const QUARANTINED_TRACK_TITLE_RE =
+  /(watan\s+ki\s+mitti\s+gawah\s+rehna|top\s+\d+\s+poetry\s+you\s+must\s+read|milli\s+naghma|national\s+anthem|dj\s+remix|bollywood|qawali\s+music)/i;
+
+export function isQuarantinedTrackTitle(title?: string | null): boolean {
+  if (!title) return false;
+  return QUARANTINED_TRACK_TITLE_RE.test(title.trim());
+}
+
+const AZKAR_DUA_GUARDRAIL_RE =
+  /(رقت\s*انگیز\s*دعا|riqqat\s*angez\s*dua|morning\s+azkar|evening\s+azkar|\bazkar\b|\badhkar\b|\bwazaif\b|\bsabah\b|\bmasaa?\b|masnoon\s+dua)/i;
+
+const NAAT_KALAM_GUARDRAIL_RE =
+  /(aye\s+sabz\s+gumbad\s+wale|emotional\s+kalam|emotional\s+naat|\bnaat\s+sharif\b|\bhamd\s+sharif\b|\bmanqabat\b|\bheart\s+touching\s+naat\b|\bnew\s+naat\b)/i;
+
+/**
+ * Cross-category guardrail: prevents Duas/Azkar and Naats/Kalams from leaking into
+ * the `bayans` category while respecting authentic `quran` / `naats` / `azkar` tags.
+ */
+export function enforceTrackCategoryGuardrail(title: string, currentSlug: string): string {
+  const slug = (currentSlug || '').trim().toLowerCase();
+  if (slug === 'bayans' || slug === '') {
+    if (AZKAR_DUA_GUARDRAIL_RE.test(title)) return 'azkar';
+    if (NAAT_KALAM_GUARDRAIL_RE.test(title)) return 'naats';
+  }
+  return slug;
 }
 
 /**

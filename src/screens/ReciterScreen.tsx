@@ -17,17 +17,29 @@ import {
   slugifyLabel,
 } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
-import { fetchReciterBySlug, searchTracksPaginated } from '../services/catalogService';
+import {
+  fetchExactReciterTrackCount,
+  fetchReciterBySlug,
+  searchBooksPaginated,
+  searchTracksPaginated,
+} from '../services/catalogService';
 import {
   PublicBannedProfileNotice,
   getPublicBannedProfileNotice,
   submitModerationReport,
 } from '../services/creatorService';
-import { Reciter, Track } from '../types/catalog';
+import { Book, Reciter, Track } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
 import { EncoreCard } from '../components/encore/EncoreCard';
 import { EncoreTrackRow } from '../components/encore/EncoreTrackRow';
-import { getCanonicalScholarAvatar } from '../utils/catalogHygiene';
+import {
+  getCanonicalScholarAvatar,
+  getScholarRoleLabel,
+  getScholarVerifiedLabel,
+  normalizeAuthorName,
+  normalizeBookTitle,
+  resolveScholarRole,
+} from '../utils/catalogHygiene';
 
 interface ReciterScreenProps {
   reciterSlug: string;
@@ -35,7 +47,7 @@ interface ReciterScreenProps {
   onOpenMenu: (track: Track, coords?: { x: number; y: number }) => void;
 }
 
-type ScholarTab = 'popular' | 'releases' | 'about';
+type ScholarTab = 'popular' | 'releases' | 'books' | 'about';
 
 export const ReciterScreen: React.FC<ReciterScreenProps> = ({
   reciterSlug,
@@ -61,6 +73,8 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
   const [showAllTracks, setShowAllTracks] = useState(false);
   const [filterQuery, setFilterQuery] = useState('');
   const [remoteTracks, setRemoteTracks] = useState<Track[]>([]);
+  const [exactTrackCount, setExactTrackCount] = useState<number | null>(null);
+  const [scholarRemoteBooks, setScholarRemoteBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(false);
   const [hasMoreTracks, setHasMoreTracks] = useState(false);
   const [loadingMoreTracks, setLoadingMoreTracks] = useState(false);
@@ -148,26 +162,41 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
     let active = true;
     if (!reciter) {
       setRemoteTracks([]);
+      setExactTrackCount(null);
+      setScholarRemoteBooks([]);
       setHasMoreTracks(false);
       setTracksOffset(0);
       return;
     }
     setLoading(true);
-    searchTracksPaginated({
-      reciterId: reciter.id,
-      limit: PAGE_SIZE,
-      offset: 0,
-      snapshot: catalog,
-    })
-      .then((res) => {
+    Promise.all([
+      searchTracksPaginated({
+        reciterId: reciter.id,
+        limit: PAGE_SIZE,
+        offset: 0,
+        snapshot: catalog,
+      }),
+      fetchExactReciterTrackCount(reciter.id),
+      searchBooksPaginated({
+        query: reciter.name,
+        limit: 16,
+        offset: 0,
+        snapshot: catalog,
+      }).catch(() => ({ books: [] as Book[], hasMore: false })),
+    ])
+      .then(([res, exactCount, booksRes]) => {
         if (!active) return;
         setRemoteTracks(res.tracks);
         setHasMoreTracks(res.hasMore);
         setTracksOffset(res.tracks.length);
+        setExactTrackCount(typeof exactCount === 'number' ? exactCount : null);
+        setScholarRemoteBooks(booksRes.books || []);
       })
       .catch(() => {
         if (active) {
           setRemoteTracks([]);
+          setExactTrackCount(null);
+          setScholarRemoteBooks([]);
           setHasMoreTracks(false);
           setTracksOffset(0);
         }
@@ -178,7 +207,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
     return () => {
       active = false;
     };
-  }, [reciter?.id, catalog]);
+  }, [reciter?.id, reciter?.name, catalog]);
 
   const handleLoadMoreTracks = async () => {
     if (!reciter || loadingMoreTracks || !hasMoreTracks) return;
@@ -231,6 +260,40 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
     }
     return Array.from(map.values());
   }, [tracks, reciter]);
+
+  // Match books authored by or directly linked to this scholar/author
+  const scholarBooks = useMemo(() => {
+    if (!reciter) return [];
+    const stripHonorifics = (val: string) =>
+      val
+        .toLowerCase()
+        .replace(
+          /\b(hazrat|hadrat|allama|allamah|alama|maulana|molana|mawlana|mufti|imam|shaykh|sheikh|shaikh|pir|peer|syed|sayyid|dr\.?|prof\.?)\b/g,
+          ' '
+        )
+        .replace(/[^a-z0-9\u0600-\u06FF\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const targetCore = stripHonorifics(reciter.name);
+    if (targetCore.length < 4) return [];
+
+    const byId = new Map<string, Book>();
+    const candidates = [...(catalog?.books || []), ...scholarRemoteBooks];
+    for (const b of candidates) {
+      if (byId.has(b.id)) continue;
+      const authorCore = stripHonorifics(b.author?.name || '');
+      if (!authorCore) continue;
+      if (
+        authorCore === targetCore ||
+        (authorCore.length >= 6 && targetCore.includes(authorCore)) ||
+        (targetCore.length >= 6 && authorCore.includes(targetCore))
+      ) {
+        byId.set(b.id, b);
+      }
+    }
+    return Array.from(byId.values());
+  }, [reciter, catalog?.books, scholarRemoteBooks]);
 
   if (!reciter) {
     if (hydratingReciter || isCatalogLoading) {
@@ -549,6 +612,17 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
     }
   };
 
+  const handleShuffleAll = () => {
+    if (tracks.length === 0) return;
+    const shuffled = [...tracks];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    playTrack(shuffled[0], shuffled);
+    showToast(`Shuffling ${reciter.name}`);
+  };
+
   const handleShareScholar = async () => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const url = `${window.location.origin}/scholar/${encodeURIComponent(reciter.slug)}`;
@@ -582,6 +656,13 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
 
   const visibleTracks =
     trimmedFilter || showAllTracks ? filteredTracks : filteredTracks.slice(0, 10);
+
+  const reciterRole = resolveScholarRole(
+    reciter,
+    tracks.map((t) => t.category_slug || t.category?.slug || '')
+  );
+  const verifiedRoleBadgeLabel = getScholarVerifiedLabel(reciterRole);
+  const roleDisplayName = getScholarRoleLabel(reciterRole).toLowerCase();
 
   if (Platform.OS === 'web') {
     return (
@@ -645,7 +726,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                       fontWeight: 600,
                     }}
                   >
-                    Verified Ahl-us-Sunnah Scholar
+                    {verifiedRoleBadgeLabel}
                   </span>
                 </>
               ) : (
@@ -667,10 +748,14 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
               style={{
                 margin: 0,
                 color: ENCORE.textPrimary,
-                fontSize: isDesktop ? 'clamp(32px, 5vw, 72px)' : 30,
+                fontSize: isDesktop ? 'clamp(1.5rem, 2.5vw, 2.5rem)' : 24,
                 fontWeight: 800,
-                letterSpacing: -1.5,
-                lineHeight: isRtlText(reciter.name) ? 1.45 : 1.05,
+                letterSpacing: -0.8,
+                lineHeight: isRtlText(reciter.name) ? 1.38 : 1.15,
+                display: '-webkit-box',
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: 'vertical',
+                overflow: 'hidden',
               }}
             >
               {reciter.name}
@@ -678,7 +763,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
 
             <div
               style={{
-                marginTop: 12,
+                marginTop: 10,
                 color: 'rgba(255,255,255,0.85)',
                 fontSize: 14,
                 fontWeight: 500,
@@ -686,16 +771,25 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
               }}
             >
               {(() => {
+                const effectiveTotal = Math.max(tracks.length, exactTrackCount ?? 0);
+                if (effectiveTotal === 0) {
+                  return scholarBooks.length > 0
+                    ? `${scholarBooks.length} ${scholarBooks.length === 1 ? 'book' : 'books'} · Verified Ahl-us-Sunnah`
+                    : 'Verified Ahl-us-Sunnah';
+                }
                 const knownDurTracks = tracks.filter((t) => (t.duration_sec || 0) > 0);
+                const hasAllTracksLoaded = effectiveTotal <= tracks.length;
                 const hasReliableTotal =
-                  tracks.length > 0 && knownDurTracks.length / tracks.length >= 0.8;
+                  hasAllTracksLoaded &&
+                  tracks.length > 0 &&
+                  knownDurTracks.length / tracks.length >= 0.8;
                 const totalSec = hasReliableTotal
                   ? knownDurTracks.reduce((sum, t) => sum + (t.duration_sec || 0), 0)
                   : 0;
-                if (tracks.length > 0 && totalSec > 0) {
-                  return `${formatCollectionDuration(tracks.length, totalSec)} · Verified Ahl-us-Sunnah`;
+                if (hasReliableTotal && totalSec > 0) {
+                  return `${formatCollectionDuration(effectiveTotal, totalSec)} · Verified Ahl-us-Sunnah`;
                 }
-                return reciter.monthly_listeners_display || `${tracks.length} verified recordings`;
+                return `${effectiveTotal.toLocaleString()} ${effectiveTotal === 1 ? 'track' : 'tracks'} · Verified Ahl-us-Sunnah`;
               })()}
             </div>
           </div>
@@ -706,15 +800,24 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
           style={{
             padding: isDesktop ? '16px 24px' : '12px 16px',
             display: 'flex',
+            flexWrap: 'wrap',
             alignItems: 'center',
-            gap: 16,
+            gap: 12,
           }}
         >
           <button
             type="button"
-            aria-label={isPlayingReciter ? `Pause ${reciter.name}` : `Play ${reciter.name}`}
+            disabled={tracks.length === 0}
+            aria-disabled={tracks.length === 0}
+            aria-label={
+              tracks.length === 0
+                ? `No recordings published yet for ${reciter.name}`
+                : isPlayingReciter
+                ? `Pause ${reciter.name}`
+                : `Play ${reciter.name}`
+            }
             onClick={handlePlayAll}
-            className="encore-play-white"
+            className={tracks.length > 0 ? 'encore-play-white' : undefined}
             style={{
               width: 56,
               height: 56,
@@ -724,7 +827,8 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              cursor: 'pointer',
+              cursor: tracks.length === 0 ? 'not-allowed' : 'pointer',
+              opacity: tracks.length === 0 ? 0.4 : 1,
             }}
           >
             <Ionicons
@@ -737,9 +841,35 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
 
           <button
             type="button"
+            disabled={tracks.length === 0}
+            aria-disabled={tracks.length === 0}
+            aria-label={`Shuffle recordings by ${reciter.name}`}
+            onClick={handleShuffleAll}
+            style={{
+              height: 36,
+              padding: '0 16px',
+              borderRadius: 9999,
+              border: `1px solid ${ENCORE.borderSubtle}`,
+              backgroundColor: '#1C1D20',
+              color: ENCORE.textPrimary,
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: tracks.length === 0 ? 'not-allowed' : 'pointer',
+              opacity: tracks.length === 0 ? 0.4 : 1,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <Ionicons name="shuffle" size={16} color={ENCORE.textPrimary} />
+            <span>Shuffle</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => toggleFollowScholar(reciter.id)}
             style={{
-              height: 34,
+              height: 36,
               padding: '0 18px',
               borderRadius: 9999,
               border: `1px solid ${isFollowing ? ENCORE.textPrimary : 'rgba(255,255,255,0.35)'}`,
@@ -777,6 +907,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
           style={{
             padding: isDesktop ? '4px 24px 16px' : '4px 16px 12px',
             display: 'flex',
+            flexWrap: 'wrap',
             gap: 8,
           }}
         >
@@ -784,6 +915,9 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
             [
               { key: 'popular', label: 'Popular' },
               { key: 'releases', label: `All Releases (${collections.length})` },
+              ...(scholarBooks.length > 0
+                ? [{ key: 'books' as ScholarTab, label: `Books (${scholarBooks.length})` }]
+                : []),
               { key: 'about', label: 'About' },
             ] as Array<{ key: ScholarTab; label: string }>
           ).map((t) => {
@@ -861,7 +995,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                         type="text"
                         value={filterQuery}
                         onChange={(e) => setFilterQuery(e.target.value)}
-                        placeholder={`Filter ${tracks.length}${hasMoreTracks ? '+' : ''} recordings...`}
+                        placeholder={`Filter ${Math.max(tracks.length, exactTrackCount ?? 0).toLocaleString()} recordings...`}
                         aria-label={`Filter recordings by ${reciter.name}`}
                         style={{
                           flex: 1,
@@ -903,9 +1037,55 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                     ))}
                   </div>
                 ) : visibleTracks.length === 0 ? (
-                  <div style={{ padding: '24px 0', color: ENCORE.textSecondary, fontSize: 14 }}>
-                    No recordings match &ldquo;{filterQuery.trim()}&rdquo;.
-                  </div>
+                  trimmedFilter ? (
+                    <div
+                      style={{
+                        padding: '24px 16px',
+                        borderRadius: 8,
+                        backgroundColor: ENCORE.bgCardSolid,
+                        border: `1px solid ${ENCORE.borderSubtle}`,
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                      }}
+                    >
+                      <span style={{ color: ENCORE.textSecondary, fontSize: 14 }}>
+                        No recordings match &ldquo;{filterQuery.trim()}&rdquo;.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setFilterQuery('')}
+                        style={{
+                          height: 32,
+                          padding: '0 14px',
+                          borderRadius: 9999,
+                          border: 'none',
+                          backgroundColor: ENCORE.accentGreen,
+                          color: '#FFFFFF',
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Clear filter
+                      </button>
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        padding: '28px 18px',
+                        borderRadius: 8,
+                        backgroundColor: ENCORE.bgCardSolid,
+                        border: `1px solid ${ENCORE.borderSubtle}`,
+                        color: ENCORE.textSecondary,
+                        fontSize: 14,
+                      }}
+                    >
+                      No recordings published yet.
+                    </div>
+                  )
                 ) : (
                   <>
                     {visibleTracks.map((track, idx) => (
@@ -967,6 +1147,71 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                 )}
               </div>
 
+              {/* Linked Books Shelf when scholar/author has kutub in catalog */}
+              {scholarBooks.length > 0 ? (
+                <div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: 12,
+                    }}
+                  >
+                    <h2
+                      style={{
+                        margin: 0,
+                        color: ENCORE.textPrimary,
+                        fontSize: 20,
+                        fontWeight: 700,
+                      }}
+                    >
+                      Books by {reciter.name}
+                    </h2>
+                    {scholarBooks.length > 6 ? (
+                      <button
+                        type="button"
+                        onClick={() => setTab('books')}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: ENCORE.textSecondary,
+                          fontSize: 13,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Show all ({scholarBooks.length})
+                      </button>
+                    ) : null}
+                  </div>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: isDesktop
+                        ? 'repeat(auto-fill, minmax(170px, 1fr))'
+                        : 'repeat(2, minmax(0, 1fr))',
+                      gap: 12,
+                    }}
+                  >
+                    {scholarBooks.slice(0, 6).map((book) => (
+                      <EncoreCard
+                        key={book.id}
+                        seedId={book.id}
+                        variant="book"
+                        shape="portrait"
+                        title={normalizeBookTitle(book.title)}
+                        subtitle={`${normalizeAuthorName(book.author?.name, reciter.name)} · ${book.language}`}
+                        subject={book.category}
+                        imageUri={book.cover_url}
+                        compact={!isDesktop}
+                        onPress={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
               {/* About Card */}
               <div
                 style={{
@@ -995,31 +1240,71 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                   }}
                 >
                   {reciter.bio ||
-                    `${reciter.name} is a verified Ahl-us-Sunnah wal-Jama'ah scholar and reciter featured on Lawaih. All recordings are 100% free and ad-free.`}
+                    `${reciter.name} is a verified Ahl-us-Sunnah wal-Jama'ah ${roleDisplayName} featured on Lawaih. All recordings are 100% free and ad-free.`}
                 </p>
               </div>
             </>
           ) : tab === 'releases' ? (
+            collections.length === 0 ? (
+              <div
+                style={{
+                  padding: '28px 18px',
+                  borderRadius: 8,
+                  backgroundColor: ENCORE.bgCardSolid,
+                  border: `1px solid ${ENCORE.borderSubtle}`,
+                  color: ENCORE.textSecondary,
+                  fontSize: 14,
+                }}
+              >
+                No releases published yet.
+              </div>
+            ) : (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: isDesktop
+                    ? 'repeat(auto-fill, minmax(184px, 1fr))'
+                    : 'repeat(2, minmax(0, 1fr))',
+                  gap: 12,
+                }}
+              >
+                {collections.map((col) => (
+                  <EncoreCard
+                    key={col.slug}
+                    title={col.title}
+                    subtitle={`${col.tracks.length} ${col.tracks.length === 1 ? 'track' : 'tracks'}`}
+                    imageUri={col.cover}
+                    compact={!isDesktop}
+                    onPress={() =>
+                      onNavigate(`/collection/${encodeURIComponent(col.slug)}`)
+                    }
+                    onPlayPress={() => playTrack(col.tracks[0], col.tracks)}
+                  />
+                ))}
+              </div>
+            )
+          ) : tab === 'books' ? (
             <div
               style={{
                 display: 'grid',
                 gridTemplateColumns: isDesktop
-                  ? 'repeat(auto-fill, minmax(184px, 1fr))'
+                  ? 'repeat(auto-fill, minmax(174px, 1fr))'
                   : 'repeat(2, minmax(0, 1fr))',
                 gap: 12,
               }}
             >
-              {collections.map((col) => (
+              {scholarBooks.map((book) => (
                 <EncoreCard
-                  key={col.slug}
-                  title={col.title}
-                  subtitle={`${col.tracks.length} ${col.tracks.length === 1 ? 'track' : 'tracks'}`}
-                  imageUri={col.cover}
+                  key={book.id}
+                  seedId={book.id}
+                  variant="book"
+                  shape="portrait"
+                  title={normalizeBookTitle(book.title)}
+                  subtitle={`${normalizeAuthorName(book.author?.name, reciter.name)} · ${book.language}`}
+                  subject={book.category}
+                  imageUri={book.cover_url}
                   compact={!isDesktop}
-                  onPress={() =>
-                    onNavigate(`/collection/${encodeURIComponent(col.slug)}`)
-                  }
-                  onPlayPress={() => playTrack(col.tracks[0], col.tracks)}
+                  onPress={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}
                 />
               ))}
             </div>
@@ -1044,7 +1329,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                 }}
               >
                 {reciter.bio ||
-                  `${reciter.name} is a verified Ahl-us-Sunnah wal-Jama'ah scholar and reciter.`}
+                  `${reciter.name} is a verified Ahl-us-Sunnah wal-Jama'ah ${roleDisplayName}.`}
               </p>
             </div>
           )}
@@ -1056,7 +1341,14 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
   return (
     <ScrollView style={styles.nativeContainer} contentContainerStyle={{ paddingBottom: 140 }}>
       <View style={[styles.nativeHero, { backgroundColor: accent.hex }]}>
-        <SmartArtwork uri={reciter.avatar_url} title={reciter.name} size={112} borderRadius={56} />
+        <SmartArtwork
+          uri={getCanonicalScholarAvatar(reciter)}
+          title={reciter.name}
+          variant="scholar"
+          size={112}
+          borderRadius={56}
+          isPortrait
+        />
         <Text style={styles.nativeName}>{reciter.name}</Text>
         <View style={styles.nativeActions}>
           <TouchableOpacity style={styles.nativePlay} onPress={handlePlayAll}>

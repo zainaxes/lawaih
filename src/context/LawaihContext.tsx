@@ -18,6 +18,7 @@ import {
   OfflineTrackRecord,
   PlaybackMode,
   PlaybackState,
+  PlaylistVisibility,
   Track,
 } from '../types/catalog';
 import {
@@ -60,6 +61,15 @@ import {
   seedTasteFromOnboarding,
   smartPrecacheDailyMix,
 } from '../services/recommendationService';
+import {
+  addRemotePlaylistItem,
+  createRemotePlaylist,
+  deleteRemotePlaylist,
+  fetchRemotePlaylists,
+  fetchTrackMixQueue,
+  patchRemotePlaylist,
+  removeRemotePlaylistItem,
+} from '../services/exploreAndPlaylistService';
 
 interface SharedPlaylistView {
   name: string;
@@ -133,8 +143,10 @@ interface LawaihContextValue {
   playNextInQueue: (track: Track) => void;
   reorderQueue: (fromIndex: number, toIndex: number) => void;
   removeFromQueue: (index: number) => void;
+  removeTrackFromQueueById: (trackId: string) => void;
   clearUpcomingQueue: () => void;
   playFromQueueIndex: (index: number) => Promise<void>;
+  startTrackMix: (track: Track) => Promise<void>;
 
   downloads: OfflineTrackRecord[];
   downloadProgress: Record<string, number>;
@@ -147,18 +159,38 @@ interface LawaihContextValue {
   deleteBookDownload: (bookId: string) => Promise<void>;
 
   likedTrackIds: string[];
+  dislikedTrackIds: string[];
   recentTrackIds: string[];
   toggleLike: (trackId: string) => Promise<void>;
+  toggleDislike: (trackId: string) => Promise<void>;
 
   followedScholarIds: string[];
   toggleFollowScholar: (scholarId: string) => void;
 
   playlists: CustomPlaylist[];
-  createPlaylist: (name: string, initialTrackId?: string, initialTrackIds?: string[]) => Promise<CustomPlaylist>;
+  createPlaylist: (
+    name: string,
+    initialTrackId?: string,
+    initialTrackIds?: string[],
+    visibility?: PlaylistVisibility,
+    description?: string
+  ) => Promise<CustomPlaylist>;
   renamePlaylist: (playlistId: string, newName: string) => Promise<void>;
+  updatePlaylistMeta: (
+    playlistId: string,
+    updates: { name?: string; description?: string; visibility?: PlaylistVisibility }
+  ) => Promise<void>;
   addTrackToPlaylist: (playlistId: string, trackId: string) => Promise<void>;
   removeTrackFromPlaylist: (playlistId: string, trackId: string) => Promise<void>;
   deletePlaylist: (playlistId: string) => Promise<void>;
+
+  saveToPlaylistTrack: Track | null;
+  openSaveToPlaylist: (track: Track) => void;
+  closeSaveToPlaylist: () => void;
+
+  statsForNerdsTrack: Track | null;
+  openStatsForNerds: (track: Track) => void;
+  closeStatsForNerds: () => void;
 
   sharedPlaylist: SharedPlaylistView | null;
   dismissSharedPlaylist: () => void;
@@ -219,6 +251,17 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
   const [bookDownloadProgress, setBookDownloadProgress] = useState<Record<string, number>>({});
 
   const [likedTrackIds, setLikedTrackIds] = useState<string[]>([]);
+  const [dislikedTrackIds, setDislikedTrackIds] = useState<string[]>(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem('lawaih_disliked_tracks_v1');
+        if (raw) return JSON.parse(raw);
+      } catch {
+        // ignore
+      }
+    }
+    return [];
+  });
   const [recentTrackIds, setRecentTrackIds] = useState<string[]>([]);
   const [followedScholarIds, setFollowedScholarIds] = useState<string[]>(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -232,6 +275,8 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
     return [];
   });
   const [playlists, setPlaylists] = useState<CustomPlaylist[]>([]);
+  const [saveToPlaylistTrack, setSaveToPlaylistTrack] = useState<Track | null>(null);
+  const [statsForNerdsTrack, setStatsForNerdsTrack] = useState<Track | null>(null);
   const [sharedPlaylist, setSharedPlaylist] = useState<SharedPlaylistView | null>(null);
   const [downloadSheetTrack, setDownloadSheetTrack] = useState<Track | null>(null);
 
@@ -612,6 +657,20 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
     setLikedTrackIds(likes);
     setPlaylists(pls);
     setRecentTrackIds(hist);
+
+    // Background hydrate backend-synced playlists and merge without losing local-only playlists
+    fetchRemotePlaylists()
+      .then((remote) => {
+        if (!remote || remote.length === 0) return;
+        setPlaylists((prev) => {
+          const remoteIds = new Set(remote.map((r) => r.id));
+          const localOnly = prev.filter((p) => !remoteIds.has(p.id) && !p.isSynced);
+          const merged = [...remote, ...localOnly];
+          saveCustomPlaylists(merged).catch(() => {});
+          return merged;
+        });
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -735,6 +794,18 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         const exists = prev.includes(trackId);
         const next = exists ? prev.filter((id) => id !== trackId) : [trackId, ...prev];
         saveLikedTrackIds(next).catch(() => {});
+        if (!exists) {
+          setDislikedTrackIds((dPrev) => {
+            if (!dPrev.includes(trackId)) return dPrev;
+            const dNext = dPrev.filter((id) => id !== trackId);
+            if (Platform.OS === 'web' && typeof window !== 'undefined') {
+              try {
+                window.localStorage.setItem('lawaih_disliked_tracks_v1', JSON.stringify(dNext));
+              } catch {}
+            }
+            return dNext;
+          });
+        }
         telemetryService.trackEvent({
           event_type: exists ? 'unsave' : 'save',
           item_id: trackId,
@@ -747,21 +818,93 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
     [showToast]
   );
 
+  const toggleDislike = useCallback(
+    async (trackId: string) => {
+      setDislikedTrackIds((prev) => {
+        const exists = prev.includes(trackId);
+        const next = exists ? prev.filter((id) => id !== trackId) : [trackId, ...prev];
+        if (Platform.OS === 'web' && typeof window !== 'undefined') {
+          try {
+            window.localStorage.setItem('lawaih_disliked_tracks_v1', JSON.stringify(next));
+          } catch {}
+        }
+        if (!exists) {
+          setLikedTrackIds((lPrev) => {
+            if (!lPrev.includes(trackId)) return lPrev;
+            const lNext = lPrev.filter((id) => id !== trackId);
+            saveLikedTrackIds(lNext).catch(() => {});
+            return lNext;
+          });
+          telemetryService.trackEvent({
+            event_type: 'not_interested',
+            item_id: trackId,
+            source_surface: 'player_dislike',
+            metadata: { signal: 'dislike' },
+          });
+          showToast('We will recommend fewer tracks like this');
+        } else {
+          showToast('Feedback removed');
+        }
+        return next;
+      });
+    },
+    [showToast]
+  );
+
+  const startTrackMix = useCallback(
+    async (seedTrack: Track) => {
+      showToast(`Starting mix based on "${seedTrack.title}"...`);
+      const mixTracks = await fetchTrackMixQueue(seedTrack, catalog, 25);
+      const queue = [seedTrack, ...mixTracks.filter((t) => t.id !== seedTrack.id)];
+      setRecentTrackIds((prev) => [seedTrack.id, ...prev.filter((id) => id !== seedTrack.id)].slice(0, 40));
+      await mediaEngine.playTrack(seedTrack, queue, 0);
+      telemetryService.trackEvent({
+        event_type: 'play_start',
+        item_id: seedTrack.id,
+        source_surface: 'start_mix',
+        metadata: { mix_size: queue.length },
+      });
+      showToast(`Mix ready · ${queue.length} verified tracks queued`);
+    },
+    [catalog, showToast]
+  );
+
   const createPlaylist = useCallback(
-    async (name: string, initialTrackId?: string, initialTrackIds?: string[]) => {
+    async (
+      name: string,
+      initialTrackId?: string,
+      initialTrackIds?: string[],
+      visibility: PlaylistVisibility = 'private',
+      description = ''
+    ) => {
+      const cleanName = name.trim() || 'My Lawaih Playlist';
       const ids = initialTrackIds
         ? Array.from(new Set(initialTrackIds))
         : initialTrackId
         ? [initialTrackId]
         : [];
-      const pl: CustomPlaylist = {
+
+      // Try backend persistence first; gracefully fallback to local ID if offline
+      const remote = await createRemotePlaylist({
+        title: cleanName,
+        description,
+        visibility,
+        trackId: ids.length === 1 ? ids[0] : undefined,
+        trackIds: ids.length > 1 ? ids : undefined,
+      });
+
+      const pl: CustomPlaylist = remote || {
         id: `pl-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        name: name.trim() || 'My Lawaih Playlist',
+        name: cleanName,
+        description,
+        visibility,
         trackIds: ids,
+        isSynced: false,
         createdAt: Date.now(),
+        updatedAt: Date.now(),
       };
       setPlaylists((prev) => {
-        const next = [pl, ...prev];
+        const next = [pl, ...prev.filter((x) => x.id !== pl.id)];
         saveCustomPlaylists(next).catch(() => {});
         return next;
       });
@@ -779,20 +922,47 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
     [showToast]
   );
 
-  const renamePlaylist = useCallback(
-    async (playlistId: string, newName: string) => {
-      const trimmed = newName.trim();
-      if (!trimmed) return;
+  const updatePlaylistMeta = useCallback(
+    async (
+      playlistId: string,
+      updates: { name?: string; description?: string; visibility?: PlaylistVisibility }
+    ) => {
+      const trimmedName = updates.name !== undefined ? updates.name.trim() : undefined;
+      if (updates.name !== undefined && !trimmedName) return;
       setPlaylists((prev) => {
         const next = prev.map((p) =>
-          p.id === playlistId ? { ...p, name: trimmed } : p
+          p.id === playlistId
+            ? {
+                ...p,
+                name: trimmedName ?? p.name,
+                description: updates.description !== undefined ? updates.description : p.description,
+                visibility: updates.visibility ?? p.visibility,
+                updatedAt: Date.now(),
+              }
+            : p
         );
         saveCustomPlaylists(next).catch(() => {});
         return next;
       });
-      showToast(`Renamed playlist to "${trimmed}"`);
+      patchRemotePlaylist(playlistId, {
+        title: trimmedName,
+        description: updates.description,
+        visibility: updates.visibility,
+      }).catch(() => {});
+      if (trimmedName) {
+        showToast(`Updated playlist "${trimmedName}"`);
+      } else if (updates.visibility) {
+        showToast(`Playlist set to ${updates.visibility}`);
+      }
     },
     [showToast]
+  );
+
+  const renamePlaylist = useCallback(
+    async (playlistId: string, newName: string) => {
+      await updatePlaylistMeta(playlistId, { name: newName });
+    },
+    [updatePlaylistMeta]
   );
 
   const addTrackToPlaylist = useCallback(
@@ -801,7 +971,7 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         const target = prev.find((p) => p.id === playlistId);
         const next = prev.map((p) => {
           if (p.id !== playlistId || p.trackIds.includes(trackId)) return p;
-          return { ...p, trackIds: [...p.trackIds, trackId] };
+          return { ...p, trackIds: [...p.trackIds, trackId], updatedAt: Date.now() };
         });
         saveCustomPlaylists(next).catch(() => {});
         if (target) {
@@ -811,10 +981,11 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
             source_surface: 'playlist_add',
             metadata: { playlist_title: target.name },
           });
-          showToast(`Added to "${target.name}"`);
+          showToast(`Saved to "${target.name}"`);
         }
         return next;
       });
+      addRemotePlaylistItem(playlistId, trackId).catch(() => {});
     },
     [showToast]
   );
@@ -824,12 +995,13 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
       setPlaylists((prev) => {
         const next = prev.map((p) =>
           p.id === playlistId
-            ? { ...p, trackIds: p.trackIds.filter((id) => id !== trackId) }
+            ? { ...p, trackIds: p.trackIds.filter((id) => id !== trackId), updatedAt: Date.now() }
             : p
         );
         saveCustomPlaylists(next).catch(() => {});
         return next;
       });
+      removeRemotePlaylistItem(playlistId, trackId).catch(() => {});
       showToast('Removed from playlist');
     },
     [showToast]
@@ -842,6 +1014,7 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         saveCustomPlaylists(next).catch(() => {});
         return next;
       });
+      deleteRemotePlaylist(playlistId).catch(() => {});
       showToast('Deleted playlist');
     },
     [showToast]
@@ -898,11 +1071,20 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         },
         reorderQueue: (fromIdx, toIdx) => mediaEngine.reorderQueue(fromIdx, toIdx),
         removeFromQueue: (idx) => mediaEngine.removeFromQueue(idx),
+        removeTrackFromQueueById: (trackId) => {
+          const st = mediaEngine.getState();
+          const idx = st.queue.findIndex((t, i) => t.id === trackId && i !== st.queueIndex);
+          if (idx >= 0) {
+            mediaEngine.removeFromQueue(idx);
+            showToast('Removed from queue');
+          }
+        },
         clearUpcomingQueue: () => {
           mediaEngine.clearUpcomingQueue();
           showToast('Queue cleared');
         },
         playFromQueueIndex: (idx) => mediaEngine.playFromQueueIndex(idx),
+        startTrackMix,
 
         downloads,
         downloadProgress,
@@ -915,8 +1097,10 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         deleteBookDownload,
 
         likedTrackIds,
+        dislikedTrackIds,
         recentTrackIds,
         toggleLike,
+        toggleDislike,
 
         followedScholarIds,
         toggleFollowScholar,
@@ -924,9 +1108,18 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         playlists,
         createPlaylist,
         renamePlaylist,
+        updatePlaylistMeta,
         addTrackToPlaylist,
         removeTrackFromPlaylist,
         deletePlaylist,
+
+        saveToPlaylistTrack,
+        openSaveToPlaylist: setSaveToPlaylistTrack,
+        closeSaveToPlaylist: () => setSaveToPlaylistTrack(null),
+
+        statsForNerdsTrack,
+        openStatsForNerds: setStatsForNerdsTrack,
+        closeStatsForNerds: () => setStatsForNerdsTrack(null),
 
         sharedPlaylist,
         dismissSharedPlaylist: () => setSharedPlaylist(null),

@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { Track } from '../types/catalog';
 import { telemetryService } from './telemetryService';
+import { isExcludedScholar, isQuarantinedTrackTitle } from '../utils/catalogHygiene';
 
 const API_BASE = Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
 const PINNED_QUICK_PICKS_KEY = 'lawaih_lamhat_pinned_picks_v1';
@@ -155,20 +156,42 @@ function getTrackAudioUrl(t: Track): string | null {
   return t.audio_320k_url || t.audio_64k_url || null;
 }
 
+export function matchesLamhatMood(categorySlug?: string | null, mood?: string | null): boolean {
+  const cleanMood = (mood || '').toLowerCase().trim();
+  if (!cleanMood) return true;
+  const cat = (categorySlug || '').toLowerCase().trim();
+  if (cleanMood === 'quran') return cat === 'quran';
+  if (cleanMood === 'naats' || cleanMood === 'naat') return cat === 'naats' || cat === 'nasheeds';
+  if (cleanMood === 'bayans' || cleanMood === 'bayan' || cleanMood === 'tafsir') {
+    return cat === 'bayans' || cat === 'tafsir-dars';
+  }
+  if (cleanMood === 'calm' || cleanMood === 'serene') {
+    return cat === 'azkar' || cat === 'quran';
+  }
+  return cat === cleanMood;
+}
+
 function buildLocalLamhatFallback(tracks: Track[], mood?: string, seedTrackId?: string, limit = 15): LamhatClip[] {
   const cleanMood = (mood || '').toLowerCase().trim();
   const eligible = tracks.filter((t) => {
     if (!t || t.is_live_stream || !getTrackAudioUrl(t)) return false;
-    if (!cleanMood) return true;
+    if (isQuarantinedTrackTitle(t.title)) return false;
+    if (t.reciter && isExcludedScholar(t.reciter.name, t.reciter.slug)) return false;
     const cat = (t.category_slug || t.category?.slug || '').toLowerCase();
-    const title = (t.title || '').toLowerCase();
-    if (cleanMood === 'quran') return cat === 'quran';
-    if (cleanMood === 'naats' || cleanMood === 'naat') return cat === 'naats' || cat === 'nasheeds';
-    if (cleanMood === 'bayans' || cleanMood === 'tafsir') return cat === 'bayans' || cat === 'tafsir-dars';
-    return cat.includes(cleanMood) || title.includes(cleanMood);
+    return matchesLamhatMood(cat, cleanMood);
   });
 
-  const pool = eligible.length > 0 ? eligible : tracks.filter((t) => !t.is_live_stream && Boolean(getTrackAudioUrl(t)));
+  // Never leak unrelated categories into an active category tab (e.g. Quran into Naat Sharif)
+  const pool =
+    eligible.length > 0 || cleanMood
+      ? eligible
+      : tracks.filter(
+          (t) =>
+            !t.is_live_stream &&
+            Boolean(getTrackAudioUrl(t)) &&
+            !isQuarantinedTrackTitle(t.title) &&
+            !(t.reciter && isExcludedScholar(t.reciter.name, t.reciter.slug))
+        );
   const ordered = [...pool];
   if (seedTrackId) {
     const idx = ordered.findIndex((t) => t.id === seedTrackId);
@@ -230,6 +253,7 @@ export async function fetchLamhatFeed(options: {
   if (options.mood) qs.set('mood', options.mood);
   if (options.seedTrackId) qs.set('seedTrackId', options.seedTrackId);
 
+  let serverClips: LamhatClip[] = [];
   try {
     const res = await fetch(`${API_BASE}/api/lamhat/feed?${qs.toString()}`, {
       headers: { 'X-Lawaih-User': userId },
@@ -237,14 +261,40 @@ export async function fetchLamhatFeed(options: {
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data?.clips) && data.clips.length > 0) {
-        return data.clips as LamhatClip[];
+        serverClips = (data.clips as LamhatClip[]).filter(
+          (c) =>
+            matchesLamhatMood(c.category_slug, options.mood) &&
+            !isQuarantinedTrackTitle(c.title) &&
+            !isExcludedScholar(c.reciter_name, c.reciter_slug)
+        );
       }
     }
   } catch {
     // Fall back cleanly to local verified catalog
   }
 
-  return buildLocalLamhatFallback(options.fallbackTracks || [], options.mood, options.seedTrackId, limit);
+  if (serverClips.length >= Math.min(limit, 4)) {
+    return serverClips.slice(0, limit);
+  }
+
+  const localClips = buildLocalLamhatFallback(
+    options.fallbackTracks || [],
+    options.mood,
+    options.seedTrackId,
+    limit
+  );
+  if (serverClips.length === 0) return localClips;
+
+  const seen = new Set(serverClips.map((c) => c.track_id));
+  const merged = [...serverClips];
+  for (const clip of localClips) {
+    if (!seen.has(clip.track_id)) {
+      seen.add(clip.track_id);
+      merged.push(clip);
+    }
+    if (merged.length >= limit) break;
+  }
+  return merged;
 }
 
 // ---------------------------------------------------------------------------

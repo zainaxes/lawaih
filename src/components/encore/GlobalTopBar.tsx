@@ -8,11 +8,13 @@ const LAWAIH_MARK_NATIVE = require('../../assets/images/lawaih-logo.png');
 
 interface GlobalTopBarProps {
   isHome: boolean;
+  isExplore?: boolean;
   isLamhat?: boolean;
   searchQuery: string;
   canGoBack: boolean;
   canGoForward: boolean;
   onGoHome: () => void;
+  onOpenExplore?: () => void;
   onGoBack: () => void;
   onGoForward: () => void;
   onSearchChange: (q: string) => void;
@@ -64,11 +66,13 @@ export const LawaihMarkSvg: React.FC<{ size?: number }> = ({ size = 36 }) => {
 
 export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
   isHome,
+  isExplore = false,
   isLamhat = false,
   searchQuery,
   canGoBack,
   canGoForward,
   onGoHome,
+  onOpenExplore,
   onGoBack,
   onGoForward,
   onSearchChange,
@@ -290,6 +294,39 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
             color={isHome ? ENCORE.textPrimary : ENCORE.textSecondary}
           />
         </button>
+
+        {onOpenExplore ? (
+          <button
+            type="button"
+            aria-label="Explore · Charts, New Releases & Moods"
+            title="Explore"
+            data-tooltip="Explore"
+            onClick={() => {
+              closeProfileMenu();
+              onOpenExplore();
+            }}
+            className="encore-home-btn lawaih-tooltip"
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: '50%',
+              backgroundColor: isExplore ? '#242528' : ENCORE.bgElevated,
+              border: isExplore ? '1px solid rgba(111, 179, 179, 0.35)' : 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              cursor: 'pointer',
+              transition: 'background-color 150ms ease, transform 150ms ease',
+            }}
+          >
+            <Ionicons
+              name={isExplore ? 'compass' : 'compass-outline'}
+              size={23}
+              color={isExplore ? '#6FB3B3' : ENCORE.textSecondary}
+            />
+          </button>
+        ) : null}
 
         {onOpenLamhat ? (
           <button

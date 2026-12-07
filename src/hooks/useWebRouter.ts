@@ -5,6 +5,12 @@ import { isCapacitorNative, isTauriDesktop } from '../platform/detect';
 export type ParsedRoute =
   | { name: 'landing'; page: 'home' | 'about' | 'events' | 'legal' }
   | { name: 'home' }
+  | {
+      name: 'explore';
+      mode: 'home' | 'new-releases' | 'charts' | 'moods' | 'mood-detail';
+      moodSlug?: string;
+    }
+  | { name: 'release'; slug: string }
   | { name: 'search'; query: string }
   | { name: 'books'; subject?: string }
   | { name: 'book'; slug: string }
@@ -80,8 +86,30 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   if (normalized === '/') {
     return { name: 'home' };
   }
-  if (normalized === '/listen' || normalized === '/player' || normalized === '/explore') {
+  if (normalized === '/listen' || normalized === '/player') {
     return { name: 'home' };
+  }
+  if (normalized === '/explore') {
+    return { name: 'explore', mode: 'home' };
+  }
+  if (normalized === '/explore/new-releases') {
+    return { name: 'explore', mode: 'new-releases' };
+  }
+  if (normalized === '/explore/charts') {
+    return { name: 'explore', mode: 'charts' };
+  }
+  if (normalized === '/explore/moods') {
+    return { name: 'explore', mode: 'moods' };
+  }
+  if (normalized.startsWith('/explore/moods/')) {
+    return {
+      name: 'explore',
+      mode: 'mood-detail',
+      moodSlug: decodeURIComponent(normalized.slice('/explore/moods/'.length)),
+    };
+  }
+  if (normalized.startsWith('/release/')) {
+    return { name: 'release', slug: decodeURIComponent(normalized.slice('/release/'.length)) };
   }
   if (normalized === '/about-us') return { name: 'landing', page: 'about' };
   if (normalized === '/events') return { name: 'landing', page: 'events' };
@@ -102,6 +130,9 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   }
   if (normalized === '/scholars') return { name: 'scholars' };
   if (normalized.startsWith('/scholar/')) {
+    return { name: 'scholar', slug: decodeURIComponent(normalized.slice(9)) };
+  }
+  if (normalized.startsWith('/creator/')) {
     return { name: 'scholar', slug: decodeURIComponent(normalized.slice(9)) };
   }
   if (normalized.startsWith('/collection/')) {

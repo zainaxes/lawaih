@@ -55,6 +55,7 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
   const [language, setLanguage] = useState<string>('All');
   const [query, setQuery] = useState<string>('');
   const [remoteBooks, setRemoteBooks] = useState<Book[]>([]);
+  const [exactTotalCount, setExactTotalCount] = useState<number | null>(null);
   const [hasMore, setHasMore] = useState<boolean>(false);
   const [isFetchingBooks, setIsFetchingBooks] = useState<boolean>(false);
   const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
@@ -104,12 +105,14 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
           setRemoteBooks(res.books);
           setHasMore(res.hasMore);
           setOffset(res.books.length);
+          setExactTotalCount(typeof res.totalCount === 'number' ? res.totalCount : null);
         })
         .catch(() => {
           if (!cancelled) {
             setRemoteBooks([]);
             setHasMore(false);
             setOffset(0);
+            setExactTotalCount(null);
           }
         })
         .finally(() => {
@@ -143,16 +146,8 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
     }
   };
 
-  const languages = useMemo(() => {
-    const set = new Set<string>(['Urdu', 'Arabic', 'English']);
-    books.forEach((b) => {
-      if (b.language) set.add(b.language);
-    });
-    remoteBooks.forEach((b) => {
-      if (b.language) set.add(b.language);
-    });
-    return ['All', ...Array.from(set).sort()];
-  }, [books, remoteBooks]);
+  // Standardized canonical language pills (zero ad-hoc "Urdu/Arabic" pills)
+  const languages = ['All', 'Arabic', 'Urdu', 'English'] as const;
 
   const filteredBooks = useMemo(() => {
     if (remoteBooks.length > 0 || !isFetchingBooks) {
@@ -247,7 +242,7 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
               >
                 Sunni Kutub
               </h1>
-              <div style={{ color: ENCORE.textSecondary, fontSize: 13.5, marginTop: 6 }}>
+              <div style={{ color: ENCORE.textSecondary, fontSize: 13.5, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>
                 {(isCatalogLoading || isFetchingBooks) && filteredBooks.length === 0 ? (
                   <span
                     className="encore-skeleton"
@@ -261,8 +256,10 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
                   />
                 ) : (
                   <>
-                    {filteredBooks.length}
-                    {hasMore ? '+' : ''} verified books · {offlineBooks.length} saved offline
+                    {typeof exactTotalCount === 'number'
+                      ? `${exactTotalCount.toLocaleString()} verified books`
+                      : `${filteredBooks.length}${hasMore ? '+' : ''} verified books`}{' '}
+                    · {offlineBooks.length} saved offline
                   </>
                 )}
               </div>
