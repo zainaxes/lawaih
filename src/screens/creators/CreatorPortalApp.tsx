@@ -221,9 +221,14 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
     (!isStudioRoute && !isAdminRoute && normalizedSub !== '/login');
 
   const renderContent = () => {
+    const isOAuthCallback =
+      typeof window !== 'undefined' &&
+      (window.location.search.includes('code=') ||
+        window.location.hash.includes('access_token='));
+
     // Public editorial landing, about, events, legal, and creator doc pages
     const editorialPageKey = EDITORIAL_PAGE_MAP[normalizedSub];
-    if (editorialPageKey) {
+    if (editorialPageKey && !(normalizedSub === '/' && isOAuthCallback)) {
       return (
         <CreatorLandingScreen
           isSignedIn={Boolean(session)}

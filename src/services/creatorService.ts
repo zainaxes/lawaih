@@ -110,7 +110,8 @@ export interface CreatorUploadedBook {
 
 export function isCreatorsHostname(): boolean {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
-  return window.location.hostname.toLowerCase().startsWith('creators.');
+  const h = window.location.hostname.toLowerCase();
+  return h.startsWith('creator.') || h.startsWith('creators.');
 }
 
 export function buildCreatorHref(subPath: string): string {

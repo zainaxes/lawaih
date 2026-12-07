@@ -449,7 +449,13 @@ export async function onRequest(context) {
   }
 
   // 0c. Serve the new static marketing site on creator.lawaih.zainaxes.com
-  if (hostname === 'creator.lawaih.zainaxes.com' && request.method === 'GET') {
+  // Never intercept OAuth callbacks (?code=... or ?error=...)
+  if (
+    hostname === 'creator.lawaih.zainaxes.com' &&
+    request.method === 'GET' &&
+    !url.searchParams.has('code') &&
+    !url.searchParams.has('error')
+  ) {
     const p = url.pathname;
     if (p === '/about-us' || p === '/events' || p === '/legal-notice') {
       return Response.redirect(`${url.origin}${p}/${url.search}`, 301);
