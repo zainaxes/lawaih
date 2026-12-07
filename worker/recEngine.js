@@ -1761,3 +1761,116 @@ export async function handleHybridSearchApi(request, env) {
     15
   );
 }
+
+// ============================================================================
+// 15. ROUTE G: GET /api/feed/trending-now (Seeded 3x4 Trending Now Slate)
+// ============================================================================
+function fnvSeedHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967295;
+}
+
+const TRENDING_GARBAGE_TITLE_RE =
+  /^(?:n\d+|t\d+|track\s*\d+|audio\s*\d+|test(?:\s*\d*)?|sample(?:\s*\d*)?|untitled(?:\s*\d*)?|clip\s*\d+|file\s*\d+|rec\s*\d+|new\s*recording.*)$/i;
+const TRENDING_GARBAGE_SCHOLAR_RE = /^(?:greentech|test|unknown|admin|demo|sample)$/i;
+const TRENDING_QUARANTINE_RE =
+  /(watan\s+ki\s+mitti\s+gawah\s+rehna|top\s+\d+\s+poetry\s+you\s+must\s+read|milli\s+naghma|national\s+anthem|dj\s+remix|bollywood|qawali\s+music)/i;
+
+export async function handleTrendingNowApi(request, env) {
+  const url = new URL(request.url);
+  const actorId =
+    sanitizeUserId(
+      url.searchParams.get('actor_id') ||
+        url.searchParams.get('userId') ||
+        request.headers.get('X-Lawaih-Actor') ||
+        request.headers.get('X-Lawaih-User')
+    ) || 'anon_guest';
+  const seed = String(url.searchParams.get('seed') || Date.now()).slice(0, 64);
+  const limit = clampInt(url.searchParams.get('limit'), 12, 36, 36);
+
+  const [trRes, chartRes, profRes] = await Promise.all([
+    sbFetch(
+      env,
+      'public_verified_tracks?select=id,title,reciter_id,reciter_name,reciter_slug,reciter_avatar_url,category_id,category_slug,category_name,surah_number,quran_com_reciter_id,audio_320k_url,audio_64k_url,cover_url,duration_sec,is_live_stream,is_featured,genre_tags,album_or_collection,created_at&order=is_featured.desc,created_at.desc&limit=160'
+    ),
+    sbFetch(
+      env,
+      'chart_snapshots?chart_key=eq.weekly:GLOBAL:track&select=entity_id,plays_count,score&order=rank.asc&limit=100'
+    ),
+    actorId && actorId !== 'anon_guest'
+      ? sbFetch(
+          env,
+          `user_taste_profiles?user_id=eq.${encodeURIComponent(actorId)}&select=favorite_reciter_ids,preferred_languages&limit=1`,
+          { useService: Boolean(env.SUPABASE_SERVICE_ROLE_KEY) }
+        )
+      : Promise.resolve({ ok: false, data: null }),
+  ]);
+
+  const rawTracks = Array.isArray(trRes.data) ? trRes.data : [];
+  const chartMap = new Map(
+    (Array.isArray(chartRes.data) ? chartRes.data : []).map((c) => [c.entity_id, c])
+  );
+  const profile = profRes.ok && Array.isArray(profRes.data) ? profRes.data[0] : null;
+  const favReciters = new Set(profile?.favorite_reciter_ids || []);
+  const prefLangs = new Set((profile?.preferred_languages || []).map((l) => String(l).toLowerCase()));
+
+  const clean = rawTracks.filter((t) => {
+    if (!t || !t.id || t.is_live_stream) return false;
+    const title = String(t.title || '').trim();
+    if (title.length <= 3) return false;
+    if (TRENDING_GARBAGE_TITLE_RE.test(title) || TRENDING_QUARANTINE_RE.test(title)) return false;
+    const recName = String(t.reciter_name || '').trim();
+    if (recName && TRENDING_GARBAGE_SCHOLAR_RE.test(recName)) return false;
+    return Boolean(t.audio_64k_url || t.audio_320k_url);
+  });
+
+  const scored = clean.map((t, idx) => {
+    const snap = chartMap.get(t.id);
+    const playCount = Number(snap?.plays_count) || (t.is_featured ? Math.max(400, 4800 - idx * 24) : 0);
+    const popNorm = Math.log1p(Math.max(0, playCount)) / Math.log1p(10000);
+    const prefBoost =
+      (favReciters.has(t.reciter_id) ? 0.35 : 0) +
+      (Array.isArray(t.genre_tags) && t.genre_tags.some((g) => prefLangs.has(String(g).toLowerCase()))
+        ? 0.15
+        : 0);
+    const featuredBoost = t.is_featured ? 0.25 : 0;
+    const artBoost = t.cover_url || t.reciter_avatar_url ? 0.15 : 0;
+    const jitter = fnvSeedHash(`${seed}:${t.id}`) * 0.42;
+    return {
+      track: { ...t, play_count: playCount || undefined },
+      score: popNorm + prefBoost + featuredBoost + artBoost + jitter,
+    };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+
+  const selected = [];
+  const reciterCounts = new Map();
+  const pool = [...scored];
+  while (selected.length < limit && pool.length > 0) {
+    const prevReciterId = selected.length > 0 ? selected[selected.length - 1].reciter_id : null;
+    let pickIdx = -1;
+    for (let i = 0; i < pool.length; i += 1) {
+      const cand = pool[i].track;
+      const count = reciterCounts.get(cand.reciter_id) || 0;
+      if (count >= 2) continue;
+      if (prevReciterId && cand.reciter_id === prevReciterId && pool.length > 4) continue;
+      pickIdx = i;
+      break;
+    }
+    if (pickIdx === -1) break;
+    const [picked] = pool.splice(pickIdx, 1);
+    selected.push(picked.track);
+    reciterCounts.set(picked.track.reciter_id, (reciterCounts.get(picked.track.reciter_id) || 0) + 1);
+  }
+
+  return recJson({
+    ok: true,
+    seed,
+    tracks: selected,
+  });
+}

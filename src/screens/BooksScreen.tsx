@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ENCORE, getDominantAccent } from '../constants/encoreTheme';
+import { ENCORE } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { deduplicateBooksList, searchBooksPaginated } from '../services/catalogService';
 import { getAllBookProgress } from '../services/bookStorage';
@@ -193,7 +193,6 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
   }, [progressMap, books, remoteBooks, offlineBooks]);
 
   const isUnfiltered = subject === 'All' && language === 'All' && query.trim().length === 0;
-  const accent = getDominantAccent('sunni-kutub');
 
   if (Platform.OS === 'web') {
     return (
@@ -201,13 +200,13 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
         onScroll={() => {
           if (!isDesktop && inputRef.current) inputRef.current.blur();
         }}
-        style={{ minHeight: '100%', backgroundColor: ENCORE.bgBase }}
+        style={{ minHeight: '100%', backgroundColor: LAWAIH_TOKENS.bgCanvas }}
       >
         {/* Header */}
         <div
           style={{
             padding: isDesktop ? '36px 24px 20px' : '16px 16px 16px',
-            background: `linear-gradient(180deg, rgba(${accent.rgb}, 0.32) 0%, #121212 100%)`,
+            background: 'linear-gradient(180deg, rgba(22, 36, 36, 0.22) 0%, #141416 140px)',
           }}
         >
           <div
@@ -647,7 +646,7 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
 const styles = StyleSheet.create({
   nativeContainer: {
     flex: 1,
-    backgroundColor: ENCORE.bgBase,
+    backgroundColor: LAWAIH_TOKENS.bgCanvas,
   },
   nativeTitle: {
     color: LAWAIH_TOKENS.textPrimary,

@@ -65,12 +65,27 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
   const [sleepExpanded, setSleepExpanded] = useState(false);
   const [abExpanded, setAbExpanded] = useState(false);
   const [includeTimestamp, setIncludeTimestamp] = useState(false);
+  const [sleepRemainingSec, setSleepRemainingSec] = useState<number | null>(null);
 
   useEffect(() => {
     setSleepExpanded(false);
     setAbExpanded(false);
     setIncludeTimestamp(false);
   }, [track?.id]);
+
+  useEffect(() => {
+    const endsAt = playback.sleepTimerEndsAt;
+    if (!track || !endsAt) {
+      setSleepRemainingSec(null);
+      return;
+    }
+    const update = () => {
+      setSleepRemainingSec(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)));
+    };
+    update();
+    const id = setInterval(update, 1000);
+    return () => clearInterval(id);
+  }, [track, playback.sleepTimerEndsAt]);
 
   useEffect(() => {
     if (!track || Platform.OS !== 'web') return;
@@ -345,8 +360,8 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
                 active: hasActiveSleep,
                 rightBadge: playback.sleepTimerEndOfTrack
                   ? 'End'
-                  : playback.sleepTimerEndsAt
-                  ? `${Math.max(1, Math.ceil((playback.sleepTimerEndsAt - Date.now()) / 60000))}m`
+                  : sleepRemainingSec !== null
+                  ? formatPosition(sleepRemainingSec)
                   : undefined,
               }
             )}

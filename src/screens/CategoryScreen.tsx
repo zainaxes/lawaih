@@ -11,7 +11,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import {
   ENCORE,
-  getDominantAccent,
   slugifyLabel,
 } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
@@ -343,7 +342,6 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
   }, [localTracks, remoteTracks, isFilterActive, debouncedFilter, sortBy, isQuranCategory]);
 
   const streams = catalog?.liveStreams || [];
-  const accent = getDominantAccent(resolved.title);
   const categoryArtUri = getCategoryThumbnail(
     resolved.category?.slug || slug,
     resolved.title
@@ -381,12 +379,12 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
 
   if (Platform.OS === 'web') {
     return (
-      <div style={{ minHeight: '100%', backgroundColor: ENCORE.bgBase }}>
-        {/* Hero Header with Matched High-Res Stock Category Artwork */}
+      <div style={{ minHeight: '100%', backgroundColor: LAWAIH_TOKENS.bgCanvas }}>
+        {/* Hero Header with Matte Black + Whisper Editorial Teal Depth */}
         <div
           style={{
             padding: isDesktop ? '40px 24px 28px' : '22px 16px 20px',
-            background: `linear-gradient(180deg, rgba(${accent.rgb}, 0.44) 0%, #121212 100%)`,
+            background: 'linear-gradient(180deg, rgba(22, 36, 36, 0.22) 0%, #141416 140px)',
           }}
         >
           <div
@@ -849,7 +847,7 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
 const styles = StyleSheet.create({
   nativeContainer: {
     flex: 1,
-    backgroundColor: ENCORE.bgBase,
+    backgroundColor: LAWAIH_TOKENS.bgCanvas,
   },
   nativeHero: {
     padding: 20,

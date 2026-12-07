@@ -2,6 +2,7 @@ import React from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE, isRtlText } from '../../constants/encoreTheme';
+import { LAWAIH_TOKENS, TABULAR_NUMS_STYLE } from '../../theme/tokens';
 import { ArtworkVariant, SmartArtwork } from '../SmartArtwork';
 import { bilingualClampStyle, splitBilingualTitle } from '../../utils/catalogHygiene';
 
@@ -42,11 +43,11 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
   onPlayPress,
   onContextMenu,
 }) => {
-  const cardWidth = compact ? 148 : 184;
-  const artWidth = shape === 'portrait' ? (compact ? 124 : 150) : cardWidth - 24;
-  const artHeight = shape === 'portrait' ? (compact ? 186 : 225) : artWidth;
+  const cardWidth = compact ? 152 : 184;
+  const artWidth = shape === 'portrait' ? (compact ? 128 : 152) : cardWidth - 24;
+  const artHeight = shape === 'portrait' ? (compact ? 192 : 228) : artWidth;
   const artRadius =
-    shape === 'circle' ? artWidth / 2 : ENCORE.radiusCard;
+    shape === 'circle' ? artWidth / 2 : 6;
   const resolvedVariant: ArtworkVariant =
     variant ||
     (shape === 'circle'
@@ -80,14 +81,15 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
           width: cardWidth,
           flexShrink: 0,
           padding: 12,
-          borderRadius: ENCORE.radiusCard,
-          backgroundColor: 'transparent',
-          border: 'none',
-          transition: 'background-color 150ms ease',
+          borderRadius: 8,
+          backgroundColor: LAWAIH_TOKENS.bgSurface,
+          border: '1px solid rgba(229, 229, 231, 0.08)',
+          transition: 'background-color 160ms ease, border-color 160ms ease',
           cursor: 'pointer',
           display: 'flex',
           flexDirection: 'column',
           alignItems: shape === 'portrait' ? 'center' : 'stretch',
+          boxSizing: 'border-box',
         }}
       >
         <div
@@ -164,10 +166,10 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
                 position: 'absolute',
                 right: 8,
                 bottom: 8,
-                width: 48,
-                height: 48,
+                width: 40,
+                height: 40,
                 borderRadius: '50%',
-                backgroundColor: ENCORE.accentPrimary,
+                backgroundColor: LAWAIH_TOKENS.accentPrimary,
                 border: 'none',
                 display: 'flex',
                 alignItems: 'center',
@@ -179,7 +181,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
             >
               <Ionicons
                 name={isPlaying ? 'pause' : 'play'}
-                size={22}
+                size={18}
                 color="#FFFFFF"
                 style={isPlaying ? undefined : { marginLeft: 2 }}
               />
@@ -200,8 +202,8 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
             <bdi
               dir="ltr"
               style={{
-                color: ENCORE.textPrimary,
-                fontSize: 14.5,
+                color: LAWAIH_TOKENS.textPrimary,
+                fontSize: 14,
                 fontWeight: 600,
                 lineHeight: 1.3,
                 textAlign: 'left',
@@ -216,13 +218,14 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
             <bdi
               dir="rtl"
               style={{
-                color: ENCORE.textPrimary,
-                fontSize: 14.5,
+                color: LAWAIH_TOKENS.textPrimary,
+                fontSize: 14,
                 fontWeight: 600,
-                lineHeight: 1.55,
+                lineHeight: 1.6,
                 textAlign: 'right',
                 unicodeBidi: 'isolate',
                 fontFamily: "'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif",
+                paddingRight: 2,
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -238,12 +241,13 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
             title={title}
             style={{
               width: '100%',
-              color: ENCORE.textPrimary,
-              fontSize: 15,
+              color: LAWAIH_TOKENS.textPrimary,
+              fontSize: 14.5,
               fontWeight: 600,
-              lineHeight: rtlTitle ? 1.5 : 1.32,
+              lineHeight: rtlTitle ? 1.55 : 1.32,
               textAlign: rtlTitle ? 'right' : 'left',
               unicodeBidi: 'plaintext',
+              paddingRight: rtlTitle ? 2 : 0,
               ...bilingualClampStyle(2),
             }}
           >
@@ -256,9 +260,10 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
             dir="auto"
             className="bidi-text"
             style={{
+              ...TABULAR_NUMS_STYLE,
               width: '100%',
-              color: ENCORE.textSecondary,
-              fontSize: 13,
+              color: LAWAIH_TOKENS.textSubdued,
+              fontSize: 12.5,
               fontWeight: 400,
               lineHeight: 1.4,
               marginTop: 4,

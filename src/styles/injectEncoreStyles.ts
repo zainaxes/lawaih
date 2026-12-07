@@ -572,6 +572,12 @@ body > div:not(#root) > div:has(> [aria-modal="true"]) {
   }
 }
 
+@media (hover: none) {
+  .lawaih-trending-more {
+    opacity: 1 !important;
+  }
+}
+
 @media only screen and (min-width: 1024px) and (max-width: 1400px) {
   .encore-grid-responsive {
     grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)) !important;

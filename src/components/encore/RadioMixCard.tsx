@@ -2,7 +2,6 @@ import React from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE, isRtlText } from '../../constants/encoreTheme';
-import { RADIO_CARD_ACCENTS, RADIO_CARD_PALETTE } from '../../data/categoryThumbnails';
 import { SmartArtwork } from '../SmartArtwork';
 import { LAWAIH_TOKENS } from '../../theme/tokens';
 
@@ -17,13 +16,9 @@ export interface RadioMixCardProps {
   title: string;
   subtitle: string;
   badge?: 'RADIO' | 'MIX' | 'LIVE';
-  colorIndex: number;
+  colorIndex?: number;
   imageUri?: string | null;
-  /**
-   * Spotify-style trio of 3 distinct circular images: [center, left, right].
-   * Center is elevated in front; left & right flank neatly behind it.
-   */
-  circleItems?: [RadioCircleItem, RadioCircleItem, RadioCircleItem] | RadioCircleItem[];
+  circleItems?: RadioCircleItem[];
   categoryHint?: string | null;
   isLive?: boolean;
   isPlaying?: boolean;
@@ -33,17 +28,15 @@ export interface RadioMixCardProps {
 }
 
 /**
- * Pixel-matched Spotify "Popular Radio" editorial color-block card:
- * vibrant pastel/editorial canvas, 3 overlapping circular portraits
- * (larger center circle flanked by two slightly smaller circles behind it),
- * crisp RADIO / MIX / LIVE label top-right, bold #111111 title bottom-left,
- * and hover-only green Play FAB.
+ * Dull Matte Black 24/7 Haramain & Scholar Radio Card:
+ * #1C1D20 matte card with subtle ceramic-teal border, single clean centered circular
+ * visual on #141416 canvas (zero pastel blocks, zero flanking unrelated portraits),
+ * compact top-left ● LIVE / 24/7 badges, and 2-line title + 1-line subtitle below.
  */
 export const RadioMixCard: React.FC<RadioMixCardProps> = ({
   title,
   subtitle,
   badge = 'RADIO',
-  colorIndex,
   imageUri,
   circleItems,
   categoryHint,
@@ -53,47 +46,22 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
   onPress,
   onPlayPress,
 }) => {
-  const cardWidth = compact ? 148 : 184;
+  const cardWidth = compact ? 152 : 184;
   const artSize = cardWidth - 24;
-  const paletteIdx = Math.abs(colorIndex) % RADIO_CARD_PALETTE.length;
-  const bgHex = RADIO_CARD_PALETTE[paletteIdx];
-  const accentHex = RADIO_CARD_ACCENTS[paletteIdx % RADIO_CARD_ACCENTS.length];
-
-  const isSingleCircle = Array.isArray(circleItems) && circleItems.length === 1;
-  // Proportions matching Spotify's 3-circle Radio artwork or dignified single Haramain emblem
-  const centerSize = Math.round(artSize * (isSingleCircle ? 0.58 : 0.48));
-  const sideSize = Math.round(artSize * 0.37);
-  const sideEdgeOffset = Math.round(artSize * 0.045);
+  const centerSize = Math.round(artSize * 0.58);
   const rtl = isRtlText(title);
 
-  // Resolve circular entries: [center] or [center, left, right]
   const centerCircle: RadioCircleItem = circleItems?.[0] || {
     uri: imageUri,
     title,
     categoryHint,
     isPortrait: !isLive,
   };
-  const leftCircle: RadioCircleItem | null = isSingleCircle
-    ? null
-    : circleItems?.[1] || {
-        uri: null,
-        title: `${title} Left`,
-        categoryHint: categoryHint || 'quran',
-        isPortrait: false,
-      };
-  const rightCircle: RadioCircleItem | null = isSingleCircle
-    ? null
-    : circleItems?.[2] || {
-        uri: null,
-        title: `${title} Right`,
-        categoryHint: categoryHint || 'bayans',
-        isPortrait: false,
-      };
 
   if (Platform.OS === 'web') {
     return (
       <div
-        className="encore-card"
+        className="lawaih-radio-card"
         role="button"
         tabIndex={0}
         onClick={onPress}
@@ -107,49 +75,37 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
           width: cardWidth,
           flexShrink: 0,
           padding: 12,
-          borderRadius: ENCORE.radiusCard,
-          backgroundColor: 'transparent',
-          transition: 'background-color 200ms ease',
+          borderRadius: 8,
+          backgroundColor: LAWAIH_TOKENS.bgSurface,
+          border: '1px solid rgba(52, 136, 136, 0.28)',
+          transition: 'background-color 160ms ease, border-color 160ms ease',
           cursor: 'pointer',
           display: 'flex',
           flexDirection: 'column',
+          boxSizing: 'border-box',
         }}
       >
-        {/* Dark Editorial Radio Cover */}
+        {/* Matte Black Radio Cover Canvas */}
         <div
           style={{
             position: 'relative',
             width: artSize,
             height: artSize,
-            borderRadius: ENCORE.radiusCard,
-            backgroundColor: bgHex,
+            borderRadius: 6,
+            backgroundColor: LAWAIH_TOKENS.bgCanvas,
             backgroundImage:
-              `radial-gradient(circle at 18% 14%, ${accentHex}26 0%, rgba(15,17,18,0) 58%), linear-gradient(160deg, rgba(255,255,255,0.05) 0%, rgba(15,17,18,0.42) 100%)`,
-            border: '1px solid rgba(111, 179, 179, 0.2)',
-            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.48)',
+              'radial-gradient(circle at 50% 52%, rgba(52, 136, 136, 0.16) 0%, #141416 74%)',
+            border: '1px solid rgba(229, 229, 231, 0.06)',
             marginBottom: 10,
             overflow: 'hidden',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
-            padding: 10,
+            padding: 8,
             boxSizing: 'border-box',
           }}
         >
-          {/* Subtle architectural tonal arc */}
-          <div
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              pointerEvents: 'none',
-              background:
-                `radial-gradient(ellipse 95% 58% at 50% 47%, ${accentHex}18 0%, rgba(0,0,0,0) 72%)`,
-              zIndex: 0,
-            }}
-          />
-
-          {/* Top Row: Subtle radio/live indicator left + RADIO / LIVE label top-right */}
+          {/* Top Row: LIVE / Radio icon + 24/7 or RADIO pill badge */}
           <div
             style={{
               display: 'flex',
@@ -164,8 +120,8 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 4,
-                  backgroundColor: 'rgba(15, 17, 18, 0.85)',
-                  border: '1px solid rgba(233, 20, 41, 0.45)',
+                  backgroundColor: 'rgba(15, 17, 18, 0.80)',
+                  border: '1px solid rgba(233, 20, 41, 0.42)',
                   color: LAWAIH_TOKENS.textPrimary,
                   borderRadius: 4,
                   padding: '2px 6px',
@@ -186,26 +142,29 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
                 LIVE
               </span>
             ) : (
-              <Ionicons name="radio-outline" size={14} color={accentHex} />
+              <Ionicons name="radio-outline" size={14} color={LAWAIH_TOKENS.accentPrimaryHover} />
             )}
 
             <span
               style={{
-                color: accentHex,
+                backgroundColor: 'rgba(15, 17, 18, 0.72)',
+                color: LAWAIH_TOKENS.accentPrimaryHover,
+                borderRadius: 4,
+                padding: '2px 6px',
                 fontSize: 9.5,
                 fontWeight: 800,
-                letterSpacing: 1.15,
+                letterSpacing: 0.9,
               }}
             >
               {isLive && badge === 'LIVE' ? '24/7' : badge}
             </span>
           </div>
 
-          {/* Centered Emblem (Single Dignified Circle or 3-Circle Trio) */}
+          {/* Single Centered Visual */}
           <div
             style={{
               position: 'absolute',
-              top: isSingleCircle ? '53%' : '52%',
+              top: '53%',
               left: 0,
               right: 0,
               height: centerSize + 12,
@@ -217,83 +176,25 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
               zIndex: 1,
             }}
           >
-            {isSingleCircle ? (
-              <div
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  width: centerSize + 14,
-                  height: centerSize + 14,
-                  borderRadius: '50%',
-                  border: `1px solid ${accentHex}40`,
-                  pointerEvents: 'none',
-                }}
-              />
-            ) : null}
-
-            {/* Left Flanking Circle (only in 3-circle mix mode) */}
-            {leftCircle ? (
-              <div
-                style={{
-                  position: 'absolute',
-                  left: sideEdgeOffset,
-                  width: sideSize,
-                  height: sideSize,
-                  borderRadius: '50%',
-                  border: `2.5px solid ${bgHex}`,
-                  boxShadow: '0 6px 14px rgba(0, 0, 0, 0.28)',
-                  overflow: 'hidden',
-                  backgroundColor: LAWAIH_TOKENS.bgEditorial,
-                  zIndex: 1,
-                }}
-              >
-                <SmartArtwork
-                  uri={leftCircle.uri}
-                  title={leftCircle.title || title}
-                  categoryHint={leftCircle.categoryHint || categoryHint}
-                  size={sideSize}
-                  borderRadius={sideSize / 2}
-                  isPortrait={leftCircle.isPortrait ?? true}
-                />
-              </div>
-            ) : null}
-
-            {/* Right Flanking Circle (only in 3-circle mix mode) */}
-            {rightCircle ? (
-              <div
-                style={{
-                  position: 'absolute',
-                  right: sideEdgeOffset,
-                  width: sideSize,
-                  height: sideSize,
-                  borderRadius: '50%',
-                  border: `2.5px solid ${bgHex}`,
-                  boxShadow: '0 6px 14px rgba(0, 0, 0, 0.28)',
-                  overflow: 'hidden',
-                  backgroundColor: LAWAIH_TOKENS.bgEditorial,
-                  zIndex: 1,
-                }}
-              >
-                <SmartArtwork
-                  uri={rightCircle.uri}
-                  title={rightCircle.title || title}
-                  categoryHint={rightCircle.categoryHint || categoryHint}
-                  size={sideSize}
-                  borderRadius={sideSize / 2}
-                  isPortrait={rightCircle.isPortrait ?? true}
-                />
-              </div>
-            ) : null}
-
-            {/* Center Primary Circle (Elevated Front & Crisp Cutout Ring) */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                width: centerSize + 12,
+                height: centerSize + 12,
+                borderRadius: '50%',
+                border: '1px solid rgba(52, 136, 136, 0.34)',
+                pointerEvents: 'none',
+              }}
+            />
             <div
               style={{
                 position: 'relative',
                 width: centerSize,
                 height: centerSize,
                 borderRadius: '50%',
-                border: `3px solid ${bgHex}`,
-                boxShadow: '0 10px 22px rgba(0, 0, 0, 0.38)',
+                border: `2px solid ${LAWAIH_TOKENS.bgCanvas}`,
+                boxShadow: '0 8px 20px rgba(0, 0, 0, 0.45)',
                 overflow: 'hidden',
                 backgroundColor: LAWAIH_TOKENS.bgEditorial,
                 zIndex: 2,
@@ -310,7 +211,7 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
             </div>
           </div>
 
-          {/* Hover-only Deep Ceramic Teal Play/Pause FAB (clean bottom-right corner, zero text overlap) */}
+          {/* Hover-only Ceramic Teal Play/Pause FAB */}
           <button
             type="button"
             aria-label={isPlaying ? `Pause ${title}` : `Play ${title}`}
@@ -323,39 +224,40 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
               position: 'absolute',
               right: 8,
               bottom: 8,
-              width: 44,
-              height: 44,
+              width: 40,
+              height: 40,
               borderRadius: '50%',
-              backgroundColor: ENCORE.accentPrimary,
+              backgroundColor: LAWAIH_TOKENS.accentPrimary,
               border: 'none',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              boxShadow: '0 8px 16px rgba(0, 0, 0, 0.35)',
+              boxShadow: '0 8px 16px rgba(0, 0, 0, 0.45)',
               padding: 0,
               zIndex: 4,
             }}
           >
             <Ionicons
               name={isPlaying ? 'pause' : 'play'}
-              size={20}
+              size={18}
               color="#FFFFFF"
               style={isPlaying ? undefined : { marginLeft: 2 }}
             />
           </button>
         </div>
 
-        {/* Clean Title + Subtitle Below Card (2-line readable station title, zero awkward mid-word ellipsis) */}
+        {/* Clean 2-Line Title + 1-Line Subtitle Below Artwork */}
         <div
           dir="auto"
           title={title}
           style={{
             width: '100%',
-            color: ENCORE.textPrimary,
-            fontSize: 14.5,
+            color: LAWAIH_TOKENS.textPrimary,
+            fontSize: 14,
             fontWeight: 600,
             lineHeight: rtl ? 1.55 : 1.32,
+            unicodeBidi: 'plaintext',
             display: '-webkit-box',
             WebkitLineClamp: 2,
             WebkitBoxOrient: 'vertical',
@@ -367,17 +269,18 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
         </div>
         <div
           dir="auto"
+          title={subtitle}
           style={{
             width: '100%',
-            color: ENCORE.textSecondary,
-            fontSize: 13,
+            color: LAWAIH_TOKENS.textSubdued,
+            fontSize: 12.5,
             fontWeight: 400,
-            lineHeight: 1.4,
+            lineHeight: 1.35,
             marginTop: 4,
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
+            unicodeBidi: 'plaintext',
+            whiteSpace: 'nowrap',
             overflow: 'hidden',
+            textOverflow: 'ellipsis',
           }}
         >
           {subtitle}
@@ -386,43 +289,16 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
     );
   }
 
-  // Native fallback with 3 overlapping circular portraits
+  // Native fallback
   return (
     <TouchableOpacity
       style={[styles.nativeCard, { width: cardWidth }]}
       onPress={onPress}
       activeOpacity={0.85}
     >
-      <View
-        style={[
-          styles.nativeCover,
-          { width: artSize, height: artSize, backgroundColor: bgHex },
-        ]}
-      >
-        <Text style={styles.nativeBadge}>{badge}</Text>
+      <View style={[styles.nativeCover, { width: artSize, height: artSize }]}>
+        <Text style={styles.nativeBadge}>{isLive && badge === 'LIVE' ? '24/7' : badge}</Text>
         <View style={styles.nativeTrioRow}>
-          {leftCircle ? (
-            <View
-              style={[
-                styles.nativeSideCircle,
-                {
-                  width: sideSize,
-                  height: sideSize,
-                  borderRadius: sideSize / 2,
-                  borderColor: bgHex,
-                  marginRight: -16,
-                },
-              ]}
-            >
-              <SmartArtwork
-                uri={leftCircle.uri}
-                title={leftCircle.title || title}
-                size={sideSize}
-                borderRadius={sideSize / 2}
-                isPortrait={leftCircle.isPortrait ?? true}
-              />
-            </View>
-          ) : null}
           <View
             style={[
               styles.nativeCenterCircle,
@@ -430,7 +306,6 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
                 width: centerSize,
                 height: centerSize,
                 borderRadius: centerSize / 2,
-                borderColor: bgHex,
               },
             ]}
           >
@@ -442,35 +317,13 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
               isPortrait={centerCircle.isPortrait ?? !isLive}
             />
           </View>
-          {rightCircle ? (
-            <View
-              style={[
-                styles.nativeSideCircle,
-                {
-                  width: sideSize,
-                  height: sideSize,
-                  borderRadius: sideSize / 2,
-                  borderColor: bgHex,
-                  marginLeft: -16,
-                },
-              ]}
-            >
-              <SmartArtwork
-                uri={rightCircle.uri}
-                title={rightCircle.title || title}
-                size={sideSize}
-                borderRadius={sideSize / 2}
-                isPortrait={rightCircle.isPortrait ?? true}
-              />
-            </View>
-          ) : null}
         </View>
         <View style={{ height: 4 }} />
       </View>
       <Text style={styles.nativeTitle} numberOfLines={2}>
         {title}
       </Text>
-      <Text style={styles.nativeSub} numberOfLines={2}>
+      <Text style={styles.nativeSub} numberOfLines={1}>
         {subtitle}
       </Text>
     </TouchableOpacity>
@@ -480,49 +333,44 @@ export const RadioMixCard: React.FC<RadioMixCardProps> = ({
 const styles = StyleSheet.create({
   nativeCard: {
     padding: 12,
+    borderRadius: 8,
+    backgroundColor: LAWAIH_TOKENS.bgSurface,
+    borderWidth: 1,
+    borderColor: 'rgba(52, 136, 136, 0.28)',
   },
   nativeCover: {
     borderRadius: 6,
-    padding: 10,
+    padding: 8,
+    backgroundColor: LAWAIH_TOKENS.bgCanvas,
     justifyContent: 'space-between',
     marginBottom: 10,
     overflow: 'hidden',
   },
   nativeBadge: {
     alignSelf: 'flex-end',
-    color: LAWAIH_TOKENS.accentWarm,
-    fontSize: 9,
+    color: LAWAIH_TOKENS.accentPrimaryHover,
+    fontSize: 9.5,
     fontWeight: '800',
-    letterSpacing: 1,
+    letterSpacing: 0.9,
   },
   nativeTrioRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  nativeSideCircle: {
-    borderWidth: 2,
-    overflow: 'hidden',
-    zIndex: 1,
-  },
   nativeCenterCircle: {
-    borderWidth: 2.5,
+    borderWidth: 2,
+    borderColor: LAWAIH_TOKENS.bgCanvas,
     overflow: 'hidden',
-    zIndex: 2,
-  },
-  nativeCoverTitle: {
-    color: LAWAIH_TOKENS.textPrimary,
-    fontSize: 13,
-    fontWeight: '700',
   },
   nativeTitle: {
-    color: ENCORE.textPrimary,
-    fontSize: 15,
+    color: LAWAIH_TOKENS.textPrimary,
+    fontSize: 14,
     fontWeight: '600',
   },
   nativeSub: {
-    color: ENCORE.textSecondary,
-    fontSize: 13,
+    color: LAWAIH_TOKENS.textSubdued,
+    fontSize: 12.5,
     marginTop: 4,
   },
 });

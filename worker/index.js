@@ -6,6 +6,7 @@ import {
   handleHybridSearchApi,
   handleImportTasteApi,
   handleSeedTasteApi,
+  handleTrendingNowApi,
 } from './recEngine.js';
 import {
   handleImportCommitApi,
@@ -2229,6 +2230,10 @@ export default {
 
     if (pathname === '/api/feed/home') {
       return handleHomeFeedApi(request, env, ctx);
+    }
+
+    if (pathname === '/api/feed/trending-now') {
+      return handleTrendingNowApi(request, env);
     }
 
     if (pathname === '/api/queue/autoplay') {

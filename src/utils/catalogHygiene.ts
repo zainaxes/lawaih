@@ -138,8 +138,8 @@ export function splitBilingualTitle(text?: string | null): { latin: string; rtl:
   }
   const firstRtlIdx = clean.search(HAS_RTL_SCRIPT_RE);
   if (firstRtlIdx <= 0) return null;
-  const before = clean.slice(0, firstRtlIdx).replace(/[\s\-–—|:·/]+$/, '').trim();
-  const after = clean.slice(firstRtlIdx).replace(/^[\s\-–—|:·/]+/, '').trim();
+  const before = clean.slice(0, firstRtlIdx).replace(/[\s\-–—|:·/(\[]+$/, '').trim();
+  const after = clean.slice(firstRtlIdx).replace(/^[\s\-–—|:·/]+/, '').replace(/[\s)\]]+$/, '').trim();
   if (before.length >= 2 && after.length >= 2 && !HAS_LATIN_SCRIPT_RE.test(after)) {
     return { latin: before, rtl: after };
   }

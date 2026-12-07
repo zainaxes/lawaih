@@ -65,6 +65,7 @@ export interface Track {
   duration_sec: number;
   lyrics_or_translation?: string | null;
   is_featured: boolean;
+  play_count?: number | null;
   is_verified_sunni?: boolean;
   is_verified_partner?: boolean;
   related_book_id?: string | null;

@@ -40,9 +40,17 @@ interface EncorePlayerBarProps {
 }
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
+const SLEEP_PRESETS: Array<{ label: string; value: number | 'end_of_track' }> = [
+  { label: '15 min', value: 15 },
+  { label: '30 min', value: 30 },
+  { label: '45 min', value: 45 },
+  { label: '60 min', value: 60 },
+  { label: 'End of track', value: 'end_of_track' },
+];
 
 export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
   rightPanelOpen,
+  rightPanelMode,
   lyricsOpen,
   keyboardOpen,
   hideMobileMini = false,
@@ -50,12 +58,14 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
   onToggleLyrics,
   onOpenFullPlayer,
   onNavigate,
+  connectOpen = false,
   onToggleConnect,
   onOpenDriveMode,
 }) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
   const showVolumeSlider = width >= 1040;
+  const isWideBar = width >= 1360;
 
   const {
     playback,
@@ -68,6 +78,10 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
     setPlaybackRate,
     setVolume,
     toggleMute,
+    setSleepTimer,
+    setLoopPointA,
+    setLoopPointB,
+    clearABLoop,
     likedTrackIds,
     dislikedTrackIds,
     toggleLike,
@@ -77,6 +91,10 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
 
   const track = playback.currentTrack;
   const isLive = Boolean(track?.is_live_stream);
+  const nextTrack =
+    playback.queueIndex >= 0 && playback.queueIndex + 1 < playback.queue.length
+      ? playback.queue[playback.queueIndex + 1]
+      : null;
   const durationMillis =
     playback.durationMillis > 0
       ? playback.durationMillis
@@ -93,43 +111,70 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
 
   const isLiked = Boolean(track && likedTrackIds.includes(track.id));
   const isDisliked = Boolean(track && dislikedTrackIds.includes(track.id));
-  const hasSecondaryActive = Boolean(
-    playback.sleepTimerEndsAt ||
-      playback.sleepTimerEndOfTrack ||
-      playback.abLoop.aMillis !== null ||
-      playback.abLoop.bMillis !== null
+  const hasLoopA = Boolean(track && !isLive && playback.abLoop.aMillis !== null);
+  const hasLoopB = Boolean(track && !isLive && playback.abLoop.bMillis !== null);
+  const isABActive = hasLoopA || hasLoopB;
+  const hasActiveSleep = Boolean(
+    track && (playback.sleepTimerEndsAt || playback.sleepTimerEndOfTrack)
   );
+  const hasSecondaryActive = Boolean(hasActiveSleep || isABActive || playback.playbackRate !== 1);
 
   const [scrubberHovering, setScrubberHovering] = useState(false);
   const [hoverRatio, setHoverRatio] = useState<number | null>(null);
   const [scrubPreviewRatio, setScrubPreviewRatio] = useState<number | null>(null);
-  const [speedPopoverOpen, setSpeedPopoverOpen] = useState(false);
+  const [openBarPopover, setOpenBarPopover] = useState<
+    'speed' | 'sleep' | 'study' | 'idle-more' | null
+  >(null);
   const [playerMenuCoords, setPlayerMenuCoords] = useState<{ x: number; y: number } | null>(null);
   const [volumeHovering, setVolumeHovering] = useState(false);
+  const [draggingVol, setDraggingVol] = useState(false);
+  const [sleepRemainingSec, setSleepRemainingSec] = useState<number | null>(null);
 
   const scrubberRef = useRef<HTMLDivElement | null>(null);
   const volRef = useRef<HTMLDivElement | null>(null);
   const draggingSeekRef = useRef(false);
   const draggingVolRef = useRef(false);
 
-  // Close speed popover on outside click or Escape
+  // Live 1s Sleep Timer countdown (tabular-nums)
   useEffect(() => {
-    if (!speedPopoverOpen || Platform.OS !== 'web') return;
-    const onDown = (e: MouseEvent) => {
+    const endsAt = playback.sleepTimerEndsAt;
+    if (!endsAt || !track) {
+      setSleepRemainingSec(null);
+      return;
+    }
+    const updateRemaining = () => {
+      setSleepRemainingSec(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)));
+    };
+    updateRemaining();
+    const id = setInterval(updateRemaining, 1000);
+    return () => clearInterval(id);
+  }, [playback.sleepTimerEndsAt, track]);
+
+  // Close track-bound popovers immediately when returning to idle state
+  useEffect(() => {
+    if (!track && openBarPopover && openBarPopover !== 'idle-more') {
+      setOpenBarPopover(null);
+    }
+  }, [track, openBarPopover]);
+
+  // Close player bar popovers on outside click or Escape
+  useEffect(() => {
+    if (!openBarPopover || Platform.OS !== 'web') return;
+    const onDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target?.closest('[data-lawaih-speed-root="1"]')) return;
-      setSpeedPopoverOpen(false);
+      if (target?.closest('[data-lawaih-bar-popover="1"]')) return;
+      setOpenBarPopover(null);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSpeedPopoverOpen(false);
+      if (e.key === 'Escape') setOpenBarPopover(null);
     };
-    window.addEventListener('mousedown', onDown);
+    window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('keydown', onKey);
     return () => {
-      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('keydown', onKey);
     };
-  }, [speedPopoverOpen]);
+  }, [openBarPopover]);
 
   // Global keyboard shortcuts on web (when not typing in an input)
   useEffect(() => {
@@ -184,6 +229,7 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
       }
       if (draggingVolRef.current) {
         draggingVolRef.current = false;
+        setDraggingVol(false);
       }
     };
     window.addEventListener('mousemove', onMove);
@@ -454,13 +500,220 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
   const creatorRoleLabel = track ? getScholarRoleLabel(resolveScholarRole(track.reciter)) : '';
 
   const abStartPct =
-    !isLive && durationMillis > 0 && playback.abLoop.aMillis !== null
+    track && !isLive && durationMillis > 0 && playback.abLoop.aMillis !== null
       ? Math.max(0, Math.min(100, (playback.abLoop.aMillis / durationMillis) * 100))
       : null;
   const abEndPct =
-    !isLive && durationMillis > 0 && playback.abLoop.bMillis !== null
+    track && !isLive && durationMillis > 0 && playback.abLoop.bMillis !== null
       ? Math.max(0, Math.min(100, (playback.abLoop.bMillis / durationMillis) * 100))
       : null;
+
+  const canUseTrackControl = Boolean(track && !isLive);
+
+  const handleABClick = () => {
+    if (!canUseTrackControl) return;
+    if (playback.abLoop.aMillis === null) {
+      setLoopPointA();
+      showToast('A-B Loop: Point A set');
+    } else if (playback.abLoop.bMillis === null) {
+      setLoopPointB();
+      showToast('A-B Loop active');
+    } else {
+      clearABLoop();
+      showToast('A-B Loop cleared');
+    }
+  };
+
+  const handleSelectSpeed = (rate: number) => {
+    if (!canUseTrackControl) return;
+    setPlaybackRate(rate);
+    setOpenBarPopover(null);
+    showToast(`Playback speed ${rate}×`);
+  };
+
+  const handleSelectSleep = (option: number | 'end_of_track' | null) => {
+    if (option !== null && !track) return;
+    setSleepTimer(option);
+    showToast(
+      option === null
+        ? 'Sleep timer off'
+        : option === 'end_of_track'
+        ? 'Sleep timer: End of track'
+        : `Sleep timer set for ${option} min`
+    );
+    setOpenBarPopover(null);
+  };
+
+  const abButtonLabel = hasLoopA && !hasLoopB ? 'A' : 'A-B';
+  const sleepBadgeText = playback.sleepTimerEndOfTrack
+    ? 'End'
+    : sleepRemainingSec !== null
+    ? formatPosition(sleepRemainingSec)
+    : null;
+
+  const renderSpeedMenu = (inlineInStudy = false) => (
+    <div
+      role={inlineInStudy ? 'group' : 'menu'}
+      aria-label="Select playback speed"
+      style={
+        inlineInStudy
+          ? { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 4 }
+          : {
+              position: 'absolute',
+              bottom: 42,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              minWidth: 112,
+              backgroundColor: LAWAIH_TOKENS.bgSurface,
+              border: '1px solid rgba(229, 229, 231, 0.12)',
+              borderRadius: 10,
+              padding: 6,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 2,
+              boxShadow: '0 14px 32px rgba(0, 0, 0, 0.65)',
+              zIndex: Z_INDEX.POPOVER_MENU,
+            }
+      }
+    >
+      {SPEED_OPTIONS.map((rate) => {
+        const active = playback.playbackRate === rate;
+        return (
+          <button
+            key={rate}
+            type="button"
+            onClick={() => handleSelectSpeed(rate)}
+            style={{
+              ...TABULAR_NUMS_STYLE,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: inlineInStudy ? 'center' : 'space-between',
+              gap: 6,
+              padding: inlineInStudy ? '6px 8px' : '6px 10px',
+              borderRadius: 6,
+              border: inlineInStudy
+                ? `1px solid ${active ? '#6FB3B3' : 'rgba(229,229,231,0.10)'}`
+                : 'none',
+              backgroundColor: active ? 'rgba(52, 136, 136, 0.24)' : 'transparent',
+              color: active ? '#6FB3B3' : LAWAIH_TOKENS.textPrimary,
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span>{rate}x</span>
+            {!inlineInStudy && active ? (
+              <Ionicons name="checkmark" size={14} color="#6FB3B3" />
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const renderSleepMenu = (inlineInStudy = false) => (
+    <div
+      role={inlineInStudy ? 'group' : 'menu'}
+      aria-label="Sleep timer options"
+      style={
+        inlineInStudy
+          ? { display: 'flex', flexDirection: 'column', gap: 4 }
+          : {
+              position: 'absolute',
+              bottom: 42,
+              right: 0,
+              minWidth: 184,
+              backgroundColor: LAWAIH_TOKENS.bgSurface,
+              border: '1px solid rgba(229, 229, 231, 0.12)',
+              borderRadius: 10,
+              padding: 6,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 2,
+              boxShadow: '0 14px 32px rgba(0, 0, 0, 0.65)',
+              zIndex: Z_INDEX.POPOVER_MENU,
+            }
+      }
+    >
+      <div
+        style={{
+          ...TABULAR_NUMS_STYLE,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: inlineInStudy ? '2px 2px 4px' : '5px 8px 6px',
+          borderBottom: inlineInStudy ? 'none' : '1px solid rgba(229, 229, 231, 0.08)',
+          marginBottom: inlineInStudy ? 0 : 2,
+          fontSize: 11.5,
+          fontWeight: 700,
+          color: LAWAIH_TOKENS.textSubdued,
+        }}
+      >
+        <span>Sleep timer</span>
+        {sleepBadgeText ? (
+          <span style={{ color: '#6FB3B3' }}>{sleepBadgeText}</span>
+        ) : null}
+      </div>
+      <div
+        style={
+          inlineInStudy
+            ? { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 4 }
+            : { display: 'flex', flexDirection: 'column', gap: 2 }
+        }
+      >
+        {SLEEP_PRESETS.map((opt) => {
+          const isSelected = opt.value === 'end_of_track' && playback.sleepTimerEndOfTrack;
+          return (
+            <button
+              key={opt.label}
+              type="button"
+              onClick={() => handleSelectSleep(opt.value)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: inlineInStudy ? '6px 8px' : '6px 10px',
+                borderRadius: 6,
+                border: inlineInStudy
+                  ? `1px solid ${isSelected ? '#6FB3B3' : 'rgba(229,229,231,0.10)'}`
+                  : 'none',
+                backgroundColor: isSelected ? 'rgba(52, 136, 136, 0.24)' : 'transparent',
+                color: isSelected ? '#6FB3B3' : LAWAIH_TOKENS.textPrimary,
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span>{opt.label}</span>
+              {isSelected ? <Ionicons name="checkmark" size={14} color="#6FB3B3" /> : null}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => handleSelectSleep(null)}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: inlineInStudy ? '6px 8px' : '6px 10px',
+            borderRadius: 6,
+            border: inlineInStudy ? '1px solid rgba(229,229,231,0.10)' : 'none',
+            backgroundColor: 'transparent',
+            color: hasActiveSleep ? LAWAIH_TOKENS.textPrimary : LAWAIH_TOKENS.textSubdued,
+            fontSize: 12,
+            fontWeight: 600,
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          <span>Turn off timer</span>
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <>
@@ -469,13 +722,15 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
         style={{
           position: 'relative',
           height: 76,
-          backgroundColor: '#141416',
+          backgroundColor: LAWAIH_TOKENS.bgCanvas,
           borderTop: '1px solid rgba(229, 229, 231, 0.08)',
           display: 'grid',
-          gridTemplateColumns: 'minmax(200px, 1fr) auto minmax(260px, 1fr)',
+          gridTemplateColumns: showVolumeSlider
+            ? 'minmax(180px, 1fr) auto minmax(max-content, 1fr)'
+            : 'minmax(140px, 1fr) auto auto',
           alignItems: 'center',
-          gap: 16,
-          padding: '0 20px',
+          gap: showVolumeSlider ? 16 : 10,
+          padding: showVolumeSlider ? '0 20px' : '0 14px',
           flexShrink: 0,
           zIndex: Z_INDEX.PLAYER_BAR,
           userSelect: 'none',
@@ -555,7 +810,7 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
               transition: 'height 120ms ease',
             }}
           >
-            {/* A-B Loop Highlight Span */}
+            {/* A-B Loop Highlight Span + Point A / Point B Tick Markers */}
             {abStartPct !== null && abEndPct !== null && abEndPct > abStartPct ? (
               <div
                 style={{
@@ -564,7 +819,40 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
                   bottom: 0,
                   left: `${abStartPct}%`,
                   width: `${abEndPct - abStartPct}%`,
-                  backgroundColor: 'rgba(200, 169, 126, 0.45)',
+                  backgroundColor: 'rgba(52, 136, 136, 0.50)',
+                  zIndex: 1,
+                }}
+              />
+            ) : null}
+            {abStartPct !== null ? (
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  top: '50%',
+                  left: `${abStartPct}%`,
+                  transform: 'translate(-50%, -50%)',
+                  width: 2,
+                  height: 10,
+                  borderRadius: 1,
+                  backgroundColor: '#6FB3B3',
+                  zIndex: 2,
+                }}
+              />
+            ) : null}
+            {abEndPct !== null ? (
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  top: '50%',
+                  left: `${abEndPct}%`,
+                  transform: 'translate(-50%, -50%)',
+                  width: 2,
+                  height: 10,
+                  borderRadius: 1,
+                  backgroundColor: '#6FB3B3',
+                  zIndex: 2,
                 }}
               />
             ) : null}
@@ -757,85 +1045,28 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
         >
           {isSpokenMode ? (
             <>
-              {/* Control 1: Playback Speed (1x) */}
-              <div data-lawaih-speed-root="1" style={{ position: 'relative' }}>
-                <button
-                  type="button"
-                  onClick={() => setSpeedPopoverOpen((v) => !v)}
-                  title="Playback speed"
-                  aria-label={`Playback speed ${playback.playbackRate}x`}
-                  style={{
-                    ...TABULAR_NUMS_STYLE,
-                    minWidth: 38,
-                    height: 32,
-                    padding: '0 8px',
-                    borderRadius: 9999,
-                    border: `1px solid ${
-                      playback.playbackRate !== 1
-                        ? 'rgba(111, 179, 179, 0.35)'
-                        : 'rgba(229, 229, 231, 0.08)'
-                    }`,
-                    backgroundColor:
-                      playback.playbackRate !== 1 ? 'rgba(52, 136, 136, 0.18)' : 'transparent',
-                    color: playback.playbackRate !== 1 ? LAWAIH_TOKENS.accentPrimaryHover : LAWAIH_TOKENS.textSecondary,
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {playback.playbackRate}×
-                </button>
-                {speedPopoverOpen ? (
-                  <div
-                    role="menu"
-                    aria-label="Select playback speed"
-                    style={{
-                      position: 'absolute',
-                      bottom: 44,
-                      left: '50%',
-                      transform: 'translateX(-50%)',
-                      backgroundColor: '#1C1D20',
-                      border: '1px solid rgba(229, 229, 231, 0.1)',
-                      borderRadius: 10,
-                      padding: 6,
-                      display: 'flex',
-                      gap: 4,
-                      boxShadow: '0 14px 32px rgba(0, 0, 0, 0.65)',
-                      zIndex: Z_INDEX.POPOVER_MENU,
-                    }}
-                  >
-                    {SPEED_OPTIONS.map((rate) => {
-                      const active = playback.playbackRate === rate;
-                      return (
-                        <button
-                          key={rate}
-                          type="button"
-                          onClick={() => {
-                            setPlaybackRate(rate);
-                            setSpeedPopoverOpen(false);
-                            showToast(`Playback speed ${rate}×`);
-                          }}
-                          style={{
-                            ...TABULAR_NUMS_STYLE,
-                            padding: '5px 9px',
-                            borderRadius: 6,
-                            border: 'none',
-                            backgroundColor: active ? LAWAIH_TOKENS.accentPrimary : 'transparent',
-                            color: active ? '#FFFFFF' : LAWAIH_TOKENS.textPrimary,
-                            fontSize: 12,
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {rate}×
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
-              </div>
+              {/* Control 1: Previous */}
+              <button
+                type="button"
+                onClick={playPrevious}
+                disabled={!track}
+                title="Previous"
+                aria-label="Previous track"
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: '50%',
+                  border: 'none',
+                  background: 'transparent',
+                  color: track ? LAWAIH_TOKENS.textPrimary : '#5E6666',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: track ? 'pointer' : 'default',
+                }}
+              >
+                <Ionicons name="play-skip-back" size={18} color="currentColor" />
+              </button>
 
               {/* Control 2: -10s */}
               <button
@@ -1114,13 +1345,13 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
           )}
         </div>
 
-        {/* 4. RIGHT ZONE — Strictly 5 Items Max (Timestamp, Like|Dislike, CC/Mushaf, Volume, ⋮) */}
+        {/* 4. RIGHT ZONE — Utility Cluster (Non-cramped, Idle-guarded, Compact Study Popover < 1360px) */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'flex-end',
-            gap: 12,
+            gap: isWideBar ? 8 : 6,
             flexShrink: 0,
             whiteSpace: 'nowrap',
           }}
@@ -1159,120 +1390,470 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
             >
               {track
                 ? `${formatPosition(Math.floor(displayPosMillis / 1000))} / ${formatDuration(durationSec, false)}`
-                : '--:-- / --:--'}
+                : '0:00 / --:--'}
             </span>
           )}
 
-          {/* Item 2: Compact Like | Dislike Pill */}
+          {/* Item 2: Up Next Thumbnail Button (never shrinks or clips) */}
+          {nextTrack ? (
+            <button
+              type="button"
+              onClick={() => onToggleRightPanel('queue')}
+              className="lawaih-tooltip"
+              data-tooltip={`Up Next: ${nextTrack.title}`}
+              data-tooltip-pos="top"
+              aria-label={`Up Next: ${nextTrack.title}`}
+              style={{
+                width: 28,
+                height: 28,
+                minWidth: 28,
+                flexShrink: 0,
+                borderRadius: 4,
+                overflow: 'hidden',
+                padding: 0,
+                border: '1px solid rgba(229, 229, 231, 0.14)',
+                backgroundColor: LAWAIH_TOKENS.bgSurface,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <SmartArtwork
+                uri={nextTrack.cover_url || nextTrack.reciter?.avatar_url}
+                title={nextTrack.title}
+                subtitle={nextTrack.reciter?.name}
+                categoryHint={nextTrack.category?.slug || nextTrack.category_slug}
+                size={28}
+                borderRadius={4}
+              />
+            </button>
+          ) : null}
+
+          {/* Item 3: Compact Like | Dislike Pill */}
           <div
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              height: 32,
-              backgroundColor: '#1C1D20',
+              height: 30,
+              backgroundColor: LAWAIH_TOKENS.bgSurface,
               border: '1px solid rgba(229, 229, 231, 0.08)',
               borderRadius: 9999,
-              overflow: 'hidden',
+              overflow: 'visible',
               flexShrink: 0,
             }}
           >
             <button
               type="button"
-              disabled={!track}
-              onClick={() => track && toggleLike(track.id)}
-              title={isLiked ? 'Remove like' : 'Like recording'}
+              aria-disabled={!track}
+              onClick={() => {
+                if (!track) return;
+                toggleLike(track.id);
+              }}
+              className="lawaih-tooltip"
+              data-tooltip={!track ? 'Play a track to use this control' : isLiked ? 'Remove like' : 'Like recording'}
+              data-tooltip-pos="top"
               aria-label={isLiked ? 'Remove like' : 'Like recording'}
               aria-pressed={isLiked}
               style={{
-                width: 34,
+                width: 30,
                 height: '100%',
                 border: 'none',
+                borderTopLeftRadius: 9999,
+                borderBottomLeftRadius: 9999,
                 background: 'transparent',
                 color: isLiked ? LAWAIH_TOKENS.accentPrimaryHover : LAWAIH_TOKENS.textSecondary,
+                opacity: track ? 1 : 0.38,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                cursor: track ? 'pointer' : 'default',
+                cursor: track ? 'pointer' : 'not-allowed',
               }}
             >
-              <Ionicons name={isLiked ? 'thumbs-up' : 'thumbs-up-outline'} size={15} color="currentColor" />
+              <Ionicons name={isLiked ? 'thumbs-up' : 'thumbs-up-outline'} size={14} color="currentColor" />
             </button>
             <div style={{ width: 1, height: 14, backgroundColor: 'rgba(229, 229, 231, 0.1)' }} />
             <button
               type="button"
-              disabled={!track}
-              onClick={() => track && toggleDislike(track.id)}
-              title={isDisliked ? 'Remove dislike' : 'Dislike recording'}
+              aria-disabled={!track}
+              onClick={() => {
+                if (!track) return;
+                toggleDislike(track.id);
+              }}
+              className="lawaih-tooltip"
+              data-tooltip={!track ? 'Play a track to use this control' : isDisliked ? 'Remove dislike' : 'Dislike recording'}
+              data-tooltip-pos="top"
               aria-label={isDisliked ? 'Remove dislike' : 'Dislike recording'}
               aria-pressed={isDisliked}
               style={{
-                width: 34,
+                width: 30,
                 height: '100%',
                 border: 'none',
+                borderTopRightRadius: 9999,
+                borderBottomRightRadius: 9999,
                 background: 'transparent',
                 color: isDisliked ? LAWAIH_TOKENS.textPrimary : LAWAIH_TOKENS.textSubdued,
+                opacity: track ? 1 : 0.38,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                cursor: track ? 'pointer' : 'default',
+                cursor: track ? 'pointer' : 'not-allowed',
               }}
             >
               <Ionicons
                 name={isDisliked ? 'thumbs-down' : 'thumbs-down-outline'}
-                size={15}
+                size={14}
                 color="currentColor"
               />
             </button>
           </div>
 
-          {/* Item 3: CC / Synced Mushaf */}
+          {/* Item 4: Lyrics / Synced Mushaf */}
           <button
             type="button"
-            disabled={!track}
-            onClick={onToggleLyrics}
-            title={catSlug === 'quran' ? 'Synced Mushaf & Translation' : 'Synced Lyrics'}
+            aria-disabled={!track}
+            onClick={() => {
+              if (!track) return;
+              onToggleLyrics();
+            }}
+            className="lawaih-tooltip"
+            data-tooltip={
+              !track
+                ? 'Play a track to use this control'
+                : catSlug === 'quran'
+                ? 'Synced Mushaf & Translation'
+                : 'Synced Lyrics'
+            }
+            data-tooltip-pos="top"
             aria-label="Toggle Synced Mushaf or Lyrics"
             aria-pressed={lyricsOpen}
             style={{
-              width: 32,
-              height: 32,
+              width: 30,
+              height: 30,
               borderRadius: '50%',
               border: 'none',
               backgroundColor: lyricsOpen ? 'rgba(52, 136, 136, 0.2)' : 'transparent',
-              color: lyricsOpen ? LAWAIH_TOKENS.accentPrimaryHover : track ? LAWAIH_TOKENS.textSecondary : '#5E6666',
+              color: lyricsOpen ? LAWAIH_TOKENS.accentPrimaryHover : LAWAIH_TOKENS.textSecondary,
+              opacity: track ? 1 : 0.38,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              cursor: track ? 'pointer' : 'default',
+              cursor: track ? 'pointer' : 'not-allowed',
               flexShrink: 0,
             }}
           >
             <Ionicons
               name={catSlug === 'quran' ? 'book-outline' : 'chatbox-ellipses-outline'}
-              size={17}
+              size={16}
               color="currentColor"
             />
           </button>
 
-          {/* Item 4: Volume (Mute + Clean Slider) */}
+          {/* Item 5: Study Tools (Inline A-B, 1x, Sleep Timer >= 1360px; compact popover < 1360px) */}
+          {isWideBar ? (
+            <>
+              {/* A-B Loop */}
+              <button
+                type="button"
+                aria-disabled={!canUseTrackControl}
+                onClick={handleABClick}
+                className="lawaih-tooltip"
+                data-tooltip={
+                  !track
+                    ? 'Play a track to use this control'
+                    : isLive
+                    ? 'Unavailable on live radio'
+                    : hasLoopB
+                    ? 'Clear A-B Loop'
+                    : hasLoopA
+                    ? 'Set Loop Point B'
+                    : 'Set Loop Point A'
+                }
+                data-tooltip-pos="top"
+                aria-label="Toggle A-B loop"
+                aria-pressed={isABActive}
+                style={{
+                  ...TABULAR_NUMS_STYLE,
+                  height: 28,
+                  padding: '0 8px',
+                  borderRadius: 9999,
+                  border: `1px solid ${isABActive ? '#6FB3B3' : 'rgba(229, 229, 231, 0.10)'}`,
+                  backgroundColor: isABActive ? 'rgba(52, 136, 136, 0.24)' : 'transparent',
+                  color: isABActive ? '#6FB3B3' : LAWAIH_TOKENS.textSecondary,
+                  opacity: canUseTrackControl ? 1 : 0.38,
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  cursor: canUseTrackControl ? 'pointer' : 'not-allowed',
+                }}
+              >
+                {isABActive ? (
+                  <span
+                    style={{
+                      width: 5,
+                      height: 5,
+                      borderRadius: '50%',
+                      backgroundColor: '#6FB3B3',
+                      flexShrink: 0,
+                    }}
+                  />
+                ) : null}
+                <span>{abButtonLabel}</span>
+              </button>
+
+              {/* Playback Speed (1x) */}
+              <div data-lawaih-bar-popover="1" style={{ position: 'relative', flexShrink: 0 }}>
+                <button
+                  type="button"
+                  aria-disabled={!canUseTrackControl}
+                  onClick={() => {
+                    if (!canUseTrackControl) return;
+                    setOpenBarPopover((p) => (p === 'speed' ? null : 'speed'));
+                  }}
+                  className="lawaih-tooltip"
+                  data-tooltip={
+                    !track
+                      ? 'Play a track to use this control'
+                      : isLive
+                      ? 'Unavailable on live radio'
+                      : `Playback speed (${playback.playbackRate}x)`
+                  }
+                  data-tooltip-pos="top"
+                  aria-label={`Playback speed ${playback.playbackRate}x`}
+                  aria-expanded={openBarPopover === 'speed'}
+                  style={{
+                    ...TABULAR_NUMS_STYLE,
+                    minWidth: 34,
+                    textAlign: 'center',
+                    height: 28,
+                    padding: '0 6px',
+                    borderRadius: 9999,
+                    border: `1px solid ${
+                      canUseTrackControl && playback.playbackRate !== 1
+                        ? '#6FB3B3'
+                        : 'rgba(229, 229, 231, 0.10)'
+                    }`,
+                    backgroundColor:
+                      canUseTrackControl && playback.playbackRate !== 1
+                        ? 'rgba(52, 136, 136, 0.24)'
+                        : 'transparent',
+                    color:
+                      canUseTrackControl && playback.playbackRate !== 1
+                        ? '#6FB3B3'
+                        : LAWAIH_TOKENS.textSecondary,
+                    opacity: canUseTrackControl ? 1 : 0.38,
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                    cursor: canUseTrackControl ? 'pointer' : 'not-allowed',
+                  }}
+                >
+                  {playback.playbackRate}x
+                </button>
+                {openBarPopover === 'speed' && canUseTrackControl ? renderSpeedMenu(false) : null}
+              </div>
+
+              {/* Sleep Timer (Moon + live tabular-nums countdown) */}
+              <div data-lawaih-bar-popover="1" style={{ position: 'relative', flexShrink: 0 }}>
+                <button
+                  type="button"
+                  aria-disabled={!track}
+                  onClick={() => {
+                    if (!track) return;
+                    setOpenBarPopover((p) => (p === 'sleep' ? null : 'sleep'));
+                  }}
+                  className="lawaih-tooltip"
+                  data-tooltip={
+                    !track
+                      ? 'Play a track to use this control'
+                      : sleepBadgeText
+                      ? `Sleep timer · ${sleepBadgeText}`
+                      : 'Sleep timer'
+                  }
+                  data-tooltip-pos="top"
+                  aria-label="Sleep timer"
+                  aria-expanded={openBarPopover === 'sleep'}
+                  style={{
+                    ...TABULAR_NUMS_STYLE,
+                    height: 28,
+                    minWidth: 28,
+                    padding: sleepBadgeText ? '0 8px' : '0 6px',
+                    borderRadius: 9999,
+                    border: hasActiveSleep ? '1px solid #6FB3B3' : 'none',
+                    backgroundColor: hasActiveSleep ? 'rgba(52, 136, 136, 0.24)' : 'transparent',
+                    color: hasActiveSleep ? '#6FB3B3' : LAWAIH_TOKENS.textSecondary,
+                    opacity: track ? 1 : 0.38,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 4,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                    cursor: track ? 'pointer' : 'not-allowed',
+                  }}
+                >
+                  <Ionicons
+                    name={hasActiveSleep ? 'moon' : 'moon-outline'}
+                    size={15}
+                    color="currentColor"
+                  />
+                  {sleepBadgeText ? <span>{sleepBadgeText}</span> : null}
+                </button>
+                {openBarPopover === 'sleep' && track ? renderSleepMenu(false) : null}
+              </div>
+            </>
+          ) : (
+            <div data-lawaih-bar-popover="1" style={{ position: 'relative', flexShrink: 0 }}>
+              <button
+                type="button"
+                aria-disabled={!track}
+                onClick={() => {
+                  if (!track) return;
+                  setOpenBarPopover((p) => (p === 'study' ? null : 'study'));
+                }}
+                className="lawaih-tooltip"
+                data-tooltip={!track ? 'Play a track to use this control' : 'Study tools (A-B, Speed, Sleep)'}
+                data-tooltip-pos="top"
+                aria-label="Study tools (A-B loop, playback speed, sleep timer)"
+                aria-expanded={openBarPopover === 'study'}
+                style={{
+                  position: 'relative',
+                  width: 30,
+                  height: 30,
+                  borderRadius: '50%',
+                  border: hasSecondaryActive ? '1px solid #6FB3B3' : 'none',
+                  backgroundColor: hasSecondaryActive ? 'rgba(52, 136, 136, 0.22)' : 'transparent',
+                  color: hasSecondaryActive ? '#6FB3B3' : LAWAIH_TOKENS.textSecondary,
+                  opacity: track ? 1 : 0.38,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: track ? 'pointer' : 'not-allowed',
+                  flexShrink: 0,
+                }}
+              >
+                <Ionicons name="options-outline" size={16} color="currentColor" />
+              </button>
+              {openBarPopover === 'study' && track ? (
+                <div
+                  role="dialog"
+                  aria-label="Study tools"
+                  style={{
+                    position: 'absolute',
+                    bottom: 42,
+                    right: 0,
+                    width: 248,
+                    backgroundColor: LAWAIH_TOKENS.bgSurface,
+                    border: '1px solid rgba(229, 229, 231, 0.12)',
+                    borderRadius: 10,
+                    padding: 10,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                    boxShadow: '0 14px 32px rgba(0, 0, 0, 0.65)',
+                    zIndex: Z_INDEX.POPOVER_MENU,
+                  }}
+                >
+                  {!isLive ? (
+                    <>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                        <span style={{ fontSize: 11.5, fontWeight: 700, color: LAWAIH_TOKENS.textSubdued }}>
+                          A-B Loop
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleABClick}
+                          style={{
+                            ...TABULAR_NUMS_STYLE,
+                            height: 26,
+                            padding: '0 10px',
+                            borderRadius: 9999,
+                            border: `1px solid ${isABActive ? '#6FB3B3' : 'rgba(229,229,231,0.12)'}`,
+                            backgroundColor: isABActive ? 'rgba(52, 136, 136, 0.24)' : 'transparent',
+                            color: isABActive ? '#6FB3B3' : LAWAIH_TOKENS.textPrimary,
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            whiteSpace: 'nowrap',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {hasLoopB ? 'Clear A-B' : hasLoopA ? 'Set Point B' : 'Set Point A'}
+                        </button>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <span style={{ fontSize: 11.5, fontWeight: 700, color: LAWAIH_TOKENS.textSubdued }}>
+                          Speed
+                        </span>
+                        {renderSpeedMenu(true)}
+                      </div>
+                    </>
+                  ) : null}
+                  {renderSleepMenu(true)}
+                </div>
+              ) : null}
+            </div>
+          )}
+
+          {/* Item 6: Queue (Always enabled global utility) */}
+          <button
+            type="button"
+            onClick={() => onToggleRightPanel('queue')}
+            className="lawaih-tooltip"
+            data-tooltip="Queue"
+            data-tooltip-pos="top"
+            aria-label="Toggle Queue"
+            aria-pressed={rightPanelOpen && rightPanelMode === 'queue'}
+            style={{
+              width: 30,
+              height: 30,
+              borderRadius: '50%',
+              border: 'none',
+              backgroundColor:
+                rightPanelOpen && rightPanelMode === 'queue'
+                  ? 'rgba(52, 136, 136, 0.2)'
+                  : 'transparent',
+              color:
+                rightPanelOpen && rightPanelMode === 'queue'
+                  ? LAWAIH_TOKENS.accentPrimaryHover
+                  : LAWAIH_TOKENS.textSecondary,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <Ionicons name="list-outline" size={17} color="currentColor" />
+          </button>
+
+          {/* Item 7: Volume (Mute + Clean Slider + Live tabular-nums Percentage Tooltip) */}
           <div
             onMouseEnter={() => setVolumeHovering(true)}
             onMouseLeave={() => setVolumeHovering(false)}
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 6,
+              gap: 4,
               flexShrink: 0,
             }}
           >
             <button
               type="button"
               onClick={toggleMute}
-              title={playback.isMuted ? 'Unmute' : 'Mute'}
+              className="lawaih-tooltip"
+              data-tooltip={playback.isMuted ? 'Unmute' : 'Mute'}
+              data-tooltip-pos="top"
               aria-label={playback.isMuted ? 'Unmute' : 'Mute'}
               style={{
-                width: 30,
-                height: 30,
+                width: 28,
+                height: 28,
                 borderRadius: '50%',
                 border: 'none',
                 background: 'transparent',
@@ -1281,9 +1862,10 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
+                flexShrink: 0,
               }}
             >
-              <Ionicons name={volumeIcon} size={18} color="currentColor" />
+              <Ionicons name={volumeIcon} size={17} color="currentColor" />
             </button>
 
             {showVolumeSlider ? (
@@ -1299,17 +1881,42 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
                   if (!volRef.current) return;
                   e.preventDefault();
                   draggingVolRef.current = true;
+                  setDraggingVol(true);
                   const rect = volRef.current.getBoundingClientRect();
                   setVolume(Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width))));
                 }}
                 style={{
-                  width: 82,
+                  position: 'relative',
+                  width: 74,
                   height: 18,
                   display: 'flex',
                   alignItems: 'center',
                   cursor: 'pointer',
                 }}
               >
+                {volumeHovering || draggingVol ? (
+                  <div
+                    style={{
+                      ...TABULAR_NUMS_STYLE,
+                      position: 'absolute',
+                      bottom: 22,
+                      left: `${Math.round(effectiveVolume * 100)}%`,
+                      transform: 'translateX(-50%)',
+                      backgroundColor: LAWAIH_TOKENS.bgSurface,
+                      border: '1px solid rgba(229, 229, 231, 0.12)',
+                      color: LAWAIH_TOKENS.textPrimary,
+                      fontSize: 11,
+                      fontWeight: 600,
+                      padding: '2px 6px',
+                      borderRadius: 6,
+                      pointerEvents: 'none',
+                      boxShadow: '0 4px 12px rgba(0,0,0,0.45)',
+                      zIndex: Z_INDEX.POPOVER_MENU,
+                    }}
+                  >
+                    {Math.round(effectiveVolume * 100)}%
+                  </div>
+                ) : null}
                 <div
                   style={{
                     position: 'relative',
@@ -1327,10 +1934,13 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
                       bottom: 0,
                       width: `${Math.round(effectiveVolume * 100)}%`,
                       borderRadius: 9999,
-                      backgroundColor: volumeHovering ? LAWAIH_TOKENS.accentPrimaryHover : LAWAIH_TOKENS.accentPrimary,
+                      backgroundColor:
+                        volumeHovering || draggingVol
+                          ? LAWAIH_TOKENS.accentPrimaryHover
+                          : LAWAIH_TOKENS.accentPrimary,
                     }}
                   />
-                  {volumeHovering ? (
+                  {volumeHovering || draggingVol ? (
                     <div
                       style={{
                         position: 'absolute',
@@ -1349,49 +1959,185 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
             ) : null}
           </div>
 
-          {/* Item 5: Unified ⋮ Three-Dot Menu */}
+          {/* Item 8: Fullscreen / Expand Button */}
           <button
             type="button"
-            disabled={!track}
-            onClick={(e) => {
+            aria-disabled={!track}
+            onClick={() => {
               if (!track) return;
-              const rect = e.currentTarget.getBoundingClientRect();
-              setPlayerMenuCoords({ x: rect.right, y: rect.top });
+              onOpenFullPlayer();
             }}
-            title="More options (Mix, Playlist, Sleep timer, A-B Loop, Queue, Car Mode)"
-            aria-label="More playback options"
-            aria-haspopup="menu"
-            aria-expanded={Boolean(playerMenuCoords)}
+            className="lawaih-tooltip"
+            data-tooltip={!track ? 'Play a track to use this control' : 'Expand full player'}
+            data-tooltip-pos="top"
+            aria-label="Expand full player"
             style={{
-              position: 'relative',
-              width: 32,
-              height: 32,
+              width: 30,
+              height: 30,
               borderRadius: '50%',
               border: 'none',
-              backgroundColor: playerMenuCoords ? LAWAIH_TOKENS.bgCharcoal : 'transparent',
-              color: track ? LAWAIH_TOKENS.textPrimary : '#5E6666',
+              background: 'transparent',
+              color: LAWAIH_TOKENS.textSecondary,
+              opacity: track ? 1 : 0.38,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              cursor: track ? 'pointer' : 'default',
+              cursor: track ? 'pointer' : 'not-allowed',
               flexShrink: 0,
             }}
           >
-            <Ionicons name="ellipsis-vertical" size={18} color="currentColor" />
-            {hasSecondaryActive ? (
-              <span
+            <Ionicons name="expand-outline" size={16} color="currentColor" />
+          </button>
+
+          {/* Item 9: Unified ⋮ Three-Dot Menu (Global utilities even when idle) */}
+          <div data-lawaih-bar-popover="1" style={{ position: 'relative', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={(e) => {
+                if (track) {
+                  setOpenBarPopover(null);
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setPlayerMenuCoords({ x: rect.right, y: rect.top });
+                } else {
+                  setOpenBarPopover((p) => (p === 'idle-more' ? null : 'idle-more'));
+                }
+              }}
+              className="lawaih-tooltip"
+              data-tooltip="More options"
+              data-tooltip-pos="top"
+              data-tooltip-align="right"
+              aria-label="More playback options"
+              aria-haspopup="menu"
+              aria-expanded={Boolean(playerMenuCoords || openBarPopover === 'idle-more')}
+              style={{
+                position: 'relative',
+                width: 30,
+                height: 30,
+                borderRadius: '50%',
+                border: 'none',
+                backgroundColor:
+                  playerMenuCoords || openBarPopover === 'idle-more'
+                    ? LAWAIH_TOKENS.bgCharcoal
+                    : 'transparent',
+                color: LAWAIH_TOKENS.textPrimary,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              <Ionicons name="ellipsis-vertical" size={17} color="currentColor" />
+              {hasSecondaryActive ? (
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: 4,
+                    right: 5,
+                    width: 6,
+                    height: 6,
+                    borderRadius: '50%',
+                    backgroundColor: LAWAIH_TOKENS.accentPrimaryHover,
+                  }}
+                />
+              ) : null}
+            </button>
+
+            {!track && openBarPopover === 'idle-more' ? (
+              <div
+                role="menu"
+                aria-label="Global player utilities"
                 style={{
                   position: 'absolute',
-                  top: 4,
-                  right: 5,
-                  width: 6,
-                  height: 6,
-                  borderRadius: '50%',
-                  backgroundColor: LAWAIH_TOKENS.accentPrimaryHover,
+                  bottom: 42,
+                  right: 0,
+                  minWidth: 210,
+                  backgroundColor: LAWAIH_TOKENS.bgSurface,
+                  border: '1px solid rgba(229, 229, 231, 0.12)',
+                  borderRadius: 10,
+                  padding: 6,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 2,
+                  boxShadow: '0 14px 32px rgba(0, 0, 0, 0.65)',
+                  zIndex: Z_INDEX.POPOVER_MENU,
                 }}
-              />
+              >
+                {[
+                  {
+                    icon: 'musical-notes-outline' as const,
+                    label: 'Now Playing',
+                    active: rightPanelOpen && rightPanelMode === 'now-playing',
+                    onPress: () => onToggleRightPanel('now-playing'),
+                  },
+                  {
+                    icon: 'list-outline' as const,
+                    label: 'Queue',
+                    active: rightPanelOpen && rightPanelMode === 'queue',
+                    onPress: () => onToggleRightPanel('queue'),
+                  },
+                  {
+                    icon: 'radio-outline' as const,
+                    label: 'Broadcast · Halqah',
+                    active: false,
+                    onPress: () => onNavigate('/halqah'),
+                  },
+                  ...(onToggleConnect
+                    ? [
+                        {
+                          icon: 'hardware-chip-outline' as const,
+                          label: 'Connect',
+                          active: connectOpen,
+                          onPress: onToggleConnect,
+                        },
+                      ]
+                    : []),
+                  ...(onOpenDriveMode
+                    ? [
+                        {
+                          icon: 'car-outline' as const,
+                          label: 'Car Mode',
+                          active: false,
+                          onPress: onOpenDriveMode,
+                        },
+                      ]
+                    : []),
+                ].map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenBarPopover(null);
+                      item.onPress();
+                    }}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '8px 10px',
+                      borderRadius: 6,
+                      border: 'none',
+                      backgroundColor: item.active ? 'rgba(52, 136, 136, 0.2)' : 'transparent',
+                      color: item.active ? '#6FB3B3' : LAWAIH_TOKENS.textPrimary,
+                      fontSize: 13,
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <Ionicons
+                      name={item.icon}
+                      size={16}
+                      color={item.active ? '#6FB3B3' : LAWAIH_TOKENS.textSecondary}
+                    />
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
             ) : null}
-          </button>
+          </div>
         </div>
       </footer>
 

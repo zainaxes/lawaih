@@ -2,15 +2,18 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE, Z_INDEX } from '../../constants/encoreTheme';
+import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 interface HorizontalShelfProps {
   title: string;
+  subtitle?: string;
   onShowAll?: () => void;
   children: React.ReactNode;
 }
 
 export const HorizontalShelf: React.FC<HorizontalShelfProps> = ({
   title,
+  subtitle,
   onShowAll,
   children,
 }) => {
@@ -59,18 +62,31 @@ export const HorizontalShelf: React.FC<HorizontalShelfProps> = ({
             gap: 12,
           }}
         >
-          <h2
-            style={{
-              margin: 0,
-              color: ENCORE.textPrimary,
-              fontSize: 24,
-              fontWeight: 700,
-              letterSpacing: -0.4,
-              lineHeight: 1.25,
-            }}
-          >
-            {title}
-          </h2>
+          <div style={{ minWidth: 0 }}>
+            <h2
+              style={{
+                margin: 0,
+                color: LAWAIH_TOKENS.textHeading,
+                fontSize: 22,
+                fontWeight: 700,
+                letterSpacing: '-0.02em',
+                lineHeight: 1.25,
+              }}
+            >
+              {title}
+            </h2>
+            {subtitle ? (
+              <div
+                style={{
+                  color: LAWAIH_TOKENS.textSubdued,
+                  fontSize: 13,
+                  marginTop: 2,
+                }}
+              >
+                {subtitle}
+              </div>
+            ) : null}
+          </div>
           {onShowAll ? (
             <button
               type="button"
@@ -79,9 +95,9 @@ export const HorizontalShelf: React.FC<HorizontalShelfProps> = ({
               style={{
                 background: 'transparent',
                 border: 'none',
-                color: ENCORE.textSecondary,
-                fontSize: 14,
-                fontWeight: 700,
+                color: LAWAIH_TOKENS.textSubdued,
+                fontSize: 13,
+                fontWeight: 600,
                 cursor: 'pointer',
                 padding: '4px 0',
                 whiteSpace: 'nowrap',
@@ -106,8 +122,7 @@ export const HorizontalShelf: React.FC<HorizontalShelfProps> = ({
                   width: 48,
                   zIndex: Z_INDEX.BASE + 4,
                   pointerEvents: 'none',
-                  background:
-                    'linear-gradient(90deg, rgba(18, 18, 18, 0.92) 0%, rgba(18, 18, 18, 0.62) 48%, rgba(18, 18, 18, 0) 100%)',
+                  background: 'linear-gradient(to right, #141416, transparent)',
                 }}
               />
               <button
@@ -123,8 +138,8 @@ export const HorizontalShelf: React.FC<HorizontalShelfProps> = ({
                   width: 36,
                   height: 36,
                   borderRadius: '50%',
-                  border: `1px solid ${ENCORE.borderSubtle}`,
-                  backgroundColor: 'rgba(18, 18, 18, 0.92)',
+                  border: '1px solid rgba(229, 229, 231, 0.10)',
+                  backgroundColor: LAWAIH_TOKENS.bgSurface,
                   color: ENCORE.textPrimary,
                   display: 'flex',
                   alignItems: 'center',
@@ -145,7 +160,7 @@ export const HorizontalShelf: React.FC<HorizontalShelfProps> = ({
             style={{
               display: 'flex',
               flexDirection: 'row',
-              gap: 8,
+              gap: 12,
               overflowX: 'auto',
               scrollBehavior: 'smooth',
               marginLeft: -12,
@@ -166,11 +181,10 @@ export const HorizontalShelf: React.FC<HorizontalShelfProps> = ({
                   right: -12,
                   top: 0,
                   bottom: 0,
-                  width: 52,
+                  width: 48,
                   zIndex: Z_INDEX.BASE + 4,
                   pointerEvents: 'none',
-                  background:
-                    'linear-gradient(270deg, rgba(18, 18, 18, 0.94) 0%, rgba(18, 18, 18, 0.66) 48%, rgba(18, 18, 18, 0) 100%)',
+                  background: 'linear-gradient(to left, #141416, transparent)',
                 }}
               />
               <button
@@ -186,8 +200,8 @@ export const HorizontalShelf: React.FC<HorizontalShelfProps> = ({
                   width: 36,
                   height: 36,
                   borderRadius: '50%',
-                  border: `1px solid ${ENCORE.borderSubtle}`,
-                  backgroundColor: 'rgba(18, 18, 18, 0.92)',
+                  border: '1px solid rgba(229, 229, 231, 0.10)',
+                  backgroundColor: LAWAIH_TOKENS.bgSurface,
                   color: ENCORE.textPrimary,
                   display: 'flex',
                   alignItems: 'center',

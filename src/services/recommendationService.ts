@@ -4,6 +4,7 @@ import { CatalogSnapshot, sanitizeTrack } from './catalogService';
 import { telemetryService } from './telemetryService';
 import { prefetchSyncedLyrics } from './lyricsService';
 import { getOfflineRankedQueue } from './offlineRanker';
+import { isGarbageTrack } from '../data/categoryThumbnails';
 
 export type MoodSlug =
   | 'all'
@@ -1007,4 +1008,127 @@ export async function fetchHybridSearch(
     })
     .slice(0, limit);
   return { tracks: local, mode: 'local_fallback' };
+}
+
+function seededTrackHash(seed: string, trackId: string): number {
+  const input = `${seed}:${trackId}`;
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967295;
+}
+
+export function buildLocalTrendingNowFeed(params: {
+  seed: string;
+  catalog: CatalogSnapshot | null;
+  preferredScholarIds?: string[];
+  preferredLanguages?: string[];
+  limit?: number;
+}): Track[] {
+  const limit = Math.max(12, Math.min(36, params.limit ?? 36));
+  const raw = (params.catalog?.tracks || []).filter(
+    (t) => !t.is_live_stream && !isGarbageTrack(t)
+  );
+  if (raw.length === 0) return [];
+
+  const scholarSet = new Set(params.preferredScholarIds || []);
+  const langSet = new Set((params.preferredLanguages || []).map((l) => l.toLowerCase()));
+
+  const scored = raw.map((t) => {
+    const playNorm = Math.log1p(Math.max(0, Number(t.play_count) || 0)) / Math.log1p(10000);
+    const scholarBoost = scholarSet.has(t.reciter_id) ? 0.35 : 0;
+    const langBoost =
+      Array.isArray(t.genre_tags) && t.genre_tags.some((g) => langSet.has(g.toLowerCase()))
+        ? 0.15
+        : 0;
+    const featuredBoost = t.is_featured ? 0.28 : 0;
+    const artBoost = t.cover_url || t.reciter?.avatar_url ? 0.15 : 0;
+    const jitter = seededTrackHash(params.seed, t.id) * 0.42;
+    return {
+      track: t,
+      score: playNorm + scholarBoost + langBoost + featuredBoost + artBoost + jitter,
+    };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+
+  const selected: Track[] = [];
+  const scholarCounts = new Map<string, number>();
+  const pool = [...scored];
+  while (selected.length < limit && pool.length > 0) {
+    const prevScholar = selected.length > 0 ? selected[selected.length - 1].reciter_id : null;
+    let pickIdx = -1;
+    for (let i = 0; i < pool.length; i += 1) {
+      const cand = pool[i].track;
+      const key = cand.reciter_id || cand.id;
+      const count = scholarCounts.get(key) || 0;
+      if (count >= 2) continue;
+      if (prevScholar && cand.reciter_id === prevScholar && pool.length > 4) continue;
+      pickIdx = i;
+      break;
+    }
+    if (pickIdx === -1) break;
+    const [picked] = pool.splice(pickIdx, 1);
+    selected.push(picked.track);
+    const key = picked.track.reciter_id || picked.track.id;
+    scholarCounts.set(key, (scholarCounts.get(key) || 0) + 1);
+  }
+  return selected;
+}
+
+export async function fetchTrendingNowFeed(params: {
+  actorId?: string;
+  seed: string;
+  catalog: CatalogSnapshot | null;
+  preferredScholarIds?: string[];
+  preferredLanguages?: string[];
+  limit?: number;
+}): Promise<Track[]> {
+  const limit = Math.max(12, Math.min(36, params.limit ?? 36));
+  const actorId = params.actorId || telemetryService.getUserId();
+
+  const isOffline =
+    Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false;
+
+  if (!isOffline) {
+    try {
+      const qs = new URLSearchParams({
+        actor_id: actorId,
+        seed: params.seed,
+        limit: String(limit),
+      });
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 3000) : null;
+      const res = await fetch(`${getApiBase()}/api/feed/trending-now?${qs.toString()}`, {
+        headers: { 'X-Lawaih-User': actorId },
+        signal: controller?.signal,
+      });
+      if (timer) clearTimeout(timer);
+
+      if (res.ok) {
+        const data = await res.json();
+        const rawList = Array.isArray(data?.tracks) ? data.tracks : [];
+        const playMap = new Map<string, number>();
+        for (const item of rawList) {
+          if (item?.id && typeof item?.play_count === 'number' && item.play_count > 0) {
+            playMap.set(item.id, item.play_count);
+          }
+        }
+        const hydrated = hydrateTracksFromApi(rawList, params.catalog)
+          .filter((t) => !isGarbageTrack(t))
+          .map((t) =>
+            playMap.has(t.id) && !t.play_count ? { ...t, play_count: playMap.get(t.id) } : t
+          );
+        if (hydrated.length >= 12) {
+          return hydrated.slice(0, limit);
+        }
+      }
+    } catch {
+      // Fall back to deterministic seeded local ranking
+    }
+  }
+
+  return buildLocalTrendingNowFeed(params);
 }
