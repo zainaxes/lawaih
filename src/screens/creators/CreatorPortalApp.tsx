@@ -17,7 +17,7 @@ import { CreatorLoginScreen } from './CreatorLoginScreen';
 import { CreatorOnboardingScreen } from './CreatorOnboardingScreen';
 import { CreatorStudioScreen, StudioSection } from './CreatorStudioScreen';
 import { CreatorAdminScreen } from './CreatorAdminScreen';
-import { MarketingPageKey } from '../../components/marketing/marketingData';
+import { MarketingPageKey } from './CreatorLandingScreen';
 import { bindNativeOAuthListeners } from '../../platform/authAdapter';
 
 interface CreatorPortalAppProps {

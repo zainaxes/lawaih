@@ -2,7 +2,7 @@
  * Cloudflare Pages Edge Middleware:
  *  - 301 canonical redirects for duplicate legal & category aliases
  *  - Strict Security Headers on HTML responses (CSP, X-Frame-Options, Permissions-Policy, HSTS)
- *  - Hostname-aware Edge SEO + JSON-LD for lawaih.zainaxes.com & creators.lawaih.zainaxes.com
+ *  - Hostname-aware Edge SEO + JSON-LD for lawaih.zainaxes.com & creator.lawaih.zainaxes.com
  *  - Real HTTP 404 + noindex (and no canonical) for unknown non-asset paths
  */
 
@@ -28,30 +28,30 @@ const CREATOR_PUBLIC_META = {
     title: 'Lawaih for Creators — Publish Authentic Ahl-us-Sunnah Audio & Kutub',
     description:
       'Share Quran Tilawat, Naat Sharif, Bayans, and classical Sunni PDF Kutub with listeners worldwide. 100% free, zero ads, verified scholar profiles.',
-    breadcrumbs: [{ name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' }],
+    breadcrumbs: [{ name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' }],
   },
   '/about-us': {
     title: 'About Lawaih for Creators — ZainAxes',
     description: 'Preserving authentic Ahl-us-Sunnah voices and classical Sunni Kutub permanently without ads or paywalls.',
     breadcrumbs: [
-      { name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' },
-      { name: 'About Us', url: 'https://creators.lawaih.zainaxes.com/about-us' },
+      { name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' },
+      { name: 'About Us', url: 'https://creator.lawaih.zainaxes.com/about-us' },
     ],
   },
   '/events': {
     title: 'Contributor Halqahs & Gatherings — Lawaih for Creators',
     description: 'Collaborate on structured Mushaf word syncing, Nastaliq kalam, and classical Sunni archive curation.',
     breadcrumbs: [
-      { name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' },
-      { name: 'Events', url: 'https://creators.lawaih.zainaxes.com/events' },
+      { name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' },
+      { name: 'Events', url: 'https://creator.lawaih.zainaxes.com/events' },
     ],
   },
   '/legal-notice': {
     title: 'Legal & Publishing Notice — Lawaih for Creators',
     description: 'Creator publishing terms, Ahl-us-Sunnah editorial standards, and copyright notice for Lawaih Creators.',
     breadcrumbs: [
-      { name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' },
-      { name: 'Legal Notice', url: 'https://creators.lawaih.zainaxes.com/legal-notice' },
+      { name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' },
+      { name: 'Legal Notice', url: 'https://creator.lawaih.zainaxes.com/legal-notice' },
     ],
   },
   '/get-started': {
@@ -59,8 +59,8 @@ const CREATOR_PUBLIC_META = {
     description:
       'Step-by-step onboarding guide for Qaris, Naat Khawans, Sunni scholars, publishers, and archivists joining Lawaih.',
     breadcrumbs: [
-      { name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' },
-      { name: 'Get Started', url: 'https://creators.lawaih.zainaxes.com/get-started' },
+      { name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' },
+      { name: 'Get Started', url: 'https://creator.lawaih.zainaxes.com/get-started' },
     ],
   },
   '/access': {
@@ -68,8 +68,8 @@ const CREATOR_PUBLIC_META = {
     description:
       'Claim your verified scholar URL on lawaih.zainaxes.com/scholar/your-name and receive the Verified Blue Tick.',
     breadcrumbs: [
-      { name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' },
-      { name: 'Get Access', url: 'https://creators.lawaih.zainaxes.com/access' },
+      { name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' },
+      { name: 'Get Access', url: 'https://creator.lawaih.zainaxes.com/access' },
     ],
   },
   '/publishing': {
@@ -77,8 +77,8 @@ const CREATOR_PUBLIC_META = {
     description:
       'Audio MP3/M4A, PDF Kutub specifications, Ahl-us-Sunnah doctrinal standards, and rights attribution rules.',
     breadcrumbs: [
-      { name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' },
-      { name: 'Publishing', url: 'https://creators.lawaih.zainaxes.com/publishing' },
+      { name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' },
+      { name: 'Publishing', url: 'https://creator.lawaih.zainaxes.com/publishing' },
     ],
   },
   '/guide': {
@@ -86,8 +86,8 @@ const CREATOR_PUBLIC_META = {
     description:
       'Best practices for Surah syncing, Urdu Nastaliq Naat kalam formatting, metadata hygiene, and cover artwork.',
     breadcrumbs: [
-      { name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' },
-      { name: 'Creator Guide', url: 'https://creators.lawaih.zainaxes.com/guide' },
+      { name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' },
+      { name: 'Creator Guide', url: 'https://creator.lawaih.zainaxes.com/guide' },
     ],
   },
   '/support': {
@@ -95,8 +95,8 @@ const CREATOR_PUBLIC_META = {
     description:
       'Answers on verification, Internet Archive storage, takedowns, and direct creator support from ZainAxes.',
     breadcrumbs: [
-      { name: 'Lawaih for Creators', url: 'https://creators.lawaih.zainaxes.com/' },
-      { name: 'Support', url: 'https://creators.lawaih.zainaxes.com/support' },
+      { name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' },
+      { name: 'Support', url: 'https://creator.lawaih.zainaxes.com/support' },
     ],
   },
 };
@@ -233,7 +233,7 @@ function buildSecurityHeaders() {
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https: http:",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.quran.com https://api.alquran.cloud https://lrclib.net https://formsubmit.co https://challenges.cloudflare.com https://archive.org https://*.archive.org https://lawaih.zainaxes.com https://creators.lawaih.zainaxes.com https://api.github.com https://unpkg.com https://cdn.jsdelivr.net https://www.google-analytics.com https://www.google.com",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.quran.com https://api.alquran.cloud https://lrclib.net https://formsubmit.co https://challenges.cloudflare.com https://archive.org https://*.archive.org https://lawaih.zainaxes.com https://creator.lawaih.zainaxes.com https://api.github.com https://unpkg.com https://cdn.jsdelivr.net https://www.google-analytics.com https://www.google.com",
     "worker-src 'self' blob: https://unpkg.com https://cdn.jsdelivr.net",
     "frame-src 'self' https://challenges.cloudflare.com",
     "frame-ancestors 'self'",
@@ -269,10 +269,10 @@ function isKnownMainPath(normPath) {
 }
 
 function resolvePageMeta(hostname, normPath) {
-  const isCreators = hostname.startsWith('creators.');
+  const isCreators = hostname.startsWith('creator.') || hostname.startsWith('creators.');
 
   if (isCreators) {
-    const origin = 'https://creators.lawaih.zainaxes.com';
+    const origin = 'https://creator.lawaih.zainaxes.com';
     const pub = CREATOR_PUBLIC_META[normPath];
     if (pub) {
       const canonical = `${origin}${normPath === '/' ? '/' : normPath}`;
@@ -427,8 +427,46 @@ function injectMeta(html, meta) {
 }
 
 export async function onRequest(context) {
-  const { request, next } = context;
+  const { request, next, env } = context;
   const url = new URL(request.url);
+  const hostname = url.hostname.toLowerCase();
+
+  // 0. Redirect legacy creators.lawaih.zainaxes.com -> creator.lawaih.zainaxes.com
+  if (hostname === 'creators.lawaih.zainaxes.com') {
+    return Response.redirect(`https://creator.lawaih.zainaxes.com${url.pathname}${url.search}`, 301);
+  }
+
+  // 0b. Marketing site helper endpoints
+  if (url.pathname === '/api/cookie-consent') {
+    return new Response(JSON.stringify({ success: true }), {
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  if (url.pathname === '/api/noop') {
+    return new Response(JSON.stringify({ ok: true }), {
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  // 0c. Serve the new static marketing site on creator.lawaih.zainaxes.com
+  if (hostname === 'creator.lawaih.zainaxes.com' && request.method === 'GET') {
+    const p = url.pathname;
+    if (p === '/about-us' || p === '/events' || p === '/legal-notice') {
+      return Response.redirect(`${url.origin}${p}/${url.search}`, 301);
+    }
+    if (
+      p === '/' ||
+      p === '/about-us/' ||
+      p === '/events/' ||
+      p === '/legal-notice/' ||
+      p.startsWith('/wp-content/')
+    ) {
+      const assetPath = `/marketing${p}`;
+      const assetUrl = new URL(assetPath + url.search, url.origin);
+      return env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+    }
+  }
+
   const normPath = url.pathname.replace(/\/+$/, '') || '/';
 
   // 1. Skip API & static files quickly

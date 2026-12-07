@@ -683,7 +683,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
               {typeof window !== 'undefined' &&
               window.location.hostname.toLowerCase() === 'lawaih.zainaxes.com' ? (
                 <a
-                  href="https://creators.lawaih.zainaxes.com/"
+                  href="https://creator.lawaih.zainaxes.com/"
                   className="encore-link-hover"
                   style={{
                     color: ENCORE.accentGreen,

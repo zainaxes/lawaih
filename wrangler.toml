@@ -32,8 +32,8 @@ tag = "v2"
 new_sqlite_classes = ["UserConnectDO"]
 
 [triggers]
-# Hourly A/B regression auto-killswitch & nightly 03:00 UTC SNIPS ML weight tuner
-crons = ["0 * * * *", "0 3 * * *"]
+# Hourly A/B killswitch, 6-hour Trend & Maintenance cron, & nightly 03:00 UTC SNIPS ML weight tuner
+crons = ["0 * * * *", "0 */6 * * *", "0 3 * * *"]
 
 # Required Cloudflare Worker secrets (set via `wrangler secret put <NAME>`):
 # - SUPABASE_URL

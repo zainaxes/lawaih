@@ -59,11 +59,12 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   const normalized = pathOnly.replace(/\/+$/, '') || '/';
   const params = new URLSearchParams(queryString);
 
-  // Dedicated subdomain: https://creators.lawaih.zainaxes.com/*
+  // Dedicated subdomain: https://creator.lawaih.zainaxes.com/* (and legacy creators.*)
   if (
     Platform.OS === 'web' &&
     typeof window !== 'undefined' &&
-    window.location.hostname.toLowerCase().startsWith('creators.')
+    (window.location.hostname.toLowerCase().startsWith('creator.') ||
+      window.location.hostname.toLowerCase().startsWith('creators.'))
   ) {
     return { name: 'creators', subPath: normalized };
   }

@@ -6,7 +6,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { randomBytes, scryptSync } from 'node:crypto';
 
 const ALLOWED_ORIGINS = new Set([
-  'https://creators.lawaih.zainaxes.com',
+  'https://creator.lawaih.zainaxes.com', 'https://creators.lawaih.zainaxes.com',
   'https://lawaih.zainaxes.com',
   'http://localhost:3000',
   'http://localhost:8081',

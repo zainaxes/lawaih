@@ -1,6 +1,16 @@
-import React from 'react';
-import { LawaihEditorialSite } from '../../components/marketing/LawaihEditorialSite';
-import { MarketingPageKey } from '../../components/marketing/marketingData';
+import React, { useEffect } from 'react';
+import { Platform, View, Text, StyleSheet } from 'react-native';
+
+export type MarketingPageKey =
+  | 'home'
+  | 'about'
+  | 'events'
+  | 'legal'
+  | 'get-started'
+  | 'access'
+  | 'publishing'
+  | 'guide'
+  | 'support';
 
 interface CreatorLandingScreenProps {
   isSignedIn: boolean;
@@ -8,17 +18,45 @@ interface CreatorLandingScreenProps {
   onNavigateCreator: (subPath: string) => void;
 }
 
+const PAGE_TO_PATH: Record<MarketingPageKey, string> = {
+  home: '/marketing/',
+  about: '/marketing/about-us/',
+  events: '/marketing/events/',
+  legal: '/marketing/legal-notice/',
+  'get-started': '/marketing/',
+  access: '/marketing/',
+  publishing: '/marketing/',
+  guide: '/marketing/',
+  support: '/marketing/',
+};
+
 export const CreatorLandingScreen: React.FC<CreatorLandingScreenProps> = ({
-  isSignedIn,
   page = 'home',
-  onNavigateCreator,
 }) => {
+  const targetPath = PAGE_TO_PATH[page] || '/marketing/';
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.location.replace(targetPath);
+    }
+  }, [targetPath]);
+
   return (
-    <LawaihEditorialSite
-      variant="creators"
-      page={page}
-      isSignedIn={isSignedIn}
-      onNavigateAppPath={onNavigateCreator}
-    />
+    <View style={styles.container}>
+      <Text style={styles.text}>Redirecting to Lawaih...</Text>
+    </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#000000',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  text: {
+    color: '#FFFFFF',
+    fontSize: 16,
+  },
+});

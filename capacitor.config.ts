@@ -10,6 +10,7 @@ const config: CapacitorConfig = {
     iosScheme: 'capacitor',
     allowNavigation: [
       'lawaih.zainaxes.com',
+      'creator.lawaih.zainaxes.com',
       'creators.lawaih.zainaxes.com',
       '*.supabase.co',
       'archive.org',

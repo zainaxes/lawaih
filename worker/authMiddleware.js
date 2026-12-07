@@ -15,6 +15,7 @@ export const UUID_RE =
 
 const ALLOWED_AUTH_ORIGINS = new Set([
   'https://lawaih.zainaxes.com',
+  'https://creator.lawaih.zainaxes.com',
   'https://creators.lawaih.zainaxes.com',
   'https://lawaih.help-zyd.workers.dev',
   'http://localhost:3000',

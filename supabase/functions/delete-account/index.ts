@@ -7,7 +7,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 
 const ALLOWED_ORIGINS = new Set([
-  'https://creators.lawaih.zainaxes.com',
+  'https://creator.lawaih.zainaxes.com', 'https://creators.lawaih.zainaxes.com',
   'https://lawaih.zainaxes.com',
   'http://localhost:3000',
   'http://localhost:8081',
@@ -18,7 +18,7 @@ function buildCorsHeaders(req: Request): Record<string, string> {
   const allowOrigin =
     ALLOWED_ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.run\.app$/i.test(origin)
       ? origin
-      : 'https://creators.lawaih.zainaxes.com';
+      : 'https://creator.lawaih.zainaxes.com';
   return {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'POST, DELETE, OPTIONS',

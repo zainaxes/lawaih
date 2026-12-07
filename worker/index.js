@@ -39,6 +39,8 @@ import { handleMintStreamToken } from './streamGuard.js';
 import { handleBillingV1Route } from './billingRoutes.js';
 import { withEdgeSwrCache } from './edgeCache.js';
 import { handlePhaseUpgradeRoutes } from './phaseUpgradeRoutes.js';
+import { handleRecommenderRoutes } from './src/recommender/routes.ts';
+import { runTrendAndMaintenanceCron } from './src/recommender/trendCron.ts';
 export { HalqahRoomDO } from './halqahRoomDO.js';
 export { UserConnectDO } from './userConnectDO.js';
 
@@ -1706,6 +1708,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const { pathname } = url;
+    const hostname = url.hostname.toLowerCase();
 
     if (request.method === 'OPTIONS') {
       if (pathname.startsWith('/api/v1/')) {
@@ -1714,13 +1717,49 @@ export default {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
 
+    // Redirect legacy creators.lawaih.zainaxes.com -> creator.lawaih.zainaxes.com
+    if (hostname === 'creators.lawaih.zainaxes.com' && !pathname.startsWith('/api/')) {
+      return Response.redirect(`https://creator.lawaih.zainaxes.com${pathname}${url.search}`, 301);
+    }
+
     if (pathname === '/api/health') {
       return jsonResponse({ ok: true, app: 'Lawaih', r2Connected: Boolean(env.LAWAIH_R2) });
+    }
+
+    if (pathname === '/api/cookie-consent') {
+      return jsonResponse({ success: true }, 200, 0);
+    }
+
+    if (pathname === '/api/noop') {
+      return jsonResponse({ ok: true }, 200, 0);
+    }
+
+    // Serve the static marketing site on creator.lawaih.zainaxes.com
+    if (hostname === 'creator.lawaih.zainaxes.com' && request.method === 'GET') {
+      if (pathname === '/about-us' || pathname === '/events' || pathname === '/legal-notice') {
+        return Response.redirect(`${url.origin}${pathname}/${url.search}`, 301);
+      }
+      if (
+        pathname === '/' ||
+        pathname === '/about-us/' ||
+        pathname === '/events/' ||
+        pathname === '/legal-notice/' ||
+        pathname.startsWith('/wp-content/')
+      ) {
+        const assetPath = `/marketing${pathname}`;
+        const assetUrl = new URL(assetPath + url.search, url.origin);
+        return env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+      }
     }
 
     const phaseUpgradeResp = await handlePhaseUpgradeRoutes(request, env, url, CORS_HEADERS);
     if (phaseUpgradeResp) {
       return phaseUpgradeResp;
+    }
+
+    const recommenderResp = await handleRecommenderRoutes(request, env, ctx, url, CORS_HEADERS);
+    if (recommenderResp) {
+      return recommenderResp;
     }
 
     // -------------------------------------------------------------------------
@@ -2074,7 +2113,7 @@ export default {
     // Serve static assets; for HTML SPA navigations, inject dynamic Edge SEO, JSON-LD & real HTTP 404s
     const assetResponse = await env.ASSETS.fetch(request);
     const ct = (assetResponse.headers.get('content-type') || '').toLowerCase();
-    if (request.method === 'GET' && ct.includes('text/html')) {
+    if (request.method === 'GET' && ct.includes('text/html') && !pathname.startsWith('/marketing')) {
       try {
         const html = await assetResponse.text();
         const seo = await resolveRouteSeo(pathname, env, url.searchParams);
@@ -2099,6 +2138,10 @@ export default {
     // Hourly A/B experiment regression auto-killswitch
     if (cron === '0 * * * *' || !cron) {
       ctx.waitUntil(runHourlyExperimentKillswitch(env));
+    }
+    // 6-hour Trend Radar + Hijri Context + Nightly Matrix & Heatmap Maintenance
+    if (cron === '0 */6 * * *' || cron === '0 3 * * *' || !cron) {
+      ctx.waitUntil(runTrendAndMaintenanceCron(env, cron));
     }
     // Nightly (03:00 UTC) off-policy clipped SNIPS + 95% CRM LCB ranking weight tuner
     if (cron === '0 3 * * *') {

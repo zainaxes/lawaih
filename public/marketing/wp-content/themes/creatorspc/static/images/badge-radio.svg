@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="150" viewBox="0 0 150 150">
+  <rect width="150" height="150" rx="75" fill="#1b1b19"/>
+  <circle cx="75" cy="75" r="64" fill="none" stroke="#f5d0a9" stroke-opacity="0.3" stroke-width="2"/>
+  <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#f5d0a9" font-family="system-ui, -apple-system, sans-serif" font-size="34" font-weight="700" letter-spacing="1">LIVE</text>
+</svg>

@@ -28,6 +28,11 @@ import { SmartArtwork } from '../components/SmartArtwork';
 import { EncoreCard } from '../components/encore/EncoreCard';
 import { EncoreTrackRow } from '../components/encore/EncoreTrackRow';
 import { HorizontalShelf } from '../components/encore/HorizontalShelf';
+import {
+  fetchTrendingSearchTopics,
+  logSmartSearch,
+  recommendationSdk,
+} from '../services/recommendationSdk';
 
 interface SearchScreenProps {
   query: string;
@@ -62,6 +67,14 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
 
   const [filter, setFilter] = useState<SearchFilter>('all');
   const [tracks, setTracks] = useState<Track[]>([]);
+  const [trendingTopics, setTrendingTopics] = useState<{
+    top_searches: Array<{ term: string; velocity_score: number; source: string }>;
+    recommended_for_you: Array<{ track_id: string; term: string; reason: string }>;
+  }>({ top_searches: [], recommended_for_you: [] });
+
+  useEffect(() => {
+    fetchTrendingSearchTopics().then(setTrendingTopics).catch(() => {});
+  }, []);
   const [tracksHasMore, setTracksHasMore] = useState(false);
   const [loadingMoreTracks, setLoadingMoreTracks] = useState(false);
   const [remoteBooks, setRemoteBooks] = useState<Book[]>([]);
@@ -381,6 +394,12 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
     if (!topResult) return;
     if (topResult.kind === 'track') {
       const t = topResult.item;
+      void logSmartSearch(trimmed, totalResults, t.id);
+      void recommendationSdk.track({
+        track_id: t.id,
+        surface: 'search',
+        event_type: 'search_click',
+      });
       if (playback.currentTrack?.id === t.id) {
         togglePlayPause();
       } else {
@@ -479,9 +498,76 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
           </div>
         ) : null}
 
-        {/* Empty State: Recent Searches + Browse All Grid */}
+        {/* Empty State: Smart Trending + Recent Searches + Browse All Grid */}
         {!trimmed ? (
           <>
+            {trendingTopics.top_searches.length > 0 || trendingTopics.recommended_for_you.length > 0 ? (
+              <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {trendingTopics.top_searches.length > 0 ? (
+                  <div>
+                    <h2 style={{ margin: '0 0 10px', color: ENCORE.textPrimary, fontSize: 18, fontWeight: 700 }}>
+                      Top Searches Right Now
+                    </h2>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {trendingTopics.top_searches.map((t) => (
+                        <button
+                          key={t.term}
+                          type="button"
+                          onClick={() => onQueryChange(t.term)}
+                          style={{
+                            height: 34,
+                            padding: '0 14px',
+                            borderRadius: 9999,
+                            border: '1px solid rgba(52, 136, 136, 0.28)',
+                            backgroundColor: '#162424',
+                            color: '#FFFFFF',
+                            fontSize: 13,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <Ionicons name="trending-up" size={14} color="#348888" />
+                          <span>{t.term}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {trendingTopics.recommended_for_you.length > 0 ? (
+                  <div>
+                    <h2 style={{ margin: '0 0 10px', color: ENCORE.textPrimary, fontSize: 18, fontWeight: 700 }}>
+                      Recommended For You
+                    </h2>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {trendingTopics.recommended_for_you.map((r) => (
+                        <button
+                          key={r.track_id}
+                          type="button"
+                          onClick={() => onQueryChange(r.term)}
+                          style={{
+                            height: 34,
+                            padding: '0 14px',
+                            borderRadius: 9999,
+                            border: '1px solid rgba(52, 136, 136, 0.28)',
+                            backgroundColor: '#0F1112',
+                            color: '#3E9C9C',
+                            fontSize: 13,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {r.term}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
             {recentSearches.length > 0 ? (
               <section>
                 <div

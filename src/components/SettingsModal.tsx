@@ -244,7 +244,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onNavigate }) => {
                     typeof window !== 'undefined' &&
                     window.location.hostname.toLowerCase() === 'lawaih.zainaxes.com'
                   ) {
-                    window.location.href = 'https://creators.lawaih.zainaxes.com/';
+                    window.location.href = 'https://creator.lawaih.zainaxes.com/';
                   } else {
                     onNavigate?.('/creators');
                   }

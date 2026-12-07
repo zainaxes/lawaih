@@ -15,7 +15,7 @@ const SUPABASE_ANON_KEY =
 /**
  * Dedicated authenticated Supabase client for Lawaih for Creators.
  * Keeps the main consumer platform strictly zero-login while persisting
- * creator sessions cleanly on creators.lawaih.zainaxes.com (and /creators/*).
+ * creator sessions cleanly on creator.lawaih.zainaxes.com (and /creators/*).
  */
 export const creatorSupabase: SupabaseClient = createClient(
   SUPABASE_URL,
@@ -229,10 +229,10 @@ export async function getCreatorSession(): Promise<Session | null> {
 export async function signInWithGoogleOAuth(): Promise<{ error?: string }> {
   const redirectTo =
     isCapacitorNative() || isTauriDesktop()
-      ? 'https://creators.lawaih.zainaxes.com/dashboard'
+      ? 'https://creator.lawaih.zainaxes.com/dashboard'
       : typeof window !== 'undefined'
       ? `${window.location.origin}${buildCreatorHref('/dashboard')}`
-      : 'https://creators.lawaih.zainaxes.com/dashboard';
+      : 'https://creator.lawaih.zainaxes.com/dashboard';
 
   return signInWithGooglePlatform(creatorSupabase, redirectTo);
 }

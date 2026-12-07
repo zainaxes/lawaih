@@ -44,6 +44,7 @@ import { connectService } from '../services/connectService';
 import { mediaSessionController } from '../services/mediaSessionController';
 import { offlineAutoCache } from '../services/offlineAutoCache';
 import { prewarmLamhatFirstClip } from '../services/phase2Service';
+import { recommendationSdk } from '../services/recommendationSdk';
 
 import { HomeScreen } from '../screens/HomeScreen';
 import { CategoryScreen } from '../screens/CategoryScreen';
@@ -62,7 +63,7 @@ import { LegalPageScreen } from '../screens/LegalPageScreen';
 import { NotFoundScreen } from '../screens/NotFoundScreen';
 import { DownloadScreen } from '../screens/DownloadScreen';
 import { CreatorPortalApp } from '../screens/creators/CreatorPortalApp';
-import { LawaihEditorialSite } from './marketing/LawaihEditorialSite';
+import { CreatorLandingScreen } from '../screens/creators/CreatorLandingScreen';
 import { App as CapApp } from '@capacitor/app';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { SplashScreen } from '@capacitor/splash-screen';
@@ -348,8 +349,9 @@ export const AppShell: React.FC = () => {
     return () => clearTimeout(timer);
   }, [catalog?.tracks?.length, isOnline, recentTrackIds.length, homeRecFeed?.surahKahfTrack?.id]);
 
-  // Phase 2 Addendum: Idle pre-warming for Lamhat Clip #1 (<50ms tab launch)
+  // Phase 2 Addendum: Idle pre-warming for Lamhat Clip #1 (<50ms tab launch) + Rec SDK init
   useEffect(() => {
+    recommendationSdk.init();
     if (Platform.OS !== 'web' || !catalog?.tracks?.length || !isOnline) return;
     if (router.route.name === 'lamhat') return;
     const timer = setTimeout(() => {
@@ -979,10 +981,10 @@ export const AppShell: React.FC = () => {
 
     if (router.route.name === 'landing') {
       return (
-        <LawaihEditorialSite
-          variant="main"
+        <CreatorLandingScreen
+          isSignedIn={false}
           page={router.route.page}
-          onNavigateAppPath={router.navigate}
+          onNavigateCreator={router.navigate}
         />
       );
     }

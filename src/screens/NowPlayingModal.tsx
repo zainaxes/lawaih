@@ -19,6 +19,7 @@ import { formatDuration, formatPosition } from '../utils/formatDuration';
 import { useLawaih } from '../context/LawaihContext';
 import { Book } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
+import { MostReplayedHeatmapBar } from '../components/MostReplayedHeatmapBar';
 import { LyricsView, MobileLyricsPreviewCard } from '../components/encore/LyricsView';
 
 interface NowPlayingModalProps {
@@ -414,6 +415,12 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
                 }}
                 style={{ padding: '12px 0', cursor: 'pointer', touchAction: 'none' }}
               >
+                <MostReplayedHeatmapBar
+                  trackId={track?.id}
+                  durationSec={durationSec}
+                  currentSec={displayPosSec}
+                  onSeekToSec={(s) => seekTo(s * 1000)}
+                />
                 <div
                   style={{
                     height: 4,
