@@ -43,6 +43,7 @@ export const SalahScreen: React.FC<SalahScreenProps> = ({ onBack }) => {
   });
   const [now, setNow] = useState(() => new Date());
   const [schedule, setSchedule] = useState<SalahSchedule | null>(null);
+  const [activeSection, setActiveSection] = useState<'times' | 'qibla'>('times');
 
   const { qiblad, kabaRotate, compassDirection, compassDegree, error } =
     useQiblaCompass();
@@ -121,114 +122,166 @@ export const SalahScreen: React.FC<SalahScreenProps> = ({ onBack }) => {
           </View>
         </View>
 
-        {/* Top Section — Next Prayer Hero */}
-        <View style={styles.heroCard}>
-          <Text style={styles.nextOverline}>NEXT PRAYER</Text>
-          <Text style={styles.nextName}>{schedule.nextPrayerName}</Text>
-          <Text style={styles.countdown}>
-            {formatHMS(schedule.nextPrayerTime, now)}
-          </Text>
-          <Text style={styles.fastingMeta}>
-            Sahar Ends {formatPrayerTime(schedule.saharEnd)} · Iftar{' '}
-            {formatPrayerTime(schedule.iftar)}
-          </Text>
-        </View>
-
-        {/* 5-Row Schedule Table */}
-        <View style={styles.tableCard}>
-          {rows.map((r) => {
-            const isActive = r.name === schedule.nextPrayerName;
+        {/* Compact Section Switcher: Prayer Times | Qibla */}
+        <View style={styles.sectionToggleRow}>
+          {(
+            [
+              { key: 'times', label: 'Prayer Times', icon: 'time-outline' as const },
+              { key: 'qibla', label: `Qibla (${bearingDeg}°)`, icon: 'compass-outline' as const },
+            ] as const
+          ).map((item) => {
+            const selected = activeSection === item.key;
             return (
-              <View
-                key={r.name}
-                style={[styles.prayerRow, isActive && styles.prayerRowActive]}
+              <TouchableOpacity
+                key={item.key}
+                style={[styles.sectionPill, selected && styles.sectionPillActive]}
+                onPress={() => setActiveSection(item.key)}
               >
-                <View
-                  style={[
-                    styles.leftIndicator,
-                    isActive && { backgroundColor: colors.brandPrimary },
-                  ]}
+                <Ionicons
+                  name={item.icon}
+                  size={14}
+                  color={selected ? '#000000' : colors.greyLight}
                 />
-                <Text style={[styles.prayerName, isActive && { color: colors.white }]}>
-                  {r.name}
-                </Text>
                 <Text
                   style={[
-                    styles.prayerTime,
-                    isActive && { color: colors.brandPrimary },
+                    styles.sectionPillText,
+                    selected && styles.sectionPillTextActive,
                   ]}
                 >
-                  {formatPrayerTime(r.time)}
+                  {item.label}
                 </Text>
-              </View>
+              </TouchableOpacity>
             );
           })}
         </View>
 
-        {/* Auto-pause Toggle */}
-        <View style={styles.switchCard}>
-          <Text style={styles.switchLabel}>Auto-pause playback at Adhan</Text>
-          <Switch
-            value={settings.autoPauseOnAdhan}
-            onValueChange={(v) =>
-              updateSettings({ ...settings, autoPauseOnAdhan: v })
-            }
-            trackColor={{ false: '#3e3e3e', true: colors.brandPrimary }}
-            thumbColor="#fff"
-          />
-        </View>
+        {activeSection === 'qibla' ? (
+          <View style={styles.compassCard}>
+            <Text style={styles.compassTitle}>Qibla Direction</Text>
+            <Text style={styles.compassBearing}>{bearingDeg}° from North</Text>
 
-        {/* Bottom Section — Qibla Compass */}
-        <View style={styles.compassCard}>
-          <Text style={styles.compassTitle}>Qibla Direction</Text>
-          <Text style={styles.compassBearing}>{bearingDeg}° from North</Text>
+            <View style={styles.compassWrap}>
+              <Svg width={200} height={200} viewBox="0 0 200 200">
+                <Circle
+                  cx={100}
+                  cy={100}
+                  r={90}
+                  stroke="#2E2E2E"
+                  strokeWidth={3}
+                  fill="#121212"
+                />
+                <Circle
+                  cx={100}
+                  cy={100}
+                  r={72}
+                  stroke="rgba(52, 136, 136, 0.35)"
+                  strokeWidth={1}
+                  fill="none"
+                />
+                <Line
+                  x1={100}
+                  y1={14}
+                  x2={100}
+                  y2={24}
+                  stroke={colors.greyInactive}
+                  strokeWidth={2}
+                />
+                <Polygon
+                  points="100,24 110,104 100,92 90,104"
+                  fill={colors.brandPrimary}
+                  transform={`rotate(${needleRot} 100 100)`}
+                />
+                <Polygon
+                  points="100,174 108,104 100,112 92,104"
+                  fill="#444444"
+                  transform={`rotate(${needleRot} 100 100)`}
+                />
+                <Circle cx={100} cy={100} r={6} fill={colors.white} />
+              </Svg>
+            </View>
 
-          <View style={styles.compassWrap}>
-            <Svg width={200} height={200} viewBox="0 0 200 200">
-              <Circle
-                cx={100}
-                cy={100}
-                r={90}
-                stroke="#2E2E2E"
-                strokeWidth={3}
-                fill="#121212"
-              />
-              <Circle
-                cx={100}
-                cy={100}
-                r={72}
-                stroke="rgba(212, 175, 55, 0.25)"
-                strokeWidth={1}
-                fill="none"
-              />
-              <Line
-                x1={100}
-                y1={14}
-                x2={100}
-                y2={24}
-                stroke={colors.greyInactive}
-                strokeWidth={2}
-              />
-              <Polygon
-                points="100,24 110,104 100,92 90,104"
-                fill={colors.goldAccent}
-                transform={`rotate(${needleRot} 100 100)`}
-              />
-              <Polygon
-                points="100,174 108,104 100,112 92,104"
-                fill="#444444"
-                transform={`rotate(${needleRot} 100 100)`}
-              />
-              <Circle cx={100} cy={100} r={6} fill={colors.white} />
-            </Svg>
+            <Text style={styles.compassNote}>
+              {error
+                ? `Exact Qibla bearing: ${bearingDeg}° (sensor compass available on mobile devices)`
+                : `Heading ${compassDegree}° ${compassDirection} · Align teal needle upward`}
+            </Text>
           </View>
+        ) : (
+          <>
+            {/* Top Section — Next Prayer Hero */}
+            <View style={styles.heroCard}>
+              <Text style={styles.nextOverline}>NEXT PRAYER</Text>
+              <Text style={styles.nextName}>{schedule.nextPrayerName}</Text>
+              <Text style={styles.countdown}>
+                {formatHMS(schedule.nextPrayerTime, now)}
+              </Text>
+              <Text style={styles.fastingMeta}>
+                Sahar Ends {formatPrayerTime(schedule.saharEnd)} · Iftar{' '}
+                {formatPrayerTime(schedule.iftar)}
+              </Text>
+            </View>
 
-          <Text style={styles.compassNote}>
-            {error
-              ? `Exact Qibla bearing: ${bearingDeg}° (sensor compass available on mobile devices)`
-              : `Heading ${compassDegree}° ${compassDirection} · Align gold needle upward`}
-          </Text>
-        </View>
+            {/* 5-Row Schedule Table */}
+            <View style={styles.tableCard}>
+              {rows.map((r) => {
+                const isActive = r.name === schedule.nextPrayerName;
+                return (
+                  <View
+                    key={r.name}
+                    style={[styles.prayerRow, isActive && styles.prayerRowActive]}
+                  >
+                    <View
+                      style={[
+                        styles.leftIndicator,
+                        isActive && { backgroundColor: colors.brandPrimary },
+                      ]}
+                    />
+                    <Text style={[styles.prayerName, isActive && { color: colors.white }]}>
+                      {r.name}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.prayerTime,
+                        isActive && { color: colors.brandPrimary },
+                      ]}
+                    >
+                      {formatPrayerTime(r.time)}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+
+            {/* Auto-pause Toggle */}
+            <View style={styles.switchCard}>
+              <Text style={styles.switchLabel}>Auto-pause playback at Adhan</Text>
+              <Switch
+                value={settings.autoPauseOnAdhan}
+                onValueChange={(v) =>
+                  updateSettings({ ...settings, autoPauseOnAdhan: v })
+                }
+                trackColor={{ false: '#3e3e3e', true: colors.brandPrimary }}
+                thumbColor="#fff"
+              />
+            </View>
+
+            {/* Compact Qibla Preview Card (also reachable via top Qibla tab) */}
+            <TouchableOpacity
+              style={styles.qiblaCompactCard}
+              onPress={() => setActiveSection('qibla')}
+              activeOpacity={0.85}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Ionicons name="compass-outline" size={20} color={colors.brandPrimary} />
+                <View>
+                  <Text style={styles.qiblaCompactTitle}>Qibla Compass</Text>
+                  <Text style={styles.qiblaCompactSub}>{bearingDeg}° from North</Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.greyInactive} />
+            </TouchableOpacity>
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -285,50 +338,78 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '600',
   },
+  sectionToggleRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginHorizontal: 16,
+    marginBottom: 12,
+  },
+  sectionPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#181818',
+  },
+  sectionPillActive: {
+    backgroundColor: '#FFFFFF',
+  },
+  sectionPillText: {
+    color: colors.greyLight,
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  sectionPillTextActive: {
+    color: '#000000',
+  },
   heroCard: {
     backgroundColor: '#181818',
     marginHorizontal: 16,
     borderRadius: 12,
-    padding: 20,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 10,
   },
   nextOverline: {
     color: colors.greyInactive,
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
     letterSpacing: 1.2,
   },
   nextName: {
     color: colors.white,
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: '800',
-    marginTop: 4,
+    marginTop: 2,
   },
   countdown: {
     color: colors.brandPrimary,
-    fontSize: 34,
+    fontSize: 28,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
-    marginTop: 4,
+    marginTop: 2,
   },
   fastingMeta: {
     color: colors.greyLight,
-    fontSize: 12.5,
-    marginTop: 10,
+    fontSize: 12,
+    marginTop: 6,
   },
   tableCard: {
     backgroundColor: '#181818',
     marginHorizontal: 16,
     borderRadius: 12,
     overflow: 'hidden',
-    marginBottom: 14,
+    marginBottom: 10,
   },
   prayerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
-    paddingRight: 18,
+    paddingVertical: 10,
+    paddingRight: 16,
     borderBottomWidth: 1,
     borderBottomColor: '#222222',
   },
@@ -337,7 +418,7 @@ const styles = StyleSheet.create({
   },
   leftIndicator: {
     width: 4,
-    height: 24,
+    height: 20,
     borderRadius: 2,
     backgroundColor: 'transparent',
     marginRight: 14,
@@ -345,12 +426,12 @@ const styles = StyleSheet.create({
   prayerName: {
     flex: 1,
     color: colors.greyLight,
-    fontSize: 15.5,
+    fontSize: 14.5,
     fontWeight: '700',
   },
   prayerTime: {
     color: colors.white,
-    fontSize: 15.5,
+    fontSize: 14.5,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
@@ -361,14 +442,37 @@ const styles = StyleSheet.create({
     backgroundColor: '#181818',
     marginHorizontal: 16,
     borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginBottom: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 10,
   },
   switchLabel: {
     color: colors.white,
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '600',
+  },
+  qiblaCompactCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#162424',
+    marginHorizontal: 16,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(52, 136, 136, 0.35)',
+  },
+  qiblaCompactTitle: {
+    color: colors.white,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  qiblaCompactSub: {
+    color: colors.brandPrimary,
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 1,
   },
   compassCard: {
     backgroundColor: '#181818',
@@ -383,7 +487,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   compassBearing: {
-    color: colors.goldAccent,
+    color: colors.brandPrimary,
     fontSize: 14,
     fontWeight: '700',
     marginTop: 4,

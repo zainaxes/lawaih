@@ -94,6 +94,7 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
 
   const {
     catalog,
+    isCatalogLoading,
     playback,
     playTrack,
     playLiveStream,
@@ -340,9 +341,35 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
                 />
               </button>
               <span style={{ color: ENCORE.textSecondary, fontSize: 13, fontWeight: 600 }}>
-                {resolved.isRadio
-                  ? `${streams.length} live channels`
-                  : `${tracks.length}${hasMore ? '+' : ''} verified tracks`}
+                {resolved.isRadio ? (
+                  isCatalogLoading && streams.length === 0 ? (
+                    <span
+                      className="encore-skeleton"
+                      style={{
+                        display: 'inline-block',
+                        width: 112,
+                        height: 14,
+                        borderRadius: 9999,
+                        verticalAlign: 'middle',
+                      }}
+                    />
+                  ) : (
+                    `${streams.length} live channels`
+                  )
+                ) : (loading || isCatalogLoading) && tracks.length === 0 ? (
+                  <span
+                    className="encore-skeleton"
+                    style={{
+                      display: 'inline-block',
+                      width: 120,
+                      height: 14,
+                      borderRadius: 9999,
+                      verticalAlign: 'middle',
+                    }}
+                  />
+                ) : (
+                  `${tracks.length}${hasMore ? '+' : ''} verified tracks`
+                )}
               </span>
             </div>
 

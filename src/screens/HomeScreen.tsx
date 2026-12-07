@@ -28,6 +28,7 @@ import { HorizontalShelf } from '../components/encore/HorizontalShelf';
 import { RadioCircleItem, RadioMixCard } from '../components/encore/RadioMixCard';
 import { observeShelfImpression } from '../services/telemetryService';
 import { getPinnedQuickPickIds } from '../services/phase2Service';
+import { getCanonicalScholarAvatar, normalizeBookTitle } from '../utils/catalogHygiene';
 
 const ObservedShelfSlot: React.FC<{
   track: Track;
@@ -59,6 +60,8 @@ interface QuickPickItem {
   playLive?: LiveStream;
   isLikedTile?: boolean;
   isScholarTile?: boolean;
+  scholarId?: string;
+  scholarSlug?: string;
 }
 
 interface RadioShelfItem {
@@ -198,6 +201,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   }, [allReciters, onboarding.scholarIds]);
 
   // "Picked For You" shelf powered by /api/feed/personalized + local chosen scholar tracks
+  // Strictly excludes tracks already surfaced in primaryRecShelf so adjacent rows never duplicate.
   const pickedForYouTracks = useMemo<Track[]>(() => {
     const chosenScholars = new Set(onboarding.scholarIds || []);
     const chosenLangs = new Set((onboarding.languages || []).map((l) => l.toLowerCase()));
@@ -208,10 +212,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     ) {
       return [];
     }
+    const primaryIds = new Set((primaryRecShelf?.tracks || []).map((t) => t.id));
     const apiTracks = (personalizedFeed?.pickedForYouTracks || []).filter(
-      (t) => !isGarbageTrack(t)
+      (t) => !isGarbageTrack(t) && !primaryIds.has(t.id)
     );
     const localMatched = allTracks.filter((t) => {
+      if (primaryIds.has(t.id)) return false;
       if (chosenScholars.has(t.reciter_id)) return true;
       if (chosenLangs.size > 0 && Array.isArray(t.genre_tags)) {
         return t.genre_tags.some((g) => chosenLangs.has(g.toLowerCase()));
@@ -234,7 +240,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       ),
       10
     );
-  }, [allTracks, onboarding.scholarIds, onboarding.languages, personalizedFeed]);
+  }, [allTracks, onboarding.scholarIds, onboarding.languages, personalizedFeed, primaryRecShelf]);
 
   // Prioritize books matching user's chosen languages
   const personalizedBooks = useMemo(() => {
@@ -298,12 +304,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return map;
   }, [allTracks]);
 
-  // Strict category isolation + 1-per-scholar diversity interleaver (NEVER duplicates Picked For You)
+  // Strict category isolation + 1-per-scholar diversity interleaver
+  // NEVER duplicates cards already rendered in primaryRecShelf, Picked For You, or Recently Played
   const bayanAndTrending = useMemo(() => {
-    const pickedIds = new Set(pickedForYouTracks.map((t) => t.id));
+    const excludedIds = new Set<string>([
+      ...(primaryRecShelf?.tracks || []).map((t) => t.id),
+      ...pickedForYouTracks.map((t) => t.id),
+      ...(recentTracks.length >= 5 ? recentTracks.map((t) => t.id) : []),
+    ]);
     const bayans = allTracks.filter(
       (t) =>
-        !pickedIds.has(t.id) &&
+        !excludedIds.has(t.id) &&
         matchesCategoryHint(t, ['bayan', 'lecture', 'khutbah', 'sermon', 'fiqah']) &&
         !matchesCategoryHint(t, ['quran', 'tilawat', 'surah', 'naat', 'nasheed', 'kalam', 'tafsir', 'tadabbur']) &&
         !/\b(surah|tilawat|naat|kalam|sabz\s*gumbad|tadabbur|tafsir)\b/i.test(t.title || '')
@@ -320,7 +331,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           ...selectDiverseByScholar(
             allTracks.filter(
               (t) =>
-                !pickedIds.has(t.id) &&
+                !excludedIds.has(t.id) &&
                 !diverseBayans.some(
                   (d) => (d.reciter_id || d.reciter?.slug || d.id) === (t.reciter_id || t.reciter?.slug || t.id)
                 )
@@ -332,7 +343,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         ]
       : diverseBayans;
     return dedupeShelfTracks(merged, 10);
-  }, [allTracks, pickedForYouTracks]);
+  }, [allTracks, primaryRecShelf, pickedForYouTracks, recentTracks]);
 
   // Popular Series & Complete Quran (strict 1 per scholar/collection, diverse covers)
   const quranAndSeries = useMemo(() => {
@@ -547,9 +558,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       .map((rec) => ({
         id: `qp-picked-${rec.id}`,
         title: rec.name,
-        imageUri: rec.avatar_url || null,
-        categoryHint: 'scholar',
+        imageUri: getCanonicalScholarAvatar(rec),
+        categoryHint: rec.slug || 'scholar',
         isScholarTile: true,
+        scholarId: rec.id,
+        scholarSlug: rec.slug,
         accentSeed: rec.name,
         targetPath: `/scholar/${encodeURIComponent(rec.slug)}`,
         playTracks: (tracksByReciter.get(rec.id) || pickedForYouTracks).slice(0, 20),
@@ -649,9 +662,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         ? {
             id: `qp-scholar-${featuredScholar.id}`,
             title: featuredScholar.name,
-            imageUri: featuredScholar.avatar_url || null,
-            categoryHint: 'scholar',
+            imageUri: getCanonicalScholarAvatar(featuredScholar),
+            categoryHint: featuredScholar.slug || 'scholar',
             isScholarTile: true,
+            scholarId: featuredScholar.id,
+            scholarSlug: featuredScholar.slug,
             accentSeed: featuredScholar.name,
             targetPath: `/scholar/${encodeURIComponent(featuredScholar.slug)}`,
             playTracks: featuredScholarTracks.slice(0, 20),
@@ -903,10 +918,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       ) : (
                         <SmartArtwork
                           uri={item.imageUri}
+                          seedId={item.scholarId || item.id}
                           title={item.title}
                           subtitle={item.subtitle}
-                          categoryHint={item.categoryHint}
-                          variant="category"
+                          categoryHint={item.isScholarTile ? item.scholarSlug || 'scholar' : item.categoryHint}
+                          variant={item.isScholarTile ? 'scholar' : 'category'}
+                          isPortrait={Boolean(item.isScholarTile)}
                           size={tileHeight}
                           borderRadius={0}
                         />
@@ -922,6 +939,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                           fontSize: isDesktop ? 13.5 : 12.5,
                           fontWeight: 700,
                           lineHeight: isRtlText(item.title) ? 1.45 : 1.25,
+                          unicodeBidi: 'plaintext',
                           display: '-webkit-box',
                           WebkitLineClamp: 2,
                           WebkitBoxOrient: 'vertical',
@@ -1117,10 +1135,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 return (
                   <EncoreCard
                     key={reciter.id}
+                    seedId={reciter.id}
+                    variant="scholar"
+                    categoryHint={reciter.slug}
                     shape="circle"
                     title={reciter.name}
                     subtitle="Scholar"
-                    imageUri={reciter.avatar_url}
+                    imageUri={getCanonicalScholarAvatar(reciter)}
                     compact={!isDesktop}
                     isPlaying={isPlayingReciter}
                     onPress={() =>
@@ -1220,7 +1241,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   seedId={book.id}
                   variant="book"
                   shape="portrait"
-                  title={book.title}
+                  title={normalizeBookTitle(book.title)}
                   subtitle={`${book.author?.name || 'Sunni Scholar'} · ${book.language}`}
                   subject={book.category}
                   imageUri={book.cover_url}

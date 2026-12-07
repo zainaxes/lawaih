@@ -95,14 +95,15 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
           gridTemplateColumns:
             typeof index === 'number'
               ? showCategory
-                ? '32px minmax(0, 1.8fr) minmax(0, 1fr) 128px'
-                : '32px minmax(0, 1fr) 124px'
-              : 'minmax(0, 1fr) 116px',
+                ? '32px minmax(0, 1.8fr) minmax(0, 1fr) auto'
+                : '32px minmax(0, 1fr) auto'
+              : 'minmax(0, 1fr) auto',
           alignItems: 'center',
-          gap: 12,
+          columnGap: 12,
           cursor: 'pointer',
           backgroundColor: isActive ? 'rgba(255,255,255,0.06)' : 'transparent',
           transition: 'background-color 140ms ease',
+          minWidth: 0,
         }}
       >
         {typeof index === 'number' ? (
@@ -145,6 +146,7 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
             alignItems: 'center',
             gap: 12,
             minWidth: 0,
+            overflow: 'hidden',
           }}
         >
           <SmartArtwork
@@ -158,16 +160,10 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
             size={40}
             borderRadius={ENCORE.radiusThumbSm}
           />
-          <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
             <div
               dir="auto"
-              onClick={(e) => {
-                if (onTrackLinkPress) {
-                  e.stopPropagation();
-                  onTrackLinkPress(track);
-                }
-              }}
-              className={onTrackLinkPress ? 'encore-link-hover' : undefined}
+              title={track.title}
               style={{
                 color: isActive ? ENCORE.accentGreen : ENCORE.textPrimary,
                 fontSize: 15,
@@ -176,6 +172,7 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
+                unicodeBidi: 'plaintext',
               }}
             >
               {track.title}
@@ -237,7 +234,9 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'flex-end',
-            gap: 10,
+            gap: compact ? 6 : 10,
+            flexShrink: 0,
+            whiteSpace: 'nowrap',
           }}
         >
           <button

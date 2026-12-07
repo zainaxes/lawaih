@@ -17,6 +17,7 @@ import { getAllBookProgress } from '../services/bookStorage';
 import { Book, BookProgress } from '../types/catalog';
 import { EncoreCard } from '../components/encore/EncoreCard';
 import { SmartArtwork } from '../components/SmartArtwork';
+import { normalizeBookTitle } from '../utils/catalogHygiene';
 
 interface BooksScreenProps {
   initialSubject?: string;
@@ -247,8 +248,23 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
                 Sunni Kutub
               </h1>
               <div style={{ color: ENCORE.textSecondary, fontSize: 13.5, marginTop: 6 }}>
-                {filteredBooks.length}
-                {hasMore ? '+' : ''} verified books · {offlineBooks.length} saved offline
+                {(isCatalogLoading || isFetchingBooks) && filteredBooks.length === 0 ? (
+                  <span
+                    className="encore-skeleton"
+                    style={{
+                      display: 'inline-block',
+                      width: 156,
+                      height: 14,
+                      borderRadius: 9999,
+                      verticalAlign: 'middle',
+                    }}
+                  />
+                ) : (
+                  <>
+                    {filteredBooks.length}
+                    {hasMore ? '+' : ''} verified books · {offlineBooks.length} saved offline
+                  </>
+                )}
               </div>
             </div>
 
@@ -428,7 +444,7 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
                   >
                     <SmartArtwork
                       uri={book.cover_url}
-                      title={book.title}
+                      title={normalizeBookTitle(book.title)}
                       subtitle={book.author?.name}
                       subject={book.category}
                       seedId={book.id}
@@ -444,12 +460,13 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
                           color: ENCORE.textPrimary,
                           fontSize: 13.5,
                           fontWeight: 700,
+                          unicodeBidi: 'plaintext',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        {book.title}
+                        {normalizeBookTitle(book.title)}
                       </div>
                       <div
                         style={{
@@ -540,7 +557,7 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
                     seedId={book.id}
                     variant="book"
                     shape="portrait"
-                    title={book.title}
+                    title={normalizeBookTitle(book.title)}
                     subtitle={`${book.author?.name || 'Sunni Scholar'} · ${book.language}${
                       book.page_count && book.page_count > 0 && book.page_count !== 120 && book.page_count !== 100 ? ` · ${book.page_count}p` : ''
                     }`}
@@ -601,7 +618,7 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
             key={book.id}
             compact
             shape="portrait"
-            title={book.title}
+            title={normalizeBookTitle(book.title)}
             subtitle={book.author?.name || book.language}
             imageUri={book.cover_url}
             onPress={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}

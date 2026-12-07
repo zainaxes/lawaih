@@ -269,7 +269,17 @@ export const DevicePickerPopover: React.FC<DevicePickerPopoverProps> = ({
               Stream Quality
             </span>
             <span style={{ color: ENCORE.accentGreen, fontSize: 11.5, fontWeight: 700 }}>
-              Active: {activeTier.toUpperCase()}
+              {(() => {
+                const tierLabel =
+                  activeTier === 'low'
+                    ? 'Data Saver'
+                    : activeTier === 'medium'
+                    ? 'Standard'
+                    : 'High';
+                return qualityPref === 'auto'
+                  ? `Active: Auto (${tierLabel})`
+                  : `Active: ${tierLabel}`;
+              })()}
             </span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>

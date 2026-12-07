@@ -258,7 +258,12 @@ export const LegalPageScreen: React.FC<LegalPageScreenProps> = ({
         style={{
           minHeight: '100%',
           backgroundColor: ENCORE.bgBase,
-          padding: isDesktop ? '28px 36px 96px' : '20px 16px 140px',
+          paddingTop: isDesktop ? 28 : 20,
+          paddingLeft: isDesktop ? 36 : 16,
+          paddingRight: isDesktop ? 36 : 16,
+          paddingBottom: isDesktop
+            ? 'calc(var(--player-bar-height, 88px) + 48px)'
+            : 'calc(var(--player-bar-height, 88px) + 96px)',
           maxWidth: 820,
         }}
       >

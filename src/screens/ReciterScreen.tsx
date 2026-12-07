@@ -27,6 +27,7 @@ import { Reciter, Track } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
 import { EncoreCard } from '../components/encore/EncoreCard';
 import { EncoreTrackRow } from '../components/encore/EncoreTrackRow';
+import { getCanonicalScholarAvatar } from '../utils/catalogHygiene';
 
 interface ReciterScreenProps {
   reciterSlug: string;
@@ -610,7 +611,10 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
             }}
           >
             <SmartArtwork
-              uri={reciter.avatar_url}
+              uri={getCanonicalScholarAvatar(reciter)}
+              seedId={reciter.id}
+              categoryHint={reciter.slug}
+              variant="scholar"
               title={reciter.name}
               size={isDesktop ? 192 : 120}
               borderRadius={isDesktop ? 96 : 60}

@@ -1033,7 +1033,9 @@ function buildSitemapXml(urls) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items}\n</urlset>`;
 }
 
-async function handleSitemaps(pathname, env) {
+async function handleSitemaps(pathname, env, hostname = '') {
+  const isCreatorHost = hostname.startsWith('creator.') || hostname.startsWith('creators.');
+
   if (pathname === '/llms.txt') {
     const llmsBody = [
       '# Lawaih (لوائح)',
@@ -1072,13 +1074,35 @@ async function handleSitemaps(pathname, env) {
   }
 
   if (pathname === '/robots.txt') {
-    const body = [
-      'User-agent: *',
-      'Allow: /',
-      'Disallow: /api/',
-      'Disallow: /search?',
-      `Sitemap: ${SITE_ORIGIN}/sitemap.xml`,
-    ].join('\n');
+    const body = isCreatorHost
+      ? [
+          'User-agent: *',
+          'Allow: /',
+          'Allow: /marketing/',
+          'Allow: /get-started',
+          'Allow: /access',
+          'Allow: /publishing',
+          'Allow: /guide',
+          'Allow: /support',
+          'Disallow: /dashboard',
+          'Disallow: /admin',
+          'Disallow: /login',
+          'Disallow: /onboarding',
+          'Disallow: /upload',
+          'Disallow: /content',
+          'Disallow: /profile',
+          'Disallow: /api/',
+          '',
+          'Sitemap: https://creator.lawaih.zainaxes.com/sitemap.xml',
+          '',
+        ].join('\n')
+      : [
+          'User-agent: *',
+          'Allow: /',
+          'Disallow: /api/',
+          'Disallow: /search?',
+          `Sitemap: ${SITE_ORIGIN}/sitemap.xml`,
+        ].join('\n');
     return new Response(body, {
       status: 200,
       headers: {
@@ -1091,6 +1115,36 @@ async function handleSitemaps(pathname, env) {
 
   if (pathname === '/sitemap.xml') {
     const today = new Date().toISOString().slice(0, 10);
+    if (isCreatorHost) {
+      const creatorOrigin = 'https://creator.lawaih.zainaxes.com';
+      const creatorPages = [
+        { path: '/', changefreq: 'weekly', priority: '1.0' },
+        { path: '/marketing/listen/', changefreq: 'weekly', priority: '0.9' },
+        { path: '/marketing/about-us/', changefreq: 'monthly', priority: '0.85' },
+        { path: '/marketing/legal-notice/', changefreq: 'monthly', priority: '0.5' },
+        { path: '/get-started', changefreq: 'monthly', priority: '0.8' },
+        { path: '/access', changefreq: 'monthly', priority: '0.8' },
+        { path: '/publishing', changefreq: 'monthly', priority: '0.75' },
+        { path: '/guide', changefreq: 'monthly', priority: '0.75' },
+        { path: '/support', changefreq: 'monthly', priority: '0.65' },
+      ];
+      const xml = buildSitemapXml(
+        creatorPages.map((p) => ({
+          loc: `${creatorOrigin}${p.path}`,
+          lastmod: today,
+          changefreq: p.changefreq,
+          priority: p.priority,
+        }))
+      );
+      return new Response(xml, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/xml; charset=utf-8',
+          'Cache-Control': 'public, max-age=3600',
+          ...SECURITY_HEADERS,
+        },
+      });
+    }
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <sitemap><loc>${SITE_ORIGIN}/sitemaps/static.xml</loc><lastmod>${today}</lastmod></sitemap>
@@ -1196,7 +1250,7 @@ async function handleSitemaps(pathname, env) {
 async function resolveRouteSeo(pathname, env, searchParams = null) {
   const cleanPath = pathname.replace(/\/+$/, '') || '/';
   const canonical = `${SITE_ORIGIN}${cleanPath === '/' ? '/' : cleanPath}`;
-  const defaultImage = `${SITE_ORIGIN}/pwa-512x512.png`;
+  const defaultImage = `${SITE_ORIGIN}/og-image.png`;
   const defaultMeta = {
     status: 200,
     title: 'Lawaih — Free Ahl-us-Sunnah Audio, Quran & Sunni Kutub',
@@ -1222,7 +1276,7 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
           '@type': 'Organization',
           name: 'Lawaih',
           url: SITE_ORIGIN,
-          logo: defaultImage,
+          logo: `${SITE_ORIGIN}/pwa-512x512.png`,
         },
         ...(cleanPath === '/'
           ? [
@@ -1294,6 +1348,16 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
       status: 200,
       title: LEGAL_SEO_META[cleanPath].title,
       description: LEGAL_SEO_META[cleanPath].description,
+    };
+  }
+
+  if (cleanPath === '/settings') {
+    return {
+      ...defaultMeta,
+      status: 200,
+      title: 'Settings · Lawaih',
+      description: 'Manage Lawaih playback preferences, audio quality, account sync, and offline storage.',
+      noindex: true,
     };
   }
 
@@ -1485,10 +1549,10 @@ function injectSeoIntoHtml(html, seo) {
   const safeTitle = escapeHtml(seo.title);
   const safeDesc = escapeHtml(seo.description);
   const safeCanonical = escapeHtml(seo.canonical);
-  const safeImage = escapeHtml(seo.image || `${SITE_ORIGIN}/pwa-512x512.png`);
+  const safeImage = escapeHtml(seo.image || `${SITE_ORIGIN}/og-image.png`);
   const extraHead = [
     `<link rel="canonical" href="${safeCanonical}" />`,
-    seo.noindex ? '<meta name="robots" content="noindex, nofollow" />' : '<meta name="robots" content="index, follow" />',
+    seo.noindex ? '<meta name="robots" content="noindex, follow" />' : '<meta name="robots" content="index, follow" />',
     `<meta property="og:url" content="${safeCanonical}" />`,
     seo.jsonLd ? `<script type="application/ld+json">${safeJsonLd(seo.jsonLd)}</script>` : '',
   ]
@@ -1734,24 +1798,79 @@ export default {
       return jsonResponse({ ok: true }, 200, 0);
     }
 
-    // Serve the static marketing site on creator.lawaih.zainaxes.com
-    if (hostname === 'creator.lawaih.zainaxes.com' && request.method === 'GET') {
-      if (pathname === '/about-us' || pathname === '/events' || pathname === '/legal-notice') {
-        return Response.redirect(`${url.origin}${pathname}/${url.search}`, 301);
+    // Purge legacy WordPress paths with real HTTP 404
+    const normMarketingPath = pathname.replace(/\/+$/, '') || '/';
+    if (
+      pathname.startsWith('/wp-content/') ||
+      pathname.startsWith('/wp-includes/') ||
+      pathname.startsWith('/marketing/wp-content/') ||
+      pathname.startsWith('/marketing/wp-includes/')
+    ) {
+      return new Response(
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><title>404 — Not Found | Lawaih</title><meta name="robots" content="noindex, follow"/></head><body style="background:#162424;color:#E5E5E7;font-family:sans-serif;padding:48px"><h1>404 — Page not found</h1><p><a href="https://creator.lawaih.zainaxes.com/" style="color:#6FB3B3">Back to Lawaih</a></p></body></html>',
+        { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, follow', ...SECURITY_HEADERS } }
+      );
+    }
+
+    if (normMarketingPath === '/marketing/events') {
+      return Response.redirect(`https://creator.lawaih.zainaxes.com/marketing/listen/${url.search}`, 301);
+    }
+
+    // Serve the clean static marketing site & redirects on creator.lawaih.zainaxes.com
+    if (
+      hostname === 'creator.lawaih.zainaxes.com' &&
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      !url.searchParams.has('code') &&
+      !url.searchParams.has('error')
+    ) {
+      const creatorRedirects = {
+        '/privacy': 'https://lawaih.zainaxes.com/privacy',
+        '/privacy-policy': 'https://lawaih.zainaxes.com/privacy',
+        '/terms': 'https://lawaih.zainaxes.com/terms',
+        '/terms-and-conditions': 'https://lawaih.zainaxes.com/terms',
+        '/dmca': 'https://lawaih.zainaxes.com/dmca',
+        '/copyright': 'https://lawaih.zainaxes.com/dmca',
+        '/license': 'https://lawaih.zainaxes.com/dmca',
+        '/events': 'https://creator.lawaih.zainaxes.com/marketing/listen/',
+        '/listen': 'https://creator.lawaih.zainaxes.com/marketing/listen/',
+        '/about-us': 'https://creator.lawaih.zainaxes.com/marketing/about-us/',
+        '/legal-notice': 'https://creator.lawaih.zainaxes.com/marketing/legal-notice/',
+        '/marketing': 'https://creator.lawaih.zainaxes.com/',
+      };
+      if (creatorRedirects[normMarketingPath]) {
+        return Response.redirect(creatorRedirects[normMarketingPath], 301);
       }
-      if (
-        pathname === '/' ||
-        pathname === '/about-us/' ||
-        pathname === '/events/' ||
-        pathname === '/legal-notice/' ||
-        pathname.startsWith('/wp-content/') ||
-        pathname.startsWith('/wp-includes/')
-      ) {
-        const cleanPath = pathname.split('%3F')[0];
-        const assetPath = `/marketing${cleanPath}`;
-        const assetUrl = new URL(assetPath + url.search, url.origin);
-        return env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+      if (pathname === '/') {
+        return env.ASSETS.fetch(new Request(new URL('/marketing/index.html', url.origin).toString(), request));
       }
+    }
+
+    if (pathname === '/marketing' || pathname === '/marketing/' || pathname.startsWith('/marketing/')) {
+      if (pathname === '/marketing' || pathname === '/marketing/') {
+        return Response.redirect('https://creator.lawaih.zainaxes.com/', 301);
+      }
+      if (pathname === '/marketing/listen' || pathname === '/marketing/about-us' || pathname === '/marketing/legal-notice') {
+        return Response.redirect(`https://creator.lawaih.zainaxes.com${pathname}/${url.search}`, 301);
+      }
+      const validMarketing = {
+        '/marketing/listen/': '/marketing/listen/index.html',
+        '/marketing/about-us/': '/marketing/about-us/index.html',
+        '/marketing/legal-notice/': '/marketing/legal-notice/index.html',
+      };
+      if (validMarketing[pathname]) {
+        return env.ASSETS.fetch(new Request(new URL(validMarketing[pathname], url.origin).toString(), request));
+      }
+      if (pathname.startsWith('/marketing/assets/')) {
+        const assetRes = await env.ASSETS.fetch(request);
+        const assetCt = (assetRes.headers.get('content-type') || '').toLowerCase();
+        if (assetRes.ok && !assetCt.includes('text/html')) {
+          return assetRes;
+        }
+      }
+      return new Response(
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><title>404 — Not Found | Lawaih</title><meta name="robots" content="noindex, follow"/></head><body style="background:#162424;color:#E5E5E7;font-family:sans-serif;padding:48px"><h1>404 — Page not found</h1><p><a href="https://creator.lawaih.zainaxes.com/" style="color:#6FB3B3">Back to Lawaih</a></p></body></html>',
+        { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, follow', ...SECURITY_HEADERS } }
+      );
     }
 
     const phaseUpgradeResp = await handlePhaseUpgradeRoutes(request, env, url, CORS_HEADERS);
@@ -2089,7 +2208,7 @@ export default {
       pathname === '/sitemap.xml' ||
       pathname.startsWith('/sitemaps/')
     ) {
-      const seoResp = await handleSitemaps(pathname, env);
+      const seoResp = await handleSitemaps(pathname, env, hostname);
       if (seoResp) return seoResp;
     }
 

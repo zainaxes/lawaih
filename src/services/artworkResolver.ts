@@ -41,6 +41,27 @@ export function isSyntheticPlaceholderUrl(url?: string | null): boolean {
   return /\/api\/art\//i.test(trimmed);
 }
 
+const WATERMARKED_COVER_RE =
+  /(dar[-_]?ahle[-_]?sunnat|darahlesunnat|facebook\.com|fb\.com|fbcdn\.net|instagram\.com|whatsapp|t\.me\/|telegram|watermark|kitabosunnat|scribd|pdfdrive)/i;
+
+/**
+ * Flags third-party watermarked scanned book covers (e.g., Facebook URLs like
+ * darahlesunnat, fbcdn, social-media stamps) so Lawaih cleanly falls back to
+ * its typographic editorial hardcover cover template.
+ */
+export function isWatermarkedCoverUrl(
+  url?: string | null,
+  bookTitle?: string | null,
+  pdfUrl?: string | null
+): boolean {
+  if (url && WATERMARKED_COVER_RE.test(url)) return true;
+  if (url && /archive\.org/i.test(url)) {
+    const context = `${url} ${pdfUrl || ''} ${bookTitle || ''}`;
+    if (WATERMARKED_COVER_RE.test(context)) return true;
+  }
+  return false;
+}
+
 /**
  * Strictly bans blurry Archive.org auto-generated audio waveforms/spectrograms,
  * generic site logos/banners, and synthetic placeholder thumbnails on ALL audio categories
@@ -149,14 +170,18 @@ export function resolveBookCoverUrl(
 ): string | null {
   // 1. Pre-verified direct hosted cover (Archive.org per-volume BookReader / service cover or HuggingFace wq*.jpg)
   if (bookId && bookCoverRegistry[bookId]) {
-    return bookCoverRegistry[bookId];
+    const candidate = bookCoverRegistry[bookId];
+    if (!isWatermarkedCoverUrl(candidate, null, pdfUrl)) {
+      return candidate;
+    }
   }
 
   // 2. Explicit real cover_url from DB
   if (
     rawCoverUrl &&
     !isSyntheticPlaceholderUrl(rawCoverUrl) &&
-    !isKnownDuplicateCoverUrl(rawCoverUrl)
+    !isKnownDuplicateCoverUrl(rawCoverUrl) &&
+    !isWatermarkedCoverUrl(rawCoverUrl, null, pdfUrl)
   ) {
     const trimmed = rawCoverUrl.trim();
     if (
@@ -179,11 +204,19 @@ export function resolveBookCoverUrl(
 
   const archiveThumb =
     extractArchiveOrgCover(cleanPdf) || extractArchiveOrgCover(epubUrl);
-  if (archiveThumb && !isKnownDuplicateCoverUrl(archiveThumb)) {
+  if (
+    archiveThumb &&
+    !isKnownDuplicateCoverUrl(archiveThumb) &&
+    !isWatermarkedCoverUrl(archiveThumb, null, cleanPdf)
+  ) {
     return archiveThumb;
   }
 
-  if (cleanPdf && /archive\.org\/download\/[^/]+\/.+\.pdf$/i.test(cleanPdf)) {
+  if (
+    cleanPdf &&
+    /archive\.org\/download\/[^/]+\/.+\.pdf$/i.test(cleanPdf) &&
+    !isWatermarkedCoverUrl(cleanPdf, null, cleanPdf)
+  ) {
     return `/api/book-cover?pdf=${encodeURIComponent(cleanPdf)}`;
   }
 

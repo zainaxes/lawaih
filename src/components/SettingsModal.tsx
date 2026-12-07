@@ -21,9 +21,13 @@ const LAWAIH_LOGO = require('../assets/images/lawaih-logo.png');
 
 interface SettingsModalProps {
   onNavigate?: (path: string) => void;
+  onAfterClose?: () => void;
 }
 
-export const SettingsModal: React.FC<SettingsModalProps> = ({ onNavigate }) => {
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  onNavigate,
+  onAfterClose,
+}) => {
   const {
     settingsOpen,
     closeSettings,
@@ -46,14 +50,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onNavigate }) => {
   const [updateInfo, setUpdateInfo] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
+  const handleClose = () => {
+    closeSettings();
+    onAfterClose?.();
+  };
+
   useEffect(() => {
     if (!settingsOpen || Platform.OS !== 'web') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeSettings();
+      if (e.key === 'Escape') {
+        closeSettings();
+        onAfterClose?.();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [settingsOpen, closeSettings]);
+  }, [settingsOpen, closeSettings, onAfterClose]);
 
   if (!settingsOpen) return null;
 
@@ -134,24 +146,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onNavigate }) => {
       visible={settingsOpen}
       transparent
       animationType="slide"
-      onRequestClose={closeSettings}
+      onRequestClose={handleClose}
     >
-      <Pressable style={styles.backdrop} onPress={closeSettings}>
+      <Pressable style={styles.backdrop} onPress={handleClose}>
         <Pressable style={styles.card} onPress={(e) => e.stopPropagation()}>
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <View style={styles.headerRow}>
-              <View style={styles.brandRow}>
-                <Image
-                  source={LAWAIH_LOGO}
-                  style={styles.logo}
-                  resizeMode="contain"
-                />
-                <Text style={styles.title}>Settings</Text>
-              </View>
-              <TouchableOpacity onPress={closeSettings} style={styles.closeBtn}>
-                <Ionicons name="close" size={20} color="#B3B3B3" />
-              </TouchableOpacity>
+          <View style={styles.headerRow}>
+            <View style={styles.brandRow}>
+              <Image
+                source={LAWAIH_LOGO}
+                style={styles.logo}
+                resizeMode="contain"
+              />
+              <Text style={styles.title}>Settings</Text>
             </View>
+            <TouchableOpacity
+              onPress={handleClose}
+              style={styles.closeBtn}
+              accessibilityLabel="Close Settings"
+            >
+              <Ionicons name="close" size={20} color="#E5E5E7" />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollBody}
+          >
 
             <View style={styles.statsRow}>
               <View style={styles.statBox}>
@@ -244,9 +264,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onNavigate }) => {
                     typeof window !== 'undefined' &&
                     window.location.hostname.toLowerCase() === 'lawaih.zainaxes.com'
                   ) {
-                    window.location.href = 'https://creator.lawaih.zainaxes.com/';
+                    window.location.href = 'https://creator.lawaih.zainaxes.com/dashboard';
                   } else {
-                    onNavigate?.('/creators');
+                    onNavigate?.('/creators/dashboard');
                   }
                 }}
               >
@@ -306,17 +326,29 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#121212',
     borderRadius: 14,
-    padding: 20,
     maxWidth: 460,
     maxHeight: '88%',
     width: '100%',
     alignSelf: 'center',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 15,
+    backgroundColor: '#162424',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.08)',
+    zIndex: 10,
+  },
+  scrollBody: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 22,
   },
   brandRow: {
     flexDirection: 'row',
@@ -324,19 +356,19 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   logo: {
-    width: 32,
-    height: 32,
+    width: 30,
+    height: 30,
   },
   title: {
     color: colors.white,
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: 'rgba(255,255,255,0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },

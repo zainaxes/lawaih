@@ -25,6 +25,7 @@ export type ParsedRoute =
   | { name: 'studio' }
   | { name: 'admin_mlops' }
   | { name: 'download' }
+  | { name: 'settings' }
   | { name: 'creators'; subPath: string }
   | { name: 'notfound'; path: string };
 
@@ -132,6 +133,7 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   }
   if (normalized === '/library') return { name: 'library' };
   if (normalized === '/offline') return { name: 'offline' };
+  if (normalized === '/settings') return { name: 'settings' };
   if (normalized === '/tools/salah') return { name: 'tool', tool: 'salah' };
   if (normalized === '/tools/tasbih') return { name: 'tool', tool: 'tasbih' };
   if (normalized === '/tools/hijri') return { name: 'tool', tool: 'hijri' };

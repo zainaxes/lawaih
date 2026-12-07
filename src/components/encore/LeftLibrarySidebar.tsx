@@ -6,6 +6,7 @@ import { useLawaih } from '../../context/LawaihContext';
 import { Track } from '../../types/catalog';
 import { SmartArtwork } from '../SmartArtwork';
 import { CoverMosaic } from './CoverMosaic';
+import { getCanonicalScholarAvatar, normalizeBookTitle } from '../../utils/catalogHygiene';
 
 type SidebarFilter = 'all' | 'playlists' | 'scholars' | 'books' | 'offline';
 
@@ -581,10 +582,14 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
               onClick={() => onNavigate(`/scholar/${encodeURIComponent(rec.slug)}`)}
               thumb={
                 <SmartArtwork
-                  uri={rec.avatar_url}
+                  uri={getCanonicalScholarAvatar(rec)}
+                  seedId={rec.id}
+                  categoryHint={rec.slug}
+                  variant="scholar"
                   title={rec.name}
                   size={48}
                   borderRadius={24}
+                  isPortrait
                 />
               }
             />
@@ -592,25 +597,30 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
 
         {/* Books when filtered to Books */}
         {filter === 'books' &&
-          displayBooks.map((book) => (
-            <SidebarRow
-              key={book.id}
-              collapsed={collapsed}
-              active={currentPath === `/book/${encodeURIComponent(book.id)}`}
-              title={book.title}
-              subtitle={`Book · ${book.author?.name || 'Sunni Scholar'}`}
-              onClick={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}
-              thumb={
-                <SmartArtwork
-                  uri={book.cover_url}
-                  title={book.title}
-                  subtitle={book.author?.name}
-                  size={48}
-                  borderRadius={4}
-                />
-              }
-            />
-          ))}
+          displayBooks.map((book) => {
+            const cleanTitle = normalizeBookTitle(book.title);
+            return (
+              <SidebarRow
+                key={book.id}
+                collapsed={collapsed}
+                active={currentPath === `/book/${encodeURIComponent(book.id)}`}
+                title={cleanTitle}
+                subtitle={`Book · ${book.author?.name || 'Sunni Scholar'}`}
+                onClick={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}
+                thumb={
+                  <SmartArtwork
+                    uri={book.cover_url}
+                    seedId={book.id}
+                    variant="book"
+                    title={cleanTitle}
+                    subtitle={book.author?.name}
+                    size={48}
+                    borderRadius={4}
+                  />
+                }
+              />
+            );
+          })}
 
         {/* Offline items when filtered to Offline */}
         {filter === 'offline' &&
@@ -635,25 +645,30 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
           ))}
 
         {filter === 'offline' &&
-          offlineBooks.map((ob) => (
-            <SidebarRow
-              key={`offline-book-${ob.bookId}`}
-              collapsed={collapsed}
-              active={currentPath === `/book/${encodeURIComponent(ob.bookId)}`}
-              title={ob.book.title}
-              subtitle={`Offline PDF · ${ob.book.author?.name || 'Sunni Scholar'}`}
-              onClick={() => onNavigate(`/book/${encodeURIComponent(ob.bookId)}`)}
-              thumb={
-                <SmartArtwork
-                  uri={ob.book.cover_url}
-                  title={ob.book.title}
-                  subtitle={ob.book.author?.name}
-                  size={48}
-                  borderRadius={4}
-                />
-              }
-            />
-          ))}
+          offlineBooks.map((ob) => {
+            const cleanTitle = normalizeBookTitle(ob.book.title);
+            return (
+              <SidebarRow
+                key={`offline-book-${ob.bookId}`}
+                collapsed={collapsed}
+                active={currentPath === `/book/${encodeURIComponent(ob.bookId)}`}
+                title={cleanTitle}
+                subtitle={`Offline PDF · ${ob.book.author?.name || 'Sunni Scholar'}`}
+                onClick={() => onNavigate(`/book/${encodeURIComponent(ob.bookId)}`)}
+                thumb={
+                  <SmartArtwork
+                    uri={ob.book.cover_url}
+                    seedId={ob.bookId}
+                    variant="book"
+                    title={cleanTitle}
+                    subtitle={ob.book.author?.name}
+                    size={48}
+                    borderRadius={4}
+                  />
+                }
+              />
+            );
+          })}
 
         {/* Compact Legal, Creators & About Footer */}
         {!collapsed ? (
@@ -683,7 +698,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
               {typeof window !== 'undefined' &&
               window.location.hostname.toLowerCase() === 'lawaih.zainaxes.com' ? (
                 <a
-                  href="https://creator.lawaih.zainaxes.com/"
+                  href="https://creator.lawaih.zainaxes.com/dashboard"
                   className="encore-link-hover"
                   style={{
                     color: ENCORE.accentGreen,
@@ -697,7 +712,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={() => onNavigate('/creators')}
+                  onClick={() => onNavigate('/creators/dashboard')}
                   className="encore-link-hover"
                   style={{
                     background: 'transparent',
@@ -797,6 +812,7 @@ const SidebarRow: React.FC<{
             color: active ? ENCORE.accentGreen : ENCORE.textPrimary,
             fontSize: compact ? 14 : 15,
             fontWeight: 500,
+            unicodeBidi: 'plaintext',
             whiteSpace: 'nowrap',
             overflow: 'hidden',
             textOverflow: 'ellipsis',

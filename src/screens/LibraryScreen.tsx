@@ -17,6 +17,7 @@ import { CoverMosaic } from '../components/encore/CoverMosaic';
 import { EncoreCard } from '../components/encore/EncoreCard';
 import { EncoreTrackRow } from '../components/encore/EncoreTrackRow';
 import { MigrationImporter } from '../components/MigrationImporter';
+import { getCanonicalScholarAvatar, normalizeBookTitle } from '../utils/catalogHygiene';
 
 export type CompanionRoute = 'salah' | 'tasbih' | 'hijri';
 
@@ -61,6 +62,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
     initialTab === 'offline' ? 'offline' : 'all'
   );
   const [migrationOpen, setMigrationOpen] = useState<boolean>(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState<boolean>(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -141,16 +143,17 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
           gap: 24,
         }}
       >
-        {/* Header */}
+        {/* Header — single-line title + 2 primary actions + overflow menu */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 12,
+            gap: 16,
+            flexWrap: 'wrap',
           }}
         >
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h1
               style={{
                 margin: 0,
@@ -158,6 +161,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                 fontSize: isDesktop ? 32 : 24,
                 fontWeight: 800,
                 letterSpacing: -0.6,
+                whiteSpace: 'nowrap',
               }}
             >
               {filter === 'offline' ? 'Offline Downloads' : 'Your Library'}
@@ -168,7 +172,15 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flexShrink: 0,
+              position: 'relative',
+            }}
+          >
             <input
               ref={importInputRef}
               type="file"
@@ -179,74 +191,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                 e.target.value = '';
               }}
             />
-            <button
-              type="button"
-              onClick={() => onNavigate('/halqah')}
-              style={{
-                height: 36,
-                padding: '0 13px',
-                borderRadius: 9999,
-                border: `1px solid ${ENCORE.borderSubtle}`,
-                backgroundColor: ENCORE.bgElevated,
-                color: ENCORE.textPrimary,
-                fontSize: 12.5,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              Halqah
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('/blend')}
-              style={{
-                height: 36,
-                padding: '0 13px',
-                borderRadius: 9999,
-                border: `1px solid ${ENCORE.borderSubtle}`,
-                backgroundColor: ENCORE.bgElevated,
-                color: ENCORE.textPrimary,
-                fontSize: 12.5,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              Blend
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('/recap')}
-              style={{
-                height: 36,
-                padding: '0 13px',
-                borderRadius: 9999,
-                border: `1px solid ${ENCORE.borderSubtle}`,
-                backgroundColor: ENCORE.bgElevated,
-                color: ENCORE.textPrimary,
-                fontSize: 12.5,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              Recap
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('/studio')}
-              style={{
-                height: 36,
-                padding: '0 13px',
-                borderRadius: 9999,
-                border: `1px solid ${ENCORE.borderSubtle}`,
-                backgroundColor: ENCORE.bgElevated,
-                color: ENCORE.textPrimary,
-                fontSize: 12.5,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              Studio
-            </button>
+
             <button
               type="button"
               onClick={() => setMigrationOpen(true)}
@@ -255,63 +200,22 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                 height: 36,
                 padding: '0 14px',
                 borderRadius: 9999,
-                border: '1px solid rgba(52, 136, 136,0.45)',
-                backgroundColor: 'rgba(52, 136, 136,0.14)',
-                color: ENCORE.accentGreen,
-                fontSize: 12.5,
-                fontWeight: 700,
+                border: `1px solid ${ENCORE.borderSubtle}`,
+                backgroundColor: ENCORE.bgElevated,
+                color: ENCORE.textPrimary,
+                fontSize: 13,
+                fontWeight: 600,
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,
+                whiteSpace: 'nowrap',
               }}
             >
               <Ionicons name="swap-horizontal" size={14} color={ENCORE.accentGreen} />
-              <span>Import Spotify / YT</span>
+              <span>Import</span>
             </button>
-            <button
-              type="button"
-              onClick={handleExportBackup}
-              title="Download library backup JSON"
-              style={{
-                height: 36,
-                padding: '0 14px',
-                borderRadius: 9999,
-                border: `1px solid ${ENCORE.borderSubtle}`,
-                backgroundColor: ENCORE.bgChip,
-                color: ENCORE.textPrimary,
-                fontSize: 12.5,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              Export
-            </button>
-            <button
-              type="button"
-              onClick={() => importInputRef.current?.click()}
-              title="Restore library from backup JSON"
-              style={{
-                height: 36,
-                padding: '0 14px',
-                borderRadius: 9999,
-                border: `1px solid ${ENCORE.borderSubtle}`,
-                backgroundColor: ENCORE.bgChip,
-                color: ENCORE.textPrimary,
-                fontSize: 12.5,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              Restore
-            </button>
-            <MigrationImporter
-              visible={migrationOpen}
-              onClose={() => setMigrationOpen(false)}
-              onComplete={({ playlistId }) => {
-                onNavigate(`/playlist/${encodeURIComponent(playlistId)}`);
-              }}
-            />
+
             <button
               type="button"
               onClick={handleCreatePlaylist}
@@ -328,11 +232,130 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,
+                whiteSpace: 'nowrap',
               }}
             >
               <Ionicons name="add" size={18} color="#000000" />
               <span>New Playlist</span>
             </button>
+
+            <button
+              type="button"
+              aria-label="More library actions"
+              aria-expanded={moreMenuOpen}
+              onClick={() => setMoreMenuOpen((v) => !v)}
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: '50%',
+                border: `1px solid ${ENCORE.borderSubtle}`,
+                backgroundColor: moreMenuOpen ? '#2A2A2A' : ENCORE.bgElevated,
+                color: ENCORE.textPrimary,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="ellipsis-horizontal" size={18} color={ENCORE.textPrimary} />
+            </button>
+
+            {moreMenuOpen ? (
+              <>
+                <div
+                  onClick={() => setMoreMenuOpen(false)}
+                  style={{ position: 'fixed', inset: 0, zIndex: 910 }}
+                />
+                <div
+                  role="menu"
+                  style={{
+                    position: 'absolute',
+                    top: 44,
+                    right: 0,
+                    minWidth: 210,
+                    backgroundColor: '#1F1F1F',
+                    borderRadius: 8,
+                    border: `1px solid ${ENCORE.borderSubtle}`,
+                    boxShadow: '0 16px 36px rgba(0, 0, 0, 0.55)',
+                    padding: 4,
+                    zIndex: 920,
+                    display: 'flex',
+                    flexDirection: 'column',
+                  }}
+                >
+                  {(
+                    [
+                      {
+                        label: 'Export Library Backup',
+                        icon: 'download-outline' as const,
+                        action: () => handleExportBackup(),
+                      },
+                      {
+                        label: 'Restore Backup JSON',
+                        icon: 'cloud-upload-outline' as const,
+                        action: () => importInputRef.current?.click(),
+                      },
+                      {
+                        label: 'Live Halqah',
+                        icon: 'radio-outline' as const,
+                        action: () => onNavigate('/halqah'),
+                      },
+                      {
+                        label: 'Lawaih Blend',
+                        icon: 'people-outline' as const,
+                        action: () => onNavigate('/blend'),
+                      },
+                      {
+                        label: 'Reflection Recap',
+                        icon: 'sparkles-outline' as const,
+                        action: () => onNavigate('/recap'),
+                      },
+                      {
+                        label: 'Creator Studio',
+                        icon: 'mic-outline' as const,
+                        action: () => onNavigate('/studio'),
+                      },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      role="menuitem"
+                      className="encore-sidebar-row"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        item.action();
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        padding: '9px 12px',
+                        borderRadius: 6,
+                        border: 'none',
+                        background: 'transparent',
+                        color: ENCORE.textPrimary,
+                        fontSize: 13,
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <Ionicons name={item.icon} size={16} color={ENCORE.textSecondary} />
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : null}
+
+            <MigrationImporter
+              visible={migrationOpen}
+              onClose={() => setMigrationOpen(false)}
+              onComplete={({ playlistId }) => {
+                onNavigate(`/playlist/${encodeURIComponent(playlistId)}`);
+              }}
+            />
           </div>
         </div>
 
@@ -548,10 +571,12 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
               {followedScholars.map((rec) => (
                 <EncoreCard
                   key={rec.id}
+                  seedId={rec.id}
+                  variant="scholar"
                   shape="circle"
                   title={rec.name}
                   subtitle="Scholar"
-                  imageUri={rec.avatar_url}
+                  imageUri={getCanonicalScholarAvatar(rec)}
                   compact={!isDesktop}
                   onPress={() => onNavigate(`/scholar/${encodeURIComponent(rec.slug)}`)}
                 />
@@ -669,7 +694,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                   >
                     <SmartArtwork
                       uri={ob.book.cover_url}
-                      title={ob.book.title}
+                      title={normalizeBookTitle(ob.book.title)}
                       subtitle={ob.book.author?.name}
                       subject={ob.book.category}
                       variant="book"
@@ -688,9 +713,10 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
+                          unicodeBidi: 'plaintext',
                         }}
                       >
-                        {ob.book.title}
+                        {normalizeBookTitle(ob.book.title)}
                       </div>
                       <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>
                         Offline PDF · {formatBytesMB(ob.fileSizeBytes)}

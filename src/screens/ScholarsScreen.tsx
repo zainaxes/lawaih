@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ENCORE } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { SmartArtwork } from '../components/SmartArtwork';
+import { getCanonicalScholarAvatar } from '../utils/catalogHygiene';
 
 interface ScholarsScreenProps {
   onNavigate: (path: string) => void;
@@ -212,7 +213,9 @@ export const ScholarsScreen: React.FC<ScholarsScreenProps> = ({ onNavigate }) =>
                 }}
               >
                 <SmartArtwork
-                  uri={rec.avatar_url}
+                  uri={getCanonicalScholarAvatar(rec)}
+                  seedId={rec.id}
+                  categoryHint={rec.slug}
                   title={rec.name}
                   variant="scholar"
                   size={avatarSize}

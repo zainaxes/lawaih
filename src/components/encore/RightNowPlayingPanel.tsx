@@ -7,9 +7,11 @@ import { detectSurahNumber, loadSyncedSurahAyahs } from '../../services/quranSyn
 import { fetchSyncedLyrics, getCachedLyricsSync, SyncedLyricLine } from '../../services/lyricsService';
 import { AyahSegment } from '../../types/catalog';
 import { SmartArtwork } from '../SmartArtwork';
+import { getCanonicalScholarAvatar } from '../../utils/catalogHygiene';
 
 interface RightNowPlayingPanelProps {
   mode: 'now-playing' | 'queue';
+  isOverlay?: boolean;
   onChangeMode: (mode: 'now-playing' | 'queue') => void;
   onClose: () => void;
   onNavigate: (path: string) => void;
@@ -18,6 +20,7 @@ interface RightNowPlayingPanelProps {
 
 export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
   mode,
+  isOverlay = false,
   onChangeMode,
   onClose,
   onNavigate,
@@ -132,8 +135,12 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
       aria-label="Now Playing View"
       style={{
         width: 320,
+        maxWidth: 'calc(100vw - 24px)',
+        height: isOverlay ? '100%' : undefined,
         backgroundColor: ENCORE.bgBase,
         borderRadius: ENCORE.radiusPanel,
+        border: isOverlay ? `1px solid ${ENCORE.borderSubtle}` : undefined,
+        boxShadow: isOverlay ? '-12px 0 32px rgba(0, 0, 0, 0.55)' : undefined,
         padding: 16,
         overflowY: 'auto',
         flexShrink: 0,
@@ -270,6 +277,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
+                    unicodeBidi: 'plaintext',
                   }}
                 >
                   {track.title}
@@ -366,6 +374,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
+                          unicodeBidi: 'plaintext',
                         }}
                       >
                         {item.title}
@@ -441,6 +450,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                   fontWeight: 700,
                   lineHeight: isRtlText(track.title) ? 1.55 : 1.3,
                   cursor: 'pointer',
+                  unicodeBidi: 'plaintext',
                 }}
               >
                 {track.title}
@@ -712,8 +722,9 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                   }}
                 >
                   <SmartArtwork
-                    uri={track.reciter.avatar_url}
+                    uri={getCanonicalScholarAvatar(track.reciter)}
                     title={track.reciter.name}
+                    seedId={track.reciter.id}
                     variant="scholar"
                     size={48}
                     borderRadius={24}
@@ -840,6 +851,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                       whiteSpace: 'nowrap',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
+                      unicodeBidi: 'plaintext',
                     }}
                   >
                     {upcomingQueue[0].item.title}

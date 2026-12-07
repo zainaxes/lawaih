@@ -1,31 +1,32 @@
 /**
  * Cloudflare Pages Function: GET /robots.txt
- * Hostname-aware robots policy for lawaih.zainaxes.com and creators.lawaih.zainaxes.com.
+ * Hostname-aware robots policy for lawaih.zainaxes.com and creator.lawaih.zainaxes.com.
  */
 export async function onRequestGet({ request }) {
   const url = new URL(request.url);
   const host = url.hostname.toLowerCase();
-  const isCreators = host.startsWith('creators.');
+  const isCreator = host.startsWith('creator.') || host.startsWith('creators.');
 
-  const body = isCreators
+  const body = isCreator
     ? [
         'User-agent: *',
         'Allow: /',
+        'Allow: /marketing/',
         'Allow: /get-started',
         'Allow: /access',
         'Allow: /publishing',
         'Allow: /guide',
         'Allow: /support',
+        'Disallow: /dashboard',
+        'Disallow: /admin',
         'Disallow: /login',
         'Disallow: /onboarding',
-        'Disallow: /dashboard',
         'Disallow: /upload',
         'Disallow: /content',
         'Disallow: /profile',
-        'Disallow: /admin',
         'Disallow: /api/',
         '',
-        'Sitemap: https://creators.lawaih.zainaxes.com/sitemap.xml',
+        'Sitemap: https://creator.lawaih.zainaxes.com/sitemap.xml',
         '',
       ].join('\n')
     : [

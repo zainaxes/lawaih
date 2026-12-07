@@ -101,6 +101,7 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
   const effectiveVolume = playback.isMuted ? 0 : playback.volume;
 
   const cycleSpeed = () => {
+    if (!track) return;
     const idx = SPEED_STEPS.indexOf(playback.playbackRate);
     const next = SPEED_STEPS[(idx + 1) % SPEED_STEPS.length];
     setPlaybackRate(next);
@@ -108,6 +109,7 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
   };
 
   const cycleSleepTimer = () => {
+    if (!track) return;
     if (!playback.sleepTimerEndsAt && !playback.sleepTimerEndOfTrack) {
       setSleepTimer(15);
       showToast('Sleep timer set for 15 minutes');
@@ -121,6 +123,7 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
   };
 
   const cycleABLoop = () => {
+    if (!track || isLive) return;
     if (playback.abLoop.aMillis === null) {
       setLoopPointA();
       showToast('A–B Loop: Point A set');
@@ -404,6 +407,9 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
   const hasLoop = playback.abLoop.aMillis !== null;
   const hasSleep = Boolean(playback.sleepTimerEndsAt || playback.sleepTimerEndOfTrack);
 
+  const isCompactDesktop = width < 1120;
+  const idleUtilityTooltip = 'Play a track to use this control';
+
   return (
     <footer
       aria-label="Audio player"
@@ -412,13 +418,17 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
         padding: '0 16px',
         backgroundColor: ENCORE.bgBlack,
         display: 'grid',
-        gridTemplateColumns: '30% 40% 30%',
+        gridTemplateColumns: isCompactDesktop
+          ? 'minmax(160px, 0.9fr) minmax(240px, 1.25fr) minmax(240px, 1.1fr)'
+          : 'minmax(200px, 1fr) minmax(300px, 1.4fr) minmax(280px, 1fr)',
+        columnGap: 16,
         alignItems: 'center',
         flexShrink: 0,
+        overflow: 'hidden',
       }}
     >
       {/* Left: Active Track Meta */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, overflow: 'hidden' }}>
         {track ? (
           <>
             <div
@@ -782,10 +792,12 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'flex-end',
-          gap: 10,
+          gap: isCompactDesktop ? 6 : 8,
+          minWidth: 0,
+          whiteSpace: 'nowrap',
         }}
       >
-        {!isLive && upNextTrack && width >= 1120 ? (
+        {!isLive && upNextTrack && width >= 1320 ? (
           <button
             type="button"
             title={`Up Next: ${upNextTrack.title}`}
@@ -865,27 +877,31 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
 
         <button
           type="button"
-          title="Lyrics & Synced Mushaf (L)"
+          title={track ? 'Lyrics & Synced Mushaf (L)' : idleUtilityTooltip}
           aria-label="Toggle Lyrics & Synced Mushaf"
           aria-pressed={lyricsOpen}
-          disabled={!track}
-          onClick={onToggleLyrics}
-          className="encore-icon-hover"
+          aria-disabled={!track}
+          onClick={() => {
+            if (!track) return;
+            onToggleLyrics();
+          }}
+          className={track ? 'encore-icon-hover' : undefined}
           style={{
             background: 'transparent',
             border: 'none',
             padding: 4,
-            cursor: track ? 'pointer' : 'default',
-            opacity: track ? 1 : 0.35,
-            color: lyricsOpen ? ENCORE.accentGreen : ENCORE.textSecondary,
+            cursor: track ? 'pointer' : 'not-allowed',
+            opacity: track ? 1 : 0.4,
+            color: track && lyricsOpen ? ENCORE.accentGreen : ENCORE.textSecondary,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             position: 'relative',
+            flexShrink: 0,
           }}
         >
           <Ionicons name="mic-outline" size={17} color="currentColor" />
-          {lyricsOpen ? (
+          {track && lyricsOpen ? (
             <span
               aria-hidden="true"
               style={{
@@ -918,6 +934,7 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
                 ? ENCORE.accentGreen
                 : ENCORE.textSecondary,
             display: 'flex',
+            flexShrink: 0,
           }}
         >
           <Ionicons name="list" size={17} color="currentColor" />
@@ -925,22 +942,26 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
 
         <button
           type="button"
-          title="Playback Speed"
+          title={track ? 'Playback Speed' : idleUtilityTooltip}
           aria-label={`Playback speed ${playback.playbackRate}x`}
+          aria-disabled={!track}
           onClick={cycleSpeed}
-          className="encore-icon-hover"
+          className={track ? 'encore-icon-hover' : undefined}
           style={{
             background: 'transparent',
             border: 'none',
             padding: '2px 4px',
-            cursor: 'pointer',
+            cursor: track ? 'pointer' : 'not-allowed',
+            opacity: track ? 1 : 0.4,
             color:
-              playback.playbackRate !== 1
+              track && playback.playbackRate !== 1
                 ? ENCORE.accentGreen
                 : ENCORE.textSecondary,
             fontSize: 11,
             fontWeight: 700,
             fontVariantNumeric: 'tabular-nums',
+            whiteSpace: 'nowrap',
+            flexShrink: 0,
           }}
         >
           {playback.playbackRate}x
@@ -948,17 +969,20 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
 
         <button
           type="button"
-          title="Sleep Timer"
+          title={track ? 'Sleep Timer' : idleUtilityTooltip}
           aria-label="Toggle Sleep Timer"
+          aria-disabled={!track}
           onClick={cycleSleepTimer}
-          className="encore-icon-hover"
+          className={track ? 'encore-icon-hover' : undefined}
           style={{
             background: 'transparent',
             border: 'none',
             padding: 4,
-            cursor: 'pointer',
-            color: hasSleep ? ENCORE.accentGreen : ENCORE.textSecondary,
+            cursor: track ? 'pointer' : 'not-allowed',
+            opacity: track ? 1 : 0.4,
+            color: track && hasSleep ? ENCORE.accentGreen : ENCORE.textSecondary,
             display: 'flex',
+            flexShrink: 0,
           }}
         >
           <Ionicons name="moon-outline" size={15} color="currentColor" />
@@ -966,18 +990,22 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
 
         <button
           type="button"
-          title="A–B Loop"
+          title={track && !isLive ? 'A–B Loop' : idleUtilityTooltip}
           aria-label="Toggle A–B Loop"
+          aria-disabled={!track || isLive}
           onClick={cycleABLoop}
-          className="encore-icon-hover"
+          className={track && !isLive ? 'encore-icon-hover' : undefined}
           style={{
             background: 'transparent',
             border: 'none',
             padding: '2px 4px',
-            cursor: 'pointer',
-            color: hasLoop ? ENCORE.accentGreen : ENCORE.textSecondary,
+            cursor: track && !isLive ? 'pointer' : 'not-allowed',
+            opacity: track && !isLive ? 1 : 0.4,
+            color: track && hasLoop ? ENCORE.accentGreen : ENCORE.textSecondary,
             fontSize: 10.5,
             fontWeight: 700,
+            whiteSpace: 'nowrap',
+            flexShrink: 0,
           }}
         >
           A-B
@@ -1092,7 +1120,7 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
             }
           }}
           style={{
-            width: 93,
+            width: isCompactDesktop ? 64 : 88,
             padding: '6px 0',
             cursor: 'pointer',
             flexShrink: 0,

@@ -281,9 +281,11 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
                   width: '100%',
                   height: 48,
                   borderRadius: 9999,
-                  border: '1px solid #727272',
-                  backgroundColor: 'transparent',
-                  color: '#FFFFFF',
+                  border: '1px solid rgba(111, 179, 179, 0.42)',
+                  backgroundColor: '#1F3333',
+                  backgroundImage: 'none',
+                  appearance: 'none',
+                  color: '#E5E5E7',
                   fontSize: 15,
                   fontWeight: 700,
                   cursor: googleLoading ? 'wait' : 'pointer',
@@ -291,7 +293,7 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 12,
-                  opacity: googleLoading ? 0.7 : 1,
+                  transition: 'background-color 0.15s ease, border-color 0.15s ease',
                 }}
               >
                 <GoogleGIcon />
@@ -354,13 +356,18 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
                     width: '100%',
                     height: 48,
                     borderRadius: 9999,
-                    border: 'none',
-                    backgroundColor: ENCORE.accentGreen,
-                    color: '#000000',
+                    border: loading || !email.trim()
+                      ? '1px solid rgba(229, 229, 231, 0.18)'
+                      : '1px solid #6FB3B3',
+                    backgroundColor: loading || !email.trim() ? '#242528' : '#6FB3B3',
+                    backgroundImage: 'none',
+                    appearance: 'none',
+                    color: loading || !email.trim() ? '#B8C2C2' : '#162424',
                     fontSize: 15,
-                    fontWeight: 800,
-                    cursor: loading ? 'wait' : 'pointer',
-                    opacity: loading || !email.trim() ? 0.65 : 1,
+                    fontWeight: 700,
+                    cursor: loading ? 'wait' : !email.trim() ? 'not-allowed' : 'pointer',
+                    opacity: 1,
+                    transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
                   }}
                 >
                   {loading ? 'Sending 6-digit code...' : 'Continue'}
@@ -423,13 +430,18 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
                   width: '100%',
                   height: 48,
                   borderRadius: 9999,
-                  border: 'none',
-                  backgroundColor: ENCORE.accentGreen,
-                  color: '#000000',
+                  border: loading || otpDigits.join('').length !== 6
+                    ? '1px solid rgba(229, 229, 231, 0.18)'
+                    : '1px solid #6FB3B3',
+                  backgroundColor: loading || otpDigits.join('').length !== 6 ? '#242528' : '#6FB3B3',
+                  backgroundImage: 'none',
+                  appearance: 'none',
+                  color: loading || otpDigits.join('').length !== 6 ? '#B8C2C2' : '#162424',
                   fontSize: 15,
-                  fontWeight: 800,
-                  cursor: loading ? 'wait' : 'pointer',
-                  opacity: loading || otpDigits.join('').length !== 6 ? 0.6 : 1,
+                  fontWeight: 700,
+                  cursor: loading ? 'wait' : otpDigits.join('').length !== 6 ? 'not-allowed' : 'pointer',
+                  opacity: 1,
+                  transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
                 }}
               >
                 {loading ? 'Verifying...' : 'Verify & continue'}

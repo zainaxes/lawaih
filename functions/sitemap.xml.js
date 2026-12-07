@@ -1,6 +1,6 @@
 /**
  * Cloudflare Pages Function: GET /sitemap.xml
- * Hostname-aware dynamic XML sitemap for lawaih.zainaxes.com and creators.lawaih.zainaxes.com.
+ * Hostname-aware dynamic XML sitemap for lawaih.zainaxes.com and creator.lawaih.zainaxes.com.
  */
 
 const DEFAULT_SUPABASE_URL = 'https://nnfziizfwyicqfddckyk.supabase.co';
@@ -51,18 +51,21 @@ async function fetchSupabaseJson(env, path) {
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const host = url.hostname.toLowerCase();
-  const isCreators = host.startsWith('creators.');
+  const isCreator = host.startsWith('creator.') || host.startsWith('creators.');
   const today = new Date().toISOString().slice(0, 10);
 
-  if (isCreators) {
-    const origin = 'https://creators.lawaih.zainaxes.com';
+  if (isCreator) {
+    const origin = 'https://creator.lawaih.zainaxes.com';
     const creatorPages = [
       { path: '/', freq: 'weekly', prio: '1.0' },
-      { path: '/get-started', freq: 'monthly', prio: '0.9' },
-      { path: '/access', freq: 'monthly', prio: '0.9' },
-      { path: '/publishing', freq: 'monthly', prio: '0.8' },
-      { path: '/guide', freq: 'monthly', prio: '0.8' },
-      { path: '/support', freq: 'monthly', prio: '0.7' },
+      { path: '/marketing/listen/', freq: 'weekly', prio: '0.9' },
+      { path: '/marketing/about-us/', freq: 'monthly', prio: '0.85' },
+      { path: '/marketing/legal-notice/', freq: 'monthly', prio: '0.5' },
+      { path: '/get-started', freq: 'monthly', prio: '0.8' },
+      { path: '/access', freq: 'monthly', prio: '0.8' },
+      { path: '/publishing', freq: 'monthly', prio: '0.75' },
+      { path: '/guide', freq: 'monthly', prio: '0.75' },
+      { path: '/support', freq: 'monthly', prio: '0.65' },
     ];
     const xml = [
       '<?xml version="1.0" encoding="UTF-8"?>',

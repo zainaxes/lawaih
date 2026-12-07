@@ -178,6 +178,10 @@ const MAIN_STATIC_META = {
     title: 'Offline Downloads · Lawaih',
     description: 'Listen to saved recordings and read offline Sunni Kutub without internet.',
   },
+  '/settings': {
+    title: 'Settings · Lawaih',
+    description: 'Manage Lawaih playback preferences, audio quality, account sync, and offline storage.',
+  },
   '/tools/salah': {
     title: 'Salah Times & Qibla · Lawaih',
     description: 'Accurate Hanafi & Shafi’i daily prayer times and Qibla direction.',
@@ -308,7 +312,7 @@ function resolvePageMeta(hostname, normPath) {
         description: pub.description,
         canonical,
         noindex: false,
-        ogImage: 'https://lawaih.zainaxes.com/pwa-512x512.png',
+        ogImage: 'https://creator.lawaih.zainaxes.com/assets/og-lawaih.png',
         jsonLd,
       };
     }
@@ -320,7 +324,7 @@ function resolvePageMeta(hostname, normPath) {
         description: 'Manage your Lawaih scholar profile, audio recordings, and Sunni Kutub uploads.',
         canonical: null,
         noindex: true,
-        ogImage: 'https://lawaih.zainaxes.com/pwa-512x512.png',
+        ogImage: 'https://creator.lawaih.zainaxes.com/assets/og-lawaih.png',
         jsonLd: null,
       };
     }
@@ -331,7 +335,7 @@ function resolvePageMeta(hostname, normPath) {
       description: 'The requested page could not be found on Lawaih for Creators.',
       canonical: null,
       noindex: true,
-      ogImage: 'https://lawaih.zainaxes.com/pwa-512x512.png',
+      ogImage: 'https://lawaih.zainaxes.com/og-image.png',
       jsonLd: null,
     };
   }
@@ -344,13 +348,17 @@ function resolvePageMeta(hostname, normPath) {
       description: 'This page could not be found on Lawaih.',
       canonical: null,
       noindex: true,
-      ogImage: `${origin}/pwa-512x512.png`,
+      ogImage: `${origin}/og-image.png`,
       jsonLd: null,
     };
   }
 
   const staticMeta = MAIN_STATIC_META[normPath];
-  const noindex = normPath === '/offline' || normPath === '/search' || normPath.startsWith('/creators');
+  const noindex =
+    normPath === '/offline' ||
+    normPath === '/search' ||
+    normPath === '/settings' ||
+    normPath.startsWith('/creators');
   const title = staticMeta
     ? staticMeta.title
     : normPath.startsWith('/book/')
@@ -370,7 +378,7 @@ function resolvePageMeta(hostname, normPath) {
     description,
     canonical: noindex ? null : `${origin}${normPath === '/' ? '/' : normPath}`,
     noindex,
-    ogImage: `${origin}/pwa-512x512.png`,
+    ogImage: `${origin}/og-image.png`,
     jsonLd: null,
   };
 }
@@ -426,10 +434,69 @@ function injectMeta(html, meta) {
   return out;
 }
 
+function buildMarketingNotFoundResponse(method) {
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>404 — Page Not Found | Lawaih</title>
+  <meta name="robots" content="noindex, follow" />
+  <meta name="theme-color" content="#162424" />
+  <link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg" />
+  <link rel="stylesheet" href="/marketing/assets/marketing.css" />
+</head>
+<body>
+  <main class="page-hero" style="min-height: calc(100vh - 72px); display: flex; align-items: center;">
+    <div class="container container--narrow">
+      <p class="eyebrow">HTTP 404</p>
+      <h1 class="page-hero__title">Page not found</h1>
+      <p class="page-hero__lead" style="margin-bottom: 28px;">The page you requested does not exist on Lawaih. Visit the homepage, open the ad-free Web Player, or sign in to Creator Studio.</p>
+      <div class="hero__actions">
+        <a class="btn btn--primary" href="https://creator.lawaih.zainaxes.com/">Back to Home</a>
+        <a class="btn btn--secondary" href="https://lawaih.zainaxes.com/">Open Web Player</a>
+        <a class="btn btn--ghost" href="https://creator.lawaih.zainaxes.com/dashboard">Creator Studio</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>`;
+  const headers = {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Robots-Tag': 'noindex, follow',
+    ...buildSecurityHeaders(),
+  };
+  return new Response(method === 'HEAD' ? null : html, { status: 404, headers });
+}
+
+const CREATOR_EXACT_REDIRECTS = new Map([
+  ['/privacy', 'https://lawaih.zainaxes.com/privacy'],
+  ['/privacy-policy', 'https://lawaih.zainaxes.com/privacy'],
+  ['/terms', 'https://lawaih.zainaxes.com/terms'],
+  ['/terms-and-conditions', 'https://lawaih.zainaxes.com/terms'],
+  ['/dmca', 'https://lawaih.zainaxes.com/dmca'],
+  ['/copyright', 'https://lawaih.zainaxes.com/dmca'],
+  ['/license', 'https://lawaih.zainaxes.com/dmca'],
+  ['/events', 'https://creator.lawaih.zainaxes.com/marketing/listen/'],
+  ['/marketing/events', 'https://creator.lawaih.zainaxes.com/marketing/listen/'],
+  ['/listen', 'https://creator.lawaih.zainaxes.com/marketing/listen/'],
+  ['/about-us', 'https://creator.lawaih.zainaxes.com/marketing/about-us/'],
+  ['/legal-notice', 'https://creator.lawaih.zainaxes.com/marketing/legal-notice/'],
+  ['/marketing', 'https://creator.lawaih.zainaxes.com/'],
+]);
+
+const VALID_MARKETING_PAGES = new Map([
+  ['/marketing/listen/', '/marketing/listen/index.html'],
+  ['/marketing/about-us/', '/marketing/about-us/index.html'],
+  ['/marketing/legal-notice/', '/marketing/legal-notice/index.html'],
+]);
+
 export async function onRequest(context) {
   const { request, next, env } = context;
   const url = new URL(request.url);
   const hostname = url.hostname.toLowerCase();
+  const isCreatorHost = hostname === 'creator.lawaih.zainaxes.com';
 
   // 0. Redirect legacy creators.lawaih.zainaxes.com -> creator.lawaih.zainaxes.com
   if (hostname === 'creators.lawaih.zainaxes.com') {
@@ -448,44 +515,91 @@ export async function onRequest(context) {
     });
   }
 
-  // 0c. Serve the new static marketing site on creator.lawaih.zainaxes.com
+  const normPath = url.pathname.replace(/\/+$/, '') || '/';
+
+  // 0c. Purge legacy WordPress asset paths with real HTTP 404 (zero soft-404s)
+  if (
+    url.pathname.startsWith('/wp-content/') ||
+    url.pathname.startsWith('/wp-includes/') ||
+    url.pathname.startsWith('/marketing/wp-content/') ||
+    url.pathname.startsWith('/marketing/wp-includes/')
+  ) {
+    return buildMarketingNotFoundResponse(request.method);
+  }
+
+  // 0d. Permanent 301 redirects for /marketing/events -> /marketing/listen/ (any host)
+  if (normPath === '/marketing/events') {
+    return Response.redirect(`https://creator.lawaih.zainaxes.com/marketing/listen/${url.search}`, 301);
+  }
+
+  // 0e. Creator marketing canonical redirects & static serving on creator.lawaih.zainaxes.com
   // Never intercept OAuth callbacks (?code=... or ?error=...)
   if (
-    hostname === 'creator.lawaih.zainaxes.com' &&
-    request.method === 'GET' &&
+    isCreatorHost &&
+    (request.method === 'GET' || request.method === 'HEAD') &&
     !url.searchParams.has('code') &&
     !url.searchParams.has('error')
   ) {
-    const p = url.pathname;
-    if (p === '/about-us' || p === '/events' || p === '/legal-notice') {
-      return Response.redirect(`${url.origin}${p}/${url.search}`, 301);
+    if (CREATOR_EXACT_REDIRECTS.has(normPath)) {
+      return Response.redirect(CREATOR_EXACT_REDIRECTS.get(normPath), 301);
     }
+
+    // Enforce trailing slash on canonical /marketing/* subpages
     if (
-      p === '/' ||
-      p === '/about-us/' ||
-      p === '/events/' ||
-      p === '/legal-notice/' ||
-      p.startsWith('/wp-content/') ||
-      p.startsWith('/wp-includes/')
+      url.pathname === '/marketing/listen' ||
+      url.pathname === '/marketing/about-us' ||
+      url.pathname === '/marketing/legal-notice'
     ) {
-      const cleanPath = p.split('%3F')[0];
-      const assetPath = `/marketing${cleanPath}`;
-      const assetUrl = new URL(assetPath + url.search, url.origin);
+      return Response.redirect(`${url.origin}${url.pathname}/${url.search}`, 301);
+    }
+
+    // Serve canonical marketing home page on /
+    if (url.pathname === '/') {
+      const assetUrl = new URL('/marketing/index.html', url.origin);
       const res = await env.ASSETS.fetch(new Request(assetUrl.toString(), request));
-      const resCt = (res.headers.get('content-type') || '').toLowerCase();
-      if ((cleanPath.endsWith('.css') || p.includes('.css')) && resCt.includes('text/html')) {
-        return new Response('', { status: 200, headers: { 'Content-Type': 'text/css; charset=utf-8' } });
-      }
-      return res;
+      const headers = new Headers(res.headers);
+      Object.entries(buildSecurityHeaders()).forEach(([k, v]) => headers.set(k, v));
+      headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+      return new Response(request.method === 'HEAD' ? null : res.body, {
+        status: res.status,
+        headers,
+      });
     }
   }
 
-  const normPath = url.pathname.replace(/\/+$/, '') || '/';
+  // 0f. Validate all /marketing/* routes strictly (valid pages, clean assets, or real HTTP 404)
+  if (url.pathname === '/marketing' || url.pathname === '/marketing/' || url.pathname.startsWith('/marketing/')) {
+    if (url.pathname === '/marketing/listen' || url.pathname === '/marketing/about-us' || url.pathname === '/marketing/legal-notice') {
+      return Response.redirect(`https://creator.lawaih.zainaxes.com${url.pathname}/${url.search}`, 301);
+    }
+    if (url.pathname === '/marketing' || url.pathname === '/marketing/') {
+      return Response.redirect('https://creator.lawaih.zainaxes.com/', 301);
+    }
+    if (VALID_MARKETING_PAGES.has(url.pathname)) {
+      const assetUrl = new URL(VALID_MARKETING_PAGES.get(url.pathname), url.origin);
+      const res = await env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+      const headers = new Headers(res.headers);
+      Object.entries(buildSecurityHeaders()).forEach(([k, v]) => headers.set(k, v));
+      headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+      return new Response(request.method === 'HEAD' ? null : res.body, {
+        status: res.status,
+        headers,
+      });
+    }
+    if (url.pathname.startsWith('/marketing/assets/')) {
+      const assetRes = await env.ASSETS.fetch(request);
+      const assetCt = (assetRes.headers.get('content-type') || '').toLowerCase();
+      if (!assetRes.ok || assetCt.includes('text/html')) {
+        return buildMarketingNotFoundResponse(request.method);
+      }
+      return assetRes;
+    }
+    return buildMarketingNotFoundResponse(request.method);
+  }
 
   // 1. Skip API & static files quickly
   if (
     normPath.startsWith('/api/') ||
-    normPath.startsWith('/marketing') ||
     normPath === '/robots.txt' ||
     normPath === '/sitemap.xml' ||
     /\.(js|css|json|png|jpg|jpeg|webp|svg|ico|ttf|woff2?|map|txt|xml)$/i.test(normPath)

@@ -88,7 +88,9 @@ const MOBILE_TOP_CHIPS = [
 export const AppShell: React.FC = () => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
-  const isWideDesktop = width >= 1200;
+  const isWideDesktop = width >= 1280;
+  // Keep main center stage >= 560px; dock right panel inline only when enough horizontal room exists
+  const canDockRightPanel = width >= 1280 && width - 280 - 320 - 32 >= 560;
 
   const router = useWebRouter();
   const keyboardOpen = useKeyboardOpen();
@@ -112,7 +114,9 @@ export const AppShell: React.FC = () => {
     sharedPlaylist,
     dismissSharedPlaylist,
     createPlaylist,
+    settingsOpen,
     openSettings,
+    closeSettings,
     onboardingOpen,
     toastMessage,
     showToast,
@@ -120,6 +124,7 @@ export const AppShell: React.FC = () => {
 
   const pwa = usePWAInstall();
   useSilentAutoUpdate(playback.isPlaying);
+  const [offlineToastDismissed, setOfflineToastDismissed] = useState<boolean>(false);
   const [pendingNativeUpdate, setPendingNativeUpdate] = useState<PendingUpdateState | null>(null);
   const [iosInstallModalOpen, setIosInstallModalOpen] = useState<boolean>(false);
   const [shortcutsModalVisible, setShortcutsModalVisible] = useState<boolean>(false);
@@ -228,12 +233,33 @@ export const AppShell: React.FC = () => {
     router,
   ]);
 
-  // Auto-open Right Now Playing Panel on wide desktops once a track starts playing
+  // Auto-open Right Now Playing Panel only on wide desktops (>=1280px) once a track starts playing
   useEffect(() => {
-    if (!rightPanelTouched && isWideDesktop && playback.currentTrack) {
+    if (!rightPanelTouched && canDockRightPanel && playback.currentTrack) {
       setRightPanelOpen(true);
     }
-  }, [isWideDesktop, playback.currentTrack, rightPanelTouched]);
+  }, [canDockRightPanel, playback.currentTrack, rightPanelTouched]);
+
+  // Sync /settings route with SettingsModal
+  useEffect(() => {
+    if (router.route.name === 'settings' && !settingsOpen) {
+      openSettings();
+    }
+  }, [router.route.name, settingsOpen, openSettings]);
+
+  // Reset offline toast dismissal whenever browser returns online
+  const isEffectivelyOffline =
+    !isOnline &&
+    !pwa.isWebOnline &&
+    !(playback.isPlaying && !playback.isOfflinePlayback) &&
+    (Platform.OS !== 'web' || typeof navigator === 'undefined' || navigator.onLine === false);
+  const isPlayingOfflineTrack = Boolean(playback.currentTrack && playback.isOfflinePlayback);
+
+  useEffect(() => {
+    if (!isEffectivelyOffline && !isPlayingOfflineTrack) {
+      setOfflineToastDismissed(false);
+    }
+  }, [isEffectivelyOffline, isPlayingOfflineTrack]);
 
   // Phase 4: Bind OS MediaSession lock-screen controls, headphone disconnect & cursor persistence
   const playbackRef = useRef(playback);
@@ -688,6 +714,9 @@ export const AppShell: React.FC = () => {
         hijri: 'Hijri Calendar · Lawaih',
       };
       title = toolTitles[route.tool];
+    } else if (route.name === 'settings') {
+      title = 'Settings · Lawaih';
+      desc = 'Manage Lawaih library backups, feed preferences, and offline settings.';
     } else if (route.name === 'legal') {
       const legalMeta = {
         about: {
@@ -728,15 +757,16 @@ export const AppShell: React.FC = () => {
 
     let robotsMeta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
     const existingCanonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    const isNoIndex = isNotFound || route.name === 'settings';
 
-    if (isNotFound) {
-      if (existingCanonical) existingCanonical.remove();
+    if (isNoIndex) {
+      if (isNotFound && existingCanonical) existingCanonical.remove();
       if (!robotsMeta) {
         robotsMeta = document.createElement('meta');
         robotsMeta.setAttribute('name', 'robots');
         document.head.appendChild(robotsMeta);
       }
-      robotsMeta.setAttribute('content', 'noindex, nofollow');
+      robotsMeta.setAttribute('content', 'noindex, follow');
     } else {
       if (robotsMeta) robotsMeta.remove();
       const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
@@ -955,6 +985,13 @@ export const AppShell: React.FC = () => {
             onNavigate={router.navigate}
           />
         );
+      case 'settings':
+        return (
+          <HomeScreen
+            onNavigate={router.navigate}
+            onOpenMenu={handleOpenMenu}
+          />
+        );
       case 'notfound':
         return (
           <NotFoundScreen
@@ -972,7 +1009,8 @@ export const AppShell: React.FC = () => {
     }
   };
 
-  const showRightPanel = isDesktop && rightPanelOpen && (isWideDesktop || rightPanelTouched);
+  const showRightPanel = isDesktop && rightPanelOpen && (canDockRightPanel || rightPanelTouched);
+  const isRightPanelOverlay = showRightPanel && !canDockRightPanel;
 
   // WEB SHELL (Desktop 4-Region & Mobile Touch Shell + Editorial Landing + Creators Portal)
   if (Platform.OS === 'web') {
@@ -1261,7 +1299,7 @@ export const AppShell: React.FC = () => {
             )}
           </main>
 
-          {showRightPanel ? (
+          {showRightPanel && !isRightPanelOverlay ? (
             <RightNowPlayingPanel
               mode={rightPanelMode}
               onChangeMode={setRightPanelMode}
@@ -1280,6 +1318,57 @@ export const AppShell: React.FC = () => {
             />
           ) : null}
         </div>
+
+        {/* Overlay Slide-Over Now Playing Drawer on < 1280px desktop widths to prevent center squish */}
+        {isRightPanelOverlay ? (
+          <div
+            onClick={() => {
+              setRightPanelTouched(true);
+              setRightPanelOpen(false);
+            }}
+            style={{
+              position: 'fixed',
+              top: 64,
+              left: 0,
+              right: 0,
+              bottom: 72,
+              backgroundColor: 'rgba(0, 0, 0, 0.5)',
+              zIndex: 880,
+              display: 'flex',
+              justifyContent: 'flex-end',
+              padding: '0 8px 8px 0',
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{ height: '100%', display: 'flex' }}
+            >
+              <RightNowPlayingPanel
+                mode={rightPanelMode}
+                isOverlay
+                onChangeMode={setRightPanelMode}
+                onClose={() => {
+                  setRightPanelTouched(true);
+                  setRightPanelOpen(false);
+                }}
+                onNavigate={(p) => {
+                  setRightPanelTouched(true);
+                  setRightPanelOpen(false);
+                  router.navigate(p);
+                }}
+                onOpenMushaf={() => {
+                  setRightPanelTouched(true);
+                  setRightPanelOpen(false);
+                  if (isDesktop && playback.currentTrack) {
+                    setLyricsOpen(true);
+                  } else {
+                    setMushafModalVisible(true);
+                  }
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
 
         {/* Region 3: Persistent Audio Player Bar (Desktop 72px / Mobile Floating 56px) */}
         <EncorePlayerBar
@@ -1467,7 +1556,15 @@ export const AppShell: React.FC = () => {
         />
         <QualityPickerSheet />
         <ReportModal />
-        <SettingsModal onNavigate={router.navigate} />
+        <SettingsModal
+          onNavigate={router.navigate}
+          onAfterClose={() => {
+            if (router.route.name === 'settings') {
+              if (router.canGoBack) router.goBack();
+              else router.replace('/');
+            }
+          }}
+        />
         <NowPlayingModal
           visible={fullPlayerVisible}
           onClose={() => setFullPlayerVisible(false)}
@@ -1670,37 +1767,63 @@ export const AppShell: React.FC = () => {
           </div>
         ) : null}
 
-        {/* Offline Connectivity Pill */}
-        {(!isOnline && !pwa.isWebOnline) ? (
+        {/* Offline Connectivity Pill — bound strictly to true offline state or local offline playback */}
+        {(isEffectivelyOffline || isPlayingOfflineTrack) && !offlineToastDismissed ? (
           <div
             role="status"
             aria-live="polite"
             style={{
               position: 'fixed',
-              right: 20,
-              bottom: isDesktop ? 92 : 132,
-              backgroundColor: '#242424',
-              color: ENCORE.textPrimary,
-              padding: '8px 14px',
+              left: isDesktop ? 296 : 14,
+              bottom: isDesktop ? 84 : 132,
+              maxWidth: 'calc(100vw - 28px)',
+              backgroundColor: '#162424',
+              border: '1px solid rgba(52, 136, 136, 0.4)',
+              color: '#E5E5E7',
+              padding: '7px 10px 7px 13px',
               borderRadius: 9999,
               fontSize: 12.5,
               fontWeight: 600,
-              zIndex: 950,
+              zIndex: 420,
               display: 'flex',
               alignItems: 'center',
               gap: 8,
-              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+              boxShadow: '0 8px 20px rgba(0, 0, 0, 0.45)',
             }}
           >
             <span
               style={{
-                width: 8,
-                height: 8,
+                width: 7,
+                height: 7,
                 borderRadius: '50%',
                 backgroundColor: '#348888',
+                flexShrink: 0,
               }}
             />
-            Offline Mode • Playing from Your Library
+            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {isPlayingOfflineTrack
+                ? 'Offline Mode • Playing from Your Library'
+                : 'Offline Mode • Saved Library Available'}
+            </span>
+            <button
+              type="button"
+              aria-label="Dismiss offline notice"
+              onClick={() => setOfflineToastDismissed(true)}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: '#A7B8B8',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 2,
+                marginLeft: 2,
+                flexShrink: 0,
+              }}
+            >
+              <Ionicons name="close" size={14} color="currentColor" />
+            </button>
           </div>
         ) : null}
 

@@ -3,6 +3,7 @@ import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE, isRtlText } from '../../constants/encoreTheme';
 import { ArtworkVariant, SmartArtwork } from '../SmartArtwork';
+import { bilingualClampStyle } from '../../utils/catalogHygiene';
 
 export type EncoreCardShape = 'square' | 'circle' | 'portrait';
 
@@ -187,16 +188,15 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
 
         <div
           dir="auto"
+          title={title}
           style={{
             width: '100%',
             color: ENCORE.textPrimary,
             fontSize: 15,
             fontWeight: 600,
-            lineHeight: rtlTitle ? 1.55 : 1.35,
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
+            lineHeight: rtlTitle ? 1.5 : 1.32,
             textAlign: rtlTitle ? 'right' : 'left',
+            ...bilingualClampStyle(2),
           }}
         >
           {title}
@@ -212,11 +212,8 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
               fontWeight: 400,
               lineHeight: 1.4,
               marginTop: 4,
-              display: '-webkit-box',
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: 'vertical',
-              overflow: 'hidden',
               textAlign: isRtlText(subtitle) ? 'right' : 'left',
+              ...bilingualClampStyle(2),
             }}
           >
             {subtitle}

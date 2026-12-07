@@ -33,6 +33,7 @@ import {
   logSmartSearch,
   recommendationSdk,
 } from '../services/recommendationSdk';
+import { getCanonicalScholarAvatar, normalizeBookTitle } from '../utils/catalogHygiene';
 
 interface SearchScreenProps {
   query: string;
@@ -49,7 +50,7 @@ const FALLBACK_BROWSE_TILES = [
   { slug: 'naats', name: 'Naat Sharif' },
   { slug: 'nasheeds', name: 'Nasheeds' },
   { slug: 'books', name: 'Sunni Kutub' },
-  { slug: 'radios', name: 'Live Radios' },
+  { slug: 'radios', name: '24/7 Live Radios' },
   { slug: 'azkar', name: 'Dua & Azkar' },
   { slug: 'offline', name: 'Offline Library' },
 ];
@@ -506,7 +507,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                 {trendingTopics.top_searches.length > 0 ? (
                   <div>
                     <h2 style={{ margin: '0 0 10px', color: ENCORE.textPrimary, fontSize: 18, fontWeight: 700 }}>
-                      Top Searches Right Now
+                      Popular Searches
                     </h2>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       {trendingTopics.top_searches.map((t) => (
@@ -891,12 +892,14 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                     <SmartArtwork
                       uri={
                         topResult.kind === 'reciter'
-                          ? topResult.item.avatar_url
+                          ? getCanonicalScholarAvatar(topResult.item)
                           : topResult.item.cover_url
                       }
                       title={
                         topResult.kind === 'reciter'
                           ? topResult.item.name
+                          : topResult.kind === 'book'
+                          ? normalizeBookTitle(topResult.item.title)
                           : topResult.item.title
                       }
                       subtitle={
@@ -939,10 +942,13 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
+                          unicodeBidi: 'plaintext',
                         }}
                       >
                         {topResult.kind === 'reciter'
                           ? topResult.item.name
+                          : topResult.kind === 'book'
+                          ? normalizeBookTitle(topResult.item.title)
                           : topResult.item.title}
                       </div>
                       <div
@@ -1014,7 +1020,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                 </div>
 
                 {/* Right: Top 4 Tracks */}
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <h2
                     style={{
                       margin: '0 0 12px',
@@ -1104,10 +1110,12 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                 {matchedReciters.slice(0, 16).map((rec) => (
                   <EncoreCard
                     key={rec.id}
+                    seedId={rec.id}
+                    variant="scholar"
                     shape="circle"
                     title={rec.name}
                     subtitle="Scholar"
-                    imageUri={rec.avatar_url}
+                    imageUri={getCanonicalScholarAvatar(rec)}
                     compact={!isDesktop}
                     onPress={() =>
                       onNavigate(`/scholar/${encodeURIComponent(rec.slug)}`)
@@ -1126,7 +1134,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                     seedId={book.id}
                     variant="book"
                     shape="portrait"
-                    title={book.title}
+                    title={normalizeBookTitle(book.title)}
                     subtitle={`${book.author?.name || 'Sunni Scholar'} · ${book.language}`}
                     subject={book.category}
                     imageUri={book.cover_url}
@@ -1156,7 +1164,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                       seedId={book.id}
                       variant="book"
                       shape="portrait"
-                      title={book.title}
+                      title={normalizeBookTitle(book.title)}
                       subtitle={`${book.author?.name || 'Sunni Scholar'} · ${book.language}`}
                       subject={book.category}
                       imageUri={book.cover_url}

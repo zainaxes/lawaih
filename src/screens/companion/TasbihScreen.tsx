@@ -118,34 +118,28 @@ export const TasbihScreen: React.FC<TasbihScreenProps> = ({ onBack }) => {
         </TouchableOpacity>
       </View>
 
-      {/* Top Zikr Selector Pills */}
-      <View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.zikrRow}
+      {/* Top Zikr Selector Pills — clean multi-row wrap inside drawer */}
+      <View style={styles.zikrRow}>
+        {PRESET_AZKAR.map((z) => {
+          const active = state.zikr === z;
+          return (
+            <TouchableOpacity
+              key={z}
+              style={[styles.pill, active && styles.pillActive]}
+              onPress={() => persist({ ...state, zikr: z, count: 0 })}
+            >
+              <Text style={[styles.pillText, active && styles.pillTextActive]}>
+                {z}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+        <TouchableOpacity
+          style={styles.pill}
+          onPress={() => setShowCustom((v) => !v)}
         >
-          {PRESET_AZKAR.map((z) => {
-            const active = state.zikr === z;
-            return (
-              <TouchableOpacity
-                key={z}
-                style={[styles.pill, active && styles.pillActive]}
-                onPress={() => persist({ ...state, zikr: z, count: 0 })}
-              >
-                <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                  {z}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-          <TouchableOpacity
-            style={styles.pill}
-            onPress={() => setShowCustom((v) => !v)}
-          >
-            <Text style={styles.pillText}>+ Custom</Text>
-          </TouchableOpacity>
-        </ScrollView>
+          <Text style={styles.pillText}>+ Custom</Text>
+        </TouchableOpacity>
       </View>
 
       {showCustom ? (
@@ -284,14 +278,16 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   zikrRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     paddingHorizontal: 16,
     gap: 8,
-    paddingBottom: 8,
+    paddingBottom: 10,
   },
   pill: {
     backgroundColor: '#181818',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
     borderRadius: 18,
   },
   pillActive: {

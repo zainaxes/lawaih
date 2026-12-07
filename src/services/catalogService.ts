@@ -9,6 +9,7 @@ import {
   sanitizeAvatarUrl,
 } from './artworkResolver';
 import { resolveVerifiedDurationSec } from '../utils/formatDuration';
+import { normalizeBookTitle } from '../utils/catalogHygiene';
 import { getCategoryThumbnail, isGarbageTrack } from '../data/categoryThumbnails';
 import {
   isCanonicalCategorySlug,
@@ -48,6 +49,18 @@ function withTimeout<T>(promise: PromiseLike<T>, ms: number): Promise<T> {
 }
 
 export function normalizeCategoryDedupKey(slug?: string | null, name?: string | null): string {
+  const s = (slug || '').toLowerCase().trim();
+  const n = (name || '').toLowerCase().trim();
+  if (
+    s === 'radios' ||
+    s === 'radio' ||
+    s === 'live' ||
+    s === 'live-radios' ||
+    s === '24-7-live-radios' ||
+    /\b(live\s*radios?|24\/?7\s*live\s*radios?)\b/i.test(n)
+  ) {
+    return 'radios';
+  }
   const raw = (name || slug || '')
     .toLowerCase()
     .replace(/[^a-z0-9؀-ۿ]+/g, '')
@@ -72,39 +85,7 @@ const EXCLUDED_BOOK_IDS = new Set<string>(BOOK_METADATA_FIXES.excludedBookIds ||
 const BOOK_FIX_BY_ID: Record<string, BookMetadataFixEntry> = BOOK_METADATA_FIXES.byId || {};
 
 function cleanBookTitle(val?: string | null, fallback = 'Sunni Manuscript'): string {
-  if (!val) return fallback;
-  let s = String(val)
-    .replace(/^\[PDF\]\s*/i, '')
-    .replace(/\.pdf$/i, '')
-    .replace(/\(\s*ت_\s*/g, '(ت: ')
-    .replace(/ويليه_\s*/g, 'ويليه: ')
-    .replace(/([ا-ي])_\s+/g, '$1: ')
-    .replace(/_+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  // Normalize volume suffixes like "old-12vol", "12vol", "vol-3"
-  s = s
-    .replace(/\bold[-\s_]*(\d+)\s*vols?\b/gi, '($1 Volumes)')
-    .replace(/\b(\d+)\s*vols?\b/gi, '($1 Volumes)')
-    .replace(/\bold\b(?=\s*\(\d+\s+Volumes\))/gi, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  // Turn hyphen-slug or all-lowercase raw English filenames into readable Title Case
-  if (/^[a-z0-9]+(?:-[a-z0-9]+){2,}$/.test(s)) {
-    s = s
-      .split('-')
-      .map((w) => (w.length > 0 ? w[0].toUpperCase() + w.slice(1) : w))
-      .join(' ');
-  } else if (/^[a-z0-9\s\-()]+$/.test(s) && s === s.toLowerCase() && /[a-z]{3,}/.test(s)) {
-    s = s
-      .replace(/-/g, ' ')
-      .replace(/\b([a-z])/g, (_, ch: string) => ch.toUpperCase())
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-  return s || fallback;
+  return normalizeBookTitle(val, fallback);
 }
 
 const DEDUP_RULES = dedupRulesData as {

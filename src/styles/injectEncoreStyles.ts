@@ -67,6 +67,7 @@ export function injectEncoreStyles(): void {
   --radius-pill: 9999px;
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
+  --player-bar-height: 88px;
   --font-sans: 'Plus Jakarta Sans', 'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif;
 }
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Image,
   ImageStyle,
@@ -13,6 +13,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { isRtlText } from '../constants/encoreTheme';
 import { toDisplayImageUri } from '../services/artworkResolver';
 import { getCategoryThumbnail } from '../data/categoryThumbnails';
+import {
+  getCanonicalScholarAvatar,
+  getScholarInitials,
+  isWatermarkedCoverUrl,
+  normalizeBookTitle,
+} from '../utils/catalogHygiene';
 
 export type ArtworkVariant = 'auto' | 'category' | 'track' | 'book' | 'scholar';
 
@@ -114,8 +120,17 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
   const isTrackCard = variant === 'track';
   const isCategoryTile = variant === 'category';
 
-  const primaryUri = toDisplayImageUri(uri);
-  const scholarPhotoUri = toDisplayImageUri(scholarAvatarUri);
+  const canonicalScholarRaw = isCircle
+    ? getCanonicalScholarAvatar({ id: seedId, slug: categoryHint, avatar_url: uri }) || uri
+    : uri;
+  const rawBlockedBook = isBookCard && isWatermarkedCoverUrl(uri, title);
+  const primaryUri = rawBlockedBook ? null : toDisplayImageUri(canonicalScholarRaw);
+  const scholarPhotoUri = toDisplayImageUri(
+    scholarAvatarUri
+      ? getCanonicalScholarAvatar({ id: seedId, slug: categoryHint, avatar_url: scholarAvatarUri }) ||
+          scholarAvatarUri
+      : null
+  );
 
   // Use matched stock category photography ONLY for explicit category tiles (Quick-Picks,
   // Browse All, Category headers) — NEVER reuse stock photos across individual books or tracks.
@@ -132,10 +147,13 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
 
   const [retryDirect, setRetryDirect] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
     setRetryDirect(false);
     setFailed(false);
+    setLoaded(false);
   }, [effectiveUri]);
 
   const directHttpsFallback = (() => {
@@ -151,9 +169,18 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
   const activeSrc = retryDirect && directHttpsFallback ? directHttpsFallback : effectiveUri;
   const showFallback = !activeSrc || failed;
 
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setLoaded(true);
+    }
+  }, [activeSrc]);
+
   const handleImageError = () => {
     if (!retryDirect && directHttpsFallback) {
       setRetryDirect(true);
+      setLoaded(false);
     } else {
       setFailed(true);
     }
@@ -173,6 +200,8 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
 
   if (!showFallback && activeSrc) {
     if (Platform.OS === 'web') {
+      const initials = isCircle ? getScholarInitials(title) : '';
+      const monoSize = Math.max(13, Math.min(44, Math.round(size * 0.36)));
       return (
         <div
           style={{
@@ -180,26 +209,54 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
             height: boxHeight,
             borderRadius,
             overflow: 'hidden',
-            backgroundColor: '#181818',
+            backgroundColor: isCircle ? '#1F3333' : '#162424',
             flexShrink: 0,
             position: 'relative',
           }}
         >
+          {isCircle ? (
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#E5E5E7',
+                fontSize: monoSize,
+                fontWeight: 700,
+                letterSpacing: 0.5,
+                userSelect: 'none',
+                borderRadius,
+                border: '1px solid rgba(52, 136, 136, 0.28)',
+                boxSizing: 'border-box',
+              }}
+            >
+              {initials}
+            </div>
+          ) : null}
           <img
+            ref={imgRef}
             key={activeSrc}
             src={activeSrc}
             alt={title || subtitle || 'Lawaih artwork'}
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
+            onLoad={() => setLoaded(true)}
             onError={handleImageError}
             style={{
+              position: 'relative',
+              zIndex: 1,
               width: '100%',
               height: '100%',
               objectFit: 'cover',
               objectPosition: useTopCrop ? 'top center' : 'center',
               display: 'block',
               borderRadius,
+              opacity: isCircle ? (loaded ? 1 : 0) : 1,
+              transition: isCircle ? 'opacity 180ms ease' : undefined,
             }}
           />
         </div>
@@ -317,13 +374,14 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
             </div>
 
             <div
-              dir={rtl ? 'rtl' : 'ltr'}
+              dir="auto"
               style={{
                 color: '#FFFFFF',
                 fontSize: rtl ? 15 : 13.5,
                 fontWeight: 800,
                 lineHeight: rtl ? 1.55 : 1.28,
                 textAlign: rtl ? 'right' : 'left',
+                unicodeBidi: 'plaintext',
                 fontFamily: rtl
                   ? "'Noto Naskh Arabic', 'Noto Nastaliq Urdu', sans-serif"
                   : "'Plus Jakarta Sans', sans-serif",
@@ -335,7 +393,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
                 marginBottom: 6,
               }}
             >
-              {title || 'Sunni Manuscript'}
+              {normalizeBookTitle(title, 'Sunni Manuscript')}
             </div>
 
             <div
@@ -365,17 +423,9 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
   const iconName = getFallbackIconName(isCircle, seed);
   const iconSize = Math.max(20, Math.min(44, Math.round(size * 0.36)));
 
-  // Crisp 2-letter monogram avatar for scholars without a portrait photo (e.g. ABDUL KHAN -> AK)
-  if (Platform.OS === 'web' && isCircle && title && title.trim().length > 0) {
-    const words = title
-      .trim()
-      .replace(/^(allama|maulana|mufti|hafiz|qari|sheikh|shaykh|haji|dr|syed|pir|peer|imam)\s+/i, '')
-      .split(/\s+/)
-      .filter(Boolean);
-    const initials =
-      words.length >= 2
-        ? `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase()
-        : (words[0] || title.trim()).slice(0, 2).toUpperCase();
+  // Crisp 2-letter monogram avatar for scholars without a portrait photo (calm dark ceramic teal)
+  if (Platform.OS === 'web' && isCircle) {
+    const initials = getScholarInitials(title);
     const fontSize = Math.max(13, Math.min(44, Math.round(size * 0.36)));
     return (
       <div
@@ -385,14 +435,14 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
           borderRadius,
           overflow: 'hidden',
           flexShrink: 0,
-          background: `linear-gradient(135deg, ${pal.bg[0]} 0%, ${pal.bg[1]} 100%)`,
-          border: `1.5px solid ${pal.accent}55`,
+          backgroundColor: '#1F3333',
+          border: '1px solid rgba(52, 136, 136, 0.35)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: '#FFFFFF',
+          color: '#E5E5E7',
           fontSize,
-          fontWeight: 800,
+          fontWeight: 700,
           letterSpacing: 0.5,
           userSelect: 'none',
           boxSizing: 'border-box',
@@ -403,9 +453,76 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
     );
   }
 
+  // Refined matte dark ceramic-teal editorial cover for tracks/items without photography
+  if (Platform.OS === 'web') {
+    const isTiny = size < 64;
+    const kicker = (categoryHint || subtitle || 'LAWAIH')
+      .replace(/[-_]+/g, ' ')
+      .toUpperCase()
+      .slice(0, 14);
+    const motifIcon: React.ComponentProps<typeof Ionicons>['name'] =
+      iconName === 'book-outline' ? 'musical-notes-outline' : iconName;
+    return (
+      <div
+        style={{
+          width: size,
+          height: boxHeight,
+          borderRadius,
+          overflow: 'hidden',
+          position: 'relative',
+          flexShrink: 0,
+          background: 'linear-gradient(150deg, #162424 0%, #0F1112 100%)',
+          border: '1px solid rgba(52, 136, 136, 0.22)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: isTiny ? 4 : 12,
+          boxSizing: 'border-box',
+        }}
+      >
+        {!isTiny ? (
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 8,
+              borderRadius: Math.max(2, borderRadius - 2),
+              border: '1px solid rgba(52, 136, 136, 0.16)',
+              pointerEvents: 'none',
+            }}
+          />
+        ) : null}
+        <Ionicons
+          name={motifIcon}
+          size={isTiny ? Math.max(16, Math.round(size * 0.38)) : Math.max(24, Math.min(36, Math.round(size * 0.24)))}
+          color="#5CA6A6"
+        />
+        {!isTiny ? (
+          <span
+            style={{
+              marginTop: 8,
+              color: 'rgba(229, 229, 231, 0.62)',
+              fontSize: 9.5,
+              fontWeight: 700,
+              letterSpacing: 1.1,
+              textTransform: 'uppercase',
+              maxWidth: '88%',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {kicker}
+          </span>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <LinearGradient
-      colors={pal.bg}
+      colors={['#162424', '#0F1112']}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={[
@@ -418,7 +535,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
         style,
       ]}
     >
-      <Ionicons name={iconName} size={iconSize} color="rgba(255,255,255,0.82)" />
+      <Ionicons name={iconName} size={iconSize} color="#5CA6A6" />
     </LinearGradient>
   );
 };
