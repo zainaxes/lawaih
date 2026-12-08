@@ -153,6 +153,7 @@ jobs:
 
       - name: Build & Upload unified releases/latest.json to R2
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           VERSION_CODE: ${{ github.run_number }}
@@ -181,5 +182,10 @@ jobs:
             }
           }
           EOF
-          npx wrangler r2 object put lawaih-updates/releases/latest.json --remote --file latest.json --content-type application/json
-          npx wrangler r2 object put lawaih/releases/latest.json --remote --file latest.json --content-type application/json
+          gh release upload "$TAG" latest.json --clobber
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            npx wrangler r2 object put lawaih-updates/releases/latest.json --remote --file latest.json --content-type application/json
+            npx wrangler r2 object put lawaih/releases/latest.json --remote --file latest.json --content-type application/json
+          else
+            echo "::warning::CLOUDFLARE_API_TOKEN secret is not set; skipped R2 manifest upload (latest.json was still uploaded to GitHub Releases)."
+          fi
