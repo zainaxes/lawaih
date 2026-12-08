@@ -62,8 +62,10 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDirectRelease bundlePlaystoreRelease --no-daemon
-          cp app/build/outputs/apk/direct/release/app-direct-release.apk ../Lawaih-Android.apk
-          cp app/build/outputs/bundle/playstore/release/app-playstore-release.aab ../Lawaih-PlayStore.aab
+          APK_PATH=$(find app/build/outputs/apk/direct -name "*.apk" | head -n 1)
+          AAB_PATH=$(find app/build/outputs/bundle -name "*.aab" | head -n 1)
+          test -n "$APK_PATH" && cp "$APK_PATH" ../Lawaih-Android.apk
+          test -n "$AAB_PATH" && cp "$AAB_PATH" ../Lawaih-PlayStore.aab
 
       - name: Cleanup keystore
         if: always()
@@ -109,7 +111,7 @@ jobs:
         if: matrix.platform == 'ubuntu-22.04'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libayatana-appindicator3-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf libayatana-appindicator3-dev
 
       - name: Install npm dependencies
         run: npm install --legacy-peer-deps
@@ -121,6 +123,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
+          tauriScript: npx tauri
           tagName: ${{ github.ref_name }}
           releaseName: 'Lawaih ${{ github.ref_name }}'
           releaseBody: 'Multi-platform signed release for Android, Windows, macOS, and Linux.'
