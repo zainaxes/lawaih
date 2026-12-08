@@ -40,6 +40,22 @@ export interface LamhatClip {
   is_exploration?: boolean;
   logging_propensity?: number;
   deep_link?: string;
+  like_count?: number;
+  lyrics_slice?: {
+    track_id: string;
+    language?: string | null;
+    script?: string | null;
+    is_rtl?: boolean;
+    sync_type?: 'word' | 'line';
+    lines: Array<{
+      start: number;
+      end: number;
+      text: string;
+      translation?: string;
+      translationEn?: string;
+      words?: Array<{ word: string; start: number; end: number }>;
+    }>;
+  } | null;
 }
 
 export type LamhatEventType =

@@ -1,5 +1,11 @@
-import type { LyricsPayload, SyncedLyricLine, SyncedWord } from '../services/lyricsService';
+import type { LyricsPayload } from '../services/lyricsService';
 import type { LamhatClip } from '../services/phase2Service';
+import {
+  drawClipFrame,
+  ensureClipFontsLoaded,
+  toImageCorsUrl,
+  toSameOriginOrCorsUrl,
+} from '../lib/clipFrameRenderer';
 
 export interface ExportLamhatVideoOptions {
   clip: LamhatClip;
@@ -21,44 +27,6 @@ export interface ExportedLamhatVideo {
   mimeType: string;
   isWebmFallback?: boolean;
   isImageFallback?: boolean;
-}
-
-function toSameOriginOrCorsUrl(rawUrl?: string | null): string {
-  if (!rawUrl) return '';
-  if (rawUrl.startsWith('/') || rawUrl.startsWith('blob:') || rawUrl.startsWith('data:')) {
-    return rawUrl;
-  }
-  if (typeof window !== 'undefined' && rawUrl.startsWith(window.location.origin)) {
-    return rawUrl;
-  }
-  try {
-    const u = new URL(rawUrl);
-    if (u.hostname.toLowerCase() === 'lawaihmedia.zainaxes.com') {
-      return rawUrl;
-    }
-  } catch {
-    // fallback to proxy
-  }
-  return `/api/media?url=${encodeURIComponent(rawUrl)}`;
-}
-
-function toImageCorsUrl(rawUrl?: string | null): string {
-  if (!rawUrl) return '';
-  if (rawUrl.startsWith('/') || rawUrl.startsWith('blob:') || rawUrl.startsWith('data:')) {
-    return rawUrl;
-  }
-  if (typeof window !== 'undefined' && rawUrl.startsWith(window.location.origin)) {
-    return rawUrl;
-  }
-  try {
-    const u = new URL(rawUrl);
-    if (u.hostname.toLowerCase() === 'lawaihmedia.zainaxes.com') {
-      return rawUrl;
-    }
-  } catch {
-    // proxy
-  }
-  return `/api/img?url=${encodeURIComponent(rawUrl)}`;
 }
 
 function loadCorsImage(url?: string | null, isImageUrl = true): Promise<HTMLImageElement | null> {
@@ -105,187 +73,9 @@ function loadCorsBackdropVideo(url?: string | null): Promise<HTMLVideoElement | 
 
     video.addEventListener('canplay', onCanPlay);
     video.addEventListener('error', onErr);
-    video.src = url;
+    video.src = toSameOriginOrCorsUrl(url);
     video.load();
   });
-}
-
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
-function wrapLines(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  maxLines: number
-): string[] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [];
-  const lines: string[] = [];
-  let current = '';
-
-  for (const word of words) {
-    const test = current ? `${current} ${word}` : word;
-    if (ctx.measureText(test).width <= maxWidth) {
-      current = test;
-    } else {
-      if (current) lines.push(current);
-      current = word;
-      if (lines.length >= maxLines) break;
-    }
-  }
-  if (current && lines.length < maxLines) {
-    lines.push(current);
-  }
-  if (lines.length === maxLines && words.join(' ').length > lines.join(' ').length) {
-    const last = lines[maxLines - 1];
-    lines[maxLines - 1] = `${last.slice(0, Math.max(4, last.length - 1))}…`;
-  }
-  return lines;
-}
-
-function wrapWordObjects(
-  ctx: CanvasRenderingContext2D,
-  words: SyncedWord[],
-  maxWidth: number,
-  maxLines: number
-): SyncedWord[][] {
-  if (!words.length) return [];
-  const lines: SyncedWord[][] = [];
-  let current: SyncedWord[] = [];
-
-  for (const w of words) {
-    const testWords = [...current, w];
-    const testStr = testWords.map((item) => item.word).join(' ');
-    if (current.length === 0 || ctx.measureText(testStr).width <= maxWidth) {
-      current = testWords;
-    } else {
-      lines.push(current);
-      if (lines.length >= maxLines) {
-        current = [];
-        break;
-      }
-      current = [w];
-    }
-  }
-  if (current.length > 0 && lines.length < maxLines) {
-    lines.push(current);
-  }
-  return lines;
-}
-
-function setCanvasTextSpacing(
-  ctx: CanvasRenderingContext2D,
-  letterSpacing: string,
-  wordSpacing: string
-) {
-  const extended = ctx as unknown as {
-    letterSpacing?: string;
-    wordSpacing?: string;
-  };
-  try {
-    if ('letterSpacing' in extended) extended.letterSpacing = letterSpacing;
-    if ('wordSpacing' in extended) extended.wordSpacing = wordSpacing;
-  } catch {
-    // Ignore on browsers that reject canvas spacing properties
-  }
-}
-
-function drawTopMicroLockup(
-  ctx: CanvasRenderingContext2D,
-  W: number,
-  H: number,
-  _logoImg: HTMLImageElement | null
-) {
-  const scale = W / 1080;
-  ctx.save();
-  const centerY = H * 0.112;
-  const markSize = Math.round(30 * scale);
-  const text = 'Lawaih';
-  const fontPx = Math.round(26 * scale);
-  ctx.font = `500 ${fontPx}px "Plus Jakarta Sans", system-ui, sans-serif`;
-  setCanvasTextSpacing(ctx, `${(fontPx * 0.06).toFixed(1)}px`, '0px');
-  const textW = ctx.measureText(text).width;
-  const gap = Math.round(12 * scale);
-  const totalW = markSize + gap + textW;
-  const startX = (W - totalW) / 2;
-  const cx = startX + markSize / 2;
-  const cy = centerY;
-  const r = markSize / 2;
-
-  ctx.globalAlpha = 0.72;
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.82)';
-  ctx.shadowBlur = Math.round(14 * scale);
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = Math.round(2 * scale);
-
-  // 14px-proportioned circular Lawaih SVG-matched emblem
-  ctx.save();
-  ctx.fillStyle = '#141618';
-  ctx.strokeStyle = 'rgba(229, 229, 231, 0.55)';
-  ctx.lineWidth = Math.max(1.2, 2 * scale);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.strokeStyle = '#348888';
-  ctx.lineWidth = Math.max(1.6, 2.8 * scale);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(cx - r * 0.25, cy - r * 0.42);
-  ctx.lineTo(cx - r * 0.25, cy + r * 0.42);
-  ctx.lineTo(cx + r * 0.32, cy + r * 0.42);
-  ctx.stroke();
-  ctx.restore();
-
-  ctx.fillStyle = '#E5E5E7';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, startX + markSize + gap, centerY);
-  ctx.restore();
-}
-
-function findLineAtSec(
-  payload: LyricsPayload | null | undefined,
-  sec: number
-): SyncedLyricLine | null {
-  if (!payload || !payload.lines || payload.lines.length === 0) return null;
-  for (let i = payload.lines.length - 1; i >= 0; i -= 1) {
-    if (sec >= payload.lines[i].start - 0.15) {
-      return payload.lines[i];
-    }
-  }
-  return payload.lines[0];
-}
-
-function isUrduText(sample: string, lang?: string | null, script?: string | null): boolean {
-  if (script === 'urdu_nastaliq' || lang === 'ur') return true;
-  return /[\u0679\u0688\u0691\u06BA\u06BE\u06C1\u06D2]/.test(sample);
-}
-
-function isArabicOrRtlText(sample: string, isRtl?: boolean): boolean {
-  if (isRtl) return true;
-  return /[\u0600-\u06FF]/.test(sample);
 }
 
 export function createUnlockedAudioContext(): AudioContext | null {
@@ -314,7 +104,8 @@ export function pickSocialExportMime(): {
     return { mimeType: 'video/webm', isMp4: false, isWebmFallback: true };
   }
   const mp4Candidates = [
-    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    'video/mp4;codecs=avc1.4D001F,mp4a.40.2',
+    'video/mp4;codecs=avc1.42E01F,mp4a.40.2',
     'video/mp4',
   ];
   for (const m of mp4Candidates) {
@@ -344,335 +135,6 @@ export function isMobileWebMOnlyDevice(): boolean {
   return !picked.isMp4;
 }
 
-function drawSafeZoneFrame(opts: {
-  ctx: CanvasRenderingContext2D;
-  W: number;
-  H: number;
-  clip: LamhatClip;
-  clipTimeSec: number;
-  elapsedSec: number;
-  renderDurationSec: number;
-  backdropVideo: HTMLVideoElement | null;
-  backdropPosterImg: HTMLImageElement | null;
-  coverImg: HTMLImageElement | null;
-  logoImg: HTMLImageElement | null;
-  lyrics?: LyricsPayload | null;
-  activeCaption?: string | null;
-  showTranslation?: boolean;
-  translationLang?: string;
-  freqData?: Uint8Array | null;
-}) {
-  const {
-    ctx,
-    W,
-    H,
-    clip,
-    clipTimeSec,
-    elapsedSec,
-    renderDurationSec,
-    backdropVideo,
-    backdropPosterImg,
-    coverImg,
-    logoImg,
-    lyrics,
-    activeCaption,
-    showTranslation = true,
-    translationLang,
-    freqData,
-  } = opts;
-
-  // 1. Base Obsidian Black + Stock Backdrop Loop / Poster / Blurred Cover Art
-  ctx.fillStyle = '#0A0B0C';
-  ctx.fillRect(0, 0, W, H);
-
-  let drewBackdrop = false;
-  if (backdropVideo && backdropVideo.readyState >= 2) {
-    try {
-      const vw = backdropVideo.videoWidth || W;
-      const vh = backdropVideo.videoHeight || H;
-      const s = Math.max(W / vw, H / vh);
-      const dw = vw * s;
-      const dh = vh * s;
-      ctx.drawImage(backdropVideo, (W - dw) / 2, (H - dh) / 2, dw, dh);
-      drewBackdrop = true;
-    } catch {
-      drewBackdrop = false;
-    }
-  }
-
-  if (!drewBackdrop && backdropPosterImg) {
-    const s = Math.max(W / backdropPosterImg.width, H / backdropPosterImg.height);
-    const dw = backdropPosterImg.width * s;
-    const dh = backdropPosterImg.height * s;
-    ctx.drawImage(backdropPosterImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
-    drewBackdrop = true;
-  }
-
-  if (!drewBackdrop && coverImg) {
-    ctx.save();
-    ctx.globalAlpha = 0.24;
-    ctx.filter = 'blur(36px) brightness(0.45)';
-    const bgScale = Math.max(W / coverImg.width, H / coverImg.height) * 1.12;
-    const bw = coverImg.width * bgScale;
-    const bh = coverImg.height * bgScale;
-    ctx.drawImage(coverImg, (W - bw) / 2, (H - bh) / 2, bw, bh);
-    ctx.restore();
-  }
-
-  // 2. Subtle Full-Frame Dark Cinema Vignette (rgba(10,11,12,0.46))
-  ctx.fillStyle = 'rgba(10, 11, 12, 0.46)';
-  ctx.fillRect(0, 0, W, H);
-
-  // Soft bottom metadata scrim (<= 22% height)
-  const bottomScrim = ctx.createLinearGradient(0, H * 0.78, 0, H);
-  bottomScrim.addColorStop(0, 'rgba(10, 11, 12, 0)');
-  bottomScrim.addColorStop(1, 'rgba(10, 11, 12, 0.86)');
-  ctx.fillStyle = bottomScrim;
-  ctx.fillRect(0, H * 0.78, W, H * 0.22);
-
-  // 3. Subtle Centered Micro-Lockup at top: 11.2%
-  drawTopMicroLockup(ctx, W, H, logoImg);
-
-  // 4. Universal Safe-Zone Container (1080x1920 reference scaled by W / 1080)
-  // Top: 215px (11.2%), Bottom: 415px (21.6%), Left: 60px (5.6%), Right: 145px (13.4%)
-  const scale = W / 1080;
-  const safeTop = Math.round(215 * scale);
-  const safeBottom = H - Math.round(415 * scale);
-  const safeLeft = Math.round(60 * scale);
-  const safeRight = W - Math.round(145 * scale);
-  const safeWidth = safeRight - safeLeft;
-  const safeCenterX = safeLeft + safeWidth / 2;
-  const safeCenterY = safeTop + (safeBottom - safeTop) / 2;
-
-  const mainFontPx = Math.round(42 * scale);
-  const transFontPx = Math.round(30 * scale);
-  const shadowBlur = Math.round(14 * scale);
-  const shadowOffsetY = Math.round(2 * scale);
-
-  const activeLine = findLineAtSec(lyrics, clipTimeSec);
-  const displayCaption = activeLine?.text || activeCaption || '';
-  const hasRealLyrics =
-    Boolean(activeLine) ||
-    (Boolean(displayCaption) &&
-      displayCaption.trim().toLowerCase() !== clip.title.trim().toLowerCase());
-
-  if (hasRealLyrics && displayCaption) {
-    const isUrdu = isUrduText(displayCaption, lyrics?.language, lyrics?.script);
-    const isRtl = isUrdu || isArabicOrRtlText(displayCaption, lyrics?.is_rtl);
-
-    const primaryFont = isUrdu
-      ? `500 ${mainFontPx}px "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Mehr Nastaliq Web", "Noto Naskh Arabic", serif`
-      : isRtl
-      ? `500 ${mainFontPx}px "Noto Naskh Arabic", "Amiri", serif`
-      : `500 ${mainFontPx}px "Plus Jakarta Sans", system-ui, sans-serif`;
-    const primaryLineGap = Math.round(
-      mainFontPx * (isUrdu ? 2.5 : isRtl ? 2.1 : 1.45)
-    );
-    const primaryLetterSpacing = isUrdu || isRtl ? '0px' : `${(mainFontPx * 0.06).toFixed(1)}px`;
-    const primaryWordSpacing = isUrdu
-      ? `${(mainFontPx * 0.16).toFixed(1)}px`
-      : isRtl
-      ? `${(mainFontPx * 0.12).toFixed(1)}px`
-      : '0px';
-
-    ctx.save();
-    ctx.font = primaryFont;
-    setCanvasTextSpacing(ctx, primaryLetterSpacing, primaryWordSpacing);
-    const hasWordList = Boolean(activeLine?.words && activeLine.words.length > 0);
-    const wrappedWordLines = hasWordList
-      ? wrapWordObjects(ctx, activeLine!.words!, safeWidth, 3)
-      : [];
-    const wrappedPlainLines = !hasWordList ? wrapLines(ctx, displayCaption, safeWidth, 3) : [];
-    const primaryLineCount = hasWordList ? wrappedWordLines.length : wrappedPlainLines.length;
-    ctx.restore();
-
-    const transText =
-      showTranslation && translationLang !== 'off'
-        ? activeLine?.translationEn || activeLine?.translation || ''
-        : '';
-    const transIsUrdu = transText
-      ? isUrduText(transText, translationLang, lyrics?.translation_script)
-      : false;
-    const transIsRtl = transText
-      ? transIsUrdu || isArabicOrRtlText(transText, lyrics?.translation_is_rtl)
-      : false;
-    const transFont = transIsUrdu
-      ? `400 ${transFontPx}px "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Mehr Nastaliq Web", "Noto Naskh Arabic", serif`
-      : transIsRtl
-      ? `400 ${transFontPx}px "Noto Naskh Arabic", "Amiri", serif`
-      : `400 ${transFontPx}px "Plus Jakarta Sans", system-ui, sans-serif`;
-    const transLineGap = Math.round(
-      transFontPx * (transIsUrdu ? 2.5 : transIsRtl ? 2.1 : 1.5)
-    );
-    const transLetterSpacing =
-      transIsUrdu || transIsRtl ? '0px' : `${(transFontPx * 0.07).toFixed(1)}px`;
-    const transWordSpacing = transIsUrdu
-      ? `${(transFontPx * 0.14).toFixed(1)}px`
-      : transIsRtl
-      ? `${(transFontPx * 0.12).toFixed(1)}px`
-      : '0px';
-
-    let transLines: string[] = [];
-    if (transText) {
-      ctx.save();
-      ctx.font = transFont;
-      setCanvasTextSpacing(ctx, transLetterSpacing, transWordSpacing);
-      transLines = wrapLines(ctx, transText, safeWidth, 2);
-      ctx.restore();
-    }
-
-    const primarySpanH =
-      primaryLineCount > 0 ? (primaryLineCount - 1) * primaryLineGap + mainFontPx : 0;
-    const transGapH =
-      transLines.length > 0
-        ? Math.round(27 * scale) + (isUrdu || transIsUrdu ? Math.round(14 * scale) : 0)
-        : 0;
-    const transSpanH =
-      transLines.length > 0 ? (transLines.length - 1) * transLineGap + transFontPx : 0;
-    const totalBlockH = primarySpanH + transGapH + transSpanH;
-
-    const blockTop = safeCenterY - totalBlockH / 2;
-    const primaryStartY = blockTop + mainFontPx / 2;
-    const transStartY = blockTop + primarySpanH + transGapH + transFontPx / 2;
-
-    // Draw primary text inside Universal Safe Zone
-    ctx.save();
-    ctx.textBaseline = 'middle';
-    ctx.direction = isRtl ? 'rtl' : 'ltr';
-    ctx.font = primaryFont;
-    setCanvasTextSpacing(ctx, primaryLetterSpacing, primaryWordSpacing);
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = shadowOffsetY;
-
-    if (hasWordList) {
-      wrappedWordLines.forEach((wordLine, lineIdx) => {
-        const y = primaryStartY + lineIdx * primaryLineGap;
-        const spaceW = ctx.measureText(' ').width;
-        const wordWidths = wordLine.map((w) => ctx.measureText(w.word).width);
-        const totalLineW =
-          wordWidths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, wordLine.length - 1);
-
-        // Draw centered words left-to-right (LTR) or right-to-left (RTL) without altering font-weight/size
-        let cursorX = isRtl ? safeCenterX + totalLineW / 2 : safeCenterX - totalLineW / 2;
-        ctx.textAlign = isRtl ? 'right' : 'left';
-
-        wordLine.forEach((w, wi) => {
-          const isActiveWord = clipTimeSec >= w.start - 0.08 && clipTimeSec <= w.end + 0.12;
-          const isPastWord = clipTimeSec > w.end + 0.12;
-          if (isActiveWord) {
-            ctx.fillStyle = '#FFFFFF';
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.82)';
-            ctx.shadowBlur = shadowBlur;
-          } else if (isPastWord) {
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.90)';
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.82)';
-            ctx.shadowBlur = shadowBlur;
-          } else {
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.82)';
-            ctx.shadowBlur = shadowBlur;
-          }
-
-          ctx.fillText(w.word, cursorX, y);
-          const step = wordWidths[wi] + spaceW;
-          cursorX += isRtl ? -step : step;
-        });
-      });
-    } else {
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#FFFFFF';
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.82)';
-      ctx.shadowBlur = shadowBlur;
-      wrappedPlainLines.forEach((line, idx) => {
-        ctx.fillText(line, safeCenterX, primaryStartY + idx * primaryLineGap);
-      });
-    }
-    ctx.restore();
-
-    // Synced translation sub-line (max 2 lines)
-    if (transLines.length > 0) {
-      ctx.save();
-      ctx.direction = transIsRtl ? 'rtl' : 'ltr';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(229, 229, 231, 0.84)';
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.82)';
-      ctx.shadowBlur = shadowBlur;
-      ctx.shadowOffsetX = 0;
-      ctx.shadowOffsetY = shadowOffsetY;
-      ctx.font = transFont;
-      setCanvasTextSpacing(ctx, transLetterSpacing, transWordSpacing);
-      transLines.forEach((tl, ti) => {
-        ctx.fillText(tl, safeCenterX, transStartY + ti * transLineGap);
-      });
-      ctx.restore();
-    }
-  } else {
-    // Zero-blank fallback: rounded cover art + ceramic-teal waveform in safe zone
-    const artSize = Math.round(315 * scale);
-    const artX = safeCenterX - artSize / 2;
-    const artY = safeCenterY - artSize / 2 - Math.round(48 * scale);
-    ctx.save();
-    drawRoundedRect(ctx, artX, artY, artSize, artSize, Math.round(24 * scale));
-    ctx.clip();
-    if (coverImg) {
-      const sc = Math.max(artSize / coverImg.width, artSize / coverImg.height);
-      const dw = coverImg.width * sc;
-      const dh = coverImg.height * sc;
-      ctx.drawImage(coverImg, artX + (artSize - dw) / 2, artY + (artSize - dh) / 2, dw, dh);
-    } else {
-      ctx.fillStyle = '#141416';
-      ctx.fillRect(artX, artY, artSize, artSize);
-    }
-    ctx.restore();
-
-    const bars = 24;
-    const barW = Math.max(3, Math.round(7.5 * scale));
-    const gap = Math.max(4, Math.round(10.5 * scale));
-    const totalW = bars * barW + (bars - 1) * gap;
-    const wx = safeCenterX - totalW / 2;
-    const wy = artY + artSize + Math.round(57 * scale);
-    for (let i = 0; i < bars; i += 1) {
-      const bin = freqData ? freqData[i % freqData.length] || 0 : 0;
-      const amp = bin > 0 ? bin / 255 : 0.22 + 0.14 * Math.sin(elapsedSec * 4.2 + i * 0.55);
-      const barH = Math.max(
-        Math.round(12 * scale),
-        Math.min(Math.round(66 * scale), amp * Math.round(63 * scale) + Math.round(9 * scale))
-      );
-      ctx.fillStyle = i % 3 === 0 ? '#348888' : 'rgba(229, 229, 231, 0.85)';
-      drawRoundedRect(ctx, wx + i * (barW + gap), wy - barH / 2, barW, barH, Math.round(4 * scale));
-      ctx.fill();
-    }
-  }
-
-  // 5. Bottom-Left 2-Line Track Metadata
-  const metaX = safeLeft;
-  const metaY = H - Math.round(156 * scale);
-  ctx.save();
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-  ctx.shadowBlur = Math.round(14 * scale);
-
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = `700 ${Math.round(33 * scale)}px "Plus Jakarta Sans", system-ui, sans-serif`;
-  const bottomTitle = wrapLines(ctx, clip.title, safeWidth, 1)[0] || clip.title;
-  ctx.fillText(bottomTitle, metaX, metaY);
-
-  ctx.fillStyle = 'rgba(229, 229, 231, 0.78)';
-  ctx.font = `500 ${Math.round(25 * scale)}px "Plus Jakarta Sans", system-ui, sans-serif`;
-  const bottomCreator = wrapLines(ctx, clip.reciter_name || 'Lawaih', safeWidth, 1)[0] || 'Lawaih';
-  ctx.fillText(bottomCreator, metaX, metaY + Math.round(45 * scale));
-  ctx.restore();
-
-  // 6. Razor-Thin 2px Ceramic-Teal Bottom Progress Line
-  const ratio = Math.max(0, Math.min(1, elapsedSec / Math.max(1, renderDurationSec)));
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-  ctx.fillRect(0, H - 3, W, 3);
-  ctx.fillStyle = '#348888';
-  ctx.fillRect(0, H - 3, Math.max(4, W * ratio), 3);
-}
-
 export async function exportQuoteCardPng(opts: {
   clip: LamhatClip;
   backdropPosterUrl?: string | null;
@@ -689,14 +151,19 @@ export async function exportQuoteCardPng(opts: {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Could not initialize image canvas');
 
-  const [backdropPosterImg, coverImg, logoImg] = await Promise.all([
+  const [backdropPosterImg, coverImg] = await Promise.all([
     loadCorsImage(opts.backdropPosterUrl, true),
     loadCorsImage(opts.clip.artwork_url || opts.clip.reciter_avatar_url, true),
-    loadCorsImage('/logo-mark.png', true),
+    ensureClipFontsLoaded({
+      clip: opts.clip,
+      lyrics: opts.lyrics,
+      activeCaption: opts.activeCaption,
+      translationLang: opts.translationLang,
+    }),
   ]);
 
   const clipStart = Math.max(0, Number(opts.clip.clip_start_sec) || 0);
-  drawSafeZoneFrame({
+  drawClipFrame({
     ctx,
     W,
     H,
@@ -707,7 +174,6 @@ export async function exportQuoteCardPng(opts: {
     backdropVideo: null,
     backdropPosterImg,
     coverImg,
-    logoImg,
     lyrics: opts.lyrics,
     activeCaption: opts.activeCaption,
     showTranslation: opts.showTranslation,
@@ -760,11 +226,11 @@ export async function exportLamhatClipVideo({
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Could not initialize video renderer');
 
-  const [backdropVideo, backdropPosterImg, coverImg, logoImg] = await Promise.all([
+  const [backdropVideo, backdropPosterImg, coverImg] = await Promise.all([
     loadCorsBackdropVideo(backdropVideoUrl),
     loadCorsImage(backdropPosterUrl, true),
     loadCorsImage(clip.artwork_url || clip.reciter_avatar_url, true),
-    loadCorsImage('/logo-mark.png', true),
+    ensureClipFontsLoaded({ clip, lyrics, activeCaption, translationLang }),
   ]);
 
   if (signal?.aborted) {
@@ -773,7 +239,7 @@ export async function exportLamhatClipVideo({
 
   const clipStart = Math.max(0, Number(clip.clip_start_sec) || 0);
   const clipEnd = Math.max(clipStart + 15, Number(clip.clip_end_sec) || clipStart + 25);
-  const renderDurationSec = Math.min(35, Math.max(15, clipEnd - clipStart));
+  const renderDurationSec = Math.min(25, Math.max(15, clipEnd - clipStart));
 
   const srcUrl = toSameOriginOrCorsUrl(audioUrl);
   const audio = new window.Audio();
@@ -781,34 +247,79 @@ export async function exportLamhatClipVideo({
   audio.preload = 'auto';
   audio.src = srcUrl;
 
+  // Wait for loadedmetadata -> seek to clipStart -> canplay + seeked
   await new Promise<void>((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error('Audio stream timed out')), 14000);
+    let settled = false;
+    let canPlayReady = false;
+    let seekedReady = clipStart <= 0.05;
+
     const cleanup = () => {
       window.clearTimeout(timer);
-      audio.removeEventListener('canplaythrough', onReady);
       audio.removeEventListener('loadedmetadata', onMeta);
+      audio.removeEventListener('canplay', onCanPlay);
+      audio.removeEventListener('seeked', onSeeked);
       audio.removeEventListener('error', onErr);
     };
-    const onMeta = () => {
-      try {
-        audio.currentTime = clipStart;
-      } catch {
-        // ignore seek before ready
+
+    const tryResolve = () => {
+      if (!settled && canPlayReady && seekedReady) {
+        settled = true;
+        cleanup();
+        resolve();
       }
     };
-    const onReady = () => {
+
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
       cleanup();
-      resolve();
+      if (audio.readyState >= 2) {
+        resolve();
+      } else {
+        reject(new Error('Audio stream timed out'));
+      }
+    }, 18000);
+
+    const onMeta = () => {
+      if (clipStart > 0.05) {
+        try {
+          audio.currentTime = clipStart;
+        } catch {
+          seekedReady = true;
+        }
+      } else {
+        seekedReady = true;
+      }
+      tryResolve();
     };
+
+    const onCanPlay = () => {
+      canPlayReady = true;
+      tryResolve();
+    };
+
+    const onSeeked = () => {
+      seekedReady = true;
+      tryResolve();
+    };
+
     const onErr = () => {
+      if (settled) return;
+      settled = true;
       cleanup();
       reject(new Error('Could not load clip audio stream'));
     };
+
     audio.addEventListener('loadedmetadata', onMeta);
-    audio.addEventListener('canplaythrough', onReady);
+    audio.addEventListener('canplay', onCanPlay);
+    audio.addEventListener('seeked', onSeeked);
     audio.addEventListener('error', onErr);
     audio.load();
   });
+
+  if (signal?.aborted) {
+    throw new Error('Export cancelled');
+  }
 
   const audioCtx =
     providedAudioCtx && providedAudioCtx.state !== 'closed'
@@ -912,12 +423,6 @@ export async function exportLamhatClipVideo({
       reject(new Error('MediaRecorder encoding error'));
     };
 
-    try {
-      audio.currentTime = clipStart;
-    } catch {
-      // ignore
-    }
-
     if (backdropVideo) {
       backdropVideo.currentTime = 0;
       backdropVideo.play().catch(() => {});
@@ -935,7 +440,7 @@ export async function exportLamhatClipVideo({
 
       analyser.getByteFrequencyData(freqData);
       const clipTimeSec = audio.currentTime > 0 ? audio.currentTime : clipStart + elapsedSec;
-      drawSafeZoneFrame({
+      drawClipFrame({
         ctx,
         W,
         H,
@@ -946,7 +451,6 @@ export async function exportLamhatClipVideo({
         backdropVideo,
         backdropPosterImg,
         coverImg,
-        logoImg,
         lyrics,
         activeCaption,
         showTranslation,

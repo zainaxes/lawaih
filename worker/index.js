@@ -74,7 +74,7 @@ const CORS_HEADERS = {
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'camera=(), microphone=(), payment=()',
+  'Permissions-Policy': 'camera=(), microphone=(self), geolocation=(self), payment=()',
 };
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB cap
@@ -1221,10 +1221,11 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
         const desc = `Watch & listen to ${tr.title} by ${creatorName} (${tr.category_name || 'Lawaih Clips'}) — 100% free and ad-free on Lawaih.`;
         return {
           ...defaultMeta,
-          title: `${tr.title} — ${creatorName} | Lawaih Clips`,
-          description: desc,
+          title: `${tr.title} — ${creatorName} | Lawaih Clips`.replace(/\s+/g, ' ').trim(),
+          description: desc.replace(/\s+/g, ' ').trim(),
           canonical: `${SITE_ORIGIN}/clips/${encodeURIComponent(tr.id)}`,
           image: img,
+          ogType: isNativeVideo ? 'video.other' : 'music.song',
           jsonLd: {
             '@context': 'https://schema.org',
             '@type': isNativeVideo ? 'VideoObject' : 'AudioObject',
@@ -1429,6 +1430,10 @@ function injectSeoIntoHtml(html, seo) {
       `<meta property="og:image" content="${safeImage}" />`
     )
     .replace(
+      /<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:type" content="${escapeHtmlAttr(meta.ogType || 'website')}" />`
+    )
+    .replace(
       /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
       `<meta name="twitter:title" content="${safeTitle}" />`
     )
@@ -1441,6 +1446,12 @@ function injectSeoIntoHtml(html, seo) {
       `<meta name="twitter:image" content="${safeImage}" />`
     )
     .replace(/<script\s+type="application\/ld\+json"[^>]*id="lawaih-base-jsonld"[^>]*>[\s\S]*?<\/script>/i, '');
+
+  if (safeImage !== DEFAULT_OG_IMAGE) {
+    out = out
+      .replace(/<meta\s+property="og:image:width"\s+content="[^"]*"\s*\/?>\s*/i, '')
+      .replace(/<meta\s+property="og:image:height"\s+content="[^"]*"\s*\/?>\s*/i, '');
+  }
 
   return out.replace(/<\/head>/i, `    ${extraHead}\n  </head>`);
 }
@@ -1657,7 +1668,9 @@ export default {
       } else if (pathname.startsWith('/api/lyrics/')) {
         rl = checkRateLimit(request, { bucket: 'lyrics', maxRequests: 60, windowMs: 60_000 });
       } else if (pathname.startsWith('/api/stream/') || pathname.startsWith('/api/v1/stream/')) {
-        rl = checkRateLimit(request, { bucket: 'stream', maxRequests: 120, windowMs: 60_000 });
+        if (!request.headers.get('range')) {
+          rl = checkRateLimit(request, { bucket: 'stream', maxRequests: 300, windowMs: 60_000 });
+        }
       }
       if (rl && !rl.allowed) {
         return withCors(request, rl.response);

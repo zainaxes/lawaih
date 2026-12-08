@@ -258,5 +258,50 @@ public class LawaihNativePlugins {
                 call.reject("Save to Movies failed: " + e.getMessage());
             }
         }
+
+        @PluginMethod
+        public void shareVideo(PluginCall call) {
+            String rawUri = call.getString("uri", "");
+            String title = call.getString("title", "Lawaih Clip");
+            String text = call.getString("text", "");
+            if (rawUri == null || rawUri.isEmpty()) {
+                call.reject("Missing video URI");
+                return;
+            }
+            try {
+                Uri shareUri;
+                if (rawUri.startsWith("content://")) {
+                    shareUri = Uri.parse(rawUri);
+                } else {
+                    String path = rawUri.startsWith("file://") ? Uri.parse(rawUri).getPath() : rawUri;
+                    File f = new File(path);
+                    if (!f.exists()) {
+                        call.reject("Saved video file not found");
+                        return;
+                    }
+                    shareUri = FileProvider.getUriForFile(
+                        getContext(),
+                        getContext().getPackageName() + ".fileprovider",
+                        f
+                    );
+                }
+                Intent intent = new Intent(Intent.ACTION_SEND);
+                intent.setType("video/mp4");
+                intent.putExtra(Intent.EXTRA_STREAM, shareUri);
+                if (title != null && !title.isEmpty()) {
+                    intent.putExtra(Intent.EXTRA_SUBJECT, title);
+                }
+                if (text != null && !text.isEmpty()) {
+                    intent.putExtra(Intent.EXTRA_TEXT, text);
+                }
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent chooser = Intent.createChooser(intent, "Share Clip");
+                chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                getActivity().runOnUiThread(() -> getActivity().startActivity(chooser));
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Native share failed: " + e.getMessage());
+            }
+        }
     }
 }

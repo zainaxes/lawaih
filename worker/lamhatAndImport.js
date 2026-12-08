@@ -899,6 +899,85 @@ export async function handleLamhatFeedApi(request, env, ctx) {
     }
   }
 
+  // Hydrate denormalized like_count + active clip lyrics_slice in parallel (eliminates per-clip client waterfall)
+  if (ordered.length > 0) {
+    const uniqueTrackIds = Array.from(
+      new Set(ordered.map((c) => c.track_id).filter((id) => UUID_RE.test(String(id || ''))))
+    );
+    if (uniqueTrackIds.length > 0) {
+      const inList = uniqueTrackIds.map((id) => encodeURIComponent(id)).join(',');
+      const [likesRes, lyricsMetaRes] = await Promise.all([
+        sbFetch(env, `tracks?id=in.(${inList})&select=id,like_count`).catch(() => ({
+          ok: false,
+          data: null,
+        })),
+        sbFetch(
+          env,
+          `track_lyrics?track_id=in.(${inList})&status=eq.ready&select=track_id,r2_original_key,language,script,is_rtl`,
+          { useService: Boolean(env.SUPABASE_SERVICE_ROLE_KEY) }
+        ).catch(() => ({ ok: false, data: null })),
+      ]);
+
+      const likeCountMap = new Map();
+      if (likesRes.ok && Array.isArray(likesRes.data)) {
+        for (const r of likesRes.data) {
+          if (r?.id) likeCountMap.set(r.id, Number(r.like_count) || 0);
+        }
+      }
+
+      const lyricsPayloadByTrackId = new Map();
+      if (lyricsMetaRes.ok && Array.isArray(lyricsMetaRes.data) && env.LAWAIH_R2) {
+        const readyRows = lyricsMetaRes.data.filter((r) => r?.track_id && r?.r2_original_key);
+        await Promise.allSettled(
+          readyRows.map(async (row) => {
+            try {
+              const obj = await env.LAWAIH_R2.get(row.r2_original_key);
+              if (!obj) return;
+              const parsed = await obj.json();
+              if (parsed && Array.isArray(parsed.lines)) {
+                lyricsPayloadByTrackId.set(row.track_id, {
+                  ...parsed,
+                  track_id: row.track_id,
+                  language: parsed.language || row.language || 'en',
+                  script: parsed.script || row.script || null,
+                  is_rtl: parsed.is_rtl !== undefined ? Boolean(parsed.is_rtl) : Boolean(row.is_rtl),
+                });
+              }
+            } catch {
+              // ignore R2 read/parse failure for individual clip
+            }
+          })
+        );
+      }
+
+      for (const clip of ordered) {
+        if (likeCountMap.has(clip.track_id)) {
+          clip.like_count = likeCountMap.get(clip.track_id);
+        }
+        const fullLyrics = lyricsPayloadByTrackId.get(clip.track_id);
+        if (fullLyrics && Array.isArray(fullLyrics.lines)) {
+          const winStart = Math.max(0, Number(clip.clip_start_sec || 0) - 1);
+          const winEnd = Math.max(winStart + 15, Number(clip.clip_end_sec || winStart + 25) + 1);
+          const slicedLines = fullLyrics.lines.filter((line) => {
+            const ls = Number(line?.start ?? 0);
+            const le = Number(line?.end ?? ls + 4);
+            return le >= winStart && ls <= winEnd;
+          });
+          if (slicedLines.length > 0) {
+            clip.lyrics_slice = {
+              track_id: clip.track_id,
+              language: fullLyrics.language || 'en',
+              script: fullLyrics.script || null,
+              is_rtl: Boolean(fullLyrics.is_rtl),
+              sync_type: fullLyrics.sync_type || 'word',
+              lines: slicedLines,
+            };
+          }
+        }
+      }
+    }
+  }
+
   // Log served clip impressions asynchronously for SNIPS & anti-repeat cooldown
   if (env.SUPABASE_SERVICE_ROLE_KEY && ordered.length > 0 && userId !== 'anon_guest') {
     const impRows = ordered.slice(0, 15).map((c, idx) => ({

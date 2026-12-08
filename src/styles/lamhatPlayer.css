@@ -1,0 +1,195 @@
+.clips-scroll-feed::-webkit-scrollbar {
+  display: none;
+}
+
+.lawaih-clips-filter-row::-webkit-scrollbar {
+  display: none;
+}
+
+.lawaih-clips-filter-row {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 4%, #000 94%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 4%, #000 94%, transparent 100%);
+}
+
+.lawaih-clip-word {
+  display: inline;
+  font-weight: inherit !important;
+  font-size: inherit !important;
+  letter-spacing: inherit !important;
+  word-spacing: inherit !important;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.82);
+  transition: color 85ms linear, text-shadow 120ms ease;
+}
+
+.lawaih-clip-word[data-state="future"] {
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.lawaih-clip-word[data-state="active"] {
+  color: #FFFFFF;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.82), 0 0 12px rgba(52, 136, 136, 0.42);
+}
+
+.lawaih-clip-word[data-state="past"] {
+  color: rgba(255, 255, 255, 0.90);
+}
+
+.lawaih-clips-stage .lawaih-clip-primary,
+.lawaih-clips-stage .lawaih-clip-primary *,
+.lawaih-clips-stage .lawaih-clip-translation,
+.lawaih-clips-stage .lawaih-clip-translation * {
+  text-align: center !important;
+}
+
+.lawaih-clips-stage .lawaih-clip-primary.lawaih-script-urdu,
+.lawaih-clips-stage .lawaih-clip-primary.lawaih-script-urdu * {
+  letter-spacing: 0 !important;
+  word-spacing: 0.16em !important;
+  line-height: 2.5 !important;
+  font-weight: 500 !important;
+}
+
+.lawaih-clips-stage .lawaih-clip-primary.lawaih-script-persian,
+.lawaih-clips-stage .lawaih-clip-primary.lawaih-script-persian * {
+  letter-spacing: 0 !important;
+  word-spacing: 0.14em !important;
+  line-height: 2.5 !important;
+  font-weight: 500 !important;
+}
+
+.lawaih-clips-stage .lawaih-clip-primary.lawaih-script-arabic,
+.lawaih-clips-stage .lawaih-clip-primary.lawaih-script-arabic * {
+  font-family: 'Noto Naskh Arabic', 'Amiri', serif !important;
+  letter-spacing: 0 !important;
+  word-spacing: 0.12em !important;
+  line-height: 2.1 !important;
+  font-weight: 500 !important;
+}
+
+.lawaih-clips-stage .lawaih-clip-translation.lawaih-script-urdu,
+.lawaih-clips-stage .lawaih-clip-translation.lawaih-script-urdu * {
+  letter-spacing: 0 !important;
+  word-spacing: 0.14em !important;
+  line-height: 2.5 !important;
+  font-weight: 400 !important;
+}
+
+.lawaih-clips-stage .lawaih-clip-translation.lawaih-script-persian,
+.lawaih-clips-stage .lawaih-clip-translation.lawaih-script-persian * {
+  letter-spacing: 0 !important;
+  word-spacing: 0.12em !important;
+  line-height: 2.5 !important;
+  font-weight: 400 !important;
+}
+
+.lawaih-clips-stage .lawaih-clip-translation.lawaih-script-arabic,
+.lawaih-clips-stage .lawaih-clip-translation.lawaih-script-arabic * {
+  font-family: 'Noto Naskh Arabic', 'Amiri', serif !important;
+  letter-spacing: 0 !important;
+  word-spacing: 0.12em !important;
+  line-height: 2.1 !important;
+  font-weight: 400 !important;
+}
+
+.lawaih-clip-scrubber-track {
+  height: 2px;
+  transition: height 120ms ease;
+}
+
+.lawaih-clip-scrubber:hover .lawaih-clip-scrubber-track,
+.lawaih-clip-scrubber:active .lawaih-clip-scrubber-track {
+  height: 6px;
+}
+
+@keyframes lawaihWaveformPulse {
+  0%, 100% {
+    transform: scaleY(0.24);
+  }
+  50% {
+    transform: scaleY(0.95);
+  }
+}
+
+.lawaih-waveform-bar {
+  width: 2.5px;
+  height: 24px;
+  border-radius: 2px;
+  transform-origin: center;
+  will-change: transform;
+  animation-name: lawaihWaveformPulse;
+  animation-duration: 1.05s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes lawaihHeartPulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.55);
+    opacity: 0.95;
+  }
+  45% {
+    transform: translate(-50%, -50%) scale(1.22);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -62%) scale(1.0);
+    opacity: 0;
+  }
+}
+
+@keyframes lawaihClipLineEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes lawaihClipTapPulse {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.88);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.12);
+  }
+}
+
+.lawaih-clip-line-enter {
+  animation: lawaihClipLineEnter 180ms ease-out forwards;
+}
+
+.lawaih-clip-tap-pulse {
+  animation: lawaihClipTapPulse 380ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lawaih-clip-line-enter,
+  .lawaih-clip-tap-pulse,
+  .lawaih-waveform-bar,
+  .lawaih-clip-shimmer {
+    animation: none !important;
+  }
+  .lawaih-clip-word {
+    transition: none !important;
+  }
+}
+
+@keyframes lawaihClipShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.lawaih-clip-shimmer {
+  background: linear-gradient(90deg, #141416 25%, #1c1d20 50%, #141416 75%);
+  background-size: 200% 100%;
+  animation: lawaihClipShimmer 1.4s ease-in-out infinite;
+}

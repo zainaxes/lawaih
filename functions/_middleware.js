@@ -308,7 +308,7 @@ function buildSecurityHeaders(allowFrameEmbed = false) {
     'Content-Security-Policy': csp,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self)',
+    'Permissions-Policy': 'camera=(), microphone=(self), geolocation=(self)',
     'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',
   };
   if (!allowFrameEmbed) {
@@ -802,6 +802,11 @@ function injectMeta(html, meta) {
     /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i,
     `<meta property="og:image" content="${escHtml(meta.ogImage)}" />`
   );
+  if (meta.ogImage && !meta.ogImage.endsWith('/og-image.png')) {
+    out = out
+      .replace(/<meta\s+property="og:image:width"\s+content="[^"]*"\s*\/?>\s*/i, '')
+      .replace(/<meta\s+property="og:image:height"\s+content="[^"]*"\s*\/?>\s*/i, '');
+  }
   out = out.replace(
     /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
     `<meta name="twitter:title" content="${escHtml(meta.title)}" />`
