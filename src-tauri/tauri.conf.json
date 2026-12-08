@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Lawaih",
-  "version": "1.0.0",
+  "version": "1.0.31",
   "identifier": "com.zainaxes.lawaih",
   "build": {
     "beforeDevCommand": "npx expo start --web --port 8081",

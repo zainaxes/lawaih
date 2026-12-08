@@ -1,6 +1,6 @@
 [package]
 name = "lawaih"
-version = "1.0.0"
+version = "1.0.31"
 description = "Lawaih — Quran, Bayans, Naat & Sunni Kutub"
 authors = ["Zainaxes <hello@lawaih.zainaxes.com>"]
 edition = "2021"
