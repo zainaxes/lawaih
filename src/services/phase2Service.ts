@@ -23,6 +23,11 @@ export interface LamhatClip {
   audio_url: string;
   r2_audio_url?: string;
   artwork_url?: string | null;
+  media_type?: 'audio' | 'video';
+  clip_source?: 'virtual_extract' | 'native_clip';
+  source_track_id?: string | null;
+  video_url?: string | null;
+  video_poster_url?: string | null;
   clip_start_sec: number;
   clip_end_sec: number;
   hook_source: string;
@@ -136,6 +141,11 @@ export function lamhatClipToTrack(clip: LamhatClip): Track {
     cover_url: clip.artwork_url || clip.reciter_avatar_url || null,
     audio_64k_url: audioUrl,
     audio_320k_url: audioUrl,
+    media_type: clip.media_type || 'audio',
+    clip_source: clip.clip_source || 'virtual_extract',
+    source_track_id: clip.source_track_id ?? null,
+    video_url: clip.video_url ?? null,
+    video_poster_url: clip.video_poster_url ?? null,
     duration_sec: clip.duration_sec || 180,
     is_featured: true,
     is_verified_sunni: true,
@@ -171,47 +181,175 @@ export function matchesLamhatMood(categorySlug?: string | null, mood?: string | 
   return cat === cleanMood;
 }
 
-function buildLocalLamhatFallback(tracks: Track[], mood?: string, seedTrackId?: string, limit = 15): LamhatClip[] {
+function hashLamhatId(val: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < val.length; i += 1) {
+    h ^= val.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function cleanClipTitle(raw: string): string {
+  return (
+    String(raw || '')
+      .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+      .replace(/\s*\|\s*$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim() || String(raw || '').trim()
+  );
+}
+
+function computeClipPeakWindow(
+  trackId: string,
+  dur: number,
+  cat: string,
+  sliceIndex = 0
+) {
+  const safeDur = Math.max(20, Math.round(Number(dur) || 180));
+  const h = hashLamhatId(`${trackId || `${safeDur}:${cat}`}:s${sliceIndex}`);
+  const clipLen = Math.min(safeDur - 2, 26 + (h % 14));
+  let start = 0;
+  let hookSource = 'audio_dna_peak';
+  if (safeDur <= 45) {
+    start = 0;
+    hookSource = 'short_clip_full';
+  } else if (sliceIndex > 0) {
+    const anchors = [0.12, 0.3, 0.54, 0.72, 0.84];
+    const basePct = anchors[sliceIndex % anchors.length];
+    const jitter = (h % 7) / 100;
+    const minPeak = cat === 'quran' ? 5 : Math.round(safeDur * 0.08);
+    const rawPeak = Math.round(safeDur * Math.min(0.88, basePct + jitter));
+    start = Math.max(minPeak, Math.min(Math.max(minPeak, safeDur - clipLen - 2), rawPeak));
+    hookSource = cat === 'quran' ? 'verse_slice' : 'highlight_slice';
+  } else {
+    const minPeak = cat === 'quran' ? 6 : Math.round(safeDur * 0.14);
+    const pct = 0.16 + (h % 24) / 100;
+    const rawPeak = Math.round(safeDur * pct);
+    start = Math.max(minPeak, Math.min(Math.max(minPeak, safeDur - clipLen - 4), rawPeak));
+    hookSource = cat === 'quran' ? 'verse_peak' : 'audio_dna_peak';
+  }
+  const end = Math.min(safeDur, start + Math.max(15, clipLen));
+  const clampedStart = Math.max(0, Math.min(start, Math.max(0, end - 15)));
+  return {
+    start: clampedStart,
+    end: Math.max(clampedStart + 15, Math.min(clampedStart + 35, end)),
+    hookSource,
+  };
+}
+
+function getSessionSeenClipIds(): string[] {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return [];
+  try {
+    const raw = window.sessionStorage.getItem('lawaih_lamhat_seen_v1');
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.slice(-120) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function markSessionClipSeen(clipIdOrTrackId: string): void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !clipIdOrTrackId) return;
+  try {
+    const cur = getSessionSeenClipIds().filter((id) => id !== clipIdOrTrackId);
+    cur.push(clipIdOrTrackId);
+    window.sessionStorage.setItem('lawaih_lamhat_seen_v1', JSON.stringify(cur.slice(-120)));
+  } catch {
+    // ignore
+  }
+}
+
+function buildLocalLamhatFallback(
+  tracks: Track[],
+  mood?: string,
+  seedTrackId?: string,
+  limit = 12,
+  seedStr = `${Date.now()}`,
+  preferredScholars: string[] = [],
+  cursor = 0,
+  excludeIds: string[] = []
+): LamhatClip[] {
   const cleanMood = (mood || '').toLowerCase().trim();
-  const eligible = tracks.filter((t) => {
-    if (!t || t.is_live_stream || !getTrackAudioUrl(t)) return false;
-    if (isQuarantinedTrackTitle(t.title)) return false;
-    if (t.reciter && isExcludedScholar(t.reciter.name, t.reciter.slug)) return false;
+  const seenSet = new Set([...getSessionSeenClipIds(), ...excludeIds]);
+  const prefSet = new Set(preferredScholars.map((s) => s.toLowerCase()));
+  const baseValid = tracks.filter(
+    (t) =>
+      t &&
+      !t.is_live_stream &&
+      Boolean(getTrackAudioUrl(t)) &&
+      !isQuarantinedTrackTitle(t.title) &&
+      !(t.reciter && isExcludedScholar(t.reciter.name, t.reciter.slug))
+  );
+  const eligible = baseValid.filter((t) => {
     const cat = (t.category_slug || t.category?.slug || '').toLowerCase();
     return matchesLamhatMood(cat, cleanMood);
   });
 
-  // Never leak unrelated categories into an active category tab (e.g. Quran into Naat Sharif)
+  // Expand to full valid catalog if narrow category pool is smaller than requested batch
   const pool =
-    eligible.length > 0 || cleanMood
+    eligible.length >= limit
       ? eligible
-      : tracks.filter(
-          (t) =>
-            !t.is_live_stream &&
-            Boolean(getTrackAudioUrl(t)) &&
-            !isQuarantinedTrackTitle(t.title) &&
-            !(t.reciter && isExcludedScholar(t.reciter.name, t.reciter.slug))
-        );
-  const ordered = [...pool];
-  if (seedTrackId) {
-    const idx = ordered.findIndex((t) => t.id === seedTrackId);
-    if (idx > 0) {
-      const [seeded] = ordered.splice(idx, 1);
-      ordered.unshift(seeded);
+      : [...eligible, ...baseValid.filter((t) => !eligible.some((e) => e.id === t.id))];
+
+  const candidates: Array<{ t: Track; sliceIndex: number; clipId: string; rank: number }> = [];
+  const candidateKeys = new Set<string>();
+  const primarySlice = cursor === 0 ? 0 : cursor % 5;
+
+  const appendSliceCandidates = (sliceIndex: number) => {
+    for (const t of pool) {
+      const clipId = sliceIndex > 0 ? `${t.id}::w${sliceIndex}` : t.id;
+      if (candidateKeys.has(clipId)) continue;
+      candidateKeys.add(clipId);
+      const isPref =
+        prefSet.has((t.reciter_id || '').toLowerCase()) ||
+        prefSet.has((t.reciter?.slug || '').toLowerCase());
+      const taste = (isPref ? 1.0 : 0.4) * 0.55;
+      const trending = (t.is_featured ? 1.0 : 0.45) * 0.25;
+      const explore = ((hashLamhatId(`${seedStr}:${cursor}:${clipId}`) % 1000) / 1000) * 0.2;
+      const seenPen = seenSet.has(clipId) || seenSet.has(t.id) ? -1.4 : 0;
+      const seedBonus = seedTrackId && t.id === seedTrackId && cursor === 0 ? 10 : 0;
+      candidates.push({
+        t,
+        sliceIndex,
+        clipId,
+        rank: seedBonus + taste + trending + explore + seenPen,
+      });
     }
+  };
+
+  appendSliceCandidates(primarySlice);
+  for (let w = 0; w <= 5 && candidates.filter((c) => !seenSet.has(c.clipId)).length < limit; w += 1) {
+    if (w !== primarySlice) appendSliceCandidates(w);
+  }
+  candidates.sort((a, b) => b.rank - a.rank);
+
+  // Interleave so adjacent clips vary creators and never repeat clipIds
+  const ordered: Array<{ t: Track; sliceIndex: number; clipId: string }> = [];
+  const used = new Set<string>();
+  let lastReciter = '';
+  for (let i = 0; i < Math.min(limit, candidates.length); i += 1) {
+    const nextIdx = candidates.findIndex(
+      (s) => !used.has(s.clipId) && (!lastReciter || s.t.reciter_id !== lastReciter)
+    );
+    const pick = nextIdx >= 0 ? candidates[nextIdx] : candidates.find((s) => !used.has(s.clipId));
+    if (!pick) break;
+    used.add(pick.clipId);
+    lastReciter = pick.t.reciter_id || '';
+    ordered.push(pick);
   }
 
-  return ordered.slice(0, limit).map((t, idx) => {
+  return ordered.map(({ t, sliceIndex, clipId }, idx) => {
     const dur = Math.max(30, Number(t.duration_sec) || 180);
     const cat = (t.category_slug || t.category?.slug || 'quran').toLowerCase();
     const audioUrl = getTrackAudioUrl(t) || '';
-    const start = cat === 'quran' ? (dur > 45 ? 6 : 0) : dur >= 120 ? 24 : 0;
-    const end = Math.min(dur, start + 30);
+    const win = computeClipPeakWindow(t.id, dur, cat, sliceIndex);
     const isExp = idx === 3 || idx === 10;
+    const title = cleanClipTitle(t.title);
     return {
-      clip_id: t.id,
+      clip_id: clipId,
       track_id: t.id,
-      title: t.title,
+      title,
       reciter_id: t.reciter_id || t.reciter?.id || null,
       category_id: t.category_id || t.category?.id || null,
       reciter_name: t.reciter?.name || 'Verified Sunni Scholar',
@@ -224,77 +362,173 @@ function buildLocalLamhatFallback(tracks: Track[], mood?: string, seedTrackId?: 
       duration_sec: dur,
       audio_url: audioUrl,
       r2_audio_url: audioUrl,
-      artwork_url: t.cover_url || t.reciter?.avatar_url || null,
-      clip_start_sec: start,
-      clip_end_sec: Math.max(start + 15, end),
-      hook_source: cat === 'quran' ? 'verse_boundary' : 'auto_verse_boundary',
-      caption_preview: t.title,
+      artwork_url: t.video_poster_url || t.cover_url || t.reciter?.avatar_url || null,
+      media_type: t.media_type === 'video' ? 'video' : 'audio',
+      clip_source: t.clip_source === 'native_clip' ? 'native_clip' : 'virtual_extract',
+      source_track_id: t.clip_source === 'native_clip' ? null : (t.source_track_id || t.id),
+      video_url: t.video_url || null,
+      video_poster_url: t.video_poster_url || t.cover_url || null,
+      clip_start_sec: t.clip_source === 'native_clip' ? 0 : win.start,
+      clip_end_sec: t.clip_source === 'native_clip' ? Math.max(1, Math.min(45, dur)) : win.end,
+      hook_source: t.clip_source === 'native_clip' ? 'native_clip' : win.hookSource,
+      caption_preview: title,
       mood_tags: t.genre_tags?.length ? t.genre_tags : [cat],
       lufs: -14.0,
       is_exploration: isExp,
       logging_propensity: isExp ? 0.14 : 0.85,
-      deep_link: `https://lawaih.zainaxes.com/lamhat?clip=${encodeURIComponent(t.id)}`,
+      deep_link: `https://lawaih.zainaxes.com/clips/${encodeURIComponent(t.id)}`,
     };
   });
 }
 
-export async function fetchLamhatFeed(options: {
+export async function fetchClipsFeedPage(options: {
+  category?: string;
   mood?: string;
+  cursor?: number;
+  exclude?: string[];
   seedTrackId?: string;
+  seed?: string;
+  preferredScholars?: string[];
+  preferredLanguages?: string[];
   limit?: number;
   fallbackTracks?: Track[];
-}): Promise<LamhatClip[]> {
+}): Promise<{ clips: LamhatClip[]; nextCursor: number; hasMore: boolean }> {
   const userId = telemetryService.getUserId();
-  const limit = options.limit || 15;
+  const limit = options.limit || 12;
+  const cursor = Math.max(0, options.cursor ?? 0);
+  const category = (options.category ?? options.mood ?? '').trim();
+  const sessionSeed =
+    options.seed ||
+    (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  const excludeList = Array.from(
+    new Set([...(options.exclude || []), ...getSessionSeenClipIds()])
+  ).slice(-120);
+
   const qs = new URLSearchParams({
+    actor_id: userId,
     userId,
+    cursor: String(cursor),
     limit: String(limit),
+    seed: sessionSeed,
   });
-  if (options.mood) qs.set('mood', options.mood);
+  if (category) {
+    qs.set('category', category);
+    qs.set('mood', category);
+  }
   if (options.seedTrackId) qs.set('seedTrackId', options.seedTrackId);
+  if (options.preferredScholars?.length) {
+    qs.set('preferred_scholars', options.preferredScholars.slice(0, 12).join(','));
+  }
+  if (options.preferredLanguages?.length) {
+    qs.set('preferred_languages', options.preferredLanguages.slice(0, 6).join(','));
+  }
+  if (excludeList.length > 0) {
+    qs.set('exclude', excludeList.join(','));
+  }
 
   let serverClips: LamhatClip[] = [];
+  let nextCursor = cursor + 1;
+  let hasMore = true;
   try {
-    const res = await fetch(`${API_BASE}/api/lamhat/feed?${qs.toString()}`, {
+    const res = await fetch(`${API_BASE}/api/clips/feed?${qs.toString()}`, {
       headers: { 'X-Lawaih-User': userId },
     });
     if (res.ok) {
       const data = await res.json();
+      if (typeof data?.next_cursor === 'number') nextCursor = data.next_cursor;
+      if (typeof data?.has_more === 'boolean') hasMore = data.has_more;
       if (Array.isArray(data?.clips) && data.clips.length > 0) {
-        serverClips = (data.clips as LamhatClip[]).filter(
-          (c) =>
-            matchesLamhatMood(c.category_slug, options.mood) &&
-            !isQuarantinedTrackTitle(c.title) &&
-            !isExcludedScholar(c.reciter_name, c.reciter_slug)
-        );
+        serverClips = (data.clips as LamhatClip[])
+          .filter(
+            (c) =>
+              !isQuarantinedTrackTitle(c.title) &&
+              !isExcludedScholar(c.reciter_name, c.reciter_slug)
+          )
+          .map((c) => {
+            const isNative = c.clip_source === 'native_clip' || (c.media_type === 'video' && Boolean(c.video_url));
+            const isLegacyFixed =
+              !isNative && Number(c.clip_start_sec) === 24 && Number(c.clip_end_sec) === 54;
+            const win = isLegacyFixed
+              ? computeClipPeakWindow(c.track_id, c.duration_sec, c.category_slug, cursor % 4)
+              : null;
+            const cleanTitle = cleanClipTitle(c.title);
+            return {
+              ...c,
+              clip_id: c.clip_id || c.track_id,
+              title: cleanTitle,
+              caption_preview: cleanClipTitle(c.caption_preview || cleanTitle),
+              media_type: isNative ? 'video' : (c.media_type || 'audio'),
+              clip_source: isNative ? 'native_clip' : 'virtual_extract',
+              source_track_id: isNative ? null : (c.source_track_id || c.track_id),
+              video_url: c.video_url || null,
+              video_poster_url: c.video_poster_url || c.artwork_url || null,
+              clip_start_sec: isNative ? 0 : (win ? win.start : c.clip_start_sec),
+              clip_end_sec: isNative
+                ? Math.max(1, Math.min(45, Number(c.duration_sec) || 30))
+                : (win ? win.end : c.clip_end_sec),
+              deep_link: `https://lawaih.zainaxes.com/clips/${encodeURIComponent(c.track_id)}`,
+            };
+          });
       }
     }
   } catch {
     // Fall back cleanly to local verified catalog
   }
 
-  if (serverClips.length >= Math.min(limit, 4)) {
-    return serverClips.slice(0, limit);
+  if (serverClips.length >= Math.min(limit, 8)) {
+    return { clips: serverClips.slice(0, limit), nextCursor, hasMore: true };
   }
 
   const localClips = buildLocalLamhatFallback(
     options.fallbackTracks || [],
-    options.mood,
+    category || undefined,
     options.seedTrackId,
-    limit
+    limit,
+    sessionSeed,
+    options.preferredScholars || [],
+    cursor,
+    excludeList
   );
-  if (serverClips.length === 0) return localClips;
+  if (serverClips.length === 0) {
+    return { clips: localClips, nextCursor, hasMore: true };
+  }
 
-  const seen = new Set(serverClips.map((c) => c.track_id));
+  const seen = new Set(serverClips.map((c) => c.clip_id || c.track_id));
   const merged = [...serverClips];
   for (const clip of localClips) {
-    if (!seen.has(clip.track_id)) {
-      seen.add(clip.track_id);
+    const cid = clip.clip_id || clip.track_id;
+    if (!seen.has(cid)) {
+      seen.add(cid);
       merged.push(clip);
     }
     if (merged.length >= limit) break;
   }
-  return merged;
+  return { clips: merged, nextCursor, hasMore: true };
+}
+
+export async function fetchLamhatFeed(options: {
+  mood?: string;
+  seedTrackId?: string;
+  seed?: string;
+  preferredScholars?: string[];
+  preferredLanguages?: string[];
+  limit?: number;
+  fallbackTracks?: Track[];
+}): Promise<LamhatClip[]> {
+  const page = await fetchClipsFeedPage({
+    category: options.mood,
+    mood: options.mood,
+    cursor: 0,
+    seedTrackId: options.seedTrackId,
+    seed: options.seed,
+    preferredScholars: options.preferredScholars,
+    preferredLanguages: options.preferredLanguages,
+    limit: options.limit || 12,
+    fallbackTracks: options.fallbackTracks,
+  });
+  return page.clips;
 }
 
 // ---------------------------------------------------------------------------

@@ -174,20 +174,21 @@ export const NativePdfView: React.FC<NativePdfViewProps> = ({
           pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${version}/build/pdf.worker.min.mjs`;
         }
 
-        // Attempt 1: HTTP 206 byte-range streaming with 12s stall timeout
+        // Attempt 1: HTTP 206 byte-range streaming (256 KB chunks, 45s budget for slow Archive.org mirrors)
         try {
           const rangeTask = pdfjsLib.getDocument({
             url: proxiedPdfUrl,
             disableAutoFetch: true,
             disableStream: false,
-            rangeChunkSize: 65536,
+            disableRange: false,
+            rangeChunkSize: 262144,
             withCredentials: false,
           });
           activeTask = rangeTask;
           loadedDoc = await loadWithTimeout(
             rangeTask.promise,
-            12000,
-            'PDF byte-range stream stalled (>12s)'
+            45000,
+            'PDF byte-range stream stalled (>45s)'
           );
         } catch (rangeErr) {
           if (cancelled) return;

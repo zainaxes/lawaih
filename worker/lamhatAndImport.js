@@ -142,41 +142,76 @@ function checkRateLimit(clientKey, limit = 15, windowMs = 60_000) {
 // 1. PURE HELPERS (EXPORTED FOR AUTOMATED TESTING)
 // ============================================================================
 
+function hashStr(str) {
+  let h = 2166136261;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function cleanLamhatTitle(raw) {
+  return String(raw || '')
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+    .replace(/\s*\|\s*$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim() || String(raw || '').trim();
+}
+
 /**
  * Derive a clean [clip_start_sec, clip_end_sec] metadata window (15-45s) without
- * re-encoding audio: prefers rewind heatmap peak -> hook_start_sec -> clean boundary.
+ * re-encoding audio: prefers rewind heatmap peak -> hook_start_sec -> deterministic per-track peak.
  */
 export function computeLamhatClipWindow({
+  trackId = '',
   durationSec = 180,
   heatmapPeakSec = null,
   hookStartSec = null,
   categorySlug = 'quran',
-  targetClipSec = 30,
+  targetClipSec = null,
+  sliceIndex = 0,
 } = {}) {
   const dur = Math.max(20, Math.round(Number(durationSec) || 180));
-  const clipLen = Math.max(15, Math.min(45, Math.round(Number(targetClipSec) || 30)));
+  const h = hashStr(`${trackId || `${dur}:${categorySlug}`}:s${sliceIndex}`);
+  const clipLen =
+    targetClipSec != null && Number.isFinite(Number(targetClipSec))
+      ? Math.max(15, Math.min(35, Math.round(Number(targetClipSec))))
+      : Math.min(dur - 2, 18 + (h % 18)); // 18..35s varied clip length
   let start = 0;
-  let hookSource = 'auto_verse_boundary';
+  let hookSource = 'audio_dna_peak';
 
-  if (heatmapPeakSec != null && Number.isFinite(Number(heatmapPeakSec)) && Number(heatmapPeakSec) >= 0) {
+  if (dur <= 45) {
+    start = 0;
+    hookSource = 'short_clip_full';
+  } else if (sliceIndex > 0) {
+    const anchors = [0.12, 0.3, 0.54, 0.72, 0.84];
+    const basePct = anchors[sliceIndex % anchors.length];
+    const jitter = (h % 7) / 100;
+    const minPeak = String(categorySlug).toLowerCase() === 'quran' ? 5 : Math.round(dur * 0.08);
+    const rawPeak = Math.round(dur * Math.min(0.88, basePct + jitter));
+    start = Math.max(minPeak, Math.min(Math.max(minPeak, dur - clipLen - 2), rawPeak));
+    hookSource = String(categorySlug).toLowerCase() === 'quran' ? 'verse_slice' : 'highlight_slice';
+  } else if (heatmapPeakSec != null && Number.isFinite(Number(heatmapPeakSec)) && Number(heatmapPeakSec) >= 0) {
     start = Math.max(0, Math.min(dur - 15, Math.round(Number(heatmapPeakSec)) - 3));
-    hookSource = 'rewind_heatmap';
+    hookSource = 'track_moment_heatmap';
   } else if (hookStartSec != null && Number.isFinite(Number(hookStartSec)) && Number(hookStartSec) > 0) {
     start = Math.max(0, Math.min(dur - 15, Math.round(Number(hookStartSec))));
     hookSource = 'hook_start_sec';
-  } else if (String(categorySlug).toLowerCase() === 'quran') {
-    start = dur > 45 ? 6 : 0;
-    hookSource = 'verse_boundary';
-  } else if (dur >= 120) {
-    start = 24;
-    hookSource = 'auto_verse_boundary';
+  } else {
+    const minPeak = String(categorySlug).toLowerCase() === 'quran' ? 6 : Math.round(dur * 0.14);
+    const pct = 0.16 + (h % 24) / 100; // 16%..39% into track
+    const rawPeak = Math.round(dur * pct);
+    start = Math.max(minPeak, Math.min(Math.max(minPeak, dur - clipLen - 4), rawPeak));
+    hookSource = String(categorySlug).toLowerCase() === 'quran' ? 'verse_peak' : 'audio_dna_peak';
   }
 
-  const end = Math.min(dur, start + clipLen);
-  const clampedStart = Math.max(0, Math.min(start, end - 15));
+  const end = Math.min(dur, start + Math.max(15, clipLen));
+  const clampedStart = Math.max(0, Math.min(start, Math.max(0, end - 15)));
   return {
     clip_start_sec: clampedStart,
-    clip_end_sec: Math.max(clampedStart + 15, Math.min(clampedStart + 45, end)),
+    clip_end_sec: Math.max(clampedStart + 15, Math.min(clampedStart + 35, end)),
     hook_source: hookSource,
   };
 }
@@ -465,7 +500,7 @@ export function evaluateLamhatEventAction({ event_type, watch_sec = 0, clip_dura
  * Re-order / interleave Lamhat clips so exploration slots land cleanly at 10-15% (every ~7th clip)
  * and no two consecutive clips share the same reciter.
  */
-export function interleaveLamhatFeed(clips, limit = 15) {
+export function interleaveLamhatFeed(clips, limit = 12) {
   if (!Array.isArray(clips) || clips.length === 0) return [];
   const exploit = clips.filter((c) => !c.is_exploration);
   const explore = clips.filter((c) => Boolean(c.is_exploration));
@@ -474,13 +509,14 @@ export function interleaveLamhatFeed(clips, limit = 15) {
   let lastReciter = null;
 
   const takeFrom = (arr) => {
+    const keyOf = (c) => String(c.clip_id || c.track_id);
     const idx = arr.findIndex(
-      (c) => !used.has(c.track_id) && (!lastReciter || !c.reciter_id || String(c.reciter_id) !== String(lastReciter))
+      (c) => !used.has(keyOf(c)) && (!lastReciter || !c.reciter_id || String(c.reciter_id) !== String(lastReciter))
     );
-    const chosenIdx = idx >= 0 ? idx : arr.findIndex((c) => !used.has(c.track_id));
+    const chosenIdx = idx >= 0 ? idx : arr.findIndex((c) => !used.has(keyOf(c)));
     if (chosenIdx < 0) return null;
     const item = arr[chosenIdx];
-    used.add(item.track_id);
+    used.add(keyOf(item));
     lastReciter = item.reciter_id || null;
     return item;
   };
@@ -597,19 +633,39 @@ function buildLamhatCategoryQueryFilter(mood) {
   return '';
 }
 
-function trackRowToLamhatClip(t, idx) {
-  const audioUrl = t.audio_320k_url || t.audio_64k_url;
-  const durSec = Math.max(30, Number(t.duration_sec) || 180);
+const LEGACY_CLIP_SELECT =
+  'id,title,reciter_id,category_id,reciter_name,reciter_slug,reciter_avatar_url,category_slug,surah_number,quran_com_reciter_id,duration_sec,audio_320k_url,audio_64k_url,cover_url,is_featured';
+const V2_CLIP_SELECT =
+  `${LEGACY_CLIP_SELECT},media_type,clip_source,source_track_id,video_url,video_poster_url`;
+
+async function fetchClipViewRows(env, queryBody) {
+  const res = await sbFetch(env, `${queryBody}&select=${V2_CLIP_SELECT}`).catch(() => ({ ok: false, data: null }));
+  if (res.ok) return res;
+  return sbFetch(env, `${queryBody}&select=${LEGACY_CLIP_SELECT}`).catch(() => ({ ok: false, data: null }));
+}
+
+function trackRowToLamhatClip(t, idx, scoreOverride = null, sliceIndex = 0) {
+  const audioUrl = t.audio_320k_url || t.audio_64k_url || '';
+  const isNativeClip = t.clip_source === 'native_clip' || (t.media_type === 'video' && Boolean(t.video_url));
+  const durSec = isNativeClip
+    ? Math.max(1, Math.min(45, Number(t.duration_sec) || 30))
+    : Math.max(30, Number(t.duration_sec) || 180);
   const catSlug = String(t.category_slug || 'quran').toLowerCase();
-  const win = computeLamhatClipWindow({
-    durationSec: durSec,
-    categorySlug: catSlug,
-  });
+  const win = isNativeClip
+    ? { clip_start_sec: 0, clip_end_sec: durSec, hook_source: 'native_clip' }
+    : computeLamhatClipWindow({
+        trackId: t.id,
+        durationSec: durSec,
+        categorySlug: catSlug,
+        sliceIndex,
+      });
   const isExploration = idx === 3 || idx === 10;
+  const cleanTitle = cleanLamhatTitle(t.title);
+  const clipId = !isNativeClip && sliceIndex > 0 ? `${t.id}::w${sliceIndex}` : t.id;
   return {
-    clip_id: t.id,
+    clip_id: clipId,
     track_id: t.id,
-    title: t.title,
+    title: cleanTitle,
     reciter_id: t.reciter_id,
     category_id: t.category_id,
     reciter_name: t.reciter_name || 'Verified Sunni Scholar',
@@ -621,11 +677,16 @@ function trackRowToLamhatClip(t, idx) {
     quran_com_reciter_id: t.quran_com_reciter_id,
     duration_sec: durSec,
     audio_url: audioUrl,
-    artwork_url: t.cover_url || t.reciter_avatar_url,
+    artwork_url: t.video_poster_url || t.cover_url || t.reciter_avatar_url,
+    media_type: isNativeClip ? 'video' : (t.media_type || 'audio'),
+    clip_source: isNativeClip ? 'native_clip' : 'virtual_extract',
+    source_track_id: isNativeClip ? null : (t.source_track_id || t.id),
+    video_url: t.video_url || null,
+    video_poster_url: t.video_poster_url || t.cover_url || null,
     clip_start_sec: win.clip_start_sec,
     clip_end_sec: win.clip_end_sec,
     hook_source: win.hook_source,
-    caption_preview: t.title,
+    caption_preview: cleanTitle,
     mood_tags: [catSlug],
     lufs: -14.0,
     replay_rate: 0.12,
@@ -635,7 +696,7 @@ function trackRowToLamhatClip(t, idx) {
     cold_start_stage: isExploration ? 1 : 3,
     is_exploration: isExploration,
     logging_propensity: isExploration ? 0.14 : 0.85,
-    rank_score: 2.5 - idx * 0.04,
+    rank_score: scoreOverride !== null ? scoreOverride : 2.5 - idx * 0.04,
   };
 }
 
@@ -643,64 +704,200 @@ export async function handleLamhatFeedApi(request, env, ctx) {
   if (request.method !== 'GET') return p2Json({ error: 'Method not allowed' }, 405);
 
   const reqUrl = new URL(request.url);
-  const userId = sanitizeUserId(reqUrl.searchParams.get('userId') || request.headers.get('X-Lawaih-User')) || 'anon_guest';
-  const limit = clampInt(reqUrl.searchParams.get('limit'), 1, 25, 15);
-  const mood = (reqUrl.searchParams.get('mood') || '').toLowerCase().trim().slice(0, 32) || null;
+  const userId =
+    sanitizeUserId(
+      reqUrl.searchParams.get('actor_id') ||
+        reqUrl.searchParams.get('userId') ||
+        request.headers.get('X-Lawaih-User')
+    ) || 'anon_guest';
+  const limit = clampInt(reqUrl.searchParams.get('limit'), 1, 30, 12);
+  const cursor = clampInt(reqUrl.searchParams.get('cursor'), 0, 1000, 0);
+  const mood =
+    (
+      reqUrl.searchParams.get('category') ||
+      reqUrl.searchParams.get('tab') ||
+      reqUrl.searchParams.get('mood') ||
+      ''
+    )
+      .toLowerCase()
+      .trim()
+      .slice(0, 32) || null;
   const rawSeed = reqUrl.searchParams.get('seedTrackId') || '';
   const seedTrackId = UUID_RE.test(rawSeed) ? rawSeed : null;
+  const sessionSeed =
+    String(reqUrl.searchParams.get('seed') || '').trim().slice(0, 64) ||
+    `${Date.now()}-${Math.random()}`;
+  const preferredScholars = new Set(
+    String(reqUrl.searchParams.get('preferred_scholars') || '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const excludeIds = new Set(
+    String(reqUrl.searchParams.get('exclude') || reqUrl.searchParams.get('exclude_ids') || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  );
 
-  let clips = [];
-  const seenTrackIds = new Set();
+  const clips = [];
+  const seenClipIds = new Set();
 
-  const rpcRes = await sbFetch(env, 'rpc/get_lamhat_feed', {
-    method: 'POST',
-    body: {
-      p_user_id: userId,
-      p_limit_n: limit,
-      p_mood: mood,
-      p_seed_track_id: seedTrackId,
-    },
-    useService: Boolean(env.SUPABASE_SERVICE_ROLE_KEY),
-  });
+  // Fetch rich catalog slice for active category tab + any RPC personalized clips in parallel
+  const catFilter = buildLamhatCategoryQueryFilter(mood);
+  const offset = (cursor * 24) % 240;
+  const [rpcRes, tracksRes, relatedRes, seedRowRes] = await Promise.all([
+    cursor === 0
+      ? sbFetch(env, 'rpc/get_lamhat_feed', {
+          method: 'POST',
+          body: {
+            p_user_id: userId,
+            p_limit_n: limit,
+            p_mood: mood,
+            p_seed_track_id: seedTrackId,
+          },
+          useService: Boolean(env.SUPABASE_SERVICE_ROLE_KEY),
+        }).catch(() => ({ ok: false, data: null }))
+      : Promise.resolve({ ok: false, data: null }),
+    fetchClipViewRows(
+      env,
+      `public_verified_tracks?is_live_stream=eq.false${catFilter}&order=is_featured.desc,created_at.desc&limit=150&offset=${offset}`
+    ),
+    mood
+      ? fetchClipViewRows(
+          env,
+          `public_verified_tracks?is_live_stream=eq.false&order=is_featured.desc,created_at.desc&limit=80`
+        )
+      : Promise.resolve({ ok: false, data: null }),
+    cursor === 0 && seedTrackId
+      ? fetchClipViewRows(env, `public_verified_tracks?id=eq.${encodeURIComponent(seedTrackId)}&limit=1`)
+      : Promise.resolve({ ok: false, data: null }),
+  ]);
 
-  if (rpcRes.ok && Array.isArray(rpcRes.data) && rpcRes.data.length > 0) {
+  const baseSlice = cursor === 0 ? 0 : (cursor % 4);
+  const seedRow = Array.isArray(seedRowRes?.data) ? seedRowRes.data[0] : null;
+  if (seedRow && seedRow.id && !isExcludedLamhatItem(seedRow) && (seedRow.audio_320k_url || seedRow.audio_64k_url || seedRow.video_url)) {
+    const seedClip = trackRowToLamhatClip(seedRow, 0, 10, 0);
+    seenClipIds.add(seedClip.clip_id);
+    clips.push(seedClip);
+  }
+
+  if (rpcRes.ok && Array.isArray(rpcRes.data)) {
     for (const c of rpcRes.data) {
       if (isExcludedLamhatItem(c)) continue;
       if (!matchesLamhatMood(c.category_slug, mood)) continue;
-      if (!c.track_id || seenTrackIds.has(c.track_id)) continue;
-      seenTrackIds.add(c.track_id);
-      clips.push(c);
+      if (!c.track_id) continue;
+      const cid = c.clip_id || c.track_id;
+      if (seenClipIds.has(cid) || excludeIds.has(cid)) continue;
+      seenClipIds.add(cid);
+      const isNative = c.clip_source === 'native_clip' || (c.media_type === 'video' && Boolean(c.video_url));
+      const isHardcodedSlice =
+        !isNative && Number(c.clip_start_sec) === 24 && Number(c.clip_end_sec) === 54;
+      const win = isHardcodedSlice
+        ? computeLamhatClipWindow({
+            trackId: c.track_id,
+            durationSec: c.duration_sec,
+            categorySlug: c.category_slug,
+          })
+        : null;
+      const cleanTitle = cleanLamhatTitle(c.title);
+      clips.push({
+        ...c,
+        clip_id: cid,
+        title: cleanTitle,
+        caption_preview: cleanLamhatTitle(c.caption_preview || cleanTitle),
+        media_type: isNative ? 'video' : (c.media_type || 'audio'),
+        clip_source: isNative ? 'native_clip' : 'virtual_extract',
+        source_track_id: isNative ? null : (c.source_track_id || c.track_id),
+        video_url: c.video_url || null,
+        video_poster_url: c.video_poster_url || c.artwork_url || null,
+        clip_start_sec: isNative ? 0 : (win ? win.clip_start_sec : c.clip_start_sec),
+        clip_end_sec: isNative
+          ? Math.max(1, Math.min(45, Number(c.duration_sec) || 30))
+          : (win ? win.clip_end_sec : c.clip_end_sec),
+        hook_source: isNative ? 'native_clip' : (win ? win.hook_source : c.hook_source),
+      });
     }
   }
 
-  // Always backfill Virtual Highlight Moments strictly within the active tab's category
-  // when native clips are absent or sparse — never leak Surah Al-Fatihah into Naat/Bayan tabs.
-  if (clips.length < limit) {
-    const catFilter = buildLamhatCategoryQueryFilter(mood);
-    const needed = limit - clips.length;
-    const fallbackRes = await sbFetch(
-      env,
-      `public_verified_tracks?is_live_stream=eq.false${catFilter}&select=id,title,reciter_id,category_id,reciter_name,reciter_slug,reciter_avatar_url,category_slug,surah_number,quran_com_reciter_id,duration_sec,audio_320k_url,audio_64k_url,cover_url&order=is_featured.desc,created_at.desc&limit=${Math.max(needed * 3, 24)}`
-    );
-    const rows = Array.isArray(fallbackRes.data) ? fallbackRes.data : [];
-    const backfill = [];
-    for (const t of rows) {
-      if (!t?.id || seenTrackIds.has(t.id)) continue;
-      if (!(t.audio_320k_url || t.audio_64k_url)) continue;
+  const primaryRows = Array.isArray(tracksRes.data) ? tracksRes.data : [];
+  const relatedRows = Array.isArray(relatedRes?.data) ? relatedRes.data : [];
+
+  // Pass 1..4: try unseen segments across window slices (w0 -> w4) on primary category tracks first,
+  // then seamlessly expand to related catalog tracks so infinite pagination never terminates.
+  const pushFromPool = (poolRows, sliceIdx, requireMoodMatch) => {
+    for (let i = 0; i < poolRows.length; i += 1) {
+      const t = poolRows[i];
+      const hasMedia = Boolean(t?.audio_320k_url || t?.audio_64k_url || (t?.clip_source === 'native_clip' && t?.video_url));
+      if (!t?.id || !hasMedia) continue;
       if (isExcludedLamhatItem(t)) continue;
-      if (!matchesLamhatMood(t.category_slug, mood)) continue;
-      seenTrackIds.add(t.id);
-      backfill.push(trackRowToLamhatClip(t, clips.length + backfill.length));
-      if (backfill.length >= needed) break;
+      if (requireMoodMatch && !matchesLamhatMood(t.category_slug, mood)) continue;
+      const isNative = t.clip_source === 'native_clip';
+      if (isNative && sliceIdx > 0) continue;
+      const cid = !isNative && sliceIdx > 0 ? `${t.id}::w${sliceIdx}` : t.id;
+      if (seenClipIds.has(cid) || excludeIds.has(cid)) continue;
+      seenClipIds.add(cid);
+      clips.push(trackRowToLamhatClip(t, clips.length, null, sliceIdx));
+      if (clips.length >= limit * 3) return;
     }
-    clips = [...clips, ...backfill];
+  };
+
+  pushFromPool(primaryRows, baseSlice, true);
+  if (clips.length < limit) {
+    for (let w = 0; w <= 4 && clips.length < limit * 2; w += 1) {
+      if (w !== baseSlice) pushFromPool(primaryRows, w, true);
+    }
+  }
+  if (clips.length < limit && relatedRows.length > 0) {
+    for (let w = 0; w <= 3 && clips.length < limit * 2; w += 1) {
+      pushFromPool(relatedRows, w, false);
+    }
+  }
+  // Final reshuffle safety if user excluded every pre-sliced segment
+  if (clips.length === 0 && primaryRows.length > 0) {
+    const fallbackSlice = cursor + 5;
+    for (let i = 0; i < primaryRows.length && clips.length < limit; i += 1) {
+      const t = primaryRows[i];
+      const hasMedia = Boolean(t?.audio_320k_url || t?.audio_64k_url || (t?.clip_source === 'native_clip' && t?.video_url));
+      if (!t?.id || !hasMedia) continue;
+      if (isExcludedLamhatItem(t)) continue;
+      clips.push(trackRowToLamhatClip(t, clips.length, null, fallbackSlice));
+    }
   }
 
-  const ordered = interleaveLamhatFeed(clips, limit).map((c) => ({
+  // Score by 55% Taste/Prefs + 25% Trending/Featured + 20% Seeded Freshness, keeping unseen ahead of seen
+  const scored = clips.map((c) => {
+    const cid = c.clip_id || c.track_id;
+    const isPrefScholar =
+      preferredScholars.has(String(c.reciter_id || '').toLowerCase()) ||
+      preferredScholars.has(String(c.reciter_slug || '').toLowerCase());
+    const baseTaste = Number(c.rank_score) || 1.2;
+    const tasteScore = (isPrefScholar ? 1.0 : 0.4) * Math.min(1, baseTaste / 3) * 0.55;
+    const trendingScore = (c.is_featured ? 1.0 : 0.45) * 0.25;
+    const seededExploration = ((hashStr(`${sessionSeed}:${cursor}:${cid}`) % 1000) / 1000) * 0.2;
+    const seenPenalty = excludeIds.has(cid) || excludeIds.has(c.track_id) ? -1.5 : 0;
+    const seedBonus = seedTrackId && c.track_id === seedTrackId && cursor === 0 ? 10 : 0;
+    return {
+      ...c,
+      _rank: seedBonus + tasteScore + trendingScore + seededExploration + seenPenalty,
+    };
+  });
+  scored.sort((a, b) => b._rank - a._rank);
+
+  const ordered = interleaveLamhatFeed(scored, limit).map((c) => ({
     ...c,
     r2_audio_url: c.audio_url,
-    deep_link: `https://lawaih.zainaxes.com/lamhat?clip=${encodeURIComponent(c.track_id)}`,
+    deep_link: `https://lawaih.zainaxes.com/clips/${encodeURIComponent(c.track_id)}`,
   }));
+
+  // Guarantee seedTrackId is slide 0 when requested at cursor 0
+  if (cursor === 0 && seedTrackId) {
+    const idx = ordered.findIndex((c) => c.track_id === seedTrackId);
+    if (idx > 0) {
+      const [pinned] = ordered.splice(idx, 1);
+      ordered.unshift(pinned);
+    }
+  }
 
   // Log served clip impressions asynchronously for SNIPS & anti-repeat cooldown
   if (env.SUPABASE_SERVICE_ROLE_KEY && ordered.length > 0 && userId !== 'anon_guest') {
@@ -709,7 +906,7 @@ export async function handleLamhatFeedApi(request, env, ctx) {
       item_id: c.track_id,
       item_type: c.category_slug === 'quran' ? 'quran' : c.category_slug === 'naats' ? 'naat' : 'lecture',
       surface: 'reflection_clips',
-      shelf_id: 'lamhat_vertical',
+      shelf_id: 'clips_vertical',
       position: idx,
       logging_propensity: clampFloat(c.logging_propensity, 0.01, 1.0, 0.85),
       is_exploration: Boolean(c.is_exploration),
@@ -727,9 +924,13 @@ export async function handleLamhatFeedApi(request, env, ctx) {
 
   return p2Json({
     ok: true,
+    cursor,
+    next_cursor: cursor + 1,
+    has_more: true,
     count: ordered.length,
     explorationCount: ordered.filter((c) => c.is_exploration).length,
     clips: ordered,
+    items: ordered,
   });
 }
 

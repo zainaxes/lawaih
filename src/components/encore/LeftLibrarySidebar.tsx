@@ -506,14 +506,19 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
           gap: 2,
         }}
       >
-        {/* Primary Nav: Lamhat (Vertical 15–45s Reflection Clips) */}
-        {matchesQ('Lamhat') ? (
+        {/* Primary Nav: Clips (Vertical Short-Form Audio Highlights) */}
+        {matchesQ('Clips') || matchesQ('Lamhat') ? (
           <SidebarRow
             collapsed={collapsed}
-            active={currentPath === '/lamhat' || currentPath.startsWith('/lamhat?')}
-            title="Lamhat"
-            subtitle="15–45s reflection clips"
-            onClick={() => onNavigate('/lamhat')}
+            active={
+              currentPath === '/clips' ||
+              currentPath.startsWith('/clips?') ||
+              currentPath === '/lamhat' ||
+              currentPath.startsWith('/lamhat?')
+            }
+            title="Clips"
+            subtitle="Short-form audio highlights"
+            onClick={() => onNavigate('/clips')}
             thumb={
               <div
                 style={{
@@ -530,14 +535,17 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
               >
                 <Ionicons
                   name={
-                    currentPath === '/lamhat' || currentPath.startsWith('/lamhat?')
+                    currentPath === '/clips' ||
+                    currentPath.startsWith('/clips?') ||
+                    currentPath === '/lamhat' ||
+                    currentPath.startsWith('/lamhat?')
                       ? 'play-circle'
                       : 'play-circle-outline'
                   }
                   size={24}
                   color="#FFFFFF"
                 />
-                {followedScholarIds.length > 0 && currentPath !== '/lamhat' ? (
+                {followedScholarIds.length > 0 && currentPath !== '/clips' && currentPath !== '/lamhat' ? (
                   <span
                     aria-label="New clips from followed scholars"
                     style={{

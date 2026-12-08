@@ -10,6 +10,11 @@ import {
 } from './artworkResolver';
 import { resolveVerifiedDurationSec } from '../utils/formatDuration';
 import {
+  expandIslamicQueryVariants,
+  normalizeIslamicText,
+  scoreIslamicMatch,
+} from '../utils/islamicTextNormalize';
+import {
   enforceTrackCategoryGuardrail,
   enforceUniqueScholarAvatars,
   isExcludedScholar,
@@ -352,11 +357,13 @@ export function passesModerationRules(
   track: Pick<Track, 'title' | 'album_or_collection' | 'genre_tags'> & {
     category_slug?: string | null;
     surah_number?: number | null;
+    clip_source?: string | null;
     category?: { slug?: string | null } | null;
     reciter?: { name?: string } | null;
   },
   rules: ModerationRule[]
 ): boolean {
+  if (track.clip_source === 'native_clip') return false;
   if (!rules || rules.length === 0) return true;
   const isQuran =
     (track.category_slug || track.category?.slug || '').toLowerCase() === 'quran' ||
@@ -545,11 +552,37 @@ export function sanitizeTrack(
     };
   }
 
+  let effectiveCoverRaw = raw.cover_url;
+  let effectiveAudio64 = raw.audio_64k_url || null;
+  let effectiveAudio320 = raw.audio_320k_url || raw.audio_64k_url || null;
+
+  if (raw.is_live_stream) {
+    if (
+      raw.id === 'fdc6d81d-4431-42e1-ae0c-a4c91fd8ffc2' ||
+      /\bmakkah\b/i.test(cleanedTitle)
+    ) {
+      effectiveCoverRaw =
+        'https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&w=800&q=80';
+      if (effectiveAudio64 && /radiojar\.com/i.test(effectiveAudio64)) {
+        effectiveAudio64 = 'https://qurango.net/radio/abdulrahman_alsudaes';
+      }
+      if (effectiveAudio320 && /radiojar\.com/i.test(effectiveAudio320)) {
+        effectiveAudio320 = 'https://qurango.net/radio/abdulrahman_alsudaes';
+      }
+    } else if (
+      raw.id === 'dbc22eb3-cee9-45a2-bc3a-ee69a9397d2f' ||
+      /\bmadinah\b/i.test(cleanedTitle)
+    ) {
+      effectiveCoverRaw =
+        'https://images.unsplash.com/photo-1591604129939-f1efa4d9f7fa?auto=format&fit=crop&w=800&q=80';
+    }
+  }
+
   const resolvedCover = resolveTrackCoverUrl(
-    raw.cover_url,
+    effectiveCoverRaw,
     [
-      raw.audio_64k_url,
-      raw.audio_320k_url,
+      effectiveAudio64,
+      effectiveAudio320,
       raw.video_480p_url,
       raw.video_720p_url,
     ],
@@ -580,10 +613,15 @@ export function sanitizeTrack(
       effectiveReciter?.name
     ),
     cover_url: resolvedCover,
-    audio_64k_url: raw.audio_64k_url || null,
-    audio_320k_url: raw.audio_320k_url || raw.audio_64k_url || null,
+    audio_64k_url: effectiveAudio64,
+    audio_320k_url: effectiveAudio320,
     video_480p_url: raw.video_480p_url || null,
     video_720p_url: raw.video_720p_url || null,
+    media_type: raw.media_type === 'video' ? 'video' : 'audio',
+    clip_source: raw.clip_source === 'native_clip' ? 'native_clip' : 'virtual_extract',
+    source_track_id: raw.source_track_id || null,
+    video_url: raw.video_url || null,
+    video_poster_url: raw.video_poster_url || null,
     duration_sec: resolveVerifiedDurationSec(raw.id, raw.duration_sec, cleanedTitle, resolvedSlug),
     lyrics_or_translation: raw.lyrics_or_translation || null,
     is_featured: Boolean(raw.is_featured),
@@ -842,17 +880,41 @@ export async function fetchRemoteCatalog(): Promise<CatalogSnapshot> {
     (booksRes.data || []).map((b: any) => sanitizeBook(b, authorsById))
   );
 
+  const MAKKAH_COVER_URL =
+    'https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&w=800&q=80';
+  const MADINAH_COVER_URL =
+    'https://images.unsplash.com/photo-1591604129939-f1efa4d9f7fa?auto=format&fit=crop&w=800&q=80';
+  const MAKKAH_STREAM_FALLBACK = 'https://qurango.net/radio/abdulrahman_alsudaes';
+
   const liveStreams: LiveStream[] = (liveRes.data || []).map((s: any) => {
     const clean = sanitizeAvatarUrl(s.cover_url);
     const lower = `${s.title || ''} ${s.subtitle || ''}`.toLowerCase();
-    const fallbackHint = lower.includes('madinah') || lower.includes('nabawi')
+    const isMakkah = lower.includes('makkah') || lower.includes('haram') || lower.includes('kaaba');
+    const isMadinah = lower.includes('madinah') || lower.includes('nabawi');
+    let coverUrl = clean;
+    if (isMakkah && !isMadinah) {
+      if (!coverUrl || coverUrl.includes('photo-1591604129939')) {
+        coverUrl = MAKKAH_COVER_URL;
+      }
+    } else if (isMadinah) {
+      if (!coverUrl || coverUrl.includes('photo-1564769625905')) {
+        coverUrl = MADINAH_COVER_URL;
+      }
+    }
+    const fallbackHint = isMadinah
       ? 'naats'
       : lower.includes('quran')
       ? 'quran'
       : 'radios';
+    const rawStream = typeof s.stream_url === 'string' ? s.stream_url : '';
+    const streamUrl =
+      isMakkah && !isMadinah && rawStream.includes('radiojar.com')
+        ? MAKKAH_STREAM_FALLBACK
+        : rawStream;
     return {
       ...s,
-      cover_url: clean || getCategoryThumbnail(fallbackHint, s.title),
+      stream_url: streamUrl,
+      cover_url: coverUrl || getCategoryThumbnail(fallbackHint, s.title),
     };
   });
   const homeSections: HomeSection[] = secRes.data || [];
@@ -940,7 +1002,7 @@ export function expandCategorySearchVariants(query: string): string[] {
     .replace(/^al[-\s]+/i, '')
     .replace(/['’`]/g, '')
     .trim();
-  const variants = new Set<string>([clean]);
+  const variants = new Set<string>([clean, ...expandIslamicQueryVariants(clean)]);
   for (const group of SURAH_SEARCH_ALIAS_GROUPS) {
     if (group.some((alias) => alias === norm || alias.replace(/[-\s]/g, '') === norm.replace(/[-\s]/g, ''))) {
       for (const alias of group) {
@@ -1008,13 +1070,13 @@ export async function searchTracksPaginated(params: {
         recitersById
       )
     );
-    if (tracks.length > 0 || queryVariants.length <= 1) {
+    if (tracks.length > 0 || !cleanQuery) {
       return {
         tracks,
         hasMore: rows.length >= limit,
       };
     }
-    throw new Error('Retry with transliteration variants');
+    throw new Error('Retry with normalized/transliteration variants');
   } catch {
     // Tier 2: Direct indexed PostgREST query with strict category_slug equality + Surah alias variants
     try {
@@ -1052,7 +1114,7 @@ export async function searchTracksPaginated(params: {
       }
 
       const { data, error } = await withTimeout(qb, 4500);
-      if (!error && Array.isArray(data)) {
+      if (!error && Array.isArray(data) && (data.length > 0 || !cleanQuery)) {
         const tracks = enforceExactCategory(
           deduplicateTracksList(
             data
@@ -1061,16 +1123,18 @@ export async function searchTracksPaginated(params: {
             recitersById
           )
         );
-        return { tracks, hasMore: data.length >= limit };
+        if (tracks.length > 0 || !cleanQuery) {
+          return { tracks, hasMore: data.length >= limit };
+        }
       }
     } catch {
       // fall through to local snapshot
     }
 
-    // Tier 3: Offline / cached snapshot fallback (variant-aware)
+    // Tier 3: Offline / cached snapshot fallback (normalized + fuzzy + alias-aware)
     if (!params.snapshot) return { tracks: [], hasMore: false };
     const matchedMap = new Map<string, Track>();
-    const queriesToCheck = queryVariants.length > 0 ? queryVariants : [cleanQuery];
+    const queriesToCheck = Array.from(new Set([cleanQuery, ...queryVariants])).filter(Boolean);
     for (const qv of queriesToCheck) {
       const localRes = searchCatalogLocal(
         params.snapshot,
@@ -1108,6 +1172,51 @@ export async function fetchExactReciterTrackCount(reciterId: string): Promise<nu
   return null;
 }
 
+interface BooksSearchResult {
+  books: Book[];
+  hasMore: boolean;
+  totalCount?: number;
+}
+
+const booksSearchCache = new Map<string, { result: BooksSearchResult; ts: number }>();
+const BOOKS_SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
+let lastKnownUnfilteredBookTotal: number | null = null;
+
+function buildBooksCacheKey(params: {
+  query?: string;
+  subject?: string | null;
+  language?: string | null;
+  limit: number;
+  offset: number;
+}): string {
+  return [
+    (params.query || '').trim().toLowerCase(),
+    (params.subject && params.subject !== 'All' ? params.subject.trim().toLowerCase() : ''),
+    (params.language && params.language !== 'All' ? params.language.trim().toLowerCase() : ''),
+    params.limit,
+    params.offset,
+  ].join('|');
+}
+
+export function getCachedBooksSearch(params: {
+  query?: string;
+  subject?: string | null;
+  language?: string | null;
+  limit?: number;
+  offset?: number;
+}): BooksSearchResult | null {
+  const limit = Math.max(1, Math.min(params.limit ?? 40, 100));
+  const offset = Math.max(0, params.offset ?? 0);
+  const key = buildBooksCacheKey({ ...params, limit, offset });
+  const hit = booksSearchCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.ts > BOOKS_SEARCH_CACHE_TTL_MS) {
+    booksSearchCache.delete(key);
+    return null;
+  }
+  return hit.result;
+}
+
 export async function fetchExactBooksCount(params: {
   query?: string;
   subject?: string | null;
@@ -1124,7 +1233,10 @@ export async function fetchExactBooksCount(params: {
       .from('public_verified_books')
       .select('id', { count: 'exact', head: true });
     if (cleanLang) {
-      qb = qb.ilike('language', `%${sanitizePostgrestPattern(cleanLang)}%`);
+      const safeLang = sanitizePostgrestPattern(cleanLang);
+      if (safeLang) {
+        qb = qb.ilike('language', safeLang);
+      }
     }
     if (cleanSubject) {
       const safeSub = sanitizePostgrestPattern(cleanSubject);
@@ -1140,7 +1252,7 @@ export async function fetchExactBooksCount(params: {
         );
       }
     }
-    const { count, error } = await withTimeout(qb, 4000);
+    const { count, error } = await withTimeout(qb, 8000);
     if (!error && typeof count === 'number') return count;
   } catch {
     // ignore
@@ -1155,7 +1267,7 @@ export async function searchBooksPaginated(params: {
   limit?: number;
   offset?: number;
   snapshot?: CatalogSnapshot | null;
-}): Promise<{ books: Book[]; hasMore: boolean; totalCount?: number }> {
+}): Promise<BooksSearchResult> {
   const limit = Math.max(1, Math.min(params.limit ?? 40, 100));
   const offset = Math.max(0, params.offset ?? 0);
   const authorsById = new Map(
@@ -1166,12 +1278,95 @@ export async function searchBooksPaginated(params: {
     params.subject && params.subject !== 'All' ? params.subject.trim() : null;
   const cleanLang =
     params.language && params.language !== 'All' ? params.language.trim() : null;
+  const isUnfiltered = !cleanQuery && !cleanSubject && !cleanLang;
 
-  const exactCountPromise =
-    offset === 0
-      ? fetchExactBooksCount({ query: cleanQuery, subject: cleanSubject, language: cleanLang })
-      : Promise.resolve(null);
+  const cacheKey = buildBooksCacheKey({
+    query: cleanQuery,
+    subject: cleanSubject,
+    language: cleanLang,
+    limit,
+    offset,
+  });
+  const cached = booksSearchCache.get(cacheKey);
+  if (cached && Date.now() - cached.ts <= BOOKS_SEARCH_CACHE_TTL_MS) {
+    return cached.result;
+  }
 
+  const filterLanguageStrict = (list: Book[]) =>
+    cleanLang
+      ? list.filter((b) => (b.language || '').trim().toLowerCase() === cleanLang.toLowerCase())
+      : list;
+
+  // Tier 1: Direct public_verified_books query with inline exact count and strict language filter
+  try {
+    let qb = supabase
+      .from('public_verified_books')
+      .select('*', { count: offset === 0 ? 'exact' : undefined })
+      .order('is_featured', { ascending: false })
+      .order('created_at', { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    if (cleanLang) {
+      const safeLang = sanitizePostgrestPattern(cleanLang);
+      if (safeLang) {
+        qb = qb.ilike('language', safeLang);
+      }
+    }
+    if (cleanSubject) {
+      const safeSub = sanitizePostgrestPattern(cleanSubject);
+      if (safeSub) {
+        qb = qb.or(`category.ilike.%${safeSub}%,title.ilike.%${safeSub}%`);
+      }
+    }
+    if (cleanQuery) {
+      const bookVariants = Array.from(
+        new Set(
+          expandCategorySearchVariants(cleanQuery)
+            .map((v) => sanitizePostgrestPattern(v))
+            .filter(Boolean)
+        )
+      ).slice(0, 6);
+      const orClauses: string[] = [];
+      for (const v of bookVariants) {
+        orClauses.push(`title.ilike.%${v}%`, `author_name.ilike.%${v}%`, `category.ilike.%${v}%`);
+      }
+      if (orClauses.length > 0) {
+        qb = qb.or(orClauses.join(','));
+      }
+    }
+
+    const { data, error, count } = await withTimeout(qb, 8000);
+    if (!error && Array.isArray(data) && (data.length > 0 || !cleanQuery)) {
+      const books = filterLanguageStrict(
+        deduplicateBooksList(data.map((b: any) => sanitizeBook(b, authorsById)))
+      );
+      const hasMore = data.length >= limit;
+      const resolvedTotal =
+        offset === 0
+          ? !hasMore
+            ? books.length
+            : typeof count === 'number' && count > 0
+            ? count
+            : books.length
+          : undefined;
+      if (isUnfiltered && typeof resolvedTotal === 'number' && resolvedTotal > 0) {
+        lastKnownUnfilteredBookTotal = resolvedTotal;
+      }
+      const result: BooksSearchResult = {
+        books,
+        hasMore,
+        totalCount: resolvedTotal,
+      };
+      if (books.length > 0 || !hasMore) {
+        booksSearchCache.set(cacheKey, { result, ts: Date.now() });
+      }
+      return result;
+    }
+  } catch {
+    // fall through to RPC fallback for fuzzy query variants
+  }
+
+  // Tier 2: RPC fallback (principally for multi-variant search terms)
   try {
     const [rpcRes, exactCount] = await Promise.all([
       withTimeout(
@@ -1182,92 +1377,76 @@ export async function searchBooksPaginated(params: {
           p_limit: limit,
           p_offset: offset,
         }),
-        4500
+        6000
       ),
-      exactCountPromise,
+      offset === 0
+        ? fetchExactBooksCount({ query: cleanQuery, subject: cleanSubject, language: cleanLang })
+        : Promise.resolve(null),
     ]);
     const { data, error } = rpcRes;
-    if (error) throw error;
-    const rows = Array.isArray(data) ? data : [];
-    const books = deduplicateBooksList(rows.map((b: any) => sanitizeBook(b, authorsById)));
-    return {
-      books,
-      hasMore: rows.length >= limit,
-      totalCount: typeof exactCount === 'number' ? exactCount : undefined,
-    };
-  } catch {
-    try {
-      let qb = supabase
-        .from('public_verified_books')
-        .select('*', { count: offset === 0 ? 'exact' : undefined })
-        .order('is_featured', { ascending: false })
-        .order('created_at', { ascending: false })
-        .range(offset, offset + limit - 1);
-
-      if (cleanLang) {
-        qb = qb.ilike('language', `%${sanitizePostgrestPattern(cleanLang)}%`);
+    if (!error && Array.isArray(data)) {
+      const books = filterLanguageStrict(
+        deduplicateBooksList(data.map((b: any) => sanitizeBook(b, authorsById)))
+      );
+      const hasMore = data.length >= limit;
+      const resolvedTotal =
+        offset === 0
+          ? !hasMore
+            ? books.length
+            : typeof exactCount === 'number' && exactCount > 0
+            ? exactCount
+            : isUnfiltered && lastKnownUnfilteredBookTotal
+            ? lastKnownUnfilteredBookTotal
+            : undefined
+          : undefined;
+      const result: BooksSearchResult = {
+        books,
+        hasMore,
+        totalCount: resolvedTotal,
+      };
+      if (books.length > 0 || !hasMore) {
+        booksSearchCache.set(cacheKey, { result, ts: Date.now() });
       }
-      if (cleanSubject) {
-        const safeSub = sanitizePostgrestPattern(cleanSubject);
-        if (safeSub) {
-          qb = qb.or(`category.ilike.%${safeSub}%,title.ilike.%${safeSub}%`);
-        }
-      }
-      if (cleanQuery) {
-        const safeQ = sanitizePostgrestPattern(cleanQuery);
-        if (safeQ) {
-          qb = qb.or(
-            `title.ilike.%${safeQ}%,author_name.ilike.%${safeQ}%,category.ilike.%${safeQ}%`
-          );
-        }
-      }
-
-      const { data, error, count } = await withTimeout(qb, 4500);
-      if (!error && Array.isArray(data)) {
-        const books = deduplicateBooksList(data.map((b: any) => sanitizeBook(b, authorsById)));
-        return {
-          books,
-          hasMore: data.length >= limit,
-          totalCount: typeof count === 'number' ? count : undefined,
-        };
-      }
-    } catch {
-      // fall back to snapshot
+      return result;
     }
+  } catch {
+    // fall back to local snapshot
+  }
 
-    const all = params.snapshot?.books || [];
-    const q = cleanQuery.toLowerCase();
-    const filtered = all.filter((b) => {
+  // Tier 3: In-memory snapshot fallback (preserve lastKnownUnfilteredBookTotal instead of clamping to 120)
+  const all = params.snapshot?.books || [];
+  const scored = all
+    .map((b) => {
       if (
         cleanSubject &&
         !`${b.category} ${b.title} ${b.description || ''}`
           .toLowerCase()
           .includes(cleanSubject.toLowerCase())
       ) {
-        return false;
+        return { book: b, score: 0 };
       }
       if (cleanLang && b.language.toLowerCase() !== cleanLang.toLowerCase()) {
-        return false;
+        return { book: b, score: 0 };
       }
-      if (
-        q &&
-        !(
-          b.title.toLowerCase().includes(q) ||
-          (b.author?.name || '').toLowerCase().includes(q) ||
-          b.category.toLowerCase().includes(q)
-        )
-      ) {
-        return false;
-      }
-      return true;
-    });
-    const slice = filtered.slice(offset, offset + limit);
-    return {
-      books: slice,
-      hasMore: offset + limit < filtered.length,
-      totalCount: filtered.length,
-    };
-  }
+      if (!cleanQuery) return { book: b, score: 1 };
+      const score = scoreIslamicMatch(
+        `${b.title} ${b.author?.name || ''} ${b.category || ''} ${b.language || ''}`,
+        cleanQuery
+      );
+      return { book: b, score };
+    })
+    .filter((item) => item.score > 0);
+  if (cleanQuery) scored.sort((a, b) => b.score - a.score);
+  const filtered = scored.map((item) => item.book);
+  const slice = filtered.slice(offset, offset + limit);
+  return {
+    books: slice,
+    hasMore: offset + limit < filtered.length,
+    totalCount:
+      isUnfiltered && typeof lastKnownUnfilteredBookTotal === 'number'
+        ? lastKnownUnfilteredBookTotal
+        : filtered.length,
+  };
 }
 
 export async function fetchReciterBySlug(
@@ -1404,6 +1583,50 @@ export function resolveHomeSections(
     .filter((sec) => sec.tracks.length > 0);
 }
 
+export function rankTrackForSearch(track: Track, rawQuery: string): number {
+  const cleanQ = (rawQuery || '').trim();
+  if (!cleanQ) return 0;
+
+  const titleScore = scoreIslamicMatch(track.title || '', cleanQ);
+  const reciterScore = scoreIslamicMatch(
+    `${track.reciter?.name || ''} ${(track.reciter?.slug || '').replace(/-/g, ' ')}`,
+    cleanQ
+  );
+  const albumScore = scoreIslamicMatch(track.album_or_collection || '', cleanQ);
+  const catSlug = (track.category_slug || track.category?.slug || '').toLowerCase();
+  const catName = (track.category?.name || '').toLowerCase();
+  const tagsText = Array.isArray(track.genre_tags) ? track.genre_tags.join(' ') : '';
+  const metaScore = scoreIslamicMatch(`${catName} ${catSlug} ${tagsText}`, cleanQ);
+
+  const normQ = normalizeIslamicText(cleanQ);
+  const wantsNaat = /\b(naat|nat|hamd|manqabat|kalam|salam|nasheed|naats)\b/i.test(cleanQ) || normQ === 'nat';
+  const wantsQuran = /\b(quran|qur'an|surah|sura|tilawat|parah|juz|mushaf|fatihah|yasin|rahman|kahf|mulk|baqarah)\b/i.test(cleanQ);
+  const wantsBayan = /\b(bayan|bayans|taqreer|lecture|lectures|waaz|dars|tafsir)\b/i.test(cleanQ);
+  const wantsAzkar = /\b(azkar|adhkar|dua|duas|tasbih|zikr|dhikr)\b/i.test(cleanQ);
+
+  let categoryBoost = 0;
+  if (wantsNaat && (catSlug === 'naats' || catSlug === 'nasheeds')) categoryBoost += 3.0;
+  if (wantsQuran && catSlug === 'quran') categoryBoost += 3.0;
+  if (wantsBayan && (catSlug === 'bayans' || catSlug === 'tafsir-dars')) categoryBoost += 3.0;
+  if (wantsAzkar && catSlug === 'azkar') categoryBoost += 3.0;
+
+  const baseField = Math.max(
+    titleScore * 2.2,
+    reciterScore * 1.95,
+    albumScore * 1.4,
+    metaScore * 1.15
+  );
+  const boundaryBonus =
+    titleScore >= 0.94 ? 1.8 : titleScore >= 0.9 ? 1.2 : reciterScore >= 0.9 ? 1.0 : 0;
+
+  // Demote off-category mid-word false positives (e.g., "Sunnat" / "Jannat" when searching "Naat")
+  if (wantsNaat && catSlug !== 'naats' && catSlug !== 'nasheeds' && titleScore < 0.88 && reciterScore < 0.88) {
+    return -1;
+  }
+
+  return categoryBoost + baseField + boundaryBonus + (track.is_featured ? 0.15 : 0);
+}
+
 export function searchCatalogLocal(
   snapshot: CatalogSnapshot,
   query: string,
@@ -1433,21 +1656,23 @@ export function searchCatalogLocal(
     };
   }
 
-  const matchedTracks = tracks.filter((t) => {
-    const reciterName = t.reciter?.name?.toLowerCase() || '';
-    const catName = t.category?.name?.toLowerCase() || '';
-    return (
-      t.title.toLowerCase().includes(q) ||
-      t.album_or_collection.toLowerCase().includes(q) ||
-      reciterName.includes(q) ||
-      catName.includes(q) ||
-      t.genre_tags.some((tag) => tag.toLowerCase().includes(q))
-    );
-  });
+  const matchedTracks = tracks
+    .map((t) => {
+      const rank = rankTrackForSearch(t, query);
+      return { track: t, score: rank };
+    })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((entry) => entry.track);
 
-  const matchedReciters = snapshot.reciters.filter((r) =>
-    r.name.toLowerCase().includes(q)
-  );
+  const matchedReciters = snapshot.reciters
+    .map((r) => ({
+      reciter: r,
+      score: scoreIslamicMatch(`${r.name} ${(r.slug || '').replace(/-/g, ' ')} ${r.bio || ''}`, query),
+    }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((entry) => entry.reciter);
 
   return { tracks: matchedTracks, reciters: matchedReciters };
 }

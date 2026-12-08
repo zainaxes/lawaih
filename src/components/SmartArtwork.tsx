@@ -36,6 +36,7 @@ interface SmartArtworkProps {
   variant?: ArtworkVariant;
   size?: number;
   height?: number;
+  fill?: boolean;
   borderRadius?: number;
   isPortrait?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -110,12 +111,15 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
   variant = 'auto',
   size = 56,
   height,
+  fill = false,
   borderRadius = 6,
   isPortrait = false,
   style,
   imageStyle,
 }) => {
   const boxHeight = height ?? size;
+  const webWidth = fill ? '100%' : size;
+  const webHeight = fill ? '100%' : boxHeight;
   const isCircle = variant === 'scholar' || isPortrait || borderRadius >= size / 2;
   const isBookCard =
     variant === 'book' ||
@@ -233,8 +237,8 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
         style={{
           position: asUnderlay ? 'absolute' : 'relative',
           inset: asUnderlay ? 0 : undefined,
-          width: asUnderlay ? '100%' : size,
-          height: asUnderlay ? '100%' : boxHeight,
+          width: asUnderlay ? '100%' : webWidth,
+          height: asUnderlay ? '100%' : webHeight,
           borderRadius,
           overflow: 'hidden',
           flexShrink: 0,
@@ -403,8 +407,8 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
       return (
         <div
           style={{
-            width: size,
-            height: boxHeight,
+            width: webWidth,
+            height: webHeight,
             borderRadius,
             overflow: 'hidden',
             backgroundColor: isCircle ? LAWAIH_TOKENS.bgElevated : LAWAIH_TOKENS.bgEditorial,
@@ -503,8 +507,8 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
     return (
       <div
         style={{
-          width: size,
-          height: boxHeight,
+          width: webWidth,
+          height: webHeight,
           borderRadius,
           overflow: 'hidden',
           flexShrink: 0,
@@ -526,121 +530,100 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
     );
   }
 
-  // Refined matte dark ceramic-teal editorial cover (#162424 / #242528 palette, zero music notes, zero text clutter)
+  // Minimal high-craft typographic fallback cover (zero geometric clipart SVGs, zero inner double border)
   if (Platform.OS === 'web') {
     const isTiny = size < 64;
-    const isQuranTone = /quran|surah|tilawat/i.test(seed);
-    const isVocalTone = !isQuranTone && /naat|nasheed|hamd|salam|manqabat|vocals/i.test(seed);
-    const isAzkarTone = !isQuranTone && !isVocalTone && /azkar|dua|sabah|masaa|ramzan|tasbih|wazaif/i.test(seed);
-    const surfaceBg = isQuranTone
-      ? 'linear-gradient(145deg, #162424 0%, #1C2B2C 55%, #242528 100%)'
-      : hash % 2 === 0
-      ? 'linear-gradient(145deg, #162424 0%, #242528 100%)'
-      : 'linear-gradient(145deg, #1B2C2D 0%, #242528 100%)';
-    const motifScale = isTiny ? Math.round(size * 0.56) : Math.round(Math.min(136, size * 0.48));
-    const accentStroke = isQuranTone ? LAWAIH_TOKENS.accentPrimaryHover : '#5CA6A6';
+    const rawLabel = (title || subtitle || 'Lawaih').trim();
+    const monogram = rawLabel
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join('')
+      .toUpperCase() || 'L';
+    const eyebrow = (subtitle || categoryHint || '').trim();
+    const tonalGradients = [
+      'linear-gradient(155deg, #1B292A 0%, #16181B 100%)',
+      'linear-gradient(155deg, #1F242B 0%, #141416 100%)',
+      'linear-gradient(155deg, #24211C 0%, #161514 100%)',
+      'linear-gradient(155deg, #172323 0%, #141416 100%)',
+    ];
+    const surfaceBg = tonalGradients[Math.abs(hash) % tonalGradients.length];
+
     return (
       <div
         style={{
-          width: size,
-          height: boxHeight,
+          width: webWidth,
+          height: webHeight,
           borderRadius,
           overflow: 'hidden',
           position: 'relative',
           flexShrink: 0,
           background: surfaceBg,
-          border: '1px solid rgba(111, 179, 179, 0.2)',
+          border: '1px solid rgba(229, 229, 231, 0.08)',
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
+          flexDirection: 'column',
+          alignItems: isTiny ? 'center' : 'flex-start',
+          justifyContent: isTiny ? 'center' : 'flex-end',
+          padding: isTiny ? 0 : Math.max(12, Math.round(size * 0.085)),
           boxSizing: 'border-box',
         }}
       >
-        {!isTiny ? (
-          <div
-            aria-hidden="true"
+        {isTiny ? (
+          <span
+            dir="auto"
             style={{
-              position: 'absolute',
-              inset: Math.max(8, Math.round(size * 0.045)),
-              borderRadius: Math.max(3, borderRadius - 2),
-              border: '1px solid rgba(111, 179, 179, 0.14)',
-              pointerEvents: 'none',
+              color: LAWAIH_TOKENS.textSecondary,
+              fontSize: Math.max(11, Math.round(size * 0.34)),
+              fontWeight: 700,
+              letterSpacing: '0.02em',
+              unicodeBidi: 'plaintext',
+              userSelect: 'none',
             }}
-          />
-        ) : null}
-        {isVocalTone ? (
-          /* Pure Vocals-Only acoustic waveform emblem (zero music notes) */
-          <svg
-            width={motifScale}
-            height={motifScale}
-            viewBox="0 0 120 120"
-            fill="none"
-            aria-hidden="true"
-            style={{ display: 'block', opacity: isTiny ? 0.88 : 0.92 }}
           >
-            <circle cx="60" cy="60" r="46" stroke={accentStroke} strokeOpacity="0.24" strokeWidth="1.4" />
-            <rect x="31" y="50" width="6" height="20" rx="3" fill={accentStroke} fillOpacity="0.55" />
-            <rect x="44" y="38" width="6" height="44" rx="3" fill={accentStroke} fillOpacity="0.82" />
-            <rect x="57" y="28" width="6" height="64" rx="3" fill={LAWAIH_TOKENS.textPrimary} fillOpacity="0.88" />
-            <rect x="70" y="38" width="6" height="44" rx="3" fill={accentStroke} fillOpacity="0.82" />
-            <rect x="83" y="50" width="6" height="20" rx="3" fill={accentStroke} fillOpacity="0.55" />
-          </svg>
-        ) : isAzkarTone ? (
-          /* Quiet dark ceramic-teal crescent & geometric dawn star for Azkar / Dua */
-          <svg
-            width={motifScale}
-            height={motifScale}
-            viewBox="0 0 120 120"
-            fill="none"
-            aria-hidden="true"
-            style={{ display: 'block', opacity: isTiny ? 0.88 : 0.92 }}
-          >
-            <circle cx="60" cy="60" r="46" stroke={accentStroke} strokeOpacity="0.22" strokeWidth="1.3" />
-            <path
-              d="M72 34C57.6 35.8 46.5 48.1 46.5 63C46.5 79.1 59.5 92 75.5 92C80.5 92 85.2 90.7 89.2 88.5C82.4 94.5 73.4 98 63.6 98C42.8 98 26 81.2 26 60.4C26 39.6 42.8 22.8 63.6 22.8C66.5 22.8 69.3 23.1 72 23.8V34Z"
-              stroke={accentStroke}
-              strokeWidth="2.2"
-              strokeLinejoin="round"
-              fill={accentStroke}
-              fillOpacity="0.16"
-            />
-            <circle cx="77" cy="48" r="4" fill={LAWAIH_TOKENS.accentWarm} fillOpacity="0.85" />
-          </svg>
+            {monogram}
+          </span>
         ) : (
-          /* Editorial Rub-el-Hizb geometric octagram emblem (Quran / Bayan / General) */
-          <svg
-            width={motifScale}
-            height={motifScale}
-            viewBox="0 0 120 120"
-            fill="none"
-            aria-hidden="true"
-            style={{ display: 'block', opacity: isTiny ? 0.85 : 0.9 }}
-          >
-            <circle cx="60" cy="60" r="46" stroke={accentStroke} strokeOpacity="0.22" strokeWidth="1.2" />
-            <rect
-              x="28"
-              y="28"
-              width="64"
-              height="64"
-              rx="4"
-              stroke={accentStroke}
-              strokeOpacity="0.58"
-              strokeWidth="1.6"
-            />
-            <rect
-              x="28"
-              y="28"
-              width="64"
-              height="64"
-              rx="4"
-              transform="rotate(45 60 60)"
-              stroke={accentStroke}
-              strokeOpacity="0.58"
-              strokeWidth="1.6"
-            />
-            <circle cx="60" cy="60" r="18" stroke={LAWAIH_TOKENS.textPrimary} strokeOpacity="0.28" strokeWidth="1.2" />
-            <circle cx="60" cy="60" r="5" fill={LAWAIH_TOKENS.accentPrimary} fillOpacity="0.85" />
-          </svg>
+          <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {eyebrow ? (
+              <div
+                dir="auto"
+                style={{
+                  color: LAWAIH_TOKENS.accentPrimaryHover,
+                  fontSize: 9.5,
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                  wordBreak: 'break-word',
+                  unicodeBidi: 'plaintext',
+                }}
+              >
+                {eyebrow}
+              </div>
+            ) : null}
+            <div
+              dir="auto"
+              style={{
+                color: LAWAIH_TOKENS.textHeading,
+                fontSize: Math.max(12.5, Math.min(16, Math.round(size * 0.085))),
+                fontWeight: 700,
+                lineHeight: 1.25,
+                letterSpacing: '-0.015em',
+                unicodeBidi: 'plaintext',
+                display: '-webkit-box',
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: 'vertical',
+                overflow: 'hidden',
+                wordBreak: 'break-word',
+              }}
+            >
+              {rawLabel}
+            </div>
+          </div>
         )}
       </div>
     );

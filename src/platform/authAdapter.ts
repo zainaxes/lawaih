@@ -3,15 +3,24 @@ import { Browser as CapBrowser } from '@capacitor/browser';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isCapacitorNative, isTauriDesktop } from './detect';
 
 export const MOBILE_OAUTH_REDIRECT = 'com.zainaxes.lawaih://auth/callback';
 export const DESKTOP_OAUTH_REDIRECT = 'lawaih://auth/callback';
 
+export interface OAuthUiCallbacks {
+  onWaitingChange?: (waiting: boolean) => void;
+}
+
 async function handleAuthCallbackUrl(supabase: SupabaseClient, rawUrl: string): Promise<boolean> {
   if (!rawUrl.includes('auth/callback')) return false;
   try {
-    const parsed = new URL(rawUrl.replace(/^com\.zainaxes\.lawaih:\/\//, 'https://app/').replace(/^lawaih:\/\//, 'https://app/'));
+    const parsed = new URL(
+      rawUrl
+        .replace(/^com\.zainaxes\.lawaih:\/\//, 'https://app/')
+        .replace(/^lawaih:\/\//, 'https://app/')
+    );
     const code = parsed.searchParams.get('code');
     if (code) {
       await supabase.auth.exchangeCodeForSession(code);
@@ -33,18 +42,24 @@ async function handleAuthCallbackUrl(supabase: SupabaseClient, rawUrl: string): 
 
 export function bindNativeOAuthListeners(
   supabase: SupabaseClient,
-  onAuthenticated?: () => void
+  onAuthenticated?: () => void,
+  uiCallbacks?: OAuthUiCallbacks
 ): () => void {
   if (isCapacitorNative()) {
-    const handle = CapApp.addListener('appUrlOpen', async (event) => {
+    const urlHandle = CapApp.addListener('appUrlOpen', async (event) => {
       const ok = await handleAuthCallbackUrl(supabase, event.url);
       if (ok) {
+        uiCallbacks?.onWaitingChange?.(false);
         await CapBrowser.close().catch(() => {});
         onAuthenticated?.();
       }
     });
+    const browserFinishedHandle = CapBrowser.addListener('browserFinished', () => {
+      uiCallbacks?.onWaitingChange?.(false);
+    });
     return () => {
-      handle.then((h) => h.remove()).catch(() => {});
+      urlHandle.then((h) => h.remove()).catch(() => {});
+      browserFinishedHandle.then((h) => h.remove()).catch(() => {});
     };
   }
 
@@ -54,6 +69,15 @@ export function bindNativeOAuthListeners(
       for (const u of urls) {
         const ok = await handleAuthCallbackUrl(supabase, u);
         if (ok) {
+          uiCallbacks?.onWaitingChange?.(false);
+          try {
+            const win = getCurrentWindow();
+            await win.unminimize().catch(() => {});
+            await win.show().catch(() => {});
+            await win.setFocus().catch(() => {});
+          } catch {
+            // ignore window focus errors
+          }
           onAuthenticated?.();
           break;
         }
@@ -72,9 +96,17 @@ export function bindNativeOAuthListeners(
   return () => {};
 }
 
+export async function cancelPendingNativeOAuth(uiCallbacks?: OAuthUiCallbacks): Promise<void> {
+  uiCallbacks?.onWaitingChange?.(false);
+  if (isCapacitorNative()) {
+    await CapBrowser.close().catch(() => {});
+  }
+}
+
 export async function signInWithGooglePlatform(
   supabase: SupabaseClient,
-  webRedirectTo: string
+  webRedirectTo: string,
+  uiCallbacks?: OAuthUiCallbacks
 ): Promise<{ error?: string }> {
   if (isCapacitorNative()) {
     const { data, error } = await supabase.auth.signInWithOAuth({
@@ -86,6 +118,7 @@ export async function signInWithGooglePlatform(
       },
     });
     if (error || !data?.url) return { error: error?.message || 'Could not start Google sign-in.' };
+    uiCallbacks?.onWaitingChange?.(true);
     await CapBrowser.open({ url: data.url, presentationStyle: 'popover' });
     return {};
   }
@@ -100,6 +133,7 @@ export async function signInWithGooglePlatform(
       },
     });
     if (error || !data?.url) return { error: error?.message || 'Could not start Google sign-in.' };
+    uiCallbacks?.onWaitingChange?.(true);
     await openUrl(data.url);
     return {};
   }

@@ -4,15 +4,43 @@
  *   /api/mix/*, /api/reports, /api/v1/*) to the deployed Lawaih Worker.
  * - Returns HTTP 404 application/json for all other unmatched /api/* routes.
  */
+import { handleCorsPreflight, withCors } from '../_cors.js';
+
 const WORKER_ORIGIN = 'https://lawaih.help-zyd.workers.dev';
 
 const WORKER_API_PREFIXES = [
   '/api/explore',
+  '/api/categories',
   '/api/playlists',
   '/api/releases',
   '/api/mix',
   '/api/reports',
   '/api/v1',
+  '/api/collection',
+  '/api/profiles',
+  '/api/feed',
+  '/api/clips',
+  '/api/lamhat',
+  '/api/import',
+  '/api/queue',
+  '/api/search',
+  '/api/events',
+  '/api/halqah',
+  '/api/blend',
+  '/api/recap',
+  '/api/studio',
+  '/api/profile',
+  '/api/uploads',
+  '/api/webhooks',
+  '/api/connect',
+  '/api/stream',
+  '/api/radio-proxy',
+  '/api/onboarding',
+  '/api/embed',
+  '/api/remote-config',
+  '/api/r2-manifest',
+  '/api/lyrics',
+  '/api/health',
 ];
 
 const HOP_BY_HOP_REQUEST_HEADERS = new Set([
@@ -55,6 +83,10 @@ function shouldProxyToWorker(pathname) {
 }
 
 export async function onRequest({ request }) {
+  if (request.method === 'OPTIONS') {
+    return handleCorsPreflight(request);
+  }
+
   const incomingUrl = new URL(request.url);
 
   if (shouldProxyToWorker(incomingUrl.pathname)) {
@@ -64,6 +96,10 @@ export async function onRequest({ request }) {
       if (!HOP_BY_HOP_REQUEST_HEADERS.has(key.toLowerCase())) {
         upstreamHeaders.set(key, value);
       }
+    }
+    const clientIp = request.headers.get('CF-Connecting-IP');
+    if (clientIp) {
+      upstreamHeaders.set('X-Lawaih-Client-IP', clientIp);
     }
 
     const hasBody = !['GET', 'HEAD'].includes(request.method.toUpperCase());
@@ -75,6 +111,21 @@ export async function onRequest({ request }) {
       ...(hasBody ? { duplex: 'half' } : {}),
     });
 
+    const upstreamCt = (upstreamRes.headers.get('content-type') || '').toLowerCase();
+    if (upstreamCt.includes('text/html')) {
+      return withCors(
+        request,
+        new Response(JSON.stringify({ ok: false, error: 'Not found' }), {
+          status: 404,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        })
+      );
+    }
+
     const responseHeaders = new Headers();
     for (const [key, value] of upstreamRes.headers.entries()) {
       if (!HOP_BY_HOP_RESPONSE_HEADERS.has(key.toLowerCase())) {
@@ -82,19 +133,25 @@ export async function onRequest({ request }) {
       }
     }
 
-    return new Response(upstreamRes.body, {
-      status: upstreamRes.status,
-      statusText: upstreamRes.statusText,
-      headers: responseHeaders,
-    });
+    return withCors(
+      request,
+      new Response(upstreamRes.body, {
+        status: upstreamRes.status,
+        statusText: upstreamRes.statusText,
+        headers: responseHeaders,
+      })
+    );
   }
 
-  return new Response(JSON.stringify({ error: 'Not found' }), {
-    status: 404,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
+  return withCors(
+    request,
+    new Response(JSON.stringify({ ok: false, error: 'Not found' }), {
+      status: 404,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    })
+  );
 }

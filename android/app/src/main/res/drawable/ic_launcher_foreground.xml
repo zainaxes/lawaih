@@ -1,0 +1,26 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Open-Book Soundwave Foreground (#E5E5E7) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#E5E5E7"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M30,38 C30,38 42,35 54,41 C66,35 78,38 78,38 L78,70 C78,70 66,67 54,73 C42,67 30,70 30,70 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#E5E5E7"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:pathData="M54,41 L54,73" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#348888"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round"
+        android:pathData="M43,49 L43,60 M65,49 L65,60 M37,52 L37,57 M71,52 L71,57" />
+</vector>

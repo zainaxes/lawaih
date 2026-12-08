@@ -1,43 +1,105 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ENCORE, Z_INDEX } from '../constants/encoreTheme';
+import { ENCORE, Z_INDEX, slugifyLabel } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { SmartArtwork } from './SmartArtwork';
 import { audioPhysics } from '../services/audioPhysics';
+import { toDisplayImageUri } from '../services/artworkResolver';
+import { telemetryService } from '../services/telemetryService';
+import { fetchPublicLikeCount, toggleTrackReaction } from '../services/reactionsAndAnalyticsService';
 import {
+  LYRICS_LANGUAGES_BY_CODE,
+  LYRICS_LANGUAGE_GROUPS,
   LyricsPayload,
   SyncedLyricLine,
+  detectScriptClass,
   fetchSyncedLyrics,
-  prefetchSyncedLyrics,
+  getSavedLyricsLang,
+  saveLyricsLang,
 } from '../services/lyricsService';
 import {
+  BACKDROP_SCENE_OPTIONS,
+  BackdropManifest,
+  BackdropSelection,
+  ResolvedBackdrop,
+  fetchBackdropManifest,
+  prefersReducedMotion,
+  resolveClipBackdrop,
+  snapClipWindowToLyricLines,
+} from '../services/clipBackdropService';
+import {
   LamhatClip,
-  consumePrewarmedLamhatAudio,
-  consumePrewarmedLamhatFeed,
-  fetchLamhatFeed,
+  fetchClipsFeedPage,
   lamhatClipToTrack,
+  markSessionClipSeen,
   pinTrackToQuickPicks,
   sendLamhatEvent,
 } from '../services/phase2Service';
 import { Track } from '../types/catalog';
-import { LAWAIH_TOKENS } from '../theme/tokens';
+import { LAWAIH_TOKENS, TABULAR_NUMS_STYLE } from '../theme/tokens';
 import { Z_LOCAL } from '../theme/zIndex';
 
 interface LamhatPlayerProps {
   seedTrackId?: string;
   manageMainAudioInShell?: boolean;
+  onNavigate?: (path: string) => void;
   onClose?: () => void;
   onHandoffToFullTrack?: (track: Track, currentMillis: number, openMushaf: boolean) => void;
 }
 
-const LAMHAT_MOOD_FILTERS = [
+const CLIPS_CATEGORY_FILTERS = [
   { id: '', label: 'For You' },
   { id: 'quran', label: 'Quran' },
   { id: 'naats', label: 'Naat Sharif' },
   { id: 'bayans', label: 'Bayans' },
   { id: 'calm', label: 'Serene' },
 ] as const;
+
+const QUICK_TRANSLATION_LANGS = [
+  { code: 'en', label: 'English' },
+  { code: 'ur', label: 'Urdu' },
+  { code: 'ur-Latn', label: 'Roman Urdu' },
+  { code: 'ar', label: 'Arabic' },
+  { code: 'id', label: 'Indonesian' },
+  { code: 'tr', label: 'Turkish' },
+  { code: 'fr', label: 'French' },
+  { code: 'off', label: 'Off' },
+] as const;
+
+const CLIPS_TRANS_LANG_KEY = 'lawaih_clips_trans_lang_v1';
+const WAVEFORM_BARS = 24;
+
+function loadInitialTranslationLang(): string {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return 'en';
+  try {
+    const saved = window.localStorage.getItem(CLIPS_TRANS_LANG_KEY);
+    if (saved === 'off' || (saved && LYRICS_LANGUAGES_BY_CODE[saved])) return saved;
+    const lyricsSaved = getSavedLyricsLang();
+    if (lyricsSaved && lyricsSaved !== 'original') return lyricsSaved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'en';
+}
+
+function saveTranslationLangPref(code: string): void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CLIPS_TRANS_LANG_KEY, code);
+    if (code !== 'off') saveLyricsLang(code);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function resolveClipStreamUrl(clip: LamhatClip, retryCount = 0): string {
+  if (Platform.OS === 'web' && clip.track_id) {
+    const base = `/api/stream/${encodeURIComponent(clip.track_id)}`;
+    return retryCount > 0 ? `${base}?retry=${retryCount}` : base;
+  }
+  return clip.r2_audio_url || clip.audio_url || '';
+}
 
 function resolveClipAudioUrl(rawUrl: string): string {
   if (!rawUrl) return '';
@@ -61,33 +123,1191 @@ function resolveClipAudioUrl(rawUrl: string): string {
   }
 }
 
-function formatClipSec(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  return `${m}:${rem < 10 ? '0' : ''}${rem}`;
-}
-
-function findActiveLyricLine(
+function findActiveLyricLineIndex(
   payload: LyricsPayload | null | undefined,
   currentSec: number
-): SyncedLyricLine | null {
-  if (!payload || !payload.lines || payload.lines.length === 0) return null;
+): number {
+  if (!payload || !payload.lines || payload.lines.length === 0) return -1;
   for (let i = payload.lines.length - 1; i >= 0; i -= 1) {
-    const line = payload.lines[i];
-    if (currentSec >= line.start - 0.15) {
-      return line;
+    if (currentSec >= payload.lines[i].start - 0.15) {
+      return i;
     }
   }
-  return payload.lines[0];
+  return 0;
 }
+
+function formatCompactCount(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+  return String(Math.max(0, n));
+}
+
+function buildSocialLinksFallback(shareUrl: string, title: string) {
+  const text = encodeURIComponent(`${title} — Listen on Lawaih`);
+  const url = encodeURIComponent(shareUrl);
+  return {
+    whatsapp: `https://wa.me/?text=${encodeURIComponent(`${title}\n${shareUrl}`)}`,
+    telegram: `https://t.me/share/url?url=${url}&text=${text}`,
+    facebook: `https://www.facebook.com/sharer/sharer.php?u=${url}`,
+    x: `https://twitter.com/intent/tweet?text=${text}&url=${url}`,
+  };
+}
+
+// Release decoded frames & buffers cleanly on off-window video elements
+const WindowedBackdropVideo: React.FC<{
+  src: string;
+  poster?: string;
+  isActive: boolean;
+  isPlaying: boolean;
+  isHiddenDoc: boolean;
+}> = ({ src, poster, isActive, isPlaying, isHiddenDoc }) => {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [fadingIn, setFadingIn] = useState(false);
+
+  useEffect(() => {
+    setFadingIn(true);
+    const t = window.setTimeout(() => setFadingIn(false), 230);
+    return () => window.clearTimeout(t);
+  }, [src]);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (isActive && isPlaying && !isHiddenDoc) {
+      el.play().catch(() => {});
+    } else {
+      el.pause();
+    }
+  }, [isActive, isPlaying, isHiddenDoc, src]);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    return () => {
+      if (el) {
+        try {
+          el.pause();
+          el.removeAttribute('src');
+          el.load();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
+
+  return (
+    <video
+      ref={videoRef}
+      key={src}
+      src={src}
+      poster={poster || undefined}
+      muted
+      loop
+      playsInline
+      crossOrigin="anonymous"
+      preload={isActive ? 'auto' : 'metadata'}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        objectFit: 'cover',
+        opacity: fadingIn ? 0.55 : 1,
+        transition: 'opacity 220ms ease',
+        pointerEvents: 'none',
+      }}
+    />
+  );
+};
+
+// Native uploaded short video (`clip_source === 'native_clip'`) with aspect-ratio safe framing
+const NativeClipVideo: React.FC<{
+  videoUrl: string;
+  posterUrl?: string | null;
+  isActive: boolean;
+  isPlaying: boolean;
+  isMuted: boolean;
+  isHiddenDoc: boolean;
+  onVideoRef: (el: HTMLVideoElement | null) => void;
+  onTimeTick: (curSec: number, durSec: number) => void;
+  onAutoplayBlocked: () => void;
+  onEndedLoop: () => void;
+}> = ({
+  videoUrl,
+  posterUrl,
+  isActive,
+  isPlaying,
+  isMuted,
+  isHiddenDoc,
+  onVideoRef,
+  onTimeTick,
+  onAutoplayBlocked,
+  onEndedLoop,
+}) => {
+  const elRef = useRef<HTMLVideoElement | null>(null);
+  const [isPortraitFit, setIsPortraitFit] = useState(true);
+
+  const attachRef = useCallback(
+    (node: HTMLVideoElement | null) => {
+      elRef.current = node;
+      if (isActive) onVideoRef(node);
+    },
+    [isActive, onVideoRef]
+  );
+
+  useEffect(() => {
+    const el = elRef.current;
+    if (!el) return;
+    el.muted = isMuted;
+    if (isActive && isPlaying && !isHiddenDoc) {
+      el.play().catch((err: any) => {
+        if (err?.name === 'NotAllowedError') {
+          onAutoplayBlocked();
+        }
+      });
+    } else {
+      el.pause();
+    }
+  }, [isActive, isPlaying, isMuted, isHiddenDoc, onAutoplayBlocked]);
+
+  useEffect(() => {
+    const el = elRef.current;
+    return () => {
+      if (el) {
+        try {
+          el.pause();
+          el.removeAttribute('src');
+          el.load();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
+
+  return (
+    <>
+      {!isPortraitFit && posterUrl ? (
+        <img
+          src={posterUrl}
+          alt=""
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: -24,
+            width: 'calc(100% + 48px)',
+            height: 'calc(100% + 48px)',
+            objectFit: 'cover',
+            filter: 'blur(24px) brightness(0.42)',
+            transform: 'scale(1.08)',
+            pointerEvents: 'none',
+          }}
+        />
+      ) : null}
+      <video
+        ref={attachRef}
+        src={resolveClipAudioUrl(videoUrl)}
+        poster={posterUrl || undefined}
+        playsInline
+        muted={isMuted}
+        preload={isActive ? 'auto' : 'metadata'}
+        onLoadedMetadata={(e) => {
+          const v = e.currentTarget;
+          if (v.videoWidth > 0 && v.videoHeight > 0) {
+            setIsPortraitFit(v.videoWidth / v.videoHeight <= 0.85);
+          }
+        }}
+        onTimeUpdate={(e) => {
+          if (!isActive) return;
+          const v = e.currentTarget;
+          onTimeTick(v.currentTime || 0, Number.isFinite(v.duration) ? v.duration : 30);
+        }}
+        onEnded={() => {
+          if (isActive) onEndedLoop();
+        }}
+        style={{
+          position: 'relative',
+          width: '100%',
+          height: '100%',
+          objectFit: isPortraitFit ? 'cover' : 'contain',
+          backgroundColor: isPortraitFit ? '#0A0B0C' : 'transparent',
+          pointerEvents: 'none',
+        }}
+      />
+    </>
+  );
+};
+
+// Minimal fallback waveform pulse when lyrics are processing/unavailable
+const MinimalWaveformPulse: React.FC<{ isPlaying: boolean; isActive: boolean }> = ({
+  isPlaying,
+  isActive,
+}) => {
+  const [phase, setPhase] = useState(0);
+  useEffect(() => {
+    if (!isActive || !isPlaying || prefersReducedMotion()) return;
+    let rafId = 0;
+    let last = 0;
+    const tick = (ts: number) => {
+      if (ts - last >= 64) {
+        last = ts;
+        setPhase(ts * 0.004);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isActive, isPlaying]);
+
+  return (
+    <div
+      aria-hidden="true"
+      data-clip-waveform="24"
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 3.5,
+        height: 28,
+      }}
+    >
+      {Array.from({ length: WAVEFORM_BARS }).map((_, i) => {
+        const amp =
+          isActive && isPlaying
+            ? 0.25 + 0.65 * Math.abs(Math.sin(phase + i * 0.45))
+            : 0.2;
+        const px = Math.max(5, Math.round(amp * 26));
+        return (
+          <span
+            key={i}
+            style={{
+              width: 2.5,
+              height: px,
+              borderRadius: 2,
+              backgroundColor: i % 3 === 0 ? '#348888' : 'rgba(229, 229, 231, 0.72)',
+              transition: 'height 80ms linear',
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+};
+
+interface ClipSlideProps {
+  clip: LamhatClip;
+  idx: number;
+  activeIndex: number;
+  isDesktop: boolean;
+  isPlaying: boolean;
+  isMuted: boolean;
+  isHiddenDoc: boolean;
+  cleanView: boolean;
+  autoplayMutedNotice: boolean;
+  tapPulse: { id: number; mode: 'play' | 'pause' } | null;
+  backdrop: ResolvedBackdrop;
+  lyrics?: LyricsPayload;
+  translationLang: string;
+  isLiked: boolean;
+  likeCount: number;
+  progress: number;
+  getMediaTimeSec: () => number;
+  onPointerDownStage: (e: React.PointerEvent<HTMLDivElement>) => void;
+  onPointerUpStage: () => void;
+  onClickStage: (e: React.MouseEvent<HTMLDivElement>) => void;
+  onUnmuteTap: () => void;
+  onToggleLike: (clip: LamhatClip) => void;
+  onShare: (clip: LamhatClip) => void;
+  onOpenBackdropMenu: () => void;
+  onOpenTranslateMenu: () => void;
+  onOpenMoreMenu: (clip: LamhatClip) => void;
+  onListenFullTrack: (clip: LamhatClip) => void;
+  onOpenCreator: (clip: LamhatClip) => void;
+  onScrub: (clip: LamhatClip, frac: number) => void;
+  onNativeVideoRef: (el: HTMLVideoElement | null) => void;
+  onNativeTimeTick: (curSec: number, durSec: number) => void;
+  onNativeAutoplayBlocked: () => void;
+  onNativeEndedLoop: () => void;
+}
+
+const ClipSlide: React.FC<ClipSlideProps> = React.memo(
+  ({
+    clip,
+    idx,
+    activeIndex,
+    isDesktop,
+    isPlaying,
+    isMuted,
+    isHiddenDoc,
+    cleanView,
+    autoplayMutedNotice,
+    tapPulse,
+    backdrop,
+    lyrics,
+    translationLang,
+    isLiked,
+    likeCount,
+    progress,
+    getMediaTimeSec,
+    onPointerDownStage,
+    onPointerUpStage,
+    onClickStage,
+    onUnmuteTap,
+    onToggleLike,
+    onShare,
+    onOpenBackdropMenu,
+    onOpenTranslateMenu,
+    onOpenMoreMenu,
+    onListenFullTrack,
+    onOpenCreator,
+    onScrub,
+    onNativeVideoRef,
+    onNativeTimeTick,
+    onNativeAutoplayBlocked,
+    onNativeEndedLoop,
+  }) => {
+    const isActive = idx === activeIndex;
+    const isNextSlide = idx === activeIndex + 1;
+    const shouldHydrateVideo = isActive || isNextSlide;
+    const isNativeClip = clip.clip_source === 'native_clip';
+    const coverUri = toDisplayImageUri(
+      clip.video_poster_url || clip.artwork_url || clip.reciter_avatar_url
+    );
+
+    const lyricsContainerRef = useRef<HTMLDivElement | null>(null);
+    const draggingScrubRef = useRef(false);
+    const [activeLineIdx, setActiveLineIdx] = useState<number>(() =>
+      lyrics?.lines?.length ? 0 : -1
+    );
+
+    // 60fps requestAnimationFrame word highlight with zero full-tree React re-renders
+    useEffect(() => {
+      if (isNativeClip || !isActive || !lyrics?.lines?.length) {
+        setActiveLineIdx(lyrics?.lines?.length ? 0 : -1);
+        return;
+      }
+
+      let rafId = 0;
+      let lastLine = -1;
+
+      const syncFrame = () => {
+        const t = getMediaTimeSec();
+        const nextLine = findActiveLyricLineIndex(lyrics, t);
+        if (nextLine !== lastLine) {
+          lastLine = nextLine;
+          setActiveLineIdx(nextLine);
+        }
+
+        const root = lyricsContainerRef.current;
+        if (root) {
+          const spans = root.querySelectorAll<HTMLSpanElement>('[data-word-start]');
+          for (let i = 0; i < spans.length; i += 1) {
+            const sp = spans[i];
+            const ws = Number(sp.dataset.wordStart || 0);
+            const we = Number(sp.dataset.wordEnd || ws + 0.35);
+            let nextState: 'active' | 'past' | 'future' = 'future';
+            if (t >= ws - 0.08 && t <= we + 0.12) nextState = 'active';
+            else if (t > we + 0.12) nextState = 'past';
+            if (sp.dataset.state !== nextState) {
+              sp.dataset.state = nextState;
+            }
+          }
+        }
+        if (isPlaying && !isHiddenDoc) {
+          rafId = window.requestAnimationFrame(syncFrame);
+        }
+      };
+
+      rafId = window.requestAnimationFrame(syncFrame);
+      return () => window.cancelAnimationFrame(rafId);
+    }, [isNativeClip, isActive, isPlaying, isHiddenDoc, lyrics, getMediaTimeSec]);
+
+    const activeLine: SyncedLyricLine | null =
+      !isNativeClip && lyrics?.lines?.length
+        ? lyrics.lines[Math.max(0, activeLineIdx)] || lyrics.lines[0]
+        : null;
+
+    const hasReadyLyrics =
+      !isNativeClip &&
+      Boolean(activeLine) &&
+      lyrics?.status !== 'processing' &&
+      lyrics?.status !== 'unavailable';
+
+    const primaryText = activeLine?.text || '';
+    const primaryScriptClass = detectScriptClass(
+      lyrics?.script,
+      lyrics?.language,
+      lyrics?.is_rtl,
+      primaryText
+    );
+    const isUrduPrimary = primaryScriptClass === 'lawaih-script-urdu';
+    const isArabicPrimary =
+      primaryScriptClass === 'lawaih-script-arabic' ||
+      primaryScriptClass === 'lawaih-script-persian';
+
+    const translationText =
+      !isNativeClip && translationLang !== 'off' && activeLine
+        ? activeLine.translationEn || activeLine.translation || ''
+        : '';
+    const transScriptClass = detectScriptClass(
+      lyrics?.translation_script,
+      translationLang,
+      lyrics?.translation_is_rtl,
+      translationText
+    );
+    const isUrduTrans = transScriptClass === 'lawaih-script-urdu';
+
+    const activeLangLabel =
+      translationLang === 'off'
+        ? 'CC Off'
+        : LYRICS_LANGUAGES_BY_CODE[translationLang]?.name || 'English';
+
+    const creatorSubtitle = clip.reciter_name || 'Verified Sunni Scholar';
+
+    return (
+      <section
+        data-clip-slide={idx}
+        data-clip-source={isNativeClip ? 'native_clip' : 'virtual_extract'}
+        style={{
+          position: 'relative',
+          height: '100dvh',
+          minHeight: '100dvh',
+          maxHeight: '100dvh',
+          width: '100%',
+          boxSizing: 'border-box',
+          scrollSnapAlign: 'start',
+          scrollSnapStop: 'always',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
+          backgroundColor: '#0A0B0C',
+          userSelect: 'none',
+        }}
+      >
+        {/* Centered 9:16 Cinema Frame on Desktop, Full-Bleed on Mobile */}
+        <div
+          className="lawaih-clips-stage"
+          onPointerDown={onPointerDownStage}
+          onPointerUp={onPointerUpStage}
+          onPointerCancel={onPointerUpStage}
+          onPointerLeave={onPointerUpStage}
+          onClick={onClickStage}
+          style={{
+            position: 'relative',
+            ...(isDesktop
+              ? {
+                  width: 'min(calc((100dvh - 88px) * 9 / 16), 450px)',
+                  height: 'min(calc(100dvh - 88px), 800px)',
+                  borderRadius: 18,
+                  boxShadow: '0 28px 80px rgba(0, 0, 0, 0.78)',
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                }
+              : {
+                  width: '100vw',
+                  height: '100dvh',
+                  borderRadius: 0,
+                }),
+            overflow: 'hidden',
+            containerType: 'size',
+            backgroundColor: '#0A0B0C',
+            cursor: 'pointer',
+          }}
+        >
+          {/* ================= MEDIA / BACKDROP LAYER ================= */}
+          {isNativeClip ? (
+            shouldHydrateVideo && clip.video_url ? (
+              <NativeClipVideo
+                videoUrl={clip.video_url}
+                posterUrl={coverUri}
+                isActive={isActive}
+                isPlaying={isPlaying}
+                isMuted={isMuted}
+                isHiddenDoc={isHiddenDoc}
+                onVideoRef={onNativeVideoRef}
+                onTimeTick={onNativeTimeTick}
+                onAutoplayBlocked={onNativeAutoplayBlocked}
+                onEndedLoop={onNativeEndedLoop}
+              />
+            ) : coverUri ? (
+              <img
+                src={coverUri}
+                alt=""
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  filter: 'brightness(0.75)',
+                }}
+              />
+            ) : null
+          ) : (
+            <>
+              {!backdrop.isMinimal && backdrop.item ? (
+                backdrop.posterOnly || !shouldHydrateVideo ? (
+                  backdrop.item.posterUrl ? (
+                    <img
+                      key={backdrop.item.posterUrl}
+                      src={backdrop.item.posterUrl}
+                      alt=""
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        transition: 'opacity 220ms ease',
+                        pointerEvents: 'none',
+                      }}
+                    />
+                  ) : null
+                ) : (
+                  <WindowedBackdropVideo
+                    src={backdrop.item.url}
+                    poster={backdrop.item.posterUrl}
+                    isActive={isActive}
+                    isPlaying={isPlaying}
+                    isHiddenDoc={isHiddenDoc}
+                  />
+                )
+              ) : coverUri ? (
+                <img
+                  src={coverUri}
+                  alt=""
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    inset: -24,
+                    width: 'calc(100% + 48px)',
+                    height: 'calc(100% + 48px)',
+                    objectFit: 'cover',
+                    opacity: 0.22,
+                    filter: 'blur(36px) brightness(0.42)',
+                    transform: 'scale(1.1)',
+                    pointerEvents: 'none',
+                  }}
+                />
+              ) : null}
+
+              {/* Subtle Full-Frame Dark Cinema Vignette */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background: 'rgba(10, 11, 12, 0.46)',
+                  pointerEvents: 'none',
+                }}
+              />
+            </>
+          )}
+
+          {/* Soft bottom-only scrim (<= 22% height) */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: '22%',
+              background:
+                'linear-gradient(180deg, rgba(10,11,12,0) 0%, rgba(10,11,12,0.82) 100%)',
+              pointerEvents: 'none',
+            }}
+          />
+
+          {/* ================= MODE B: MICRO-BRANDING + SAFE-ZONE LYRICS ================= */}
+          {!isNativeClip ? (
+            <>
+              {/* Subtle Centered Micro-Lockup at top: 11.2% */}
+              <div
+                data-clips-brand-lockup="1"
+                style={{
+                  position: 'absolute',
+                  top: '11.2%',
+                  left: 0,
+                  right: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  opacity: 0.72,
+                  pointerEvents: 'none',
+                  zIndex: Z_LOCAL.CONTENT_RAISED,
+                }}
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                  style={{ display: 'block', flexShrink: 0 }}
+                >
+                  <circle cx="12" cy="12" r="11" fill="#141618" stroke="rgba(229,229,231,0.55)" strokeWidth="1.5" />
+                  <path
+                    d="M9 7v10h6.5"
+                    stroke="#348888"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span
+                  style={{
+                    fontSize: 12,
+                    letterSpacing: '0.06em',
+                    fontWeight: 500,
+                    color: '#E5E5E7',
+                    textShadow: '0 2px 14px rgba(0, 0, 0, 0.82)',
+                  }}
+                >
+                  Lawaih
+                </span>
+              </div>
+
+              {/* Universal Safe-Zone Container (1080x1920 reference: top 11.2%, bottom 21.6%, left 5.6%, right 13.4%) */}
+              <div
+                ref={lyricsContainerRef}
+                data-clips-safe-zone="1"
+                style={{
+                  position: 'absolute',
+                  top: '11.2%',
+                  bottom: '21.6%',
+                  left: '5.6%',
+                  right: '13.4%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  textAlign: 'center',
+                  zIndex: Z_LOCAL.CONTENT_RAISED,
+                  pointerEvents: 'none',
+                  overflow: 'visible',
+                }}
+              >
+                {hasReadyLyrics && activeLine ? (
+                  <div
+                    key={`line-${activeLineIdx}`}
+                    className="lawaih-clip-line-enter"
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      overflow: 'visible',
+                    }}
+                  >
+                    <p
+                      className={`lawaih-clip-primary ${primaryScriptClass}`}
+                      dir={isUrduPrimary || isArabicPrimary ? 'rtl' : 'ltr'}
+                      style={{
+                        margin: 0,
+                        textAlign: 'center',
+                        fontSize: 'clamp(15px, 3.9cqi, 20px)',
+                        fontWeight: 500,
+                        color: '#FFFFFF',
+                        textShadow: '0 2px 14px rgba(0, 0, 0, 0.82)',
+                        ...(isUrduPrimary
+                          ? {
+                              fontFamily:
+                                "'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Mehr Nastaliq Web', 'Noto Naskh Arabic', serif",
+                              direction: 'rtl' as const,
+                              unicodeBidi: 'isolate' as const,
+                              letterSpacing: 0,
+                              wordSpacing: '0.16em',
+                              lineHeight: 2.5,
+                              paddingBlock: '0.25em',
+                              overflow: 'visible',
+                            }
+                          : isArabicPrimary
+                          ? {
+                              fontFamily: "'Noto Naskh Arabic', 'Amiri', serif",
+                              direction: 'rtl' as const,
+                              unicodeBidi: 'isolate' as const,
+                              letterSpacing: 0,
+                              wordSpacing: '0.12em',
+                              lineHeight: 2.1,
+                              overflow: 'visible',
+                            }
+                          : {
+                              fontFamily: 'var(--font-sans)',
+                              letterSpacing: '0.06em',
+                              lineHeight: 1.45,
+                            }),
+                      }}
+                    >
+                      {activeLine.words && activeLine.words.length > 0 ? (
+                        activeLine.words.map((w, wi) => (
+                          <span
+                            key={`${wi}-${w.word}`}
+                            className="lawaih-clip-word"
+                            data-word-start={w.start}
+                            data-word-end={w.end}
+                            data-state="future"
+                          >
+                            {w.word}{' '}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="lawaih-clip-word" data-state="active">
+                          {primaryText}
+                        </span>
+                      )}
+                    </p>
+
+                    {translationText ? (
+                      <p
+                        className={`lawaih-clip-translation ${transScriptClass}`}
+                        dir={isUrduTrans || lyrics?.translation_is_rtl ? 'rtl' : 'ltr'}
+                        style={{
+                          margin: '10px 0 0',
+                          fontSize: 'clamp(11.5px, 2.8cqi, 14px)',
+                          fontWeight: 400,
+                          color: 'rgba(229, 229, 231, 0.84)',
+                          textShadow: '0 2px 14px rgba(0, 0, 0, 0.82)',
+                          textAlign: 'center',
+                          maxWidth: '100%',
+                          ...(isUrduTrans
+                            ? {
+                                fontFamily:
+                                  "'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Mehr Nastaliq Web', 'Noto Naskh Arabic', serif",
+                                letterSpacing: 0,
+                                wordSpacing: '0.14em',
+                                lineHeight: 2.5,
+                                paddingBlock: '0.2em',
+                                overflow: 'visible',
+                              }
+                            : transScriptClass === 'lawaih-script-bengali' ||
+                              transScriptClass === 'lawaih-script-devanagari'
+                            ? {
+                                letterSpacing: 0,
+                                lineHeight: 1.65,
+                                overflow: 'visible',
+                              }
+                            : {
+                                letterSpacing: '0.07em',
+                                lineHeight: 1.5,
+                                display: '-webkit-box',
+                                WebkitLineClamp: 2,
+                                WebkitBoxOrient: 'vertical' as const,
+                                overflow: 'hidden',
+                              }),
+                        }}
+                      >
+                        {translationText}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: 14,
+                    }}
+                  >
+                    <div
+                      style={{
+                        borderRadius: 14,
+                        overflow: 'hidden',
+                        border: '1px solid rgba(255,255,255,0.12)',
+                        boxShadow: '0 18px 42px rgba(0,0,0,0.65)',
+                        backgroundColor: '#141416',
+                      }}
+                    >
+                      <SmartArtwork
+                        uri={clip.artwork_url || clip.reciter_avatar_url}
+                        title={clip.title}
+                        subtitle={clip.reciter_name}
+                        categoryHint={clip.category_slug}
+                        seedId={clip.track_id}
+                        size={140}
+                        borderRadius={14}
+                      />
+                    </div>
+                    <MinimalWaveformPulse isPlaying={isPlaying} isActive={isActive} />
+                  </div>
+                )}
+              </div>
+            </>
+          ) : null}
+
+          {/* ================= TRANSIENT TAP PLAY/PAUSE PULSE & AUTOPLAY PILL ================= */}
+          {isActive && tapPulse ? (
+            <div
+              key={tapPulse.id}
+              className="lawaih-clip-tap-pulse"
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                transform: 'translate(-50%, -50%)',
+                width: 58,
+                height: 58,
+                borderRadius: '50%',
+                backgroundColor: 'rgba(20, 20, 22, 0.72)',
+                backdropFilter: 'blur(10px)',
+                border: '1px solid rgba(229, 229, 231, 0.2)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                pointerEvents: 'none',
+                zIndex: Z_LOCAL.CHROME,
+              }}
+            >
+              <Ionicons
+                name={tapPulse.mode === 'pause' ? 'pause' : 'play'}
+                size={24}
+                color="#FFFFFF"
+                style={tapPulse.mode === 'play' ? { marginLeft: 3 } : undefined}
+              />
+            </div>
+          ) : null}
+
+          {isActive && autoplayMutedNotice && isMuted ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onUnmuteTap();
+              }}
+              style={{
+                position: 'absolute',
+                top: '20%',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                zIndex: Z_LOCAL.CHROME,
+                padding: '7px 14px',
+                borderRadius: 9999,
+                border: '1px solid rgba(229, 229, 231, 0.2)',
+                backgroundColor: 'rgba(20, 20, 22, 0.78)',
+                backdropFilter: 'blur(10px)',
+                color: '#FFFFFF',
+                fontSize: 12.5,
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                cursor: 'pointer',
+              }}
+            >
+              <Ionicons name="volume-mute-outline" size={15} color="#FFFFFF" />
+              <span>Tap for sound</span>
+            </button>
+          ) : null}
+
+          {/* ================= HUD CHROME (Fades smoothly in Clean View mode) ================= */}
+          <div
+            style={{
+              opacity: cleanView ? 0 : 1,
+              transition: 'opacity 160ms ease',
+              pointerEvents: cleanView ? 'none' : 'auto',
+            }}
+          >
+            {/* Bottom-Left 2-Line Metadata + Listen Full Track (virtual_extract only) */}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              data-clips-lower-third="1"
+              style={{
+                position: 'absolute',
+                left: 16,
+                right: 76,
+                bottom: 22,
+                zIndex: Z_LOCAL.CHROME,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: 6,
+              }}
+            >
+              <div
+                dir="auto"
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: 15,
+                  fontWeight: 700,
+                  lineHeight: 1.28,
+                  textShadow: '0 1px 10px rgba(0, 0, 0, 0.8)',
+                  display: '-webkit-box',
+                  WebkitLineClamp: 1,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                  maxWidth: '100%',
+                }}
+              >
+                {clip.title}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onOpenCreator(clip)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 0,
+                  margin: 0,
+                  color: 'rgba(229, 229, 231, 0.84)',
+                  fontSize: 12.5,
+                  fontWeight: 500,
+                  textShadow: '0 1px 8px rgba(0, 0, 0, 0.8)',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  maxWidth: '100%',
+                }}
+              >
+                {creatorSubtitle}
+              </button>
+
+              {!isNativeClip ? (
+                <button
+                  type="button"
+                  onClick={() => onListenFullTrack(clip)}
+                  style={{
+                    marginTop: 2,
+                    height: 28,
+                    padding: '0 12px',
+                    borderRadius: 9999,
+                    border: '1px solid rgba(255, 255, 255, 0.16)',
+                    backgroundColor: 'rgba(20, 20, 22, 0.72)',
+                    backdropFilter: 'blur(10px)',
+                    color: '#FFFFFF',
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                >
+                  <Ionicons name="musical-notes-outline" size={13} color="#348888" />
+                  <span>Listen Full Track</span>
+                </button>
+              ) : null}
+            </div>
+
+            {/* Right Action Rail (Monochrome Icons + Translucent Backdrop & Translate Pills for Virtual) */}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              data-clips-action-rail="1"
+              style={{
+                position: 'absolute',
+                right: 12,
+                bottom: 22,
+                zIndex: Z_LOCAL.CHROME,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 14,
+              }}
+            >
+              <button
+                type="button"
+                aria-label="Like clip"
+                onClick={() => onToggleLike(clip)}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 2,
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#FFFFFF',
+                  cursor: 'pointer',
+                  padding: 0,
+                  filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.75))',
+                }}
+              >
+                <Ionicons
+                  name={isLiked ? 'heart' : 'heart-outline'}
+                  size={25}
+                  color={isLiked ? '#348888' : '#FFFFFF'}
+                />
+                <span style={{ ...TABULAR_NUMS_STYLE, fontSize: 11, fontWeight: 600 }}>
+                  {formatCompactCount(likeCount)}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                aria-label="Share clip"
+                onClick={() => onShare(clip)}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 2,
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#FFFFFF',
+                  cursor: 'pointer',
+                  padding: 0,
+                  filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.75))',
+                }}
+              >
+                <Ionicons name="share-social-outline" size={23} color="#FFFFFF" />
+                <span style={{ fontSize: 10.5, fontWeight: 600 }}>Share</span>
+              </button>
+
+              {!isNativeClip ? (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Backdrop"
+                    onClick={onOpenBackdropMenu}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: 3,
+                      background: 'rgba(20, 20, 22, 0.72)',
+                      backdropFilter: 'blur(10px)',
+                      border: '1px solid rgba(255, 255, 255, 0.14)',
+                      borderRadius: 12,
+                      padding: '6px 7px',
+                      color: '#E5E5E7',
+                      cursor: 'pointer',
+                      minWidth: 52,
+                    }}
+                  >
+                    <Ionicons name="images-outline" size={17} color="#E5E5E7" />
+                    <span style={{ fontSize: 10, fontWeight: 600 }}>Backdrop</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label="Language"
+                    onClick={onOpenTranslateMenu}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: 3,
+                      background: 'rgba(20, 20, 22, 0.72)',
+                      backdropFilter: 'blur(10px)',
+                      border: '1px solid rgba(255, 255, 255, 0.14)',
+                      borderRadius: 12,
+                      padding: '6px 7px',
+                      color: '#E5E5E7',
+                      cursor: 'pointer',
+                      minWidth: 52,
+                    }}
+                  >
+                    <Ionicons name="language-outline" size={17} color="#E5E5E7" />
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 600,
+                        maxWidth: 48,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {activeLangLabel}
+                    </span>
+                  </button>
+                </>
+              ) : null}
+
+              <button
+                type="button"
+                aria-label="More clip options"
+                onClick={() => onOpenMoreMenu(clip)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#FFFFFF',
+                  cursor: 'pointer',
+                  padding: 4,
+                  filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.75))',
+                }}
+              >
+                <Ionicons name="ellipsis-vertical" size={20} color="#FFFFFF" />
+              </button>
+            </div>
+
+            {/* Razor-Thin 2px -> 6px Ceramic-Teal Interactive Progress Scrubber */}
+            <div
+              className="lawaih-clip-scrubber"
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                draggingScrubRef.current = true;
+                (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
+                const rect = e.currentTarget.getBoundingClientRect();
+                if (rect.width > 0) onScrub(clip, (e.clientX - rect.left) / rect.width);
+              }}
+              onPointerMove={(e) => {
+                if (!draggingScrubRef.current) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                if (rect.width > 0) onScrub(clip, (e.clientX - rect.left) / rect.width);
+              }}
+              onPointerUp={(e) => {
+                draggingScrubRef.current = false;
+                try {
+                  (e.currentTarget as HTMLDivElement).releasePointerCapture(e.pointerId);
+                } catch {
+                  // ignore
+                }
+              }}
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 16,
+                zIndex: Z_LOCAL.CHROME,
+                display: 'flex',
+                alignItems: 'flex-end',
+                cursor: 'pointer',
+                touchAction: 'none',
+              }}
+            >
+              <div
+                className="lawaih-clip-scrubber-track"
+                style={{
+                  width: '100%',
+                  backgroundColor: 'rgba(255, 255, 255, 0.16)',
+                }}
+              >
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%`,
+                    backgroundColor: '#348888',
+                    transition: draggingScrubRef.current ? 'none' : 'width 120ms linear',
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+);
 
 export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
   seedTrackId,
   manageMainAudioInShell = false,
+  onNavigate,
   onClose,
   onHandoffToFullTrack,
 }) => {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 768;
+
   const {
     catalog,
     playback,
@@ -95,81 +1315,162 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     togglePlayPause,
     likedTrackIds,
     toggleLike,
+    isCollectionItemSaved,
+    toggleSaveCollectionItem,
     playlists,
     createPlaylist,
     addTrackToPlaylist,
     addToQueue,
+    onboarding,
+    openReportModal,
     showToast,
   } = useLawaih();
 
+  const makeSeed = () =>
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
   const [activeMood, setActiveMood] = useState<string>('');
+  const [refreshSeed, setRefreshSeed] = useState<string>(makeSeed);
   const [clips, setClips] = useState<LamhatClip[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(false);
-  const [showTranslation, setShowTranslation] = useState<boolean>(true);
+  const [autoplayMutedNotice, setAutoplayMutedNotice] = useState<boolean>(false);
+  const [isHiddenDoc, setIsHiddenDoc] = useState<boolean>(
+    typeof document !== 'undefined' ? document.hidden : false
+  );
+  const [cleanView, setCleanView] = useState<boolean>(false);
+  const [tapPulse, setTapPulse] = useState<{ id: number; mode: 'play' | 'pause' } | null>(null);
+  const [heartPulse, setHeartPulse] = useState<{ id: number; x: number; y: number } | null>(null);
   const [currentSec, setCurrentSec] = useState<number>(0);
-  const [loopCount, setLoopCount] = useState<number>(1);
-  const [lyricsByTrackId, setLyricsByTrackId] = useState<Record<string, LyricsPayload>>({});
+  const [nativeDurSec, setNativeDurSec] = useState<number>(30);
+  const [likesByTrackId, setLikesByTrackId] = useState<Record<string, number>>({});
+  const [lyricsByKey, setLyricsByKey] = useState<Record<string, LyricsPayload>>({});
+  const [backdropManifest, setBackdropManifest] = useState<BackdropManifest | null>(null);
+  const [backdropSelection, setBackdropSelection] = useState<BackdropSelection>('auto');
+  const [translationLang, setTranslationLang] = useState<string>(loadInitialTranslationLang);
+
+  const [backdropSheetOpen, setBackdropSheetOpen] = useState<boolean>(false);
+  const [translateSheetOpen, setTranslateSheetOpen] = useState<boolean>(false);
   const [playlistPickerClip, setPlaylistPickerClip] = useState<LamhatClip | null>(null);
+  const [shareSheetClip, setShareSheetClip] = useState<LamhatClip | null>(null);
+  const [moreMenuClip, setMoreMenuClip] = useState<LamhatClip | null>(null);
+  const [exportState, setExportState] = useState<{
+    trackId: string;
+    progress: number;
+  } | null>(null);
 
   const feedContainerRef = useRef<HTMLDivElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const prebufferPoolRef = useRef<Map<string, HTMLAudioElement>>(new Map());
+  const persistentAudioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUnlockedRef = useRef<boolean>(false);
+  const volumeFadeRafRef = useRef<number>(0);
+  const jumpToClipRef = useRef<(idx: number) => void>(() => {});
+  const nativeVideoRef = useRef<HTMLVideoElement | null>(null);
+  const seenClipIdsRef = useRef<Set<string>>(new Set());
+  const cursorRef = useRef<number>(0);
+  const prefetchingRef = useRef<boolean>(false);
   const activeClipStartWallRef = useRef<number>(Date.now());
   const watchAccumSecRef = useRef<number>(0);
   const lastTimeUpdateWallRef = useRef<number>(Date.now());
   const loopCountRef = useRef<number>(1);
   const replayReportedRef = useRef<Set<string>>(new Set());
   const completeReportedRef = useRef<Set<string>>(new Set());
+  const exportAbortRef = useRef<AbortController | null>(null);
+
   const activeClipRef = useRef<LamhatClip | null>(null);
+  const activeIndexRef = useRef<number>(0);
+  const clipsLengthRef = useRef<number>(0);
+  const lastTapRef = useRef<{ time: number; x: number; y: number }>({ time: 0, x: 0, y: 0 });
+  const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const suppressClickUntilRef = useRef<number>(0);
+
+  activeIndexRef.current = activeIndex;
+  clipsLengthRef.current = clips.length;
 
   const likedSet = useMemo(() => new Set(likedTrackIds), [likedTrackIds]);
+  const activeClip = clips[activeIndex] || null;
+  activeClipRef.current = activeClip;
 
-  // Pause main global audio engine while viewing vertical Lamhat clips (unless AppShell owns atomic save/restore)
+  // Fetch curated 9:16 R2 backdrop manifest once
+  useEffect(() => {
+    let alive = true;
+    fetchBackdropManifest()
+      .then((m) => {
+        if (alive) setBackdropManifest(m);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Pause main global audio engine while viewing Clips
   useEffect(() => {
     if (!manageMainAudioInShell && playback.isPlaying) {
       togglePlayPause().catch(() => {});
     }
-    // Only run on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Load ranked 15-clip vertical feed (hydrates instantly from idle pre-warm when available)
+  // Pause immediately when tab becomes hidden (`visibilitychange`)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onVisibility = () => {
+      const hidden = document.hidden;
+      setIsHiddenDoc(hidden);
+      if (hidden) {
+        audioRef.current?.pause();
+        nativeVideoRef.current?.pause();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  // Initial feed fetch
   useEffect(() => {
     let alive = true;
-    const warmFeed = !activeMood && !seedTrackId ? consumePrewarmedLamhatFeed() : null;
-    if (warmFeed && warmFeed.length > 0) {
-      const firstWarmAudio = consumePrewarmedLamhatAudio(warmFeed[0].track_id);
-      if (firstWarmAudio) {
-        prebufferPoolRef.current.set(warmFeed[0].track_id, firstWarmAudio);
-      }
-      setClips(warmFeed);
-      setActiveIndex(0);
-      setLoading(false);
-      if (feedContainerRef.current) {
-        feedContainerRef.current.scrollTop = 0;
-      }
-      return () => {
-        alive = false;
-      };
-    }
-
     setLoading(true);
-    fetchLamhatFeed({
-      mood: activeMood || undefined,
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    if (nativeVideoRef.current) {
+      nativeVideoRef.current.pause();
+    }
+    setCurrentSec(0);
+    setIsPaused(false);
+    if (feedContainerRef.current) feedContainerRef.current.scrollTop = 0;
+    setClips([]);
+    setActiveIndex(0);
+    activeIndexRef.current = 0;
+    cursorRef.current = 0;
+    prefetchingRef.current = false;
+    seenClipIdsRef.current.clear();
+
+    fetchClipsFeedPage({
+      category: activeMood || undefined,
+      cursor: 0,
       seedTrackId: activeMood ? undefined : seedTrackId,
-      limit: 15,
+      seed: refreshSeed,
+      preferredScholars: onboarding.scholarIds,
+      preferredLanguages: onboarding.languages,
+      limit: 12,
       fallbackTracks: catalog?.tracks || [],
     })
-      .then((list) => {
+      .then((page) => {
         if (!alive) return;
-        setClips(list);
+        cursorRef.current = page.nextCursor;
+        page.clips.forEach((c) => seenClipIdsRef.current.add(c.clip_id || c.track_id));
+        setClips(page.clips);
         setActiveIndex(0);
-        if (feedContainerRef.current) {
-          feedContainerRef.current.scrollTop = 0;
-        }
+        activeIndexRef.current = 0;
+        if (feedContainerRef.current) feedContainerRef.current.scrollTop = 0;
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -178,364 +1479,747 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     return () => {
       alive = false;
     };
-  }, [activeMood, seedTrackId, catalog?.tracks]);
+  }, [activeMood, seedTrackId, refreshSeed, catalog?.tracks, onboarding.scholarIds, onboarding.languages]);
 
-  const activeClip = clips[activeIndex] || null;
-  activeClipRef.current = activeClip;
+  // Cursor-based infinite prefetch
+  useEffect(() => {
+    if (clips.length === 0 || activeIndex < clips.length - 4 || prefetchingRef.current) return;
+    let alive = true;
+    prefetchingRef.current = true;
+    fetchClipsFeedPage({
+      category: activeMood || undefined,
+      cursor: cursorRef.current,
+      exclude: Array.from(seenClipIdsRef.current),
+      seed: refreshSeed,
+      preferredScholars: onboarding.scholarIds,
+      preferredLanguages: onboarding.languages,
+      limit: 12,
+      fallbackTracks: catalog?.tracks || [],
+    })
+      .then((page) => {
+        if (!alive || page.clips.length === 0) return;
+        cursorRef.current = page.nextCursor;
+        setClips((prev) => {
+          const existing = new Set(prev.map((c) => c.clip_id || c.track_id));
+          const fresh = page.clips.filter((c) => {
+            const cid = c.clip_id || c.track_id;
+            if (existing.has(cid)) return false;
+            existing.add(cid);
+            seenClipIdsRef.current.add(cid);
+            return true;
+          });
+          return fresh.length > 0 ? [...prev, ...fresh] : prev;
+        });
+      })
+      .finally(() => {
+        prefetchingRef.current = false;
+      });
+    return () => {
+      alive = false;
+    };
+  }, [
+    activeIndex,
+    clips.length,
+    activeMood,
+    refreshSeed,
+    catalog?.tracks,
+    onboarding.scholarIds,
+    onboarding.languages,
+  ]);
 
-  // Fetch synced Mushaf / verified Whisper captions for active clip + prefetch N+1 & N+2
+  // Silent URL sync (`/clips/:clipId`) + telemetry seen + public like count
+  useEffect(() => {
+    if (!activeClip) return;
+    const cid = activeClip.clip_id || activeClip.track_id;
+    markSessionClipSeen(cid);
+
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && activeClip.track_id) {
+      const targetPath = `/clips/${encodeURIComponent(activeClip.track_id)}`;
+      if (window.location.pathname !== targetPath) {
+        window.history.replaceState(null, '', targetPath);
+      }
+    }
+
+    if (likesByTrackId[activeClip.track_id] === undefined) {
+      fetchPublicLikeCount(activeClip.track_id)
+        .then((cnt) => setLikesByTrackId((p) => ({ ...p, [activeClip.track_id]: cnt })))
+        .catch(() => {});
+    }
+  }, [activeClip, likesByTrackId]);
+
+  const effectiveLyricsLang = translationLang === 'off' ? 'en' : translationLang;
+
+  // Fetch synced lyrics & translations for `virtual_extract` clips + prebuffer N+1 / N+2
   useEffect(() => {
     if (!activeClip) return;
     let alive = true;
-    const activeTrack = lamhatClipToTrack(activeClip);
 
-    if (!lyricsByTrackId[activeClip.track_id]) {
-      fetchSyncedLyrics(activeTrack, activeClip.duration_sec)
-        .then((payload) => {
-          if (alive && payload) {
-            setLyricsByTrackId((prev) => ({ ...prev, [activeClip.track_id]: payload }));
-          }
-        })
-        .catch(() => {});
+    if (activeClip.clip_source !== 'native_clip') {
+      const activeTrack = lamhatClipToTrack(activeClip);
+      const lKey = `${activeClip.track_id}::${effectiveLyricsLang}`;
+      if (!lyricsByKey[lKey]) {
+        fetchSyncedLyrics(
+          activeTrack,
+          activeClip.duration_sec,
+          effectiveLyricsLang,
+          Math.round((activeClip.clip_start_sec || 0) * 1000)
+        )
+          .then((payload) => {
+            if (alive && payload) {
+              setLyricsByKey((prev) => ({ ...prev, [lKey]: payload }));
+            }
+          })
+          .catch(() => {});
+      }
     }
 
-    // Speculative 2-clip pre-buffering (N+1 and N+2): audio chunks, artwork, and synced lyrics
     const upcoming = [clips[activeIndex + 1], clips[activeIndex + 2]].filter(Boolean) as LamhatClip[];
-    audioPhysics.speculativePrefetchUpcoming(clips.map(lamhatClipToTrack), activeIndex);
+    const upcomingAudio = upcoming.filter((c) => c.clip_source !== 'native_clip');
+    if (upcomingAudio.length > 0) {
+      audioPhysics.speculativePrefetchUpcoming(upcomingAudio.map(lamhatClipToTrack), 0);
+    }
 
     for (const nextClip of upcoming) {
+      if (nextClip.clip_source === 'native_clip') continue;
       try {
-        prefetchSyncedLyrics(lamhatClipToTrack(nextClip));
+        fetchSyncedLyrics(lamhatClipToTrack(nextClip), nextClip.duration_sec, effectiveLyricsLang).catch(() => {});
       } catch {
         // ignore prefetch error
-      }
-      if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        const src = resolveClipAudioUrl(nextClip.r2_audio_url || nextClip.audio_url);
-        if (src && !prebufferPoolRef.current.has(nextClip.track_id)) {
-          const preAudio = new window.Audio();
-          preAudio.preload = 'auto';
-          preAudio.src = src;
-          try {
-            preAudio.currentTime = nextClip.clip_start_sec;
-          } catch {
-            // Seek applied on metadata load
-          }
-          prebufferPoolRef.current.set(nextClip.track_id, preAudio);
-        }
-      }
-    }
-
-    // Keep prebuffer pool compact (<= 4 warm elements)
-    if (prebufferPoolRef.current.size > 4) {
-      const keepIds = new Set([
-        activeClip.track_id,
-        ...upcoming.map((c) => c.track_id),
-      ]);
-      for (const [id, el] of prebufferPoolRef.current.entries()) {
-        if (!keepIds.has(id)) {
-          el.pause();
-          el.removeAttribute('src');
-          prebufferPoolRef.current.delete(id);
-        }
       }
     }
 
     return () => {
       alive = false;
     };
-  }, [activeClip, activeIndex, clips, lyricsByTrackId]);
+  }, [activeClip, activeIndex, clips, effectiveLyricsLang, lyricsByKey]);
 
-  // Evaluate previous clip exit signal (clip_skip_fast <3s prunes similar clips from remaining stack)
-  const flushPreviousClipSignal = useCallback(
-    (prevClip: LamhatClip | null) => {
-      if (!prevClip) return;
-      const watchedSec = Math.max(
-        watchAccumSecRef.current,
-        (Date.now() - activeClipStartWallRef.current) / 1000
-      );
-      const clipDur = Math.max(15, prevClip.clip_end_sec - prevClip.clip_start_sec);
-
-      if (watchedSec < 3.0) {
-        sendLamhatEvent({
-          trackId: prevClip.track_id,
-          eventType: 'clip_skip_fast',
-          watchSec: watchedSec,
-          clipDurationSec: clipDur,
-          categorySlug: prevClip.category_slug,
-        }).then((res) => {
-          if (res.pruneSimilarFromStack && prevClip.reciter_id) {
-            setClips((prev) =>
-              prev.filter((c, idx) => idx <= activeIndex || c.reciter_id !== prevClip.reciter_id)
-            );
-          }
-        });
-      } else if (watchedSec / clipDur >= 0.8 && !completeReportedRef.current.has(prevClip.track_id)) {
-        completeReportedRef.current.add(prevClip.track_id);
-        sendLamhatEvent({
-          trackId: prevClip.track_id,
-          eventType: 'clip_complete',
-          watchSec: watchedSec,
-          clipDurationSec: clipDur,
-          categorySlug: prevClip.category_slug,
-        }).catch(() => {});
+  // Compute deterministic resolved backdrops for all loaded slides (skipping immediately previous URL)
+  const resolvedBackdrops = useMemo(() => {
+    const out: ResolvedBackdrop[] = [];
+    let prevUrl: string | null = null;
+    for (let i = 0; i < clips.length; i += 1) {
+      const c = clips[i];
+      if (c.clip_source === 'native_clip') {
+        out.push({ scene: 'minimal', item: null, posterOnly: false, isMinimal: true });
+        continue;
       }
+      const res = resolveClipBackdrop({
+        clipId: c.clip_id || c.track_id,
+        categorySlug: c.category_slug,
+        selection: backdropSelection,
+        manifest: backdropManifest,
+        prevLoopUrl: prevUrl,
+      });
+      const nextKey = res.item?.url || res.item?.posterUrl;
+      if (nextKey) prevUrl = nextKey;
+      out.push(res);
+    }
+    return out;
+  }, [clips, backdropSelection, backdropManifest]);
+
+  // Line-boundary snapped [startSec, endSec] for the active `virtual_extract` clip
+  const activeClipWindow = useMemo(() => {
+    if (!activeClip) return { startSec: 0, endSec: 25 };
+    if (activeClip.clip_source === 'native_clip') {
+      return {
+        startSec: 0,
+        endSec: Math.max(1, Math.min(45, nativeDurSec || activeClip.duration_sec || 30)),
+      };
+    }
+    const lKey = `${activeClip.track_id}::${effectiveLyricsLang}`;
+    const payload = lyricsByKey[lKey];
+    return snapClipWindowToLyricLines(
+      activeClip.clip_start_sec,
+      activeClip.clip_end_sec,
+      payload?.lines
+    );
+  }, [activeClip, effectiveLyricsLang, lyricsByKey, nativeDurSec]);
+
+  const activeWindowRef = useRef(activeClipWindow);
+  activeWindowRef.current = activeClipWindow;
+
+  const flushPreviousClipSignal = useCallback((prevClip: LamhatClip | null) => {
+    if (!prevClip) return;
+    const clipKey = prevClip.clip_id || prevClip.track_id;
+    const watchedSec = Math.max(
+      watchAccumSecRef.current,
+      (Date.now() - activeClipStartWallRef.current) / 1000
+    );
+    const clipDur = Math.max(15, prevClip.clip_end_sec - prevClip.clip_start_sec);
+
+    if (watchedSec < 3.0) {
+      sendLamhatEvent({
+        trackId: prevClip.track_id,
+        eventType: 'clip_skip_fast',
+        watchSec: watchedSec,
+        clipDurationSec: clipDur,
+        categorySlug: prevClip.category_slug,
+      }).then((res) => {
+        if (res.pruneSimilarFromStack && prevClip.reciter_id) {
+          setClips((prev) =>
+            prev.filter((c, idx) => idx <= activeIndexRef.current || c.reciter_id !== prevClip.reciter_id)
+          );
+        }
+      });
+    } else if (watchedSec / clipDur >= 0.8 && !completeReportedRef.current.has(clipKey)) {
+      completeReportedRef.current.add(clipKey);
+      sendLamhatEvent({
+        trackId: prevClip.track_id,
+        eventType: 'clip_complete',
+        watchSec: watchedSec,
+        clipDurationSec: clipDur,
+        categorySlug: prevClip.category_slug,
+      }).catch(() => {});
+    }
+  }, []);
+
+  const getOrCreatePersistentAudio = useCallback((): HTMLAudioElement | null => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+    if (!persistentAudioRef.current) {
+      const el = document.createElement('audio');
+      el.setAttribute('playsinline', '');
+      el.setAttribute('webkit-playsinline', '');
+      (el as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
+      el.preload = 'auto';
+      persistentAudioRef.current = el;
+    }
+    return persistentAudioRef.current;
+  }, []);
+
+  const animateAudioVolume = useCallback(
+    (el: HTMLAudioElement, fromVol: number, toVol: number, durationMs: number) => {
+      if (volumeFadeRafRef.current) {
+        window.cancelAnimationFrame(volumeFadeRafRef.current);
+        volumeFadeRafRef.current = 0;
+      }
+      if (durationMs <= 0) {
+        try {
+          el.volume = toVol;
+        } catch {
+          // ignore on iOS read-only volume
+        }
+        return;
+      }
+      const startTs = performance.now();
+      const step = (now: number) => {
+        const ratio = Math.min(1, Math.max(0, (now - startTs) / durationMs));
+        try {
+          el.volume = fromVol + (toVol - fromVol) * ratio;
+        } catch {
+          // ignore on iOS read-only volume
+        }
+        if (ratio < 1) {
+          volumeFadeRafRef.current = window.requestAnimationFrame(step);
+        } else {
+          volumeFadeRafRef.current = 0;
+        }
+      };
+      volumeFadeRafRef.current = window.requestAnimationFrame(step);
     },
-    [activeIndex]
+    []
   );
 
-  // Core windowed audio engine: zero-duplicate-storage Range seek + 300ms loop micro-fade + -14 LUFS
+  // Core audio engine: ONE persistent <audio playsInline preload="auto"> element (zero Web Audio graph)
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !activeClip) return;
 
-    const prevAudio = audioRef.current;
-    if (prevAudio) {
-      prevAudio.pause();
+    if (volumeFadeRafRef.current) {
+      window.cancelAnimationFrame(volumeFadeRafRef.current);
+      volumeFadeRafRef.current = 0;
     }
 
+    if (activeClip.clip_source === 'native_clip') {
+      if (persistentAudioRef.current) {
+        persistentAudioRef.current.pause();
+      }
+      audioRef.current = null;
+      activeClipStartWallRef.current = Date.now();
+      lastTimeUpdateWallRef.current = Date.now();
+      watchAccumSecRef.current = 0;
+      loopCountRef.current = 1;
+      setCurrentSec(0);
+      return;
+    }
+
+    const el = getOrCreatePersistentAudio();
+    if (!el) return;
+
+    const clipKey = activeClip.clip_id || activeClip.track_id;
     activeClipStartWallRef.current = Date.now();
     lastTimeUpdateWallRef.current = Date.now();
     watchAccumSecRef.current = 0;
     loopCountRef.current = 1;
-    setLoopCount(1);
-    setCurrentSec(activeClip.clip_start_sec);
 
-    const src = resolveClipAudioUrl(activeClip.r2_audio_url || activeClip.audio_url);
-    const warmAudio = prebufferPoolRef.current.get(activeClip.track_id);
-    const el = warmAudio || new window.Audio();
-    if (!warmAudio) {
-      el.preload = 'auto';
+    const { startSec } = activeWindowRef.current;
+    setCurrentSec(startSec);
+
+    let retried = false;
+    let disposed = false;
+    let stallTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const clearStallTimer = () => {
+      if (stallTimer) {
+        clearTimeout(stallTimer);
+        stallTimer = null;
+      }
+    };
+
+    const handleStreamFailure = () => {
+      if (disposed) return;
+      clearStallTimer();
+      if (!retried) {
+        retried = true;
+        const retrySrc = resolveClipStreamUrl(activeClip, 1);
+        if (retrySrc) {
+          el.src = retrySrc;
+          el.load();
+          startStallTimer();
+          if (!isPaused && !isHiddenDoc) {
+            el.play().catch(() => {});
+          }
+          return;
+        }
+      }
+      showToast('Skipping unavailable stream');
+      if (activeIndexRef.current + 1 < clipsLengthRef.current) {
+        jumpToClipRef.current(activeIndexRef.current + 1);
+      }
+    };
+
+    const startStallTimer = () => {
+      clearStallTimer();
+      if (isPaused || isHiddenDoc) return;
+      stallTimer = setTimeout(() => {
+        if (!disposed && !isPaused && !isHiddenDoc) {
+          handleStreamFailure();
+        }
+      }, 6000);
+    };
+
+    const src = resolveClipStreamUrl(activeClip, 0);
+    el.pause();
+    el.muted = isMuted;
+    el.playbackRate = 1.0;
+    if (src) {
       el.src = src;
     }
-    el.muted = isMuted;
     audioRef.current = el;
 
-    const targetVolume = isMuted ? 0 : 0.88;
-    const clipTrackObj = Object.assign(lamhatClipToTrack(activeClip), { lufs: activeClip.lufs ?? -14.0 });
-    audioPhysics.applyLoudnessNormalization(el, clipTrackObj, targetVolume, isMuted);
-
-    const runLoopMicroFadeIn = (audioEl: HTMLAudioElement, destVol: number, durationMs = 300) => {
-      if (isMuted || destVol <= 0) return;
-      const startVol = Math.min(destVol, 0.12);
-      try {
-        audioEl.volume = startVol;
-      } catch {
+    const triggerFadeIn = () => {
+      if (isMuted) {
+        try {
+          el.volume = 0;
+        } catch {
+          // ignore
+        }
         return;
       }
-      const steps = 6;
-      const interval = Math.max(25, Math.round(durationMs / steps));
-      let step = 0;
-      const tId = setInterval(() => {
-        step += 1;
-        const frac = Math.min(1, step / steps);
-        try {
-          audioEl.volume = Math.max(0, Math.min(1, startVol + (destVol - startVol) * frac));
-        } catch {
-          clearInterval(tId);
-        }
-        if (step >= steps) clearInterval(tId);
-      }, interval);
+      animateAudioVolume(el, 0.05, 1.0, 250);
     };
-
-    const startSec = activeClip.clip_start_sec;
-    const endSec = Math.max(startSec + 15, activeClip.clip_end_sec);
-    const clipDur = endSec - startSec;
 
     const seekAndPlay = () => {
+      if (disposed) return;
+      const win = activeWindowRef.current;
       try {
-        if (Math.abs(el.currentTime - startSec) > 0.75) {
-          el.currentTime = startSec;
+        if (Math.abs(el.currentTime - win.startSec) > 0.75) {
+          el.currentTime = win.startSec;
         }
       } catch {
-        // ignore seek error before metadata
+        // ignore seek before metadata
       }
-      if (!isPaused) {
-        runLoopMicroFadeIn(el, targetVolume, 280);
-        el.play().catch(() => {});
+      if (!isPaused && !isHiddenDoc) {
+        triggerFadeIn();
+        el.play().catch((err: any) => {
+          if (err?.name === 'NotAllowedError') {
+            el.muted = true;
+            setIsMuted(true);
+            setAutoplayMutedNotice(true);
+            el.play().catch(() => {});
+          }
+        });
       }
     };
 
-    const onLoadedMetadata = () => {
-      seekAndPlay();
-    };
+    const onLoadedMetadata = () => seekAndPlay();
+    const onPlayingOrCanPlay = () => clearStallTimer();
+    const onWaitingOrStalled = () => startStallTimer();
+    const onError = () => handleStreamFailure();
 
     const onTimeUpdate = () => {
+      clearStallTimer();
       const t = el.currentTime;
       setCurrentSec(t);
+      const win = activeWindowRef.current;
+      const span = Math.max(15, win.endSec - win.startSec);
 
       const now = Date.now();
       const dt = Math.min(1.5, Math.max(0, (now - lastTimeUpdateWallRef.current) / 1000));
       lastTimeUpdateWallRef.current = now;
-      if (!el.paused) {
-        watchAccumSecRef.current += dt;
+      if (!el.paused) watchAccumSecRef.current += dt;
+
+      // 400ms smooth volume fade-out near end of loop window
+      const remaining = win.endSec - t;
+      if (!isMuted && remaining <= 0.42 && remaining > 0.05) {
+        if (volumeFadeRafRef.current) {
+          window.cancelAnimationFrame(volumeFadeRafRef.current);
+          volumeFadeRafRef.current = 0;
+        }
+        try {
+          el.volume = Math.max(0.02, Math.min(1.0, remaining / 0.42));
+        } catch {
+          // ignore on iOS read-only volume
+        }
       }
 
-      // Gentle 300ms fade-out approaching loop boundary
-      const remaining = endSec - t;
-      if (!isMuted && remaining <= 0.35 && remaining > 0) {
-        const ratio = Math.max(0.05, remaining / 0.35);
-        el.volume = Math.max(0, Math.min(1, targetVolume * ratio));
-      }
-
-      // Detect >=80% clip completion
-      if (
-        t - startSec >= clipDur * 0.8 &&
-        !completeReportedRef.current.has(activeClip.track_id)
-      ) {
-        completeReportedRef.current.add(activeClip.track_id);
+      if (t - win.startSec >= span * 0.8 && !completeReportedRef.current.has(clipKey)) {
+        completeReportedRef.current.add(clipKey);
         sendLamhatEvent({
           trackId: activeClip.track_id,
           eventType: 'clip_complete',
           watchSec: watchAccumSecRef.current,
-          clipDurationSec: clipDur,
+          clipDurationSec: span,
           categorySlug: activeClip.category_slug,
         }).catch(() => {});
       }
 
-      // Detect Loop / Replay >= 1.5x (Strongest Shorts-to-Full-Track Flywheel Signal)
-      const totalLoopsCompleted = watchAccumSecRef.current / Math.max(15, clipDur);
-      if (
-        totalLoopsCompleted >= 1.5 &&
-        !replayReportedRef.current.has(activeClip.track_id)
-      ) {
-        replayReportedRef.current.add(activeClip.track_id);
+      const totalLoopsCompleted = watchAccumSecRef.current / span;
+      if (totalLoopsCompleted >= 1.5 && !replayReportedRef.current.has(clipKey)) {
+        replayReportedRef.current.add(clipKey);
         pinTrackToQuickPicks(activeClip.track_id);
-        const fullTrack = lamhatClipToTrack(activeClip);
-        addToQueue(fullTrack);
-        showToast('Replayed! Added full track to Up Next & Quick Picks');
+        addToQueue(lamhatClipToTrack(activeClip));
+        showToast('Replayed · Added full track to Up Next');
         sendLamhatEvent({
           trackId: activeClip.track_id,
           eventType: 'clip_replay',
           watchSec: watchAccumSecRef.current,
-          clipDurationSec: clipDur,
+          clipDurationSec: span,
           replayCount: Number(totalLoopsCompleted.toFixed(2)),
           categorySlug: activeClip.category_slug,
         }).catch(() => {});
       }
 
-      // Smooth loop wrap-around at clip_end_sec
-      if (t >= endSec - 0.08) {
+      if (t >= win.endSec - 0.08) {
         loopCountRef.current += 1;
-        setLoopCount(loopCountRef.current);
         try {
-          el.currentTime = startSec;
+          el.currentTime = win.startSec;
         } catch {
           // ignore
         }
-        if (!isMuted) {
-          runLoopMicroFadeIn(el, targetVolume, 300);
-        }
+        triggerFadeIn();
       }
     };
 
     el.addEventListener('loadedmetadata', onLoadedMetadata);
+    el.addEventListener('playing', onPlayingOrCanPlay);
+    el.addEventListener('canplay', onPlayingOrCanPlay);
+    el.addEventListener('waiting', onWaitingOrStalled);
+    el.addEventListener('stalled', onWaitingOrStalled);
+    el.addEventListener('error', onError);
     el.addEventListener('timeupdate', onTimeUpdate);
 
-    if (el.readyState >= 1) {
-      seekAndPlay();
-    } else {
-      el.load();
+    startStallTimer();
+    el.load();
+    if (!isPaused && !isHiddenDoc && src) {
+      triggerFadeIn();
+      el.play().catch((err: any) => {
+        if (err?.name === 'NotAllowedError') {
+          el.muted = true;
+          setIsMuted(true);
+          setAutoplayMutedNotice(true);
+          el.play().catch(() => {});
+        }
+      });
     }
 
     return () => {
+      disposed = true;
+      clearStallTimer();
       el.removeEventListener('loadedmetadata', onLoadedMetadata);
+      el.removeEventListener('playing', onPlayingOrCanPlay);
+      el.removeEventListener('canplay', onPlayingOrCanPlay);
+      el.removeEventListener('waiting', onWaitingOrStalled);
+      el.removeEventListener('stalled', onWaitingOrStalled);
+      el.removeEventListener('error', onError);
       el.removeEventListener('timeupdate', onTimeUpdate);
       el.pause();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeClip?.track_id]);
+  }, [activeClip?.clip_id || activeClip?.track_id]);
 
-  // Sync play/pause & mute controls to live clip element
+  // Sync play/pause & mute on active persistent audio element
   useEffect(() => {
     const el = audioRef.current;
     if (!el) return;
     el.muted = isMuted;
-    if (isPaused) {
+    if (!isMuted) {
+      try {
+        el.volume = 1;
+      } catch {
+        // ignore
+      }
+    }
+    if (isPaused || isHiddenDoc) {
       el.pause();
     } else {
       el.play().catch(() => {});
     }
-  }, [isPaused, isMuted]);
+  }, [isPaused, isMuted, isHiddenDoc]);
 
-  // Cleanup all audio elements on unmount
+  // Cleanup everything on unmount
   useEffect(() => {
     return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
+      if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+      if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+      if (volumeFadeRafRef.current) window.cancelAnimationFrame(volumeFadeRafRef.current);
+      exportAbortRef.current?.abort();
+      if (persistentAudioRef.current) {
+        persistentAudioRef.current.pause();
+        persistentAudioRef.current.removeAttribute('src');
+        persistentAudioRef.current.load();
+        persistentAudioRef.current = null;
       }
-      for (const el of prebufferPoolRef.current.values()) {
-        el.pause();
-        el.removeAttribute('src');
+      audioRef.current = null;
+      if (nativeVideoRef.current) {
+        nativeVideoRef.current.pause();
+        nativeVideoRef.current.removeAttribute('src');
+        nativeVideoRef.current.load();
+        nativeVideoRef.current = null;
       }
-      prebufferPoolRef.current.clear();
     };
   }, []);
 
-  // Scroll-snap active clip detector (60fps vertical swiping)
   const handleScroll = useCallback(() => {
     const container = feedContainerRef.current;
     if (!container || clips.length === 0) return;
     const h = container.clientHeight || window.innerHeight;
     if (h <= 0) return;
     const nextIdx = Math.max(0, Math.min(clips.length - 1, Math.round(container.scrollTop / h)));
-    if (nextIdx !== activeIndex) {
-      flushPreviousClipSignal(clips[activeIndex] || null);
+    if (nextIdx !== activeIndexRef.current) {
+      flushPreviousClipSignal(clips[activeIndexRef.current] || null);
+      activeIndexRef.current = nextIdx;
       setActiveIndex(nextIdx);
       setIsPaused(false);
     }
-  }, [activeIndex, clips, flushPreviousClipSignal]);
+  }, [clips, flushPreviousClipSignal]);
 
   const jumpToClip = useCallback(
     (targetIdx: number) => {
       const clamped = Math.max(0, Math.min(clips.length - 1, targetIdx));
       if (feedContainerRef.current) {
+        const h = feedContainerRef.current.clientHeight || window.innerHeight;
         feedContainerRef.current.scrollTo({
-          top: clamped * feedContainerRef.current.clientHeight,
+          top: clamped * h,
           behavior: 'smooth',
         });
       }
-      if (clamped !== activeIndex) {
-        flushPreviousClipSignal(clips[activeIndex] || null);
+      if (clamped !== activeIndexRef.current) {
+        flushPreviousClipSignal(clips[activeIndexRef.current] || null);
+        activeIndexRef.current = clamped;
         setActiveIndex(clamped);
         setIsPaused(false);
       }
     },
-    [activeIndex, clips, flushPreviousClipSignal]
+    [clips, flushPreviousClipSignal]
+  );
+  jumpToClipRef.current = jumpToClip;
+
+  const triggerLikeOnly = useCallback(
+    (clip: LamhatClip) => {
+      if (likedSet.has(clip.track_id)) return;
+      toggleLike(clip.track_id);
+      setLikesByTrackId((p) => ({
+        ...p,
+        [clip.track_id]: (p[clip.track_id] ?? 0) + 1,
+      }));
+      toggleTrackReaction(clip.track_id, telemetryService.getUserId(), 1).catch(() => {});
+    },
+    [likedSet, toggleLike]
   );
 
-  // Keyboard arrow up/down navigation on desktop
+  const handleToggleLike = useCallback(
+    (clip: LamhatClip) => {
+      const wasLiked = likedSet.has(clip.track_id);
+      toggleLike(clip.track_id);
+      setLikesByTrackId((p) => ({
+        ...p,
+        [clip.track_id]: Math.max(0, (p[clip.track_id] ?? 0) + (wasLiked ? -1 : 1)),
+      }));
+      toggleTrackReaction(clip.track_id, telemetryService.getUserId(), wasLiked ? 0 : 1).catch(() => {});
+      showToast(wasLiked ? 'Removed from Liked' : 'Added to Liked');
+    },
+    [likedSet, showToast, toggleLike]
+  );
+
+  // Press-and-hold (>= 320ms) Clean View mode
+  const handleStagePointerDown = useCallback(() => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    holdTimerRef.current = setTimeout(() => {
+      suppressClickUntilRef.current = Date.now() + 340;
+      setCleanView(true);
+    }, 320);
+  }, []);
+
+  const handleStagePointerEnd = useCallback(() => {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    setCleanView((wasClean) => {
+      if (wasClean) suppressClickUntilRef.current = Date.now() + 260;
+      return false;
+    });
+  }, []);
+
+  const handleUnmuteTap = useCallback(() => {
+    audioUnlockedRef.current = true;
+    setIsMuted(false);
+    setAutoplayMutedNotice(false);
+    const el = audioRef.current || persistentAudioRef.current;
+    if (el) {
+      el.muted = false;
+      try {
+        el.volume = 1;
+      } catch {
+        // ignore
+      }
+      el.play().catch(() => {});
+    }
+    if (nativeVideoRef.current) {
+      nativeVideoRef.current.muted = false;
+      nativeVideoRef.current.play().catch(() => {});
+    }
+  }, []);
+
+  // Single tap (debounced 220ms) -> Play/Pause + 380ms fading pulse; Double tap -> Like + heart burst
+  const handleStageClick = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (Date.now() < suppressClickUntilRef.current) return;
+      const clip = activeClipRef.current;
+      if (!clip) return;
+
+      if (!audioUnlockedRef.current || (autoplayMutedNotice && isMuted)) {
+        handleUnmuteTap();
+        if (autoplayMutedNotice && isMuted) return;
+      }
+
+      const now = Date.now();
+      if (now - lastTapRef.current.time < 220) {
+        lastTapRef.current = { time: 0, x: 0, y: 0 };
+        if (singleTapTimerRef.current) {
+          clearTimeout(singleTapTimerRef.current);
+          singleTapTimerRef.current = null;
+        }
+        setHeartPulse({ id: now, x: e.clientX, y: e.clientY });
+        window.setTimeout(() => {
+          setHeartPulse((cur) => (cur?.id === now ? null : cur));
+        }, 460);
+        triggerLikeOnly(clip);
+        return;
+      }
+
+      lastTapRef.current = { time: now, x: e.clientX, y: e.clientY };
+      if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+      singleTapTimerRef.current = setTimeout(() => {
+        setIsPaused((prev) => {
+          const next = !prev;
+          const pid = Date.now();
+          setTapPulse({ id: pid, mode: next ? 'pause' : 'play' });
+          window.setTimeout(() => {
+            setTapPulse((cur) => (cur?.id === pid ? null : cur));
+          }, 380);
+          return next;
+        });
+        singleTapTimerRef.current = null;
+      }, 220);
+    },
+    [autoplayMutedNotice, handleUnmuteTap, isMuted, triggerLikeOnly]
+  );
+
+  // Desktop keyboard shortcuts: Space, ArrowUp/ArrowDown, M, L, B, Esc
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const onKey = (e: KeyboardEvent) => {
+      const activeEl = document.activeElement as HTMLElement | null;
+      const tag = (activeEl?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeEl?.isContentEditable) {
+        return;
+      }
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        jumpToClip(activeIndex + 1);
+        e.stopPropagation();
+        jumpToClip(activeIndexRef.current + 1);
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        jumpToClip(activeIndex - 1);
+        e.stopPropagation();
+        jumpToClip(activeIndexRef.current - 1);
       } else if (e.code === 'Space') {
         e.preventDefault();
+        e.stopPropagation();
         setIsPaused((p) => !p);
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        setIsMuted((m) => {
+          const next = !m;
+          if (!next) setAutoplayMutedNotice(false);
+          return next;
+        });
+      } else if (e.key === 'l' || e.key === 'L') {
+        e.preventDefault();
+        if (activeClipRef.current) handleToggleLike(activeClipRef.current);
+      } else if (e.key === 'b' || e.key === 'B') {
+        if (activeClipRef.current?.clip_source !== 'native_clip') {
+          e.preventDefault();
+          setBackdropSelection((cur) => {
+            const idx = BACKDROP_SCENE_OPTIONS.findIndex((o) => o.key === cur);
+            const next = BACKDROP_SCENE_OPTIONS[(idx + 1) % BACKDROP_SCENE_OPTIONS.length];
+            showToast(`Backdrop: ${next.label}`);
+            return next.key;
+          });
+        }
+      } else if (e.key === 'Escape') {
+        if (
+          shareSheetClip ||
+          moreMenuClip ||
+          playlistPickerClip ||
+          backdropSheetOpen ||
+          translateSheetOpen
+        ) {
+          setShareSheetClip(null);
+          setMoreMenuClip(null);
+          setPlaylistPickerClip(null);
+          setBackdropSheetOpen(false);
+          setTranslateSheetOpen(false);
+        } else {
+          onClose?.();
+        }
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [activeIndex, jumpToClip]);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [
+    backdropSheetOpen,
+    handleToggleLike,
+    jumpToClip,
+    moreMenuClip,
+    onClose,
+    playlistPickerClip,
+    shareSheetClip,
+    showToast,
+    translateSheetOpen,
+  ]);
 
-  // Seamless Zero-Cut Handoff ("Listen to Full Surah / Lecture")
   const handleConvertToFullTrack = useCallback(
     async (clip: LamhatClip) => {
+      if (clip.clip_source === 'native_clip') return;
       const exactMillis = Math.max(
         0,
         Math.round((audioRef.current?.currentTime ?? clip.clip_start_sec) * 1000)
       );
-      if (audioRef.current) {
-        audioRef.current.pause();
-      }
-
+      audioRef.current?.pause();
       const fullTrack = lamhatClipToTrack(clip);
       const upcomingFullTracks = clips
         .slice(activeIndex + 1, activeIndex + 8)
+        .filter((c) => c.clip_source !== 'native_clip')
         .map(lamhatClipToTrack);
 
       pinTrackToQuickPicks(clip.track_id);
@@ -559,41 +2243,168 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     [activeIndex, clips, onClose, onHandoffToFullTrack, playTrack]
   );
 
+  // Lazy-imported 9:16 video / quote-card exporter (0 KB until user clicks Share/Download)
+  const runVirtualClipExport = useCallback(
+    async (clip: LamhatClip, mode: 'share' | 'download') => {
+      if (exportState) return;
+      const srcUrl =
+        Platform.OS === 'web' && clip.track_id
+          ? `/api/stream/${encodeURIComponent(clip.track_id)}`
+          : clip.r2_audio_url || clip.audio_url;
+      if (!srcUrl) {
+        showToast('No audio source available for export');
+        return;
+      }
+
+      const expMod = await import('../utils/lamhatVideoExporter');
+
+      const slideIdx = clips.findIndex((c) => (c.clip_id || c.track_id) === (clip.clip_id || clip.track_id));
+      const bd = slideIdx >= 0 ? resolvedBackdrops[slideIdx] : undefined;
+      const lKey = `${clip.track_id}::${effectiveLyricsLang}`;
+      const clipLyrics = lyricsByKey[lKey] || null;
+      const caption = clipLyrics?.lines?.[0]?.text || clip.caption_preview;
+
+      // Mobile WebM-only guard: export crisp 720x1280 PNG Quote Card + Share Link instead of WebM
+      if (expMod.isMobileWebMOnlyDevice()) {
+        setExportState({ trackId: clip.track_id, progress: 0.5 });
+        try {
+          const card = await expMod.exportQuoteCardPng({
+            clip,
+            backdropPosterUrl: bd?.item?.posterUrl || clip.artwork_url,
+            lyrics: clipLyrics,
+            activeCaption: caption,
+            showTranslation: translationLang !== 'off',
+            translationLang: effectiveLyricsLang,
+          });
+          setExportState(null);
+          const link = clip.deep_link || `https://lawaih.zainaxes.com/clips/${encodeURIComponent(clip.track_id)}`;
+          if (mode === 'share') {
+            const ok = await expMod.tryNativeVideoShare({
+              blob: card.blob,
+              filename: card.filename,
+              title: `${clip.title} — ${clip.reciter_name}`,
+              text: `${clip.title} on Lawaih`,
+              url: link,
+            });
+            if (ok) return;
+          }
+          expMod.triggerVideoDownload(card.blob, card.filename);
+          showToast('Saved 9:16 Quote Card (MP4 unsupported on this browser)');
+          return;
+        } catch {
+          setExportState(null);
+        }
+      }
+
+      const { enqueueBackgroundClipExport } = await import('../lib/backgroundExportQueue');
+      showToast('Preparing 9:16 MP4 in background…');
+      enqueueBackgroundClipExport({
+        clip: {
+          ...clip,
+          clip_start_sec: activeClipWindow.startSec,
+          clip_end_sec: activeClipWindow.endSec,
+        },
+        audioUrl: srcUrl,
+        backdropVideoUrl: bd?.item?.url || null,
+        backdropPosterUrl: bd?.item?.posterUrl || clip.artwork_url,
+        lyrics: clipLyrics,
+        activeCaption: caption,
+        showTranslation: translationLang !== 'off',
+        translationLang: effectiveLyricsLang,
+        mode,
+        autoTriggerIfOnClips: () =>
+          typeof window !== 'undefined' && window.location.pathname.startsWith('/clips'),
+      }).catch(() => {});
+    },
+    [
+      activeClipWindow.endSec,
+      activeClipWindow.startSec,
+      clips,
+      effectiveLyricsLang,
+      exportState,
+      lyricsByKey,
+      resolvedBackdrops,
+      showToast,
+      translationLang,
+    ]
+  );
+
   const handleShareClip = useCallback(
     async (clip: LamhatClip) => {
-      const shareUrl =
-        clip.deep_link || `https://lawaih.zainaxes.com/lamhat?clip=${encodeURIComponent(clip.track_id)}`;
-      if (Platform.OS === 'web' && typeof navigator !== 'undefined') {
-        try {
-          if (navigator.share) {
+      if (Platform.OS !== 'web') return;
+
+      if (clip.clip_source === 'native_clip') {
+        const shareUrl = clip.deep_link || `https://lawaih.zainaxes.com/clips/${encodeURIComponent(clip.track_id)}`;
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+          try {
             await navigator.share({
               title: `${clip.title} — ${clip.reciter_name}`,
-              text: 'Listen to this reflection on Lawaih',
+              text: 'Watch on Lawaih Clips',
               url: shareUrl,
             });
             return;
+          } catch (err: any) {
+            if (err?.name === 'AbortError') return;
           }
-          if (navigator.clipboard?.writeText) {
-            await navigator.clipboard.writeText(shareUrl);
-            showToast('Clip link copied to clipboard');
-            return;
-          }
-        } catch {
-          // ignore cancel
         }
+        setShareSheetClip(clip);
+        return;
       }
-      showToast('Share link ready');
+
+      const canNativeFileShare =
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function';
+
+      if (canNativeFileShare) {
+        await runVirtualClipExport(clip, 'share');
+        return;
+      }
+      setShareSheetClip(clip);
+    },
+    [runVirtualClipExport]
+  );
+
+  const handleDislikeOrNotInterested = useCallback(
+    (clip: LamhatClip) => {
+      setMoreMenuClip(null);
+      const cid = clip.clip_id || clip.track_id;
+      seenClipIdsRef.current.add(cid);
+      toggleTrackReaction(clip.track_id, telemetryService.getUserId(), -1).catch(() => {});
+      sendLamhatEvent({
+        trackId: clip.track_id,
+        eventType: 'clip_skip_fast',
+        watchSec: 0,
+        clipDurationSec: Math.max(15, clip.clip_end_sec - clip.clip_start_sec),
+        categorySlug: clip.category_slug,
+      }).catch(() => {});
+      setClips((prev) => prev.filter((c) => (c.clip_id || c.track_id) !== cid));
+      setIsPaused(false);
+      showToast('Fewer clips like this');
     },
     [showToast]
   );
 
   const handleScrubClip = useCallback(
     (clip: LamhatClip, frac: number) => {
+      const clampedFrac = Math.max(0, Math.min(1, frac));
+      if (clip.clip_source === 'native_clip') {
+        const v = nativeVideoRef.current;
+        if (!v) return;
+        const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : nativeDurSec;
+        const nextTime = clampedFrac * dur;
+        try {
+          v.currentTime = nextTime;
+          setCurrentSec(nextTime);
+        } catch {
+          // ignore
+        }
+        return;
+      }
       const el = audioRef.current;
       if (!el) return;
-      const start = clip.clip_start_sec;
-      const end = Math.max(start + 15, clip.clip_end_sec);
-      const nextTime = start + Math.max(0, Math.min(1, frac)) * (end - start);
+      const { startSec, endSec } = activeWindowRef.current;
+      const nextTime = startSec + clampedFrac * Math.max(1, endSec - startSec);
       try {
         el.currentTime = nextTime;
         setCurrentSec(nextTime);
@@ -601,15 +2412,21 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
         // ignore
       }
     },
-    []
+    [nativeDurSec]
   );
 
-  // Native fallback view
+  const getMediaTimeSec = useCallback(() => {
+    if (activeClipRef.current?.clip_source === 'native_clip') {
+      return nativeVideoRef.current?.currentTime ?? 0;
+    }
+    return audioRef.current?.currentTime ?? activeWindowRef.current.startSec;
+  }, []);
+
   if (Platform.OS !== 'web') {
     return (
       <View style={nativeStyles.root}>
         <View style={nativeStyles.header}>
-          <Text style={nativeStyles.title}>Lamhat Clips</Text>
+          <Text style={nativeStyles.title}>Clips</Text>
           {onClose ? (
             <TouchableOpacity onPress={onClose} style={nativeStyles.closeBtn}>
               <Ionicons name="close" size={22} color="#FFFFFF" />
@@ -620,44 +2437,154 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
           <View style={nativeStyles.card}>
             <Text style={nativeStyles.clipTitle}>{activeClip.title}</Text>
             <Text style={nativeStyles.clipSub}>{activeClip.reciter_name}</Text>
-            <TouchableOpacity
-              style={nativeStyles.fullBtn}
-              onPress={() => handleConvertToFullTrack(activeClip)}
-            >
-              <Ionicons name="play" size={18} color={LAWAIH_TOKENS.bgVoid} />
-              <Text style={nativeStyles.fullBtnText}>
-                {activeClip.category_slug === 'quran' ? 'Listen to Full Surah' : 'Listen to Full Lecture'}
-              </Text>
-            </TouchableOpacity>
+            {activeClip.clip_source !== 'native_clip' ? (
+              <TouchableOpacity
+                style={nativeStyles.fullBtn}
+                onPress={() => handleConvertToFullTrack(activeClip)}
+              >
+                <Ionicons name="play" size={18} color={LAWAIH_TOKENS.bgVoid} />
+                <Text style={nativeStyles.fullBtnText}>Listen Full Track</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         ) : null}
       </View>
     );
   }
 
+  const activeLiked = activeClip ? likedSet.has(activeClip.track_id) : false;
+  const activeSpan = Math.max(1, activeClipWindow.endSec - activeClipWindow.startSec);
+  const activeProgress = activeClip
+    ? Math.max(0, Math.min(1, (currentSec - activeClipWindow.startSec) / activeSpan))
+    : 0;
+
   return (
     <div
       style={{
         position: 'fixed',
         inset: 0,
+        height: '100dvh',
+        width: '100%',
         zIndex: Z_INDEX.DRAWER_PANEL,
-        backgroundColor: ENCORE.bgVoid,
-        display: 'flex',
-        flexDirection: 'column',
+        backgroundColor: '#0A0B0C',
         overflow: 'hidden',
       }}
     >
-      {/* Ambient Ken Burns animation keyframes */}
       <style>{`
-        @keyframes lamhatKenBurns {
-          0% { transform: scale(1.12) translate3d(0px, 0px, 0px); }
-          50% { transform: scale(1.22) translate3d(-12px, -10px, 0px); }
-          100% { transform: scale(1.12) translate3d(0px, 0px, 0px); }
+        .clips-scroll-feed::-webkit-scrollbar { display: none; }
+        .lawaih-clips-filter-row::-webkit-scrollbar { display: none; }
+        .lawaih-clips-filter-row {
+          -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 4%, #000 94%, transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0%, #000 4%, #000 94%, transparent 100%);
         }
-        .lamhat-scroll-feed::-webkit-scrollbar { display: none; }
+        .lawaih-clip-word {
+          display: inline;
+          font-weight: inherit !important;
+          font-size: inherit !important;
+          letter-spacing: inherit !important;
+          word-spacing: inherit !important;
+          text-shadow: 0 2px 14px rgba(0, 0, 0, 0.82);
+          transition: color 85ms linear, text-shadow 120ms ease;
+        }
+        .lawaih-clip-word[data-state="future"] {
+          color: rgba(255, 255, 255, 0.42);
+        }
+        .lawaih-clip-word[data-state="active"] {
+          color: #FFFFFF;
+          text-shadow: 0 2px 14px rgba(0, 0, 0, 0.82), 0 0 12px rgba(52, 136, 136, 0.42);
+        }
+        .lawaih-clip-word[data-state="past"] {
+          color: rgba(255, 255, 255, 0.90);
+        }
+        .lawaih-clips-stage .lawaih-clip-primary,
+        .lawaih-clips-stage .lawaih-clip-primary *,
+        .lawaih-clips-stage .lawaih-clip-translation,
+        .lawaih-clips-stage .lawaih-clip-translation * {
+          text-align: center !important;
+        }
+        .lawaih-clips-stage .lawaih-clip-primary.lawaih-script-urdu,
+        .lawaih-clips-stage .lawaih-clip-primary.lawaih-script-urdu * {
+          letter-spacing: 0 !important;
+          word-spacing: 0.16em !important;
+          line-height: 2.5 !important;
+          font-weight: 500 !important;
+        }
+        .lawaih-clips-stage .lawaih-clip-primary.lawaih-script-persian,
+        .lawaih-clips-stage .lawaih-clip-primary.lawaih-script-persian * {
+          letter-spacing: 0 !important;
+          word-spacing: 0.14em !important;
+          line-height: 2.5 !important;
+          font-weight: 500 !important;
+        }
+        .lawaih-clips-stage .lawaih-clip-primary.lawaih-script-arabic,
+        .lawaih-clips-stage .lawaih-clip-primary.lawaih-script-arabic * {
+          font-family: 'Noto Naskh Arabic', 'Amiri', serif !important;
+          letter-spacing: 0 !important;
+          word-spacing: 0.12em !important;
+          line-height: 2.1 !important;
+          font-weight: 500 !important;
+        }
+        .lawaih-clips-stage .lawaih-clip-translation.lawaih-script-urdu,
+        .lawaih-clips-stage .lawaih-clip-translation.lawaih-script-urdu * {
+          letter-spacing: 0 !important;
+          word-spacing: 0.14em !important;
+          line-height: 2.5 !important;
+          font-weight: 400 !important;
+        }
+        .lawaih-clips-stage .lawaih-clip-translation.lawaih-script-persian,
+        .lawaih-clips-stage .lawaih-clip-translation.lawaih-script-persian * {
+          letter-spacing: 0 !important;
+          word-spacing: 0.12em !important;
+          line-height: 2.5 !important;
+          font-weight: 400 !important;
+        }
+        .lawaih-clips-stage .lawaih-clip-translation.lawaih-script-arabic,
+        .lawaih-clips-stage .lawaih-clip-translation.lawaih-script-arabic * {
+          font-family: 'Noto Naskh Arabic', 'Amiri', serif !important;
+          letter-spacing: 0 !important;
+          word-spacing: 0.12em !important;
+          line-height: 2.1 !important;
+          font-weight: 400 !important;
+        }
+        .lawaih-clip-scrubber-track {
+          height: 2px;
+          transition: height 120ms ease;
+        }
+        .lawaih-clip-scrubber:hover .lawaih-clip-scrubber-track,
+        .lawaih-clip-scrubber:active .lawaih-clip-scrubber-track {
+          height: 6px;
+        }
+        @keyframes lawaihHeartPulse {
+          0% { transform: translate(-50%, -50%) scale(0.55); opacity: 0.95; }
+          45% { transform: translate(-50%, -50%) scale(1.22); opacity: 1; }
+          100% { transform: translate(-50%, -62%) scale(1.0); opacity: 0; }
+        }
+        @keyframes lawaihClipLineEnter {
+          0% { opacity: 0; transform: translateY(6px); }
+          100% { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes lawaihClipTapPulse {
+          0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.88); }
+          100% { opacity: 0; transform: translate(-50%, -50%) scale(1.12); }
+        }
+        .lawaih-clip-line-enter {
+          animation: lawaihClipLineEnter 180ms ease-out forwards;
+        }
+        .lawaih-clip-tap-pulse {
+          animation: lawaihClipTapPulse 380ms ease-out forwards;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .lawaih-clip-line-enter,
+          .lawaih-clip-tap-pulse {
+            animation: none !important;
+          }
+          .lawaih-clip-word {
+            transition: none !important;
+          }
+        }
       `}</style>
 
-      {/* Minimal Floating Top Header + Mood Chips */}
+      {/* Top Filter Row (For You · Quran · Naat Sharif · Bayans · Serene) — Pinned cleanly above 11.5% lockup */}
       <div
         style={{
           position: 'absolute',
@@ -665,58 +2592,53 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
           left: 0,
           right: 0,
           zIndex: Z_LOCAL.CHROME,
-          padding:
-            'calc(16px + var(--sat)) max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left))',
-          background: 'linear-gradient(180deg, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0) 100%)',
+          padding: isDesktop
+            ? '10px 20px 6px'
+            : 'calc(8px + var(--sat)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left))',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 12,
+          gap: 10,
           pointerEvents: 'none',
+          opacity: cleanView ? 0 : 1,
+          transition: 'opacity 160ms ease',
         }}
       >
         <div
+          className="lawaih-clips-filter-row"
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 10,
-            pointerEvents: 'auto',
+            gap: 6,
+            height: 34,
+            maxWidth: isDesktop ? 'calc(100% - 60px)' : 'calc(100% - 48px)',
             overflowX: 'auto',
+            paddingInline: 6,
+            pointerEvents: cleanView ? 'none' : 'auto',
           }}
-          className="encore-no-scrollbar"
         >
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              color: LAWAIH_TOKENS.textPrimary,
-              fontSize: 16,
-              fontWeight: 800,
-              letterSpacing: -0.3,
-              flexShrink: 0,
-              marginRight: 6,
-            }}
-          >
-            <Ionicons name="sparkles" size={18} color={ENCORE.accentGreen} />
-            <span>Lamhat</span>
-          </div>
-
-          {LAMHAT_MOOD_FILTERS.map((m) => {
+          {CLIPS_CATEGORY_FILTERS.map((m) => {
             const selected = activeMood === m.id;
             return (
               <button
                 key={m.id || 'all'}
                 type="button"
-                onClick={() => setActiveMood(m.id)}
+                onClick={() => {
+                  setActiveMood(m.id);
+                  setRefreshSeed(makeSeed());
+                }}
                 style={{
                   height: 30,
                   padding: '0 12px',
                   borderRadius: 9999,
-                  border: selected ? '1px solid rgba(52, 136, 136,0.75)' : '1px solid rgba(255,255,255,0.16)',
-                  backgroundColor: selected ? 'rgba(52, 136, 136,0.2)' : 'rgba(18,18,18,0.55)',
-                  backdropFilter: 'blur(12px)',
-                  color: selected ? ENCORE.accentGreen : '#FFFFFF',
+                  border: selected
+                    ? '1px solid rgba(52, 136, 136, 0.85)'
+                    : '1px solid rgba(255, 255, 255, 0.14)',
+                  backgroundColor: selected
+                    ? 'rgba(52, 136, 136, 0.24)'
+                    : 'rgba(20, 20, 22, 0.72)',
+                  backdropFilter: 'blur(10px)',
+                  color: selected ? '#6FB3B3' : '#E5E5E7',
                   fontSize: 12,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -730,97 +2652,160 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
           })}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, pointerEvents: 'auto' }}>
+        {onClose ? (
           <button
             type="button"
-            aria-label={isMuted ? 'Unmute clip' : 'Mute clip'}
-            onClick={() => setIsMuted((m) => !m)}
+            aria-label="Close Clips"
+            onClick={onClose}
             style={{
-              width: 36,
-              height: 36,
+              width: 34,
+              height: 34,
               borderRadius: '50%',
-              border: '1px solid rgba(255,255,255,0.16)',
-              backgroundColor: 'rgba(18,18,18,0.65)',
-              backdropFilter: 'blur(12px)',
-              color: LAWAIH_TOKENS.textPrimary,
+              border: '1px solid rgba(255, 255, 255, 0.14)',
+              backgroundColor: 'rgba(20, 20, 22, 0.72)',
+              backdropFilter: 'blur(10px)',
+              color: '#E5E5E7',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
+              pointerEvents: cleanView ? 'none' : 'auto',
+              flexShrink: 0,
             }}
           >
-            <Ionicons name={isMuted ? 'volume-mute' : 'volume-high'} size={18} color="#FFFFFF" />
+            <Ionicons name="close" size={18} color="#E5E5E7" />
           </button>
-
-          {onClose ? (
-            <button
-              type="button"
-              aria-label="Close Lamhat"
-              onClick={onClose}
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: '50%',
-                border: '1px solid rgba(255,255,255,0.16)',
-                backgroundColor: 'rgba(18,18,18,0.65)',
-                backdropFilter: 'blur(12px)',
-                color: LAWAIH_TOKENS.textPrimary,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-              }}
-            >
-              <Ionicons name="close" size={20} color="#FFFFFF" />
-            </button>
-          ) : null}
-        </div>
+        ) : null}
       </div>
 
-      {/* Full-Viewport 60fps Vertical Scroll-Snap Stack */}
+      {/* Double-Tap Heart Burst */}
+      {heartPulse ? (
+        <div
+          key={heartPulse.id}
+          data-clips-heart-burst="1"
+          style={{
+            position: 'fixed',
+            left: heartPulse.x,
+            top: heartPulse.y,
+            zIndex: Z_LOCAL.CHROME,
+            pointerEvents: 'none',
+            animation: 'lawaihHeartPulse 450ms ease-out forwards',
+          }}
+        >
+          <Ionicons name="heart" size={64} color="#348888" />
+        </div>
+      ) : null}
+
+      {/* Desktop Arrow Step Buttons (outside 9:16 frame so right margin stays clean) */}
+      {isDesktop && clips.length > 1 && !cleanView ? (
+        <div
+          style={{
+            position: 'fixed',
+            right: 'max(24px, calc(50vw - 295px))',
+            top: '50%',
+            transform: 'translateY(-50%)',
+            zIndex: Z_LOCAL.CHROME,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
+          }}
+        >
+          <button
+            type="button"
+            aria-label="Previous clip"
+            disabled={activeIndex === 0}
+            onClick={() => jumpToClip(activeIndex - 1)}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: '50%',
+              backgroundColor: 'rgba(20, 20, 22, 0.78)',
+              border: '1px solid rgba(229, 229, 231, 0.14)',
+              color: '#E5E5E7',
+              opacity: activeIndex === 0 ? 0.3 : 0.92,
+              cursor: activeIndex === 0 ? 'default' : 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="chevron-up" size={20} color="#E5E5E7" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next clip"
+            disabled={activeIndex >= clips.length - 1}
+            onClick={() => jumpToClip(activeIndex + 1)}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: '50%',
+              backgroundColor: 'rgba(20, 20, 22, 0.78)',
+              border: '1px solid rgba(229, 229, 231, 0.14)',
+              color: '#E5E5E7',
+              opacity: activeIndex >= clips.length - 1 ? 0.3 : 0.92,
+              cursor: activeIndex >= clips.length - 1 ? 'default' : 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="chevron-down" size={20} color="#E5E5E7" />
+          </button>
+        </div>
+      ) : null}
+
+      {/* Main 100dvh Scroll-Snap Feed */}
       {loading && clips.length === 0 ? (
         <div
           style={{
-            flex: 1,
+            height: '100dvh',
+            width: '100%',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
             gap: 12,
-            color: ENCORE.textSecondary,
+            backgroundColor: '#0A0B0C',
+            color: LAWAIH_TOKENS.textSecondary,
           }}
         >
-          <Ionicons name="sparkles" size={32} color={ENCORE.accentGreen} />
+          <Ionicons name="musical-notes-outline" size={30} color="#348888" />
           <span style={{ fontSize: 15, fontWeight: 700, color: LAWAIH_TOKENS.textPrimary }}>
-            Preparing your Lamhat reflections…
+            Preparing your Clips…
           </span>
         </div>
       ) : clips.length === 0 ? (
         <div
           style={{
-            flex: 1,
+            height: '100dvh',
+            width: '100%',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
             gap: 12,
-            color: ENCORE.textSecondary,
+            backgroundColor: '#0A0B0C',
+            color: LAWAIH_TOKENS.textSecondary,
           }}
         >
           <span style={{ fontSize: 16, fontWeight: 700, color: LAWAIH_TOKENS.textPrimary }}>
-            No clips available for this mood yet
+            No clips available right now
           </span>
           <button
             type="button"
-            onClick={() => setActiveMood('')}
+            onClick={() => {
+              setActiveMood('');
+              setRefreshSeed(makeSeed());
+            }}
             style={{
-              height: 38,
-              padding: '0 20px',
+              height: 36,
+              padding: '0 18px',
               borderRadius: 9999,
               border: 'none',
-              backgroundColor: ENCORE.accentGreen,
-              color: LAWAIH_TOKENS.bgVoid,
-              fontWeight: 800,
+              backgroundColor: '#348888',
+              color: '#FFFFFF',
+              fontWeight: 700,
               cursor: 'pointer',
             }}
           >
@@ -831,7 +2816,8 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
         <div
           ref={feedContainerRef}
           onScroll={handleScroll}
-          className="lamhat-scroll-feed"
+          className="clips-scroll-feed"
+          data-clips-feed="1"
           style={{
             height: '100dvh',
             width: '100%',
@@ -839,561 +2825,680 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
             scrollSnapType: 'y mandatory',
             WebkitOverflowScrolling: 'touch',
             overscrollBehaviorY: 'contain',
+            boxSizing: 'border-box',
           }}
         >
           {clips.map((clip, idx) => {
-            const isActive = idx === activeIndex;
-            const clipDur = Math.max(15, clip.clip_end_sec - clip.clip_start_sec);
-            const relProgress = isActive
-              ? Math.max(0, Math.min(1, (currentSec - clip.clip_start_sec) / clipDur))
-              : 0;
-            const isLiked = likedSet.has(clip.track_id);
-            const lyrics = lyricsByTrackId[clip.track_id];
-            const activeLine = isActive
-              ? findActiveLyricLine(lyrics, currentSec)
-              : lyrics?.lines?.[0] || null;
-            const isQuran = clip.category_slug === 'quran' || clip.surah_number != null;
-
+            const slideKey = `${activeMood || 'all'}-${clip.clip_id || clip.track_id}-${idx}`;
+            const lKey = `${clip.track_id}::${effectiveLyricsLang}`;
             return (
-              <section
-                key={`${clip.track_id}-${idx}`}
-                style={{
-                  position: 'relative',
-                  height: '100dvh',
-                  width: '100%',
-                  scrollSnapAlign: 'start',
-                  scrollSnapStop: 'always',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  overflow: 'hidden',
-                  backgroundColor: '#050807',
+              <ClipSlide
+                key={slideKey}
+                clip={clip}
+                idx={idx}
+                activeIndex={activeIndex}
+                isDesktop={isDesktop}
+                isPlaying={!isPaused}
+                isMuted={isMuted}
+                isHiddenDoc={isHiddenDoc}
+                cleanView={cleanView}
+                autoplayMutedNotice={autoplayMutedNotice}
+                tapPulse={idx === activeIndex ? tapPulse : null}
+                backdrop={resolvedBackdrops[idx] || { scene: 'minimal', item: null, posterOnly: false, isMinimal: true }}
+                lyrics={lyricsByKey[lKey]}
+                translationLang={translationLang}
+                isLiked={likedSet.has(clip.track_id)}
+                likeCount={likesByTrackId[clip.track_id] ?? 0}
+                progress={idx === activeIndex ? activeProgress : 0}
+                getMediaTimeSec={getMediaTimeSec}
+                onPointerDownStage={handleStagePointerDown}
+                onPointerUpStage={handleStagePointerEnd}
+                onClickStage={handleStageClick}
+                onUnmuteTap={handleUnmuteTap}
+                onToggleLike={handleToggleLike}
+                onShare={handleShareClip}
+                onOpenBackdropMenu={() => setBackdropSheetOpen(true)}
+                onOpenTranslateMenu={() => setTranslateSheetOpen(true)}
+                onOpenMoreMenu={(c) => setMoreMenuClip(c)}
+                onListenFullTrack={handleConvertToFullTrack}
+                onOpenCreator={(c) => {
+                  const slug = c.reciter_slug || slugifyLabel(c.reciter_name || 'scholar');
+                  onClose?.();
+                  onNavigate?.(`/scholar/${encodeURIComponent(slug)}`);
                 }}
-              >
-                {/* Ambient Full-Bleed Blurred SmartArtwork with Slow Ken Burns Parallax */}
-                <div
-                  style={{
-                    position: 'absolute',
-                    inset: -24,
-                    filter: 'blur(42px) saturate(1.25) brightness(0.42)',
-                    animation: isActive ? 'lamhatKenBurns 22s ease-in-out infinite' : 'none',
-                    willChange: 'transform',
-                    pointerEvents: 'none',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <SmartArtwork
-                    uri={clip.artwork_url || clip.reciter_avatar_url}
-                    title={clip.title}
-                    categoryHint={clip.category_slug}
-                    size={900}
-                    borderRadius={0}
-                  />
-                </div>
-
-                {/* Soft cinematic vignette */}
-                <div
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    background:
-                      'radial-gradient(circle at 50% 42%, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0.72) 78%, rgba(0,0,0,0.94) 100%)',
-                    pointerEvents: 'none',
-                  }}
-                />
-
-                {/* Tap-to-Pause Center Stage: Kinetic Synced Word-by-Word Mushaf / Transcript */}
-                <div
-                  onClick={() => isActive && setIsPaused((p) => !p)}
-                  style={{
-                    position: 'relative',
-                    zIndex: 5,
-                    width: '100%',
-                    maxWidth: 680,
-                    height: '100%',
-                    padding:
-                      'calc(84px + var(--sat)) max(86px, calc(76px + env(safe-area-inset-right))) calc(110px + var(--sab)) max(24px, env(safe-area-inset-left))',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    cursor: 'pointer',
-                    userSelect: 'none',
-                  }}
-                >
-                  {/* Top subtle provenance badge */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    {clip.is_exploration ? (
-                      <span
-                        style={{
-                          padding: '4px 10px',
-                          borderRadius: 9999,
-                          backgroundColor: 'rgba(61,145,244,0.22)',
-                          border: '1px solid rgba(61,145,244,0.45)',
-                          color: '#93C5FD',
-                          fontSize: 11,
-                          fontWeight: 700,
-                        }}
-                      >
-                        Rising Sunni Voice
-                      </span>
-                    ) : null}
-                    {clip.hook_source === 'rewind_heatmap' ? (
-                      <span
-                        style={{
-                          padding: '4px 10px',
-                          borderRadius: 9999,
-                          backgroundColor: 'rgba(52, 136, 136,0.18)',
-                          border: '1px solid rgba(52, 136, 136,0.4)',
-                          color: ENCORE.accentGreen,
-                          fontSize: 11,
-                          fontWeight: 700,
-                        }}
-                      >
-                        Most Replayed Moment
-                      </span>
-                    ) : null}
-                  </div>
-
-                  {/* Center Kinetic Caption / Word-by-Word Mushaf */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      textAlign: 'center',
-                      gap: 16,
-                      padding: '0 8px',
-                    }}
-                  >
-                    <div
-                      style={{
-                        borderRadius: 16,
-                        overflow: 'hidden',
-                        boxShadow: '0 20px 48px rgba(0,0,0,0.55)',
-                        border: '1px solid rgba(255,255,255,0.12)',
-                      }}
-                    >
-                      <SmartArtwork
-                        uri={clip.artwork_url || clip.reciter_avatar_url}
-                        title={clip.title}
-                        categoryHint={clip.category_slug}
-                        size={112}
-                        borderRadius={16}
-                      />
-                    </div>
-
-                    {activeLine ? (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 560 }}>
-                        <p
-                          dir={lyrics?.is_rtl ? 'rtl' : 'ltr'}
-                          style={{
-                            margin: 0,
-                            fontSize: isQuran ? 28 : 22,
-                            lineHeight: isQuran ? 1.75 : 1.45,
-                            fontWeight: 700,
-                            color: LAWAIH_TOKENS.textPrimary,
-                            fontFamily: isQuran
-                              ? "'Noto Naskh Arabic', 'Amiri', serif"
-                              : "'Plus Jakarta Sans', 'Noto Nastaliq Urdu', sans-serif",
-                            textShadow: '0 4px 20px rgba(0,0,0,0.65)',
-                          }}
-                        >
-                          {activeLine.words && activeLine.words.length > 0
-                            ? activeLine.words.map((w, wi) => {
-                                const wActive =
-                                  isActive && currentSec >= w.start - 0.08 && currentSec <= w.end + 0.12;
-                                const wPast = isActive && currentSec > w.end + 0.12;
-                                return (
-                                  <span
-                                    key={`${wi}-${w.word}`}
-                                    style={{
-                                      color: wActive
-                                        ? ENCORE.accentGreen
-                                        : wPast
-                                        ? '#FFFFFF'
-                                        : 'rgba(255,255,255,0.68)',
-                                      transition: 'color 120ms ease',
-                                    }}
-                                  >
-                                    {w.word}{' '}
-                                  </span>
-                                );
-                              })
-                            : activeLine.text}
-                        </p>
-
-                        {showTranslation && (activeLine.translation || activeLine.translationEn) ? (
-                          <p
-                            style={{
-                              margin: 0,
-                              fontSize: 15,
-                              lineHeight: 1.55,
-                              color: 'rgba(255,255,255,0.82)',
-                              fontWeight: 500,
-                              textShadow: '0 2px 12px rgba(0,0,0,0.6)',
-                            }}
-                          >
-                            {activeLine.translationEn || activeLine.translation}
-                          </p>
-                        ) : null}
-                      </div>
-                    ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 520 }}>
-                        <p
-                          style={{
-                            margin: 0,
-                            fontSize: 22,
-                            lineHeight: 1.4,
-                            fontWeight: 800,
-                            color: LAWAIH_TOKENS.textPrimary,
-                            textShadow: '0 4px 18px rgba(0,0,0,0.6)',
-                          }}
-                        >
-                          {clip.caption_preview || clip.title}
-                        </p>
-                        <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.72)' }}>
-                          Tap anywhere to {isPaused ? 'resume' : 'pause'} • Swipe up for next
-                        </span>
-                      </div>
-                    )}
-
-                    {isActive && isPaused ? (
-                      <div
-                        style={{
-                          width: 58,
-                          height: 58,
-                          borderRadius: '50%',
-                          backgroundColor: 'rgba(0,0,0,0.62)',
-                          border: '1px solid rgba(255,255,255,0.22)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Ionicons name="play" size={28} color="#FFFFFF" style={{ marginLeft: 3 }} />
-                      </div>
-                    ) : null}
-                  </div>
-
-                  {/* Bottom Metadata + Glowing Zero-Cut Full Track CTA */}
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 12,
-                    }}
-                  >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      <h2
-                        style={{
-                          margin: 0,
-                          fontSize: 19,
-                          fontWeight: 800,
-                          color: LAWAIH_TOKENS.textPrimary,
-                          letterSpacing: -0.3,
-                        }}
-                      >
-                        {clip.title}
-                      </h2>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
-                          color: 'rgba(255,255,255,0.82)',
-                          fontSize: 13,
-                          fontWeight: 600,
-                        }}
-                      >
-                        <span>{clip.reciter_name}</span>
-                        <span>•</span>
-                        <span>
-                          {formatClipSec(clip.clip_start_sec)} – {formatClipSec(clip.clip_end_sec)}
-                        </span>
-                        {isActive && loopCount > 1 ? (
-                          <span
-                            style={{
-                              color: ENCORE.accentGreen,
-                              fontWeight: 800,
-                              fontSize: 12,
-                            }}
-                          >
-                            • Loop ×{loopCount}
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    {/* Glowing Full Surah / Lecture Pill CTA */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        onClick={() => handleConvertToFullTrack(clip)}
-                        style={{
-                          height: 44,
-                          padding: '0 20px',
-                          borderRadius: 9999,
-                          border: 'none',
-                          backgroundColor: ENCORE.accentGreen,
-                          color: LAWAIH_TOKENS.bgVoid,
-                          fontSize: 14,
-                          fontWeight: 800,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 8,
-                          cursor: 'pointer',
-                          boxShadow: '0 0 24px rgba(52, 136, 136,0.45)',
-                        }}
-                      >
-                        <Ionicons name="play-circle" size={20} color={LAWAIH_TOKENS.bgVoid} />
-                        <span>
-                          {isQuran
-                            ? 'Listen to Full Surah'
-                            : clip.category_slug === 'naats' || clip.category_slug === 'nasheeds'
-                            ? 'Listen to Full Naat'
-                            : 'Listen to Full Lecture'}
-                        </span>
-                      </button>
-
-                      {lyrics?.lines?.some((l) => l.translation || l.translationEn) ? (
-                        <button
-                          type="button"
-                          onClick={() => setShowTranslation((v) => !v)}
-                          style={{
-                            height: 36,
-                            padding: '0 12px',
-                            borderRadius: 9999,
-                            border: '1px solid rgba(255,255,255,0.2)',
-                            backgroundColor: 'rgba(18,18,18,0.55)',
-                            color: LAWAIH_TOKENS.textPrimary,
-                            fontSize: 12,
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {showTranslation ? 'Hide Translation' : 'Show Translation'}
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right-Side Minimal Thumb Action Rail */}
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  style={{
-                    position: 'absolute',
-                    right: 'max(16px, env(safe-area-inset-right))',
-                    bottom: 'calc(112px + var(--sab))',
-                    zIndex: Z_LOCAL.CONTENT_RAISED,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 18,
-                  }}
-                >
-                  <button
-                    type="button"
-                    aria-label="Save track"
-                    onClick={() => {
-                      toggleLike(clip.track_id);
-                      showToast(isLiked ? 'Removed from Liked' : 'Saved to Liked');
-                    }}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: 4,
-                      background: 'transparent',
-                      border: 'none',
-                      color: LAWAIH_TOKENS.textPrimary,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: 46,
-                        height: 46,
-                        borderRadius: '50%',
-                        backgroundColor: 'rgba(18,18,18,0.68)',
-                        backdropFilter: 'blur(12px)',
-                        border: '1px solid rgba(255,255,255,0.14)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Ionicons
-                        name={isLiked ? 'heart' : 'heart-outline'}
-                        size={23}
-                        color={isLiked ? ENCORE.accentGreen : '#FFFFFF'}
-                      />
-                    </div>
-                    <span style={{ fontSize: 11, fontWeight: 700 }}>Save</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    aria-label="Add to Playlist"
-                    onClick={() => setPlaylistPickerClip(clip)}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: 4,
-                      background: 'transparent',
-                      border: 'none',
-                      color: LAWAIH_TOKENS.textPrimary,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: 46,
-                        height: 46,
-                        borderRadius: '50%',
-                        backgroundColor: 'rgba(18,18,18,0.68)',
-                        backdropFilter: 'blur(12px)',
-                        border: '1px solid rgba(255,255,255,0.14)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Ionicons name="add-circle-outline" size={23} color="#FFFFFF" />
-                    </div>
-                    <span style={{ fontSize: 11, fontWeight: 700 }}>Playlist</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    aria-label="Share clip"
-                    onClick={() => handleShareClip(clip)}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: 4,
-                      background: 'transparent',
-                      border: 'none',
-                      color: LAWAIH_TOKENS.textPrimary,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: 46,
-                        height: 46,
-                        borderRadius: '50%',
-                        backgroundColor: 'rgba(18,18,18,0.68)',
-                        backdropFilter: 'blur(12px)',
-                        border: '1px solid rgba(255,255,255,0.14)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Ionicons name="share-social-outline" size={21} color="#FFFFFF" />
-                    </div>
-                    <span style={{ fontSize: 11, fontWeight: 700 }}>Share</span>
-                  </button>
-
-                  {/* Desktop Quick Up/Down Buttons */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
-                    <button
-                      type="button"
-                      aria-label="Previous clip"
-                      disabled={idx === 0}
-                      onClick={() => jumpToClip(idx - 1)}
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: '50%',
-                        backgroundColor: 'rgba(18,18,18,0.6)',
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        color: LAWAIH_TOKENS.textPrimary,
-                        opacity: idx === 0 ? 0.3 : 0.9,
-                        cursor: idx === 0 ? 'default' : 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Ionicons name="chevron-up" size={18} color="#FFFFFF" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Next clip"
-                      disabled={idx >= clips.length - 1}
-                      onClick={() => jumpToClip(idx + 1)}
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: '50%',
-                        backgroundColor: 'rgba(18,18,18,0.6)',
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        color: LAWAIH_TOKENS.textPrimary,
-                        opacity: idx >= clips.length - 1 ? 0.3 : 0.9,
-                        cursor: idx >= clips.length - 1 ? 'default' : 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Ionicons name="chevron-down" size={18} color="#FFFFFF" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Subtle Bottom Progress Scrubber + Loop Indicator */}
-                <div
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    if (rect.width > 0) {
-                      handleScrubClip(clip, (e.clientX - rect.left) / rect.width);
-                    }
-                  }}
-                  style={{
-                    position: 'absolute',
-                    left: 0,
-                    right: 0,
-                    bottom: 'var(--sab)',
-                    height: 18,
-                    zIndex: Z_LOCAL.CONTROLS,
-                    display: 'flex',
-                    alignItems: 'flex-end',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: '100%',
-                      height: 4,
-                      backgroundColor: 'rgba(255,255,255,0.2)',
-                    }}
-                  >
-                    <div
-                      style={{
-                        height: '100%',
-                        width: `${Math.round(relProgress * 100)}%`,
-                        backgroundColor: ENCORE.accentGreen,
-                        transition: 'width 140ms linear',
-                      }}
-                    />
-                  </div>
-                </div>
-              </section>
+                onScrub={handleScrubClip}
+                onNativeVideoRef={(el) => {
+                  nativeVideoRef.current = el;
+                }}
+                onNativeTimeTick={(cur, dur) => {
+                  setCurrentSec(cur);
+                  if (dur > 0) setNativeDurSec(dur);
+                }}
+                onNativeAutoplayBlocked={() => {
+                  setIsMuted(true);
+                  setAutoplayMutedNotice(true);
+                }}
+                onNativeEndedLoop={() => {
+                  const v = nativeVideoRef.current;
+                  if (v) {
+                    v.currentTime = 0;
+                    v.play().catch(() => {});
+                  }
+                }}
+              />
             );
           })}
         </div>
       )}
 
-      {/* Lightweight Add-to-Playlist Sheet */}
+      {/* Non-Blocking Client-Side 9:16 Export Progress Toast */}
+      {exportState ? (
+        <div
+          role="status"
+          style={{
+            position: 'fixed',
+            bottom: 24,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: Z_INDEX.TOAST,
+            padding: '10px 14px',
+            borderRadius: 9999,
+            backgroundColor: 'rgba(20, 20, 22, 0.92)',
+            backdropFilter: 'blur(10px)',
+            border: '1px solid rgba(52, 136, 136, 0.45)',
+            color: '#E5E5E7',
+            fontSize: 12.5,
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            boxShadow: '0 10px 30px rgba(0, 0, 0, 0.65)',
+          }}
+        >
+          <span>
+            Preparing 9:16 video… {Math.round(Math.max(0, Math.min(1, exportState.progress)) * 100)}%
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              exportAbortRef.current?.abort();
+              exportAbortRef.current = null;
+              setExportState(null);
+            }}
+            style={{
+              background: 'rgba(255, 255, 255, 0.12)',
+              border: 'none',
+              borderRadius: 9999,
+              padding: '4px 10px',
+              color: '#FFFFFF',
+              fontSize: 11.5,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      ) : null}
+
+      {/* Backdrop Switcher Sheet (virtual_extract only) */}
+      {backdropSheetOpen ? (
+        <div
+          onClick={() => setBackdropSheetOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: Z_INDEX.MODAL_CONTENT,
+            backgroundColor: 'rgba(10, 11, 12, 0.68)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: 360,
+              borderRadius: 16,
+              backgroundColor: 'rgba(20, 20, 22, 0.96)',
+              backdropFilter: 'blur(12px)',
+              border: '1px solid rgba(255, 255, 255, 0.14)',
+              padding: 18,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ color: '#FFFFFF', fontSize: 15.5, fontWeight: 700 }}>Backdrop Scene</span>
+              <button
+                type="button"
+                aria-label="Close Backdrop selector"
+                onClick={() => setBackdropSheetOpen(false)}
+                style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}
+              >
+                <Ionicons name="close" size={20} color="#8E9696" />
+              </button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              {BACKDROP_SCENE_OPTIONS.map((opt) => {
+                const selected = backdropSelection === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => {
+                      setBackdropSelection(opt.key);
+                      setBackdropSheetOpen(false);
+                    }}
+                    style={{
+                      height: 38,
+                      padding: '0 12px',
+                      borderRadius: 10,
+                      border: selected
+                        ? '1px solid #348888'
+                        : '1px solid rgba(255, 255, 255, 0.12)',
+                      backgroundColor: selected
+                        ? 'rgba(52, 136, 136, 0.22)'
+                        : 'rgba(255, 255, 255, 0.04)',
+                      color: selected ? '#6FB3B3' : '#E5E5E7',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Translation Language Switcher Sheet (virtual_extract only) */}
+      {translateSheetOpen ? (
+        <div
+          onClick={() => setTranslateSheetOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: Z_INDEX.MODAL_CONTENT,
+            backgroundColor: 'rgba(10, 11, 12, 0.68)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: 380,
+              maxHeight: '76dvh',
+              borderRadius: 16,
+              backgroundColor: 'rgba(20, 20, 22, 0.96)',
+              backdropFilter: 'blur(12px)',
+              border: '1px solid rgba(255, 255, 255, 0.14)',
+              padding: 18,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              overflow: 'hidden',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ color: '#FFFFFF', fontSize: 15.5, fontWeight: 700 }}>
+                Translation Language
+              </span>
+              <button
+                type="button"
+                aria-label="Close Translation selector"
+                onClick={() => setTranslateSheetOpen(false)}
+                style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}
+              >
+                <Ionicons name="close" size={20} color="#8E9696" />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {QUICK_TRANSLATION_LANGS.map((ql) => {
+                const selected = translationLang === ql.code;
+                return (
+                  <button
+                    key={ql.code}
+                    type="button"
+                    onClick={() => {
+                      setTranslationLang(ql.code);
+                      saveTranslationLangPref(ql.code);
+                      setTranslateSheetOpen(false);
+                    }}
+                    style={{
+                      height: 32,
+                      padding: '0 12px',
+                      borderRadius: 9999,
+                      border: selected
+                        ? '1px solid #348888'
+                        : '1px solid rgba(255, 255, 255, 0.14)',
+                      backgroundColor: selected
+                        ? 'rgba(52, 136, 136, 0.24)'
+                        : 'rgba(255, 255, 255, 0.05)',
+                      color: selected ? '#6FB3B3' : '#E5E5E7',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {ql.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 4 }}>
+              {LYRICS_LANGUAGE_GROUPS.filter((g) => g.id !== 'original').map((group) => (
+                <div key={group.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.06em',
+                      color: '#8E9696',
+                      marginTop: 4,
+                    }}
+                  >
+                    {group.label}
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                    {group.options.map((opt) => {
+                      const selected = translationLang === opt.code;
+                      return (
+                        <button
+                          key={opt.code}
+                          type="button"
+                          onClick={() => {
+                            setTranslationLang(opt.code);
+                            saveTranslationLangPref(opt.code);
+                            setTranslateSheetOpen(false);
+                          }}
+                          style={{
+                            padding: '8px 10px',
+                            borderRadius: 8,
+                            border: selected
+                              ? '1px solid #348888'
+                              : '1px solid rgba(255, 255, 255, 0.08)',
+                            backgroundColor: selected
+                              ? 'rgba(52, 136, 136, 0.18)'
+                              : 'rgba(255, 255, 255, 0.03)',
+                            color: selected ? '#6FB3B3' : '#E5E5E7',
+                            fontSize: 12.5,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                          }}
+                        >
+                          {opt.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Social Share Sheet */}
+      {shareSheetClip ? (
+        <div
+          onClick={() => setShareSheetClip(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: Z_INDEX.MODAL_CONTENT,
+            backgroundColor: 'rgba(10, 11, 12, 0.76)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: 380,
+              borderRadius: 14,
+              backgroundColor: LAWAIH_TOKENS.bgFlyout,
+              border: `1px solid ${LAWAIH_TOKENS.borderSubtle}`,
+              padding: 18,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+              <span style={{ color: LAWAIH_TOKENS.textHeading, fontSize: 16, fontWeight: 700 }}>
+                Share Clip
+              </span>
+              <button
+                type="button"
+                aria-label="Close share sheet"
+                onClick={() => setShareSheetClip(null)}
+                style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}
+              >
+                <Ionicons name="close" size={20} color={LAWAIH_TOKENS.textSubdued} />
+              </button>
+            </div>
+            {(() => {
+              const link =
+                shareSheetClip.deep_link ||
+                `https://lawaih.zainaxes.com/clips/${encodeURIComponent(shareSheetClip.track_id)}`;
+              const urls = buildSocialLinksFallback(link, shareSheetClip.title);
+              return (
+                <>
+                  {shareSheetClip.clip_source !== 'native_clip' ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const c = shareSheetClip;
+                        setShareSheetClip(null);
+                        void runVirtualClipExport(c, 'download');
+                      }}
+                      style={{
+                        height: 40,
+                        borderRadius: 8,
+                        border: 'none',
+                        backgroundColor: '#348888',
+                        color: '#FFFFFF',
+                        fontSize: 13.5,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                      }}
+                    >
+                      <Ionicons name="download-outline" size={16} color="#FFFFFF" />
+                      <span>Download 9:16 Video</span>
+                    </button>
+                  ) : shareSheetClip.video_url ? (
+                    <a
+                      href={resolveClipAudioUrl(shareSheetClip.video_url)}
+                      download
+                      onClick={() => setShareSheetClip(null)}
+                      style={{
+                        height: 40,
+                        borderRadius: 8,
+                        backgroundColor: '#348888',
+                        color: '#FFFFFF',
+                        fontSize: 13.5,
+                        fontWeight: 700,
+                        textDecoration: 'none',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                      }}
+                    >
+                      <Ionicons name="download-outline" size={16} color="#FFFFFF" />
+                      <span>Download Video</span>
+                    </a>
+                  ) : null}
+
+                  {[
+                    { label: 'Share to WhatsApp', href: urls.whatsapp, icon: 'logo-whatsapp' as const },
+                    { label: 'Share to Telegram', href: urls.telegram, icon: 'paper-plane-outline' as const },
+                    { label: 'Share to Facebook', href: urls.facebook, icon: 'logo-facebook' as const },
+                    { label: 'Share to X', href: urls.x, icon: 'logo-twitter' as const },
+                  ].map((s) => (
+                    <a
+                      key={s.label}
+                      href={s.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setShareSheetClip(null)}
+                      style={{
+                        height: 38,
+                        padding: '0 14px',
+                        borderRadius: 8,
+                        backgroundColor: LAWAIH_TOKENS.bgSurface,
+                        color: LAWAIH_TOKENS.textPrimary,
+                        fontSize: 13.5,
+                        fontWeight: 600,
+                        textDecoration: 'none',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                      }}
+                    >
+                      <Ionicons name={s.icon} size={17} color={LAWAIH_TOKENS.textSubdued} />
+                      <span>{s.label}</span>
+                    </a>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (navigator.clipboard?.writeText) {
+                        await navigator.clipboard.writeText(link).catch(() => {});
+                        showToast('Clip link copied to clipboard');
+                      }
+                      setShareSheetClip(null);
+                    }}
+                    style={{
+                      height: 38,
+                      padding: '0 14px',
+                      borderRadius: 8,
+                      border: `1px solid ${LAWAIH_TOKENS.borderSubtle}`,
+                      backgroundColor: 'transparent',
+                      color: LAWAIH_TOKENS.textPrimary,
+                      fontSize: 13.5,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                    }}
+                  >
+                    <Ionicons name="link-outline" size={17} color={LAWAIH_TOKENS.textSubdued} />
+                    <span>Copy Link</span>
+                  </button>
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Overflow Three-Dot Menu (Branches cleanly on native_clip vs virtual_extract) */}
+      {moreMenuClip ? (
+        <div
+          onClick={() => setMoreMenuClip(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: Z_INDEX.MODAL_CONTENT,
+            backgroundColor: 'rgba(10, 11, 12, 0.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <div
+            role="menu"
+            aria-label="Clip options"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: 320,
+              borderRadius: 12,
+              backgroundColor: LAWAIH_TOKENS.bgFlyout,
+              border: `1px solid ${LAWAIH_TOKENS.borderSubtle}`,
+              padding: 8,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 2,
+            }}
+          >
+            {[
+              ...(moreMenuClip.clip_source !== 'native_clip'
+                ? [
+                    {
+                      icon: 'play-circle-outline' as const,
+                      label: 'Listen Full Track',
+                      onPress: () => {
+                        const c = moreMenuClip;
+                        setMoreMenuClip(null);
+                        handleConvertToFullTrack(c);
+                      },
+                    },
+                    {
+                      icon: 'download-outline' as const,
+                      label:
+                        exportState?.trackId === moreMenuClip.track_id
+                          ? `Preparing (${Math.round((exportState.progress || 0) * 100)}%)`
+                          : 'Download 9:16 Video',
+                      onPress: () => {
+                        const c = moreMenuClip;
+                        setMoreMenuClip(null);
+                        void runVirtualClipExport(c, 'download');
+                      },
+                    },
+                    {
+                      icon: 'add-circle-outline' as const,
+                      label: 'Save to Playlist',
+                      onPress: () => {
+                        const c = moreMenuClip;
+                        setMoreMenuClip(null);
+                        setPlaylistPickerClip(c);
+                      },
+                    },
+                  ]
+                : []),
+              {
+                icon: 'link-outline' as const,
+                label: 'Copy Link',
+                onPress: async () => {
+                  const link =
+                    moreMenuClip.deep_link ||
+                    `https://lawaih.zainaxes.com/clips/${encodeURIComponent(moreMenuClip.track_id)}`;
+                  if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(link).catch(() => {});
+                    showToast('Clip link copied');
+                  }
+                  setMoreMenuClip(null);
+                },
+              },
+              {
+                icon: isCollectionItemSaved(
+                  'save_for_later',
+                  'clip',
+                  moreMenuClip.clip_id || moreMenuClip.track_id
+                )
+                  ? ('bookmark' as const)
+                  : ('bookmark-outline' as const),
+                label: isCollectionItemSaved(
+                  'save_for_later',
+                  'clip',
+                  moreMenuClip.clip_id || moreMenuClip.track_id
+                )
+                  ? 'Saved for Later'
+                  : 'Save for Later',
+                onPress: () => {
+                  const clipKeyId = moreMenuClip.clip_id || moreMenuClip.track_id;
+                  const wasSaved = isCollectionItemSaved('save_for_later', 'clip', clipKeyId);
+                  toggleSaveCollectionItem('save_for_later', 'clip', clipKeyId, {
+                    title: moreMenuClip.title,
+                    subtitle: moreMenuClip.reciter_name,
+                    cover_url: moreMenuClip.artwork_url || moreMenuClip.reciter_avatar_url || null,
+                    track_id: moreMenuClip.track_id,
+                  });
+                  showToast(wasSaved ? 'Removed from Save for Later' : 'Saved for later');
+                  setMoreMenuClip(null);
+                },
+              },
+              {
+                icon: isMuted ? ('volume-high-outline' as const) : ('volume-mute-outline' as const),
+                label: isMuted ? 'Unmute' : 'Mute',
+                onPress: () => {
+                  if (isMuted) {
+                    handleUnmuteTap();
+                    showToast('Clip unmuted');
+                  } else {
+                    setIsMuted(true);
+                    showToast('Clip muted');
+                  }
+                  setMoreMenuClip(null);
+                },
+              },
+              {
+                icon: 'thumbs-down-outline' as const,
+                label: 'Not Interested',
+                onPress: () => handleDislikeOrNotInterested(moreMenuClip),
+              },
+              ...(onNavigate
+                ? [
+                    {
+                      icon: 'person-outline' as const,
+                      label: 'Go to Creator Profile',
+                      onPress: () => {
+                        const slug =
+                          moreMenuClip.reciter_slug || slugifyLabel(moreMenuClip.reciter_name || 'scholar');
+                        setMoreMenuClip(null);
+                        onClose?.();
+                        onNavigate(`/scholar/${encodeURIComponent(slug)}`);
+                      },
+                    },
+                  ]
+                : []),
+              {
+                icon: 'flag-outline' as const,
+                label: 'Report',
+                onPress: () => {
+                  const tr = lamhatClipToTrack(moreMenuClip);
+                  setMoreMenuClip(null);
+                  openReportModal(tr);
+                },
+              },
+            ].map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                role="menuitem"
+                onClick={item.onPress}
+                style={{
+                  height: 38,
+                  padding: '0 12px',
+                  borderRadius: 8,
+                  border: 'none',
+                  backgroundColor: 'transparent',
+                  color: LAWAIH_TOKENS.textPrimary,
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  textAlign: 'left',
+                }}
+              >
+                <Ionicons name={item.icon} size={17} color={LAWAIH_TOKENS.textSubdued} />
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Add-to-Playlist Modal */}
       {playlistPickerClip ? (
         <div
           onClick={() => setPlaylistPickerClip(null)}
@@ -1401,7 +3506,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
             position: 'fixed',
             inset: 0,
             zIndex: Z_INDEX.MODAL_CONTENT,
-            backgroundColor: 'rgba(15, 17, 18, 0.72)',
+            backgroundColor: 'rgba(10, 11, 12, 0.76)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -1428,6 +3533,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
               </span>
               <button
                 type="button"
+                aria-label="Close playlist modal"
                 onClick={() => setPlaylistPickerClip(null)}
                 style={{
                   background: 'transparent',
@@ -1443,23 +3549,23 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
             <button
               type="button"
               onClick={async () => {
-                const pl = await createPlaylist('Saved from Lamhat');
+                const pl = await createPlaylist('Saved from Clips');
                 await addTrackToPlaylist(pl.id, playlistPickerClip.track_id);
-                showToast('Added to "Saved from Lamhat"');
+                showToast('Added to "Saved from Clips"');
                 setPlaylistPickerClip(null);
               }}
               style={{
                 height: 40,
                 borderRadius: 8,
-                border: '1px solid rgba(52, 136, 136,0.4)',
-                backgroundColor: 'rgba(52, 136, 136,0.12)',
-                color: ENCORE.accentGreen,
+                border: '1px solid rgba(52, 136, 136,0.45)',
+                backgroundColor: 'rgba(52, 136, 136,0.15)',
+                color: '#6FB3B3',
                 fontSize: 13,
                 fontWeight: 700,
                 cursor: 'pointer',
               }}
             >
-              + Create &quot;Saved from Lamhat&quot;
+              + Create &quot;Saved from Clips&quot;
             </button>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
@@ -1498,7 +3604,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
 const nativeStyles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: LAWAIH_TOKENS.bgVoid,
+    backgroundColor: '#0A0B0C',
     padding: 20,
     justifyContent: 'space-between',
   },
@@ -1517,7 +3623,7 @@ const nativeStyles = StyleSheet.create({
     padding: 8,
   },
   card: {
-    backgroundColor: LAWAIH_TOKENS.bgBase,
+    backgroundColor: '#141416',
     borderRadius: 16,
     padding: 20,
     gap: 12,
@@ -1529,21 +3635,21 @@ const nativeStyles = StyleSheet.create({
     fontWeight: '800',
   },
   clipSub: {
-    color: '#B3B3B3',
+    color: '#8E9696',
     fontSize: 14,
   },
   fullBtn: {
     marginTop: 8,
     height: 46,
     borderRadius: 999,
-    backgroundColor: ENCORE.accentGreen,
+    backgroundColor: '#348888',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
   fullBtnText: {
-    color: LAWAIH_TOKENS.bgVoid,
+    color: '#FFFFFF',
     fontWeight: '800',
     fontSize: 15,
   },

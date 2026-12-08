@@ -12,12 +12,12 @@ import {
   signOutCreator,
   submitModerationReport,
 } from '../../services/creatorService';
-import { CreatorLandingScreen } from './CreatorLandingScreen';
+import { CreatorLandingScreen, MarketingPageKey } from './CreatorLandingScreen';
+import { CreatorGuidelinesScreen } from '../CreatorGuidelinesScreen';
 import { CreatorLoginScreen } from './CreatorLoginScreen';
 import { CreatorOnboardingScreen } from './CreatorOnboardingScreen';
 import { CreatorStudioScreen, StudioSection } from './CreatorStudioScreen';
 import { CreatorAdminScreen } from './CreatorAdminScreen';
-import { MarketingPageKey } from './CreatorLandingScreen';
 import { bindNativeOAuthListeners } from '../../platform/authAdapter';
 import { LAWAIH_TOKENS } from '../../theme/tokens';
 
@@ -218,14 +218,33 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
     normalizedSub === '/admin/uploads';
 
   const isEditorialPage =
-    Boolean(EDITORIAL_PAGE_MAP[normalizedSub]) ||
-    (!isStudioRoute && !isAdminRoute && normalizedSub !== '/login');
+    normalizedSub !== '/guide' &&
+    (Boolean(EDITORIAL_PAGE_MAP[normalizedSub]) ||
+      (!isStudioRoute && !isAdminRoute && normalizedSub !== '/login'));
 
   const renderContent = () => {
     const isOAuthCallback =
       typeof window !== 'undefined' &&
       (window.location.search.includes('code=') ||
         window.location.hash.includes('access_token='));
+
+    if (normalizedSub === '/guide') {
+      return (
+        <CreatorGuidelinesScreen
+          onNavigate={(path) => {
+            if (path === '/upload') {
+              navigateCreator('/upload');
+            } else if (path === '/dmca') {
+              if (typeof window !== 'undefined') {
+                window.open('https://lawaih.zainaxes.com/dmca', '_blank', 'noopener,noreferrer');
+              }
+            } else {
+              onNavigateAppPath(path);
+            }
+          }}
+        />
+      );
+    }
 
     // Public editorial landing, about, events, legal, and creator doc pages
     const editorialPageKey = EDITORIAL_PAGE_MAP[normalizedSub];

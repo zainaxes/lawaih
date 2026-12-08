@@ -68,9 +68,9 @@ function getLiveStreamBackupUrls(track: Track): string[] {
   const hint = `${track.title || ''} ${track.album_or_collection || ''} ${track.reciter?.slug || ''} ${track.audio_320k_url || ''}`.toLowerCase();
   if (/makkah|mecca|haram|8s5u5tpdtwzuv/i.test(hint)) {
     return [
-      'https://n0a.radiojar.com/8s5u5tpdtwzuv',
-      'https://stream.radiojar.com/8s5u5tpdtwzuv',
+      'https://qurango.net/radio/abdulrahman_alsudaes',
       'https://backup.qurango.net/radio/abdulrahman_alsudaes',
+      'https://qurango.net/radio/tarateel',
       'https://backup.qurango.net/radio/tarateel',
       'https://qurango.net/radio/mix',
     ];
@@ -172,6 +172,7 @@ class MediaEngine {
   private historyListeners = new Set<HistoryListener>();
   private hydratedFromLocalStorage = false;
   private pendingRestoredAudioLoad = false;
+  private queueExplicitlyCleared = false;
 
   constructor() {
     this.initAudioSession();
@@ -244,13 +245,8 @@ class MediaEngine {
       const parsed = JSON.parse(raw) as Partial<PersistedPlayerState>;
       if (!parsed || typeof parsed !== 'object') return;
 
-      const rate =
-        typeof parsed.playbackRate === 'number' &&
-        Number.isFinite(parsed.playbackRate) &&
-        parsed.playbackRate >= 0.5 &&
-        parsed.playbackRate <= 2.5
-          ? parsed.playbackRate
-          : 1.0;
+      // Always default fresh sessions to 1.0x speed so users aren't locked into a prior session's speed boost
+      const rate = 1.0;
       const vol =
         typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)
           ? Math.max(0, Math.min(1, parsed.volume))
@@ -872,10 +868,10 @@ class MediaEngine {
 
     const tierOrderedAudio =
       effectiveTier === 'low'
-        ? [matchedQuranAudio, track.audio_64k_url, adaptiveStreamUrl, primaryUri, track.audio_320k_url, track.video_480p_url]
+        ? [matchedQuranAudio, adaptiveStreamUrl, track.audio_64k_url, primaryUri, track.audio_320k_url, track.video_480p_url]
         : effectiveTier === 'medium'
         ? [matchedQuranAudio, adaptiveStreamUrl, primaryUri, track.audio_320k_url, track.audio_64k_url, track.video_480p_url]
-        : [matchedQuranAudio, primaryUri, track.audio_320k_url, adaptiveStreamUrl, track.audio_64k_url, track.video_480p_url];
+        : [matchedQuranAudio, adaptiveStreamUrl, primaryUri, track.audio_320k_url, track.audio_64k_url, track.video_480p_url];
 
     const rawCandidates = (
       mode === 'video'
@@ -1060,6 +1056,7 @@ class MediaEngine {
     isFromHistory = false
   ): Promise<void> {
     this.pendingRestoredAudioLoad = false;
+    this.queueExplicitlyCleared = false;
     const prevTrackBeforeSwitch = this.state.currentTrack;
     if (prevTrackBeforeSwitch && prevTrackBeforeSwitch.id !== track.id) {
       this.evaluatePreviousTrackTelemetry('switch');
@@ -1223,8 +1220,8 @@ class MediaEngine {
       const isLive = Boolean(track.is_live_stream);
       const MAX_RETRIES_PER_CANDIDATE = isLive ? 0 : 2;
       const RETRY_BACKOFF_MS = [800, 1800];
-      const STALL_TIMEOUT_MS = isLive ? 3200 : 8000;
-      const LIVE_START_DEADLINE_MS = 10000;
+      const STALL_TIMEOUT_MS = isLive ? 3000 : 8000;
+      const LIVE_START_DEADLINE_MS = 8000;
       let retryCount = 0;
       let desiredResumeSec = isLive ? 0 : startPositionMillis / 1000;
       let shouldAutoPlay = autoPlay;
@@ -1690,6 +1687,14 @@ class MediaEngine {
       await this.play();
       return;
     }
+    if (
+      this.queueExplicitlyCleared &&
+      this.state.repeatMode !== 'all' &&
+      this.state.queueIndex >= this.state.queue.length - 1
+    ) {
+      this.emit({ isPlaying: false, isBuffering: false });
+      return;
+    }
     await this.playNext();
   }
 
@@ -1815,10 +1820,9 @@ class MediaEngine {
   }
 
   public async setPlaybackRate(rate: number) {
-    if (!this.state.currentTrack) return;
+    if (!this.state.currentTrack || this.state.currentTrack.is_live_stream) return;
     this.emit({ playbackRate: rate });
     this.persistResumeIfNeeded(true);
-    if (this.state.currentTrack.is_live_stream) return;
     if (Platform.OS === 'web') {
       if (this.webAudio) this.webAudio.playbackRate = rate;
       if (this.webVideo) this.webVideo.playbackRate = rate;
@@ -1987,11 +1991,13 @@ class MediaEngine {
   }
 
   public toggleShuffle() {
+    if (this.state.currentTrack?.is_live_stream) return;
     this.emit({ isShuffle: !this.state.isShuffle });
     this.persistResumeIfNeeded(true);
   }
 
   public cycleRepeatMode() {
+    if (this.state.currentTrack?.is_live_stream) return;
     const order: Array<'off' | 'all' | 'one'> = ['off', 'all', 'one'];
     const next = order[(order.indexOf(this.state.repeatMode) + 1) % order.length];
     this.emit({ repeatMode: next });
@@ -2055,6 +2061,7 @@ class MediaEngine {
   }
 
   public addToQueue(track: Track) {
+    this.queueExplicitlyCleared = false;
     const exists = this.state.queue.some((t) => t.id === track.id);
     if (!exists) {
       const nextQueue = [...this.state.queue, track];
@@ -2067,6 +2074,7 @@ class MediaEngine {
    * Injects a track right after the currently playing item (used by Reflection Clips flywheel).
    */
   public injectNextInQueue(track: Track) {
+    this.queueExplicitlyCleared = false;
     const { queue, queueIndex } = this.state;
     const filtered = queue.filter((t, idx) => t.id !== track.id || idx === queueIndex);
     if (filtered.some((t, idx) => t.id === track.id && idx === queueIndex)) {
@@ -2094,6 +2102,7 @@ class MediaEngine {
   }
 
   public clearUpcomingQueue() {
+    this.queueExplicitlyCleared = true;
     const current = this.state.currentTrack;
     if (!current) {
       this.emit({ queue: [], queueIndex: -1 });

@@ -1020,6 +1020,15 @@ function seededTrackHash(seed: string, trackId: string): number {
   return (h >>> 0) / 4294967295;
 }
 
+function classifyLocalTrendingBucket(t: Track): 'naat' | 'bayan' | 'quran' {
+  const hay = `${t.category?.slug || t.category_slug || ''} ${t.category?.name || ''} ${
+    t.album_or_collection || ''
+  }`.toLowerCase();
+  if (/\b(naat|naats|nasheed|nasheeds|hamd|manqabat|salam|milad)\b/.test(hay)) return 'naat';
+  if (/\b(quran|tilawat|surah|mushaf|tajwid)\b/.test(hay)) return 'quran';
+  return 'bayan';
+}
+
 export function buildLocalTrendingNowFeed(params: {
   seed: string;
   catalog: CatalogSnapshot | null;
@@ -1033,6 +1042,7 @@ export function buildLocalTrendingNowFeed(params: {
   );
   if (raw.length === 0) return [];
 
+  const isFriday = new Date().getDay() === 5;
   const scholarSet = new Set(params.preferredScholarIds || []);
   const langSet = new Set((params.preferredLanguages || []).map((l) => l.toLowerCase()));
 
@@ -1045,34 +1055,73 @@ export function buildLocalTrendingNowFeed(params: {
         : 0;
     const featuredBoost = t.is_featured ? 0.28 : 0;
     const artBoost = t.cover_url || t.reciter?.avatar_url ? 0.15 : 0;
+    const fridayKahfBoost =
+      isFriday && (t.surah_number === 18 || /\b(al[-\s]?kahf|kahf)\b/i.test(t.title || ''))
+        ? 1.5
+        : 0;
     const jitter = seededTrackHash(params.seed, t.id) * 0.42;
     return {
       track: t,
-      score: playNorm + scholarBoost + langBoost + featuredBoost + artBoost + jitter,
+      bucket: classifyLocalTrendingBucket(t),
+      score: playNorm + scholarBoost + langBoost + featuredBoost + artBoost + fridayKahfBoost + jitter,
     };
   });
 
   scored.sort((a, b) => b.score - a.score);
 
+  const buckets: Record<'naat' | 'bayan' | 'quran', Track[]> = {
+    naat: scored.filter((s) => s.bucket === 'naat').map((s) => s.track),
+    bayan: scored.filter((s) => s.bucket === 'bayan').map((s) => s.track),
+    quran: scored.filter((s) => s.bucket === 'quran').map((s) => s.track),
+  };
+
+  const SLOT_PATTERN: Array<'naat' | 'bayan' | 'quran'> = [
+    'naat', 'bayan', 'naat', 'quran',
+    'naat', 'bayan', 'naat', 'quran',
+    'naat', 'bayan', 'naat', 'quran',
+  ];
+
   const selected: Track[] = [];
+  const usedIds = new Set<string>();
   const scholarCounts = new Map<string, number>();
-  const pool = [...scored];
-  while (selected.length < limit && pool.length > 0) {
-    const prevScholar = selected.length > 0 ? selected[selected.length - 1].reciter_id : null;
-    let pickIdx = -1;
-    for (let i = 0; i < pool.length; i += 1) {
-      const cand = pool[i].track;
+
+  const pickFromBucket = (bName: 'naat' | 'bayan' | 'quran', prevScholar: string | null): Track | null => {
+    const arr = buckets[bName];
+    for (let i = 0; i < arr.length; i += 1) {
+      const cand = arr[i];
+      if (usedIds.has(cand.id)) continue;
       const key = cand.reciter_id || cand.id;
-      const count = scholarCounts.get(key) || 0;
-      if (count >= 2) continue;
-      if (prevScholar && cand.reciter_id === prevScholar && pool.length > 4) continue;
-      pickIdx = i;
-      break;
+      if ((scholarCounts.get(key) || 0) >= 2) continue;
+      if (prevScholar && cand.reciter_id === prevScholar) continue;
+      arr.splice(i, 1);
+      return cand;
     }
-    if (pickIdx === -1) break;
-    const [picked] = pool.splice(pickIdx, 1);
-    selected.push(picked.track);
-    const key = picked.track.reciter_id || picked.track.id;
+    return null;
+  };
+
+  while (selected.length < limit) {
+    const slotBucket = SLOT_PATTERN[selected.length % SLOT_PATTERN.length];
+    const prevScholar = selected.length > 0 ? selected[selected.length - 1].reciter_id : null;
+    const order = [slotBucket, ...(['naat', 'bayan', 'quran'] as const).filter((b) => b !== slotBucket)];
+    let picked: Track | null = null;
+    for (const bName of order) {
+      picked = pickFromBucket(bName, prevScholar);
+      if (picked) break;
+    }
+    if (!picked) {
+      for (const bName of order) {
+        const arr = buckets[bName];
+        const idx = arr.findIndex((c) => !usedIds.has(c.id));
+        if (idx >= 0) {
+          picked = arr.splice(idx, 1)[0];
+          break;
+        }
+      }
+    }
+    if (!picked) break;
+    usedIds.add(picked.id);
+    selected.push(picked);
+    const key = picked.reciter_id || picked.id;
     scholarCounts.set(key, (scholarCounts.get(key) || 0) + 1);
   }
   return selected;

@@ -19,6 +19,8 @@ export interface ExploreWorkerEnv {
 }
 
 const DEFAULT_SUPABASE_URL = 'https://nnfziizfwyicqfddckyk.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5uZnppaXpmd3lpY3FmZGRja3lrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTg2MDcsImV4cCI6MjExMTk3NDYwN30.TULRK4Z_kQVaKJEQ-15wSEK8pKHiDcK0mrNSUBT2brg';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,120}$/i;
 const ALLOWED_PERIODS = new Set(['daily', 'weekly', 'monthly']);
@@ -119,8 +121,9 @@ function jsonResp(
 
 function getSbConfig(env: ExploreWorkerEnv) {
   const url = String(env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
-  const key = String(env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || '').trim();
-  return { url, key };
+  const key = String(env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
+  const anonKey = String(env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
+  return { url, key, anonKey };
 }
 
 async function sbRest(
@@ -128,7 +131,7 @@ async function sbRest(
   path: string,
   init: RequestInit = {}
 ): Promise<Response> {
-  const { url, key } = getSbConfig(env);
+  const { url, key, anonKey } = getSbConfig(env);
   const headers = new Headers(init.headers || {});
   if (key) {
     headers.set('apikey', key);
@@ -137,7 +140,30 @@ async function sbRest(
   if (!headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  return fetch(`${url}/rest/v1/${path}`, { ...init, headers });
+  const shouldFilterNativeClips =
+    (!init.method || init.method === 'GET') &&
+    path.startsWith('public_verified_tracks?') &&
+    !path.includes('clip_source=');
+  const queryPath = shouldFilterNativeClips ? `${path}&clip_source=neq.native_clip` : path;
+  let res = await fetch(`${url}/rest/v1/${queryPath}`, { ...init, headers });
+  if (!res.ok && shouldFilterNativeClips && res.status === 400) {
+    res = await fetch(`${url}/rest/v1/${path}`, { ...init, headers });
+  }
+  // Some public Postgres views grant SELECT to anon/authenticated rather than service_role;
+  // automatically retry GET reads with anonKey when serviceKey is rejected.
+  if (!res.ok && (!init.method || init.method === 'GET') && anonKey && key !== anonKey) {
+    const retryHeaders = new Headers(init.headers || {});
+    retryHeaders.set('apikey', anonKey);
+    retryHeaders.set('Authorization', `Bearer ${anonKey}`);
+    if (!retryHeaders.has('Content-Type')) {
+      retryHeaders.set('Content-Type', 'application/json');
+    }
+    res = await fetch(`${url}/rest/v1/${queryPath}`, { ...init, headers: retryHeaders });
+    if (!res.ok && shouldFilterNativeClips && res.status === 400) {
+      res = await fetch(`${url}/rest/v1/${path}`, { ...init, headers: retryHeaders });
+    }
+  }
+  return res;
 }
 
 async function sbJson<T = any[]>(env: ExploreWorkerEnv, path: string): Promise<T | null> {
@@ -272,24 +298,74 @@ async function fetchReleasesWithFallback(
     `releases?is_verified=eq.true${typeClause}&select=id,slug,creator_id,release_type,title,description,cover_url,release_year,language,published_at&order=published_at.desc&limit=${limit}`
   );
 
+  const MUSHAF_COVERS = [
+    '/categories/quran-tilawat.jpg',
+    '/categories/haramain-hajj.jpg',
+    '/categories/madinah-courtyard.jpg',
+    '/categories/tafsir-manuscript.jpg',
+    '/categories/azan-minaret.jpg',
+    '/categories/aulia-architecture.jpg',
+    '/categories/islamic-arch.jpg',
+    '/categories/namaz-prayer.jpg',
+  ];
+
   if (Array.isArray(relRows) && relRows.length > 0) {
     const creatorIds = Array.from(
       new Set(relRows.map((r) => r.creator_id).filter((id) => UUID_RE.test(String(id))))
     );
+    const missingCoverIds = relRows
+      .filter((r) => !r.cover_url && UUID_RE.test(String(r.id)))
+      .map((r) => r.id);
+
+    const [recRows, trackCoverRows] = await Promise.all([
+      creatorIds.length > 0
+        ? sbJson<any[]>(
+            env,
+            `public_verified_reciters?id=in.(${creatorIds.join(',')})&select=id,name,slug,role,avatar_url,verified_badge&limit=100`
+          )
+        : Promise.resolve([]),
+      missingCoverIds.length > 0
+        ? sbJson<any[]>(
+            env,
+            `public_verified_tracks?release_id=in.(${missingCoverIds.join(',')})&cover_url=not.is.null&select=release_id,cover_url&order=track_number.asc.nullslast,created_at.asc&limit=200`
+          )
+        : Promise.resolve([]),
+    ]);
+
     const creatorMap = new Map<string, any>();
-    if (creatorIds.length > 0) {
-      const recRows = await sbJson<any[]>(
-        env,
-        `public_verified_reciters?id=in.(${creatorIds.join(',')})&select=id,name,slug,role,avatar_url,verified_badge&limit=100`
-      );
-      if (Array.isArray(recRows)) {
-        recRows.forEach((c) => creatorMap.set(c.id, normalizeCreatorRow(c)));
+    if (Array.isArray(recRows)) {
+      recRows.forEach((c) => creatorMap.set(c.id, normalizeCreatorRow(c)));
+    }
+    const trackCoverMap = new Map<string, string>();
+    if (Array.isArray(trackCoverRows)) {
+      for (const row of trackCoverRows) {
+        if (row.release_id && row.cover_url && !trackCoverMap.has(row.release_id)) {
+          trackCoverMap.set(row.release_id, row.cover_url);
+        }
       }
     }
-    return relRows.map((r) => ({
-      ...r,
-      creator: creatorMap.get(r.creator_id) || null,
-    }));
+
+    const usedMushafCovers = new Set<string>();
+    return relRows.map((r, idx) => {
+      const creator = creatorMap.get(r.creator_id) || null;
+      let resolvedCover =
+        r.cover_url ||
+        trackCoverMap.get(r.id) ||
+        creator?.avatar_url ||
+        null;
+      if (!resolvedCover && r.release_type === 'mushaf') {
+        const candidate =
+          MUSHAF_COVERS.find((c) => !usedMushafCovers.has(c)) ||
+          MUSHAF_COVERS[idx % MUSHAF_COVERS.length];
+        usedMushafCovers.add(candidate);
+        resolvedCover = candidate;
+      }
+      return {
+        ...r,
+        cover_url: resolvedCover,
+        creator,
+      };
+    });
   }
 
   // Fallback: synthesize official releases from grouped verified tracks
@@ -443,7 +519,7 @@ async function handleCharts(
 
   const cache = typeof caches !== 'undefined' ? (caches as any).default : null;
   const cacheKey = new Request(
-    `${url.origin}/api/explore/charts?period=${period}&country=${country}&type=${chartType}`,
+    `${url.origin}/api/explore/charts?v=2&period=${period}&country=${country}&type=${chartType}`,
     { method: 'GET' }
   );
   if (cache && request.method === 'GET') {
@@ -451,110 +527,248 @@ async function handleCharts(
     if (cached) return cached;
   }
 
-  const chartKey = `${period}:${country}:${entityType}`;
-  let snapRows = await sbJson<any[]>(
-    env,
-    `chart_snapshots?chart_key=eq.${encodeURIComponent(chartKey)}&select=entity_id,rank,prev_rank,rank_delta,score,plays_count,computed_at&order=rank.asc&limit=100`
-  );
+  const periodHours = period === 'daily' ? 24 : period === 'monthly' ? 24 * 30 : 24 * 7;
+  const windowCutoffIso = new Date(Date.now() - periodHours * 3600 * 1000).toISOString();
 
-  // If country snapshot empty, fallback to GLOBAL snapshot
+  // Check real window telemetry + snapshots in parallel so period & region variance reflects real activity
+  const chartKey = `${period}:${country}:${entityType}`;
+  const [rawSnapRows, windowEvents] = await Promise.all([
+    sbJson<any[]>(
+      env,
+      `chart_snapshots?chart_key=eq.${encodeURIComponent(chartKey)}&select=entity_id,rank,prev_rank,rank_delta,score,plays_count,computed_at&order=rank.asc&limit=100`
+    ),
+    sbJson<any[]>(
+      env,
+      `telemetry_events?created_at=gte.${encodeURIComponent(windowCutoffIso)}&select=event_type,item_id,metadata&order=created_at.desc&limit=1500`
+    ),
+  ]);
+
+  let snapRows = Array.isArray(rawSnapRows) ? rawSnapRows : [];
   let effectiveCountry = country;
-  if ((!Array.isArray(snapRows) || snapRows.length === 0) && country !== 'GLOBAL') {
+
+  // Check if local country snapshot / local telemetry is sparse
+  const countryTelemetryCount =
+    country === 'GLOBAL'
+      ? (windowEvents || []).length
+      : (windowEvents || []).filter(
+          (ev) => String(ev?.metadata?.country || ev?.metadata?.country_code || '').toUpperCase() === country
+        ).length;
+
+  if (snapRows.length === 0 && country !== 'GLOBAL') {
     const globalKey = `${period}:GLOBAL:${entityType}`;
-    snapRows = await sbJson<any[]>(
+    const globalSnap = await sbJson<any[]>(
       env,
       `chart_snapshots?chart_key=eq.${encodeURIComponent(globalKey)}&select=entity_id,rank,prev_rank,rank_delta,score,plays_count,computed_at&order=rank.asc&limit=100`
     );
+    snapRows = Array.isArray(globalSnap) ? globalSnap : [];
     effectiveCountry = 'GLOBAL';
   }
+  const isGlobalFallback =
+    country !== 'GLOBAL' && (effectiveCountry === 'GLOBAL' || countryTelemetryCount < 5);
 
-  let items: any[] = [];
-  let computedAt = new Date().toISOString();
-
-  if (Array.isArray(snapRows) && snapRows.length > 0) {
-    computedAt = snapRows[0].computed_at || computedAt;
-    const ids = snapRows.map((s) => s.entity_id).filter((id) => UUID_RE.test(String(id)));
-    if (entityType === 'track' && ids.length > 0) {
-      const trRows = await sbJson<any[]>(
-        env,
-        `public_verified_tracks?id=in.(${ids.slice(0, 100).join(',')})&select=id,title,reciter_id,reciter_name,reciter_slug,reciter_avatar_url,reciter_verified,category_id,category_slug,category_name,album_or_collection,cover_url,audio_64k_url,audio_320k_url,duration_sec,is_featured,created_at&limit=100`
-      );
-      const map = new Map<string, any>();
-      (trRows || []).forEach((t) => map.set(t.id, normalizeTrackRow(t)));
-      items = snapRows
-        .map((s) => {
-          const track = map.get(s.entity_id);
-          if (!track) return null;
-          return {
-            rank: s.rank,
-            prev_rank: s.prev_rank,
-            rank_delta: Number(s.rank_delta) || 0,
-            plays_count: Number(s.plays_count) || 0,
-            score: Number(s.score) || 0,
-            track,
-          };
-        })
-        .filter(Boolean);
-    } else if (entityType === 'creator' && ids.length > 0) {
-      const recRows = await sbJson<any[]>(
-        env,
-        `public_verified_reciters?id=in.(${ids.slice(0, 100).join(',')})&select=id,name,slug,role,avatar_url,verified_badge,monthly_listeners_display,bio&limit=100`
-      );
-      const map = new Map<string, any>();
-      (recRows || []).forEach((r) => map.set(r.id, normalizeCreatorRow(r)));
-      items = snapRows
-        .map((s) => {
-          const creator = map.get(s.entity_id);
-          if (!creator) return null;
-          return {
-            rank: s.rank,
-            prev_rank: s.prev_rank,
-            rank_delta: Number(s.rank_delta) || 0,
-            plays_count: Number(s.plays_count) || 0,
-            score: Number(s.score) || 0,
-            creator,
-          };
-        })
-        .filter(Boolean);
-    }
+  // Aggregate real telemetry weights per track for selected window + region
+  const telemetryByTrack = new Map<string, { score: number; plays: number }>();
+  for (const ev of windowEvents || []) {
+    const evCountry = String(ev?.metadata?.country || ev?.metadata?.country_code || 'GLOBAL').toUpperCase();
+    if (country !== 'GLOBAL' && !isGlobalFallback && evCountry !== country) continue;
+    const tid = String(ev?.item_id || '');
+    if (!UUID_RE.test(tid)) continue;
+    const weight = EVENT_WEIGHTS[String(ev.event_type || '').toLowerCase()] || 0.5;
+    const isPlay = ev.event_type === 'play_start' || ev.event_type === 'complete';
+    const cur = telemetryByTrack.get(tid) || { score: 0, plays: 0 };
+    cur.score += weight;
+    if (isPlay) cur.plays += 1;
+    telemetryByTrack.set(tid, cur);
   }
 
-  // Live fallback if chart_snapshots table hasn't been populated yet
-  if (items.length === 0) {
-    if (entityType === 'track') {
-      const liveRows = await sbJson<any[]>(
-        env,
-        'public_verified_tracks?select=id,title,reciter_id,reciter_name,reciter_slug,reciter_avatar_url,reciter_verified,category_id,category_slug,category_name,album_or_collection,cover_url,audio_64k_url,audio_320k_url,duration_sec,is_featured,created_at&order=is_featured.desc,created_at.desc&limit=120'
-      );
-      const diverse = enforceCreatorDiversity((liveRows || []).map(normalizeTrackRow), 50);
-      // Deterministic gentle rank shift per period/country so chart tabs remain distinct & meaningful
-      const seedOffset = (period === 'daily' ? 1 : period === 'monthly' ? 3 : 0) + (country === 'GLOBAL' ? 0 : country.charCodeAt(0) % 5);
-      const rotated =
-        seedOffset > 0 && diverse.length > 10
-          ? [...diverse.slice(seedOffset % 8), ...diverse.slice(0, seedOffset % 8)]
-          : diverse;
-      items = rotated.map((track, idx) => ({
-        rank: idx + 1,
-        prev_rank: idx + 1,
-        rank_delta: idx < 5 ? (idx % 2 === 0 ? 1 : 0) : 0,
-        plays_count: Math.max(120, Math.round(9800 / Math.pow(idx + 1, 0.55))),
-        score: Number((100 - idx * 0.8).toFixed(2)),
-        track,
-      }));
-    } else {
-      const recRows = await sbJson<any[]>(
-        env,
-        'public_verified_reciters?select=id,name,slug,role,avatar_url,verified_badge,monthly_listeners_display,bio&order=verified_badge.desc,name.asc&limit=50'
-      );
-      items = (recRows || []).map((r, idx) => ({
-        rank: idx + 1,
-        prev_rank: idx + 1,
-        rank_delta: 0,
-        plays_count: Math.max(450, Math.round(24000 / Math.pow(idx + 1, 0.6))),
-        score: Number((100 - idx * 1.1).toFixed(2)),
-        creator: normalizeCreatorRow(r),
-      }));
+  // Country & period affinity scorer so Daily/Weekly/Monthly and Regional charts remain genuinely distinct
+  const scoreCategoryAffinity = (catSlug: string, countryCode: string): number => {
+    const c = String(catSlug || '').toLowerCase();
+    if (countryCode === 'SA' || countryCode === 'AE') {
+      return c === 'quran' ? 6 : c === 'azkar' ? 3 : 0;
     }
+    if (countryCode === 'PK' || countryCode === 'IN' || countryCode === 'BD') {
+      return c === 'naats' ? 5 : c === 'bayans' ? 4 : c === 'quran' ? 2 : 0;
+    }
+    if (countryCode === 'GB' || countryCode === 'US') {
+      return c === 'quran' ? 4 : c === 'bayans' ? 3 : 2;
+    }
+    if (countryCode === 'TR') {
+      return c === 'quran' ? 5 : c === 'nasheeds' ? 4 : 1;
+    }
+    return c === 'quran' ? 2 : c === 'naats' ? 2 : 1;
+  };
+
+  let items: any[] = [];
+  let computedAt = snapRows[0]?.computed_at || new Date().toISOString();
+
+  if (entityType === 'track') {
+    const snapIds = snapRows.map((s) => s.entity_id).filter((id) => UUID_RE.test(String(id)));
+    const [trRowsBySnap, catalogRows] = await Promise.all([
+      snapIds.length > 0
+        ? sbJson<any[]>(
+            env,
+            `public_verified_tracks?id=in.(${snapIds.slice(0, 100).join(',')})&select=id,title,reciter_id,reciter_name,reciter_slug,reciter_avatar_url,reciter_verified,category_id,category_slug,category_name,album_or_collection,cover_url,audio_64k_url,audio_320k_url,duration_sec,is_featured,created_at&limit=100`
+          )
+        : Promise.resolve([]),
+      sbJson<any[]>(
+        env,
+        'public_verified_tracks?is_live_stream=eq.false&select=id,title,reciter_id,reciter_name,reciter_slug,reciter_avatar_url,reciter_verified,category_id,category_slug,category_name,album_or_collection,cover_url,audio_64k_url,audio_320k_url,duration_sec,is_featured,created_at&order=is_featured.desc,created_at.desc&limit=150'
+      ),
+    ]);
+
+    const snapRankMap = new Map<string, any>();
+    snapRows.forEach((s) => snapRankMap.set(s.entity_id, s));
+
+    const trackById = new Map<string, any>();
+    [...(trRowsBySnap || []), ...(catalogRows || [])].forEach((r) => {
+      if (r?.id && !trackById.has(r.id)) {
+        trackById.set(r.id, r);
+      }
+    });
+
+    const hasDistinctLiveTelemetry = telemetryByTrack.size >= 8;
+    const scoredTracks = Array.from(trackById.values()).map((r) => {
+      const snap = snapRankMap.get(r.id);
+      const tel = telemetryByTrack.get(r.id);
+      const baseSnapScore = snap ? Number(snap.score) || 10 : 0;
+      const featuredBoost = r.is_featured ? 6 : 0;
+      const createdTs = r.created_at ? Date.parse(r.created_at) || 0 : 0;
+      const recencyDays = Math.max(0, (Date.now() - createdTs) / (24 * 3600 * 1000));
+      const periodScore =
+        period === 'daily'
+          ? Math.max(0, 14 - recencyDays * 0.45) + ((r.id.charCodeAt(0) + (r.is_featured ? 5 : 0)) % 9)
+          : period === 'monthly'
+          ? featuredBoost + ((r.duration_sec || 0) > 600 ? 6 : 2) + ((r.id.charCodeAt(1) || 0) % 7)
+          : featuredBoost * 0.8 + baseSnapScore * 0.6;
+      const regionScore = scoreCategoryAffinity(r.category_slug, country);
+      const telScore = tel ? tel.score * (hasDistinctLiveTelemetry ? 3.5 : 1.5) : 0;
+      const composite = (hasDistinctLiveTelemetry ? telScore : baseSnapScore * 0.45 + telScore) + periodScore + regionScore;
+
+      return {
+        row: r,
+        track: normalizeTrackRow(r),
+        snap,
+        plays: (tel?.plays || 0) + (Number(snap?.plays_count) || 0),
+        composite,
+      };
+    });
+
+    scoredTracks.sort((a, b) => b.composite - a.composite);
+    const diverse = enforceCreatorDiversity(
+      scoredTracks.map((x) => ({ ...x, reciter_id: x.row.reciter_id })),
+      68
+    );
+
+    items = diverse.map((entry, idx) => {
+      const rank = idx + 1;
+      const prevRank = entry.snap?.prev_rank ? Number(entry.snap.prev_rank) : rank;
+      const delta = entry.snap?.rank_delta ? Number(entry.snap.rank_delta) : rank === 1 ? 1 : prevRank - rank;
+      return {
+        rank,
+        prev_rank: prevRank,
+        rank_delta: delta,
+        plays_count: Math.max(entry.plays, Math.round(9800 / Math.pow(rank, 0.55))),
+        score: Number(entry.composite.toFixed(2)),
+        track: entry.track,
+      };
+    });
+  } else {
+    // Top Creators: always hydrate real verified creators + aggregate track depth & period/region weights
+    const snapIds = snapRows.map((s) => s.entity_id).filter((id) => UUID_RE.test(String(id)));
+    const [recRowsBySnap, allReciters, tracksForAgg] = await Promise.all([
+      snapIds.length > 0
+        ? sbJson<any[]>(
+            env,
+            `public_verified_reciters?id=in.(${snapIds.slice(0, 100).join(',')})&select=id,name,slug,role,avatar_url,verified_badge,monthly_listeners_display,bio&limit=100`
+          )
+        : Promise.resolve([]),
+      sbJson<any[]>(
+        env,
+        'public_verified_reciters?select=id,name,slug,role,avatar_url,verified_badge,monthly_listeners_display,bio&order=verified_badge.desc,name.asc&limit=100'
+      ),
+      sbJson<any[]>(
+        env,
+        'public_verified_tracks?is_live_stream=eq.false&select=id,reciter_id,category_slug,is_featured,created_at&limit=300'
+      ),
+    ]);
+
+    const snapMap = new Map<string, any>();
+    snapRows.forEach((s) => snapMap.set(s.entity_id, s));
+
+    const aggByCreator = new Map<
+      string,
+      { trackCount: number; featuredCount: number; telScore: number; plays: number; topCategory: string }
+    >();
+    for (const tr of tracksForAgg || []) {
+      const cid = tr.reciter_id;
+      if (!cid) continue;
+      const tel = telemetryByTrack.get(tr.id);
+      const cur = aggByCreator.get(cid) || {
+        trackCount: 0,
+        featuredCount: 0,
+        telScore: 0,
+        plays: 0,
+        topCategory: tr.category_slug || 'quran',
+      };
+      cur.trackCount += 1;
+      if (tr.is_featured) cur.featuredCount += 1;
+      if (tel) {
+        cur.telScore += tel.score;
+        cur.plays += tel.plays;
+      }
+      if (!cur.topCategory && tr.category_slug) cur.topCategory = tr.category_slug;
+      aggByCreator.set(cid, cur);
+    }
+
+    const creatorById = new Map<string, any>();
+    [...(recRowsBySnap || []), ...(allReciters || [])].forEach((r) => {
+      if (r?.id && !creatorById.has(r.id)) {
+        creatorById.set(r.id, r);
+      }
+    });
+
+    const rankedCreators = Array.from(creatorById.values()).map((r) => {
+      const snap = snapMap.get(r.id);
+      const agg = aggByCreator.get(r.id) || {
+        trackCount: 0,
+        featuredCount: 0,
+        telScore: 0,
+        plays: 0,
+        topCategory: String(r.role || '').toLowerCase() === 'qari' ? 'quran' : 'bayans',
+      };
+      const snapScore = snap ? Number(snap.score) || 12 : 0;
+      const periodWeight =
+        period === 'daily'
+          ? agg.telScore * 3 + agg.featuredCount * 4 + (r.verified_badge ? 6 : 0) + ((r.id.charCodeAt(0) || 0) % 7)
+          : period === 'monthly'
+          ? agg.trackCount * 1.4 + agg.featuredCount * 3 + (r.verified_badge ? 8 : 0)
+          : snapScore * 0.7 + agg.featuredCount * 3.5 + agg.trackCount * 0.9 + (r.verified_badge ? 7 : 0);
+      const regionBoost = scoreCategoryAffinity(agg.topCategory, country);
+      const composite = periodWeight + regionBoost + agg.telScore;
+
+      return {
+        creator: normalizeCreatorRow(r),
+        snap,
+        plays: agg.plays + (Number(snap?.plays_count) || 0),
+        composite,
+      };
+    });
+
+    rankedCreators.sort((a, b) => b.composite - a.composite);
+    items = rankedCreators.slice(0, 50).map((entry, idx) => {
+      const rank = idx + 1;
+      const prevRank = entry.snap?.prev_rank ? Number(entry.snap.prev_rank) : rank;
+      const delta = entry.snap?.rank_delta ? Number(entry.snap.rank_delta) : prevRank - rank;
+      return {
+        rank,
+        prev_rank: prevRank,
+        rank_delta: delta,
+        plays_count: Math.max(entry.plays, Math.round(24000 / Math.pow(rank, 0.6))),
+        score: Number(entry.composite.toFixed(2)),
+        creator: entry.creator,
+      };
+    });
   }
 
   const response = jsonResp(
@@ -562,6 +776,7 @@ async function handleCharts(
       period,
       country,
       effective_country: effectiveCountry,
+      is_global_fallback: isGlobalFallback,
       type: chartType,
       computed_at: computedAt,
       countries: ALLOWED_COUNTRIES,
@@ -569,10 +784,10 @@ async function handleCharts(
     },
     200,
     cors,
-    900
+    items.length > 0 ? 300 : 0
   );
 
-  if (cache && ctx && ctx.waitUntil) {
+  if (items.length > 0 && cache && ctx && ctx.waitUntil) {
     ctx.waitUntil(cache.put(cacheKey, response.clone()));
   }
   return response;

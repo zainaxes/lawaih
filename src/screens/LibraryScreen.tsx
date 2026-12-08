@@ -17,6 +17,8 @@ import { CoverMosaic } from '../components/encore/CoverMosaic';
 import { EncoreCard } from '../components/encore/EncoreCard';
 import { EncoreTrackRow } from '../components/encore/EncoreTrackRow';
 import { MigrationImporter } from '../components/MigrationImporter';
+import { RestoreBackupModal } from '../components/RestoreBackupModal';
+import { cleanTrackTitle } from '../services/artworkResolver';
 import { getCanonicalScholarAvatar, normalizeBookTitle } from '../utils/catalogHygiene';
 import { LAWAIH_TOKENS } from '../theme/tokens';
 
@@ -45,7 +47,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
 
   const {
     catalog,
-    likedTrackIds,
+    likedTracks,
     playlists,
     createPlaylist,
     followedScholarIds,
@@ -55,7 +57,6 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
     deleteBookDownload,
     playTrack,
     exportBackupJson,
-    importBackupJson,
     showToast,
   } = useLawaih();
 
@@ -63,8 +64,11 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
     initialTab === 'offline' ? 'offline' : 'all'
   );
   const [migrationOpen, setMigrationOpen] = useState<boolean>(false);
+  const [restoreModalOpen, setRestoreModalOpen] = useState<boolean>(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState<boolean>(false);
-  const importInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
+  const [storageEstimate, setStorageEstimate] = useState<{ usage: number; quota: number } | null>(null);
+  const deleteTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   useEffect(() => {
     setFilter(initialTab === 'offline' ? 'offline' : 'all');
@@ -77,13 +81,76 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
     return map;
   }, [catalog, downloads]);
 
-  const likedTracks = useMemo(
-    () =>
-      likedTrackIds
-        .map((id) => tracksById.get(id))
-        .filter((t): t is Track => Boolean(t)),
-    [likedTrackIds, tracksById]
-  );
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof navigator === 'undefined' || !navigator.storage?.estimate) {
+      return;
+    }
+    let active = true;
+    navigator.storage
+      .estimate()
+      .then((est) => {
+        if (!active) return;
+        const usage = typeof est.usage === 'number' ? est.usage : 0;
+        const quota = typeof est.quota === 'number' ? est.quota : 0;
+        setStorageEstimate({ usage, quota });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [downloads.length, offlineBooks.length]);
+
+  useEffect(() => {
+    return () => {
+      deleteTimersRef.current.forEach((timer, trackId) => {
+        clearTimeout(timer);
+        deleteDownload(trackId).catch(() => {});
+      });
+      deleteTimersRef.current.clear();
+    };
+  }, [deleteDownload]);
+
+  const visibleDownloads = useMemo(() => {
+    const hidden = new Set(pendingDeleteIds);
+    return downloads
+      .filter((d) => !hidden.has(d.trackId))
+      .map((d) => ({
+        ...d,
+        track: {
+          ...d.track,
+          title: cleanTrackTitle(d.track.title, 'Untitled Recitation'),
+        },
+      }));
+  }, [downloads, pendingDeleteIds]);
+
+  const handleRequestRemoveDownload = (trackId: string, title: string) => {
+    const existingTimer = deleteTimersRef.current.get(trackId);
+    if (existingTimer) clearTimeout(existingTimer);
+
+    setPendingDeleteIds((prev) => (prev.includes(trackId) ? prev : [...prev, trackId]));
+
+    const timer = setTimeout(() => {
+      deleteTimersRef.current.delete(trackId);
+      setPendingDeleteIds((prev) => prev.filter((id) => id !== trackId));
+      deleteDownload(trackId).catch(() => {});
+    }, 5000);
+
+    deleteTimersRef.current.set(trackId, timer);
+
+    showToast(`Removed "${cleanTrackTitle(title)}" from offline`, {
+      actionLabel: 'Undo',
+      durationMs: 5000,
+      onAction: () => {
+        const pending = deleteTimersRef.current.get(trackId);
+        if (pending) {
+          clearTimeout(pending);
+          deleteTimersRef.current.delete(trackId);
+        }
+        setPendingDeleteIds((prev) => prev.filter((id) => id !== trackId));
+        showToast('Offline track restored');
+      },
+    });
+  };
 
   const followedScholars = useMemo(() => {
     const set = new Set(followedScholarIds);
@@ -91,10 +158,10 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
   }, [catalog, followedScholarIds]);
 
   const totalOfflineBytes = useMemo(() => {
-    const audioBytes = downloads.reduce((s, d) => s + (d.fileSizeBytes || 0), 0);
+    const audioBytes = visibleDownloads.reduce((s, d) => s + (d.fileSizeBytes || 0), 0);
     const bookBytes = offlineBooks.reduce((s, b) => s + (b.fileSizeBytes || 0), 0);
     return audioBytes + bookBytes;
-  }, [downloads, offlineBooks]);
+  }, [visibleDownloads, offlineBooks]);
 
   const handleCreatePlaylist = async () => {
     const pl = await createPlaylist(`My Playlist #${playlists.length + 1}`);
@@ -118,17 +185,6 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
       }
     } catch {
       showToast('Could not export library backup');
-    }
-  };
-
-  const handleImportFile = async (file: File | null | undefined) => {
-    if (!file) return;
-    try {
-      const text = await file.text();
-      await importBackupJson(text);
-      showToast('Library backup restored');
-    } catch {
-      showToast('Invalid backup file');
     }
   };
 
@@ -168,8 +224,9 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
               {filter === 'offline' ? 'Offline Downloads' : 'Your Library'}
             </h1>
             <div style={{ color: ENCORE.textSecondary, fontSize: 13, marginTop: 4 }}>
-              {likedTracks.length} liked · {playlists.length} playlists ·{' '}
-              {downloads.length + offlineBooks.length} offline ({formatBytesMB(totalOfflineBytes)})
+              {likedTracks.length} liked · {playlists.length}{' '}
+              {playlists.length === 1 ? 'playlist' : 'playlists'} ·{' '}
+              {visibleDownloads.length + offlineBooks.length} offline ({formatBytesMB(totalOfflineBytes)})
             </div>
           </div>
 
@@ -182,17 +239,6 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
               position: 'relative',
             }}
           >
-            <input
-              ref={importInputRef}
-              type="file"
-              accept="application/json,.json"
-              style={{ display: 'none' }}
-              onChange={(e) => {
-                handleImportFile(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-
             <button
               type="button"
               onClick={() => setMigrationOpen(true)}
@@ -294,7 +340,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                       {
                         label: 'Restore Backup JSON',
                         icon: 'cloud-upload-outline' as const,
-                        action: () => importInputRef.current?.click(),
+                        action: () => setRestoreModalOpen(true),
                       },
                       {
                         label: 'Live Halqah',
@@ -466,7 +512,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                         {pl.name}
                       </div>
                       <div style={{ color: ENCORE.textSecondary, fontSize: 13, marginTop: 2 }}>
-                        Playlist · {pl.trackIds.length} tracks
+                        Playlist · {pl.trackIds.length} {pl.trackIds.length === 1 ? 'track' : 'tracks'}
                       </div>
                     </div>
                   </div>
@@ -589,18 +635,67 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
         {/* Offline Downloads Manager */}
         {filter === 'offline' || filter === 'all' ? (
           <section>
-            <h2
-              style={{
-                margin: '0 0 12px',
-                color: ENCORE.textPrimary,
-                fontSize: 20,
-                fontWeight: 700,
-              }}
-            >
-              Offline Storage ({formatBytesMB(totalOfflineBytes)})
-            </h2>
+            <div style={{ marginBottom: 14 }}>
+              <h2
+                style={{
+                  margin: '0 0 8px',
+                  color: ENCORE.textPrimary,
+                  fontSize: 20,
+                  fontWeight: 700,
+                }}
+              >
+                Offline Storage ({formatBytesMB(totalOfflineBytes)})
+              </h2>
+              {(() => {
+                const usedBytes = Math.max(totalOfflineBytes, storageEstimate?.usage || 0);
+                const quotaBytes = Math.max(
+                  512 * 1024 * 1024,
+                  storageEstimate?.quota || 0,
+                  usedBytes * 2
+                );
+                const pct =
+                  totalOfflineBytes > 0
+                    ? Math.min(100, Math.max(3, (totalOfflineBytes / quotaBytes) * 100))
+                    : storageEstimate?.usage
+                    ? Math.min(100, Math.max(2, (storageEstimate.usage / quotaBytes) * 100))
+                    : 0;
+                return (
+                  <div style={{ maxWidth: 420 }}>
+                    <div
+                      role="progressbar"
+                      aria-label="Offline storage usage"
+                      aria-valuenow={Math.round(pct)}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      style={{
+                        width: '100%',
+                        height: 6,
+                        borderRadius: 9999,
+                        backgroundColor: 'rgba(229, 229, 231, 0.1)',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: `${pct}%`,
+                          height: '100%',
+                          borderRadius: 9999,
+                          backgroundColor: '#348888',
+                          transition: 'width 200ms ease',
+                        }}
+                      />
+                    </div>
+                    {storageEstimate?.quota ? (
+                      <div style={{ color: ENCORE.textSecondary, fontSize: 11.5, marginTop: 5 }}>
+                        {formatBytesMB(totalOfflineBytes)} saved · {formatBytesMB(storageEstimate.quota)} device quota available
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })()}
+            </div>
 
-            {downloads.length === 0 && offlineBooks.length === 0 ? (
+            {visibleDownloads.length === 0 && offlineBooks.length === 0 ? (
               <div
                 style={{
                   padding: 24,
@@ -614,11 +709,11 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {downloads.map((dl) => (
+                {visibleDownloads.map((dl) => (
                   <div
                     key={dl.trackId}
                     className="encore-track-row"
-                    onClick={() => playTrack(dl.track, downloads.map((d) => d.track))}
+                    onClick={() => playTrack(dl.track, visibleDownloads.map((d) => d.track))}
                     style={{
                       height: 60,
                       padding: '0 12px',
@@ -640,9 +735,8 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                       size={44}
                       borderRadius={4}
                     />
-                    <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
                       <div
-                        dir="auto"
                         style={{
                           color: ENCORE.textPrimary,
                           fontSize: 14.5,
@@ -650,11 +744,13 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
+                          textAlign: 'left',
+                          unicodeBidi: 'plaintext',
                         }}
                       >
                         {dl.track.title}
                       </div>
-                      <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>
+                      <div style={{ color: ENCORE.textSecondary, fontSize: 12, textAlign: 'left' }}>
                         {dl.track.reciter?.name || 'Audio'} · {formatBytesMB(dl.fileSizeBytes)}
                       </div>
                     </div>
@@ -663,7 +759,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                       aria-label="Remove offline track"
                       onClick={(e) => {
                         e.stopPropagation();
-                        deleteDownload(dl.trackId);
+                        handleRequestRemoveDownload(dl.trackId, dl.track.title);
                       }}
                       style={{
                         background: 'transparent',
@@ -704,9 +800,8 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                       height={50}
                       borderRadius={4}
                     />
-                    <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
                       <div
-                        dir="auto"
                         style={{
                           color: ENCORE.textPrimary,
                           fontSize: 14.5,
@@ -714,12 +809,13 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
+                          textAlign: 'left',
                           unicodeBidi: 'plaintext',
                         }}
                       >
                         {normalizeBookTitle(ob.book.title)}
                       </div>
-                      <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>
+                      <div style={{ color: ENCORE.textSecondary, fontSize: 12, textAlign: 'left' }}>
                         Offline PDF · {formatBytesMB(ob.fileSizeBytes)}
                       </div>
                     </div>
@@ -831,6 +927,21 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
             ))}
           </div>
         </section>
+
+        <RestoreBackupModal
+          visible={restoreModalOpen}
+          onClose={() => setRestoreModalOpen(false)}
+        />
+        <MigrationImporter
+          visible={migrationOpen}
+          onClose={() => setMigrationOpen(false)}
+          onComplete={({ playlistId }) => {
+            setMigrationOpen(false);
+            if (playlistId) {
+              onNavigate(`/playlist/${encodeURIComponent(playlistId)}`);
+            }
+          }}
+        />
       </div>
     );
   }

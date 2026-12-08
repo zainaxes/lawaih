@@ -15,6 +15,7 @@ export interface ContextMenuModalProps {
   onClose: () => void;
   onNavigate: (path: string) => void;
   onToggleQueue?: () => void;
+  onOpenFullPlayer?: () => void;
   onOpenCarMode?: () => void;
   onOpenConnect?: () => void;
 }
@@ -35,6 +36,7 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
   onClose,
   onNavigate,
   onToggleQueue,
+  onOpenFullPlayer,
   onOpenCarMode,
   onOpenConnect,
 }) => {
@@ -42,6 +44,8 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
     playback,
     likedTrackIds,
     toggleLike,
+    isCollectionItemSaved,
+    toggleSaveCollectionItem,
     addToQueue,
     playNextInQueue,
     removeTrackFromQueueById,
@@ -49,7 +53,8 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
     openSaveToPlaylist,
     openDownloadSheet,
     openReportModal,
-    openStatsForNerds,
+    setVolume,
+    toggleMute,
     setSleepTimer,
     setLoopPointA,
     setLoopPointB,
@@ -106,7 +111,11 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
   );
   const showPlayerTools = source === 'player' || isCurrentTrack;
 
-  const creatorRole = resolveScholarRole(track.reciter);
+  const categoryTag = track.category?.slug || track.category_slug;
+  const creatorRole = resolveScholarRole(
+    track.reciter,
+    categoryTag ? [categoryTag] : null
+  );
   const creatorRoleLabel = getScholarRoleLabel(creatorRole);
   const hasAlbumRelease =
     Boolean(track.album_or_collection) &&
@@ -142,6 +151,18 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
           ? `Copied link at ${formatPosition(sec)}`
           : 'Track link copied'
       );
+    }
+    onClose();
+  };
+
+  const handleEmbed = () => {
+    const trackUrl = `https://lawaih.zainaxes.com/track/${encodeURIComponent(track.id)}`;
+    const embedUrl = `https://lawaih.zainaxes.com/embed/track/${encodeURIComponent(track.id)}`;
+    const safeTitle = String(track.title || 'Lawaih Track').replace(/"/g, '&quot;');
+    const snippet = `<iframe src="${embedUrl}" width="100%" height="152" frameborder="0" allow="autoplay; clipboard-write" loading="lazy" title="${safeTitle} — Lawaih"></iframe>\n<p><a href="${trackUrl}" target="_blank" rel="noopener">Listen on Lawaih</a></p>`;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(snippet).catch(() => {});
+      showToast('Embed snippet copied');
     }
     onClose();
   };
@@ -303,20 +324,20 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
         </div>
 
         {/* Radio & Queue Actions */}
-        {renderRow('radio-outline', 'Start mix', () => {
+        {renderRow('radio-outline', 'Start Mix', () => {
           onClose();
           startTrackMix(track);
         }, { accent: true })}
-        {renderRow('play-skip-forward-outline', 'Play next', () => {
+        {renderRow('play-skip-forward-outline', 'Play Next', () => {
           playNextInQueue(track);
           onClose();
         })}
-        {renderRow('list-outline', 'Add to queue', () => {
+        {renderRow('list-outline', 'Add to Queue', () => {
           addToQueue(track);
           onClose();
         })}
         {isInUpcomingQueue
-          ? renderRow('remove-circle-outline', 'Remove from queue', () => {
+          ? renderRow('remove-circle-outline', 'Remove from Queue', () => {
               removeTrackFromQueueById(track.id);
               onClose();
             })
@@ -327,14 +348,31 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
         {/* Library & Offline Actions */}
         {renderRow(
           isLiked ? 'heart' : 'heart-outline',
-          isLiked ? 'Remove from liked reflections' : 'Add to liked reflections',
+          isLiked ? 'Remove from Liked' : 'Add to Liked',
           () => {
             toggleLike(track.id);
             onClose();
           },
           { active: isLiked }
         )}
-        {renderRow('bookmark-outline', 'Save to playlist', () => {
+        {renderRow(
+          isCollectionItemSaved('save_for_later', 'track', track.id)
+            ? 'bookmark'
+            : 'bookmark-outline',
+          isCollectionItemSaved('save_for_later', 'track', track.id)
+            ? 'Saved for Later'
+            : 'Save for Later',
+          () => {
+            toggleSaveCollectionItem('save_for_later', 'track', track.id, {
+              title: track.title,
+              subtitle: track.reciter?.name,
+              cover_url: track.cover_url,
+            });
+            onClose();
+          },
+          { active: isCollectionItemSaved('save_for_later', 'track', track.id) }
+        )}
+        {renderRow('add-circle-outline', 'Save to Playlist', () => {
           onClose();
           openSaveToPlaylist(track);
         })}
@@ -500,9 +538,90 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
             ) : null}
 
             {onToggleQueue
-              ? renderRow('layers-outline', `Queue (${playback.queue.length})`, () => {
+              ? (() => {
+                  const upNextCount = Math.max(
+                    0,
+                    playback.queue.length - (playback.queueIndex >= 0 ? playback.queueIndex + 1 : 0)
+                  );
+                  return renderRow('layers-outline', `Queue (${upNextCount})`, () => {
+                    onClose();
+                    onToggleQueue();
+                  });
+                })()
+              : null}
+
+            {/* Compact Inline Volume Control */}
+            {(() => {
+              const effVol = playback.isMuted ? 0 : playback.volume;
+              const pct = Math.round(effVol * 100);
+              const volIcon: keyof typeof Ionicons.glyphMap =
+                pct === 0
+                  ? 'volume-mute-outline'
+                  : pct < 50
+                  ? 'volume-low-outline'
+                  : 'volume-medium-outline';
+              return (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '6px 14px',
+                  }}
+                >
+                  <button
+                    type="button"
+                    aria-label={playback.isMuted ? 'Unmute' : 'Mute'}
+                    onClick={toggleMute}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: LAWAIH_TOKENS.textSubdued,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Ionicons name={volIcon} size={17} color="currentColor" />
+                  </button>
+                  <input
+                    type="range"
+                    aria-label="Volume"
+                    min={0}
+                    max={100}
+                    value={pct}
+                    onChange={(e) => setVolume(Number(e.target.value) / 100)}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      accentColor: LAWAIH_TOKENS.accentPrimary,
+                      cursor: 'pointer',
+                      height: 4,
+                    }}
+                  />
+                  <span
+                    style={{
+                      ...TABULAR_NUMS_STYLE,
+                      minWidth: 32,
+                      textAlign: 'right',
+                      color: LAWAIH_TOKENS.textSubdued,
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                    }}
+                  >
+                    {pct}%
+                  </span>
+                </div>
+              );
+            })()}
+
+            {onOpenFullPlayer
+              ? renderRow('expand-outline', 'Expand Full Player', () => {
                   onClose();
-                  onToggleQueue();
+                  onOpenFullPlayer();
                 })
               : null}
             {onOpenCarMode
@@ -548,9 +667,10 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
 
         {divider}
 
-        {/* Share (with optional timestamp toggle), Report, Stats for nerds */}
+        {/* Share (with optional timestamp toggle), Embed & Report */}
         <div style={{ padding: '2px 0' }}>
           {renderRow('share-social-outline', 'Share', handleShare)}
+          {renderRow('code-slash-outline', 'Embed', handleEmbed)}
           {isCurrentTrack && playback.positionMillis > 1000 && !track.is_live_stream ? (
             <label
               style={{
@@ -579,10 +699,6 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
         {renderRow('flag-outline', 'Report', () => {
           onClose();
           openReportModal(track);
-        })}
-        {renderRow('analytics-outline', 'Stats for nerds', () => {
-          onClose();
-          openStatsForNerds(track);
         })}
       </div>
     </div>

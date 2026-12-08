@@ -50,7 +50,14 @@ function parseRangeHeader(rawRange, size) {
 }
 
 export async function onRequestOptions() {
-  return new Response(null, { status: 204, headers: API_CORS_HEADERS });
+  return new Response(null, {
+    status: 204,
+    headers: {
+      ...API_CORS_HEADERS,
+      'Access-Control-Allow-Origin': '*',
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+    },
+  });
 }
 
 export async function onRequest(context) {
@@ -69,6 +76,54 @@ export async function onRequest(context) {
     .join('/')
     .replace(/^\/+/, '');
 
+  const buildFallbackManifest = () =>
+    new Response(
+      JSON.stringify(
+        {
+          version: 1,
+          fallback: true,
+          madinah: [
+            { id: 'fb-madinah-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/naat-madinah.webp', durationSec: 18, width: 720, height: 1280 },
+            { id: 'fb-madinah-2', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/madinah-courtyard.webp', durationSec: 18, width: 720, height: 1280 },
+          ],
+          makkah: [
+            { id: 'fb-makkah-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/haramain-hajj.webp', durationSec: 18, width: 720, height: 1280 },
+          ],
+          mosque: [
+            { id: 'fb-mosque-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/islamic-arch.webp', durationSec: 18, width: 720, height: 1280 },
+            { id: 'fb-mosque-2', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/aulia-architecture.webp', durationSec: 18, width: 720, height: 1280 },
+            { id: 'fb-mosque-3', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/azan-minaret.webp', durationSec: 18, width: 720, height: 1280 },
+          ],
+          nature: [
+            { id: 'fb-nature-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/dua-ramzan.webp', durationSec: 18, width: 720, height: 1280 },
+          ],
+          rain: [
+            { id: 'fb-rain-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/namaz-prayer.webp', durationSec: 18, width: 720, height: 1280 },
+          ],
+          night: [
+            { id: 'fb-night-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/meraj-aqsa.webp', durationSec: 18, width: 720, height: 1280 },
+          ],
+          minimal: [],
+        },
+        null,
+        2
+      ),
+      {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'public, max-age=60',
+          'Cross-Origin-Resource-Policy': 'cross-origin',
+          ...API_CORS_HEADERS,
+          'Access-Control-Allow-Origin': '*',
+        },
+      }
+    );
+
+  if (key === 'clips-bg/manifest.json' && !env?.LAWAIH_MEDIA) {
+    return buildFallbackManifest();
+  }
+
   if (!key || key.includes('..') || !env?.LAWAIH_MEDIA) {
     return new Response(JSON.stringify({ error: 'R2 object not found' }), {
       status: 404,
@@ -78,6 +133,9 @@ export async function onRequest(context) {
 
   const head = await env.LAWAIH_MEDIA.head(key);
   if (!head) {
+    if (key === 'clips-bg/manifest.json') {
+      return buildFallbackManifest();
+    }
     return new Response(JSON.stringify({ error: 'Object not found' }), {
       status: 404,
       headers: { 'Content-Type': 'application/json; charset=utf-8', ...API_CORS_HEADERS },
@@ -92,7 +150,9 @@ export async function onRequest(context) {
     'Cache-Control': 'public, max-age=31536000, immutable',
     'ETag': head.httpEtag,
     'X-Content-Type-Options': 'nosniff',
+    'Cross-Origin-Resource-Policy': 'cross-origin',
     ...API_CORS_HEADERS,
+    'Access-Control-Allow-Origin': '*',
   };
 
   const rangeHeader = request.headers.get('range');

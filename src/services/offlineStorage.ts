@@ -4,6 +4,7 @@ import NetInfo from '@react-native-community/netinfo';
 import * as FileSystem from 'expo-file-system';
 import localforage from 'localforage';
 import { DownloadQuality, OfflineTrackRecord, Track } from '../types/catalog';
+import { cleanTrackTitle } from './artworkResolver';
 import { isCapacitorNative, isTauriDesktop } from '../platform/detect';
 import {
   removeOfflineMedia,
@@ -120,15 +121,21 @@ export async function getDownloadedTracks(): Promise<OfflineTrackRecord[]> {
       const rows = await db.getAllAsync(
         'SELECT * FROM offline_tracks ORDER BY downloaded_at DESC'
       );
-      return rows.map((r: any) => ({
-        trackId: r.track_id,
-        quality: r.quality as DownloadQuality,
-        localUri: r.local_uri,
-        isVideo: Boolean(r.is_video),
-        fileSizeBytes: Number(r.file_size_bytes) || 0,
-        downloadedAt: Number(r.downloaded_at),
-        track: JSON.parse(r.track_json) as Track,
-      }));
+      return rows.map((r: any) => {
+        const parsedTrack = JSON.parse(r.track_json) as Track;
+        return {
+          trackId: r.track_id,
+          quality: r.quality as DownloadQuality,
+          localUri: r.local_uri,
+          isVideo: Boolean(r.is_video),
+          fileSizeBytes: Number(r.file_size_bytes) || 0,
+          downloadedAt: Number(r.downloaded_at),
+          track: {
+            ...parsedTrack,
+            title: cleanTrackTitle(parsedTrack.title, 'Untitled Recitation'),
+          },
+        };
+      });
     }
   }
 
@@ -136,7 +143,17 @@ export async function getDownloadedTracks(): Promise<OfflineTrackRecord[]> {
     const raw = await AsyncStorage.getItem(INDEX_KEY);
     if (!raw) return [];
     const list = JSON.parse(raw) as OfflineTrackRecord[];
-    return list.sort((a, b) => b.downloadedAt - a.downloadedAt);
+    return list
+      .map((item) => ({
+        ...item,
+        track: item.track
+          ? {
+              ...item.track,
+              title: cleanTrackTitle(item.track.title, 'Untitled Recitation'),
+            }
+          : item.track,
+      }))
+      .sort((a, b) => b.downloadedAt - a.downloadedAt);
   } catch {
     return [];
   }

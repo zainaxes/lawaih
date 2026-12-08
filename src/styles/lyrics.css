@@ -1,0 +1,114 @@
+/* Lawaih v2 Lyrics Typography & 60fps Sync Highlight Styles */
+
+.lawaih-script-urdu,
+.lawaih-script-urdu * {
+  font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Mehr Nastaliq Web', 'Noto Naskh Arabic', serif;
+  direction: rtl;
+  text-align: right;
+  letter-spacing: 0 !important;
+  word-spacing: 0.08em;
+  line-height: 2.55 !important;
+  padding-block: 0.35em;
+  overflow: visible !important;
+  font-weight: 500;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+}
+
+.lawaih-script-persian,
+.lawaih-script-persian * {
+  font-family: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif;
+  direction: rtl;
+  text-align: right;
+  letter-spacing: 0 !important;
+  word-spacing: 0.06em;
+  line-height: 2.4 !important;
+  padding-block: 0.3em;
+  overflow: visible !important;
+  font-weight: 500;
+}
+
+.lawaih-script-arabic,
+.lawaih-script-arabic * {
+  font-family: 'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', serif;
+  direction: rtl;
+  text-align: right;
+  letter-spacing: 0 !important;
+  line-height: 2.15;
+  padding-block: 0.2em;
+  overflow: visible !important;
+  font-weight: 400;
+}
+
+.lawaih-script-latin {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  direction: ltr;
+  text-align: left;
+  letter-spacing: -0.015em;
+  line-height: 1.5;
+}
+
+.lawaih-script-devanagari {
+  font-family: 'Noto Sans Devanagari', 'Plus Jakarta Sans', sans-serif;
+  direction: ltr;
+  text-align: left;
+  letter-spacing: 0;
+  line-height: 1.8;
+}
+
+.lawaih-script-bengali {
+  font-family: 'Noto Sans Bengali', 'Plus Jakarta Sans', sans-serif;
+  direction: ltr;
+  text-align: left;
+  letter-spacing: 0;
+  line-height: 1.85;
+}
+
+.lawaih-lyric-line {
+  position: relative;
+  overflow: visible !important;
+  transition: color 180ms ease, opacity 180ms ease, background-color 180ms ease;
+}
+
+.lawaih-lyric-line[data-line-active="true"] {
+  color: #FFFFFF;
+}
+
+.lawaih-lyric-line[data-line-active="false"] {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Constant font-weight/size eliminates Nastaleeq glyph breaking & horizontal layout jump */
+.lawaih-word {
+  display: inline;
+  font-weight: inherit !important;
+  font-size: inherit !important;
+  letter-spacing: inherit !important;
+  transition: color 85ms linear, text-shadow 120ms ease;
+}
+
+.lawaih-word[data-state="active"] {
+  color: #6FB3B3 !important;
+  text-shadow: 0 0 18px rgba(52, 136, 136, 0.42);
+}
+
+.lawaih-word[data-state="past"] {
+  color: #FFFFFF !important;
+}
+
+.lawaih-word[data-state="future"] {
+  color: rgba(255, 255, 255, 0.72) !important;
+}
+
+.lawaih-trans-subline {
+  margin-top: 8px;
+  font-size: 0.62em;
+  color: rgba(255, 255, 255, 0.88);
+  transition: opacity 180ms ease;
+}
+
+.lawaih-trans-subline.lawaih-script-urdu,
+.lawaih-trans-subline.lawaih-script-persian {
+  font-size: 0.68em;
+  line-height: 2.45 !important;
+  padding-block: 0.3em;
+}

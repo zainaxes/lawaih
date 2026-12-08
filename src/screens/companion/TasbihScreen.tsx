@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Platform,
   SafeAreaView,
@@ -22,16 +22,16 @@ interface TasbihScreenProps {
   onBack: () => void;
 }
 
-const PRESET_AZKAR = [
-  'Durood-e-Ibrahim',
-  'SubhanAllah',
-  'Alhamdulillah',
-  'Allahu Akbar',
-  'Astaghfirullah',
-  'Ya Hayyu Ya Qayyum',
+const PRESET_AZKAR: Array<{ label: string; arabic: string }> = [
+  { label: 'Durood-e-Ibrahim', arabic: 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ' },
+  { label: 'SubhanAllah', arabic: 'سُبْحَانَ اللَّهِ' },
+  { label: 'Alhamdulillah', arabic: 'الْحَمْدُ لِلَّهِ' },
+  { label: 'Allahu Akbar', arabic: 'اللَّهُ أَكْبَرُ' },
+  { label: 'Astaghfirullah', arabic: 'أَسْتَغْفِرُ اللَّهَ' },
+  { label: 'Ya Hayyu Ya Qayyum', arabic: 'يَا حَيُّ يَا قَيُّومُ' },
 ];
 
-const TARGETS = [33, 100, 313, 1000, 0];
+const TARGETS = [33, 99, 100, 313, 1000, 0];
 
 const RING_SIZE = 260;
 const STROKE_WIDTH = 12;
@@ -54,31 +54,62 @@ export const TasbihScreen: React.FC<TasbihScreenProps> = ({ onBack }) => {
     getTasbihState().then(setState);
   }, []);
 
-  const persist = (next: TasbihState) => {
+  const persist = useCallback((next: TasbihState) => {
     setState(next);
     saveTasbihState(next).catch(() => {});
-  };
+  }, []);
 
-  const handleTap = () => {
+  const handleTap = useCallback(() => {
     setConfirmReset(false);
-    const nextCount = state.count + 1;
-    const hitTarget = state.target > 0 && nextCount === state.target;
+    setState((prev) => {
+      const nextCount = prev.count + 1;
+      const hitTarget = prev.target > 0 && nextCount === prev.target;
 
-    if (Platform.OS !== 'web') {
-      if (hitTarget) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      } else {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      if (Platform.OS !== 'web') {
+        if (hitTarget) {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        } else {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        }
       }
-    }
 
-    persist({
-      ...state,
-      count: nextCount,
-      dailyTotal: state.dailyTotal + 1,
-      dailyDate: new Date().toISOString().slice(0, 10),
+      const next: TasbihState = {
+        ...prev,
+        count: nextCount,
+        dailyTotal: prev.dailyTotal + 1,
+        dailyDate: new Date().toISOString().slice(0, 10),
+      };
+      saveTasbihState(next).catch(() => {});
+      return next;
     });
-  };
+  }, []);
+
+  const handleTapRef = useRef(handleTap);
+  handleTapRef.current = handleTap;
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' && e.key !== ' ') return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toUpperCase() || '';
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        Boolean(target?.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      handleTapRef.current();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
+
+  const activePreset = PRESET_AZKAR.find((p) => p.label === state.zikr);
 
   const handleReset = () => {
     if (!confirmReset) {
@@ -122,15 +153,18 @@ export const TasbihScreen: React.FC<TasbihScreenProps> = ({ onBack }) => {
       {/* Top Zikr Selector Pills — clean multi-row wrap inside drawer */}
       <View style={styles.zikrRow}>
         {PRESET_AZKAR.map((z) => {
-          const active = state.zikr === z;
+          const active = state.zikr === z.label;
           return (
             <TouchableOpacity
-              key={z}
+              key={z.label}
               style={[styles.pill, active && styles.pillActive]}
-              onPress={() => persist({ ...state, zikr: z, count: 0 })}
+              onPress={() => persist({ ...state, zikr: z.label, count: 0 })}
             >
+              <Text style={[styles.pillArabic, active && { color: '#FFFFFF' }]}>
+                {z.arabic}
+              </Text>
               <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                {z}
+                {z.label}
               </Text>
             </TouchableOpacity>
           );
@@ -198,6 +232,11 @@ export const TasbihScreen: React.FC<TasbihScreenProps> = ({ onBack }) => {
           </Svg>
 
           <View style={styles.ringInner}>
+            {activePreset ? (
+              <Text style={styles.zikrArabic} numberOfLines={1}>
+                {activePreset.arabic}
+              </Text>
+            ) : null}
             <Text style={styles.zikrActive} numberOfLines={2}>
               {state.zikr}
             </Text>
@@ -291,6 +330,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 7,
     borderRadius: 18,
+    alignItems: 'center',
+  },
+  pillArabic: {
+    color: colors.greyLight,
+    fontSize: 13,
+    fontFamily: Platform.OS === 'web' ? '"Amiri", "Noto Naskh Arabic", serif' : undefined,
+    writingDirection: 'rtl',
+    marginBottom: 1,
   },
   pillActive: {
     backgroundColor: colors.brandPrimary,
@@ -346,6 +393,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 28,
+  },
+  zikrArabic: {
+    color: '#E5E5E7',
+    fontSize: 18,
+    fontFamily: Platform.OS === 'web' ? '"Amiri", "Noto Naskh Arabic", serif' : undefined,
+    writingDirection: 'rtl',
+    textAlign: 'center',
+    marginBottom: 2,
   },
   zikrActive: {
     color: colors.brandPrimary,

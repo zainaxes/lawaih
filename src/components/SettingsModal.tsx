@@ -8,7 +8,6 @@ import {
   Share,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -18,6 +17,7 @@ import { ENCORE } from '../constants/encoreTheme';
 import { Z_INDEX } from '../theme/zIndex';
 import { useLawaih } from '../context/LawaihContext';
 import { LAWAIH_TOKENS } from '../theme/tokens';
+import { RestoreBackupModal } from './RestoreBackupModal';
 
 const LAWAIH_LOGO = require('../assets/images/lawaih-logo.png');
 
@@ -36,9 +36,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     catalog,
     refreshCatalog,
     exportBackupJson,
-    importBackupJson,
     openReportModal,
-    likedTrackIds,
+    likedTracks,
     playlists,
     downloads,
     offlineBooks,
@@ -46,9 +45,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     showToast,
   } = useLawaih();
 
-  const [importText, setImportText] = useState('');
-  const [showImportBox, setShowImportBox] = useState(false);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [restoreModalOpen, setRestoreModalOpen] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
   const [updateInfo, setUpdateInfo] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -82,27 +80,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         a.download = `lawaih-backup-${new Date().toISOString().slice(0, 10)}.json`;
         a.click();
         URL.revokeObjectURL(url);
-        setStatusMsg('Backup saved.');
+        setStatusMsg({ text: 'Backup saved.', tone: 'success' });
       } else {
         await Share.share({
           message: json,
           title: 'Lawaih Library Backup',
         });
-        setStatusMsg('Backup shared.');
+        setStatusMsg({ text: 'Backup shared.', tone: 'success' });
       }
     } catch (e: any) {
-      setStatusMsg(e?.message || 'Export failed.');
-    }
-  };
-
-  const handleImport = async () => {
-    try {
-      await importBackupJson(importText);
-      setShowImportBox(false);
-      setImportText('');
-      setStatusMsg('Library restored.');
-    } catch (e: any) {
-      setStatusMsg(e?.message || 'Invalid backup file.');
+      setStatusMsg({ text: e?.message || 'Export failed.', tone: 'error' });
     }
   };
 
@@ -132,7 +119,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     try {
       await refreshCatalog();
       showToast('Catalog synced');
-      setStatusMsg('Catalog updated.');
+      setStatusMsg({ text: 'Catalog updated.', tone: 'success' });
     } finally {
       setRefreshing(false);
     }
@@ -177,7 +164,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <View style={styles.statsRow}>
               <View style={styles.statBox}>
-                <Text style={styles.statVal}>{likedTrackIds.length}</Text>
+                <Text style={styles.statVal}>{likedTracks.length}</Text>
                 <Text style={styles.statLabel}>Liked</Text>
               </View>
               <View style={styles.statBox}>
@@ -200,7 +187,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               <TouchableOpacity
                 style={[styles.row, styles.rowLast]}
-                onPress={() => setShowImportBox((v) => !v)}
+                onPress={() => setRestoreModalOpen(true)}
               >
                 <Ionicons name="cloud-upload-outline" size={18} color={ENCORE.textSecondary} />
                 <Text style={styles.rowTitle}>Import backup</Text>
@@ -208,23 +195,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </TouchableOpacity>
             </View>
 
-            {showImportBox ? (
-              <View style={styles.importBox}>
-                <TextInput
-                  style={styles.importInput}
-                  multiline
-                  placeholder="Paste backup JSON..."
-                  placeholderTextColor={ENCORE.textSubdued}
-                  value={importText}
-                  onChangeText={setImportText}
-                />
-                <TouchableOpacity style={styles.restoreBtn} onPress={handleImport}>
-                  <Text style={styles.restoreBtnText}>Restore</Text>
-                </TouchableOpacity>
-              </View>
+            {statusMsg ? (
+              <Text
+                style={statusMsg.tone === 'error' ? styles.statusErrorText : styles.statusText}
+                accessibilityRole={statusMsg.tone === 'error' ? 'alert' : undefined}
+              >
+                {statusMsg.text}
+              </Text>
             ) : null}
 
-            {statusMsg ? <Text style={styles.statusText}>{statusMsg}</Text> : null}
+            <RestoreBackupModal
+              visible={restoreModalOpen}
+              onClose={() => setRestoreModalOpen(false)}
+              onRestored={() => setStatusMsg({ text: 'Library restored.', tone: 'success' })}
+            />
 
             <Text style={styles.sectionLabel}>Preferences</Text>
             <View style={styles.group}>
@@ -460,7 +444,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   statusText: {
-    color: ENCORE.accentPrimaryHover,
+    color: '#6FB3B3',
+    fontSize: 12.5,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  statusErrorText: {
+    color: '#F87171',
     fontSize: 12.5,
     fontWeight: '600',
     marginBottom: 8,

@@ -52,6 +52,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
     removeFromQueue,
     clearUpcomingQueue,
     playFromQueueIndex,
+    createPlaylist,
     showToast,
   } = useLawaih();
 
@@ -499,25 +500,60 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                       {nextFromSource ? `Next from: ${nextFromSource}` : 'Next in queue'}
                     </div>
                   </div>
-                  {upcomingQueue.length > 0 ? (
-                    <button
-                      type="button"
-                      onClick={clearUpcomingQueue}
-                      className="encore-link-hover"
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        padding: 0,
-                        color: ENCORE.textSecondary,
-                        fontSize: 12,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        flexShrink: 0,
-                      }}
-                    >
-                      Clear queue
-                    </button>
-                  ) : null}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+                    {upcomingQueue.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const ids = Array.from(
+                            new Set(
+                              [track?.id, ...upcomingQueue.map(({ item }) => item.id)].filter(
+                                (id): id is string => Boolean(id)
+                              )
+                            )
+                          );
+                          if (ids.length === 0) return;
+                          const label = `Queue Mix · ${new Date().toLocaleDateString(undefined, {
+                            month: 'short',
+                            day: 'numeric',
+                          })}`;
+                          const created = await createPlaylist(label, undefined, ids);
+                          showToast(`Saved "${label}"`);
+                          onNavigate(`/playlist/${encodeURIComponent(created.id)}`);
+                        }}
+                        className="encore-link-hover"
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          padding: 0,
+                          color: LAWAIH_TOKENS.accentPrimaryHover,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Save Queue as Playlist
+                      </button>
+                    ) : null}
+                    {upcomingQueue.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={clearUpcomingQueue}
+                        className="encore-link-hover"
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          padding: 0,
+                          color: ENCORE.textSecondary,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Clear queue
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
                 {upcomingQueue.length === 0 ? (
                   <div style={{ color: ENCORE.textSubdued, fontSize: 13 }}>

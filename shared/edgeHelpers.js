@@ -226,6 +226,10 @@ export function isValidSpaRoute(pathname) {
     return true;
   }
   if (
+    p === '/clips' ||
+    p === '/lamhat' ||
+    /^\/clips\/[^/]+$/.test(p) ||
+    /^\/lamhat\/[^/]+$/.test(p) ||
     /^\/books\/[^/]+$/.test(p) ||
     /^\/book\/[^/]+$/.test(p) ||
     /^\/scholar\/[^/]+$/.test(p) ||
@@ -531,7 +535,7 @@ export const HTML_SECURITY_HEADERS = {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' https: data: blob:",
-    "media-src 'self' https: data: blob:",
+    "media-src 'self' https://lawaihmedia.zainaxes.com https: data: blob:",
     "connect-src 'self' https://*.supabase.co https://lawaihmedia.zainaxes.com https://fonts.googleapis.com https://fonts.gstatic.com https://api.alquran.cloud https://api.quran.com https://cdn.islamic.network https://challenges.cloudflare.com https://lrclib.net https://archive.org https://*.archive.org https://huggingface.co https://*.hf.co",
     "worker-src 'self' blob:",
     "frame-src https://challenges.cloudflare.com",

@@ -30,8 +30,15 @@ export const ALLOWED_AUDIO_MIMES = new Set([
   'audio/flac',
 ]);
 
+export const ALLOWED_VIDEO_MIMES = new Set([
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+]);
+
 export const ALLOWED_UPLOAD_MIMES = new Set([
   ...ALLOWED_AUDIO_MIMES,
+  ...ALLOWED_VIDEO_MIMES,
   'application/pdf',
 ]);
 
@@ -46,6 +53,9 @@ const MIME_TO_EXT = {
   'audio/mp4': '.m4a',
   'audio/ogg': '.ogg',
   'audio/flac': '.flac',
+  'video/mp4': '.mp4',
+  'video/webm': '.webm',
+  'video/quicktime': '.mov',
   'application/pdf': '.pdf',
 };
 
@@ -296,6 +306,9 @@ export async function handleCreatorUpload(request, env) {
   let language = 'ur';
   let description = '';
   let subject = '';
+  let durationSec = 0;
+  let uploadAsClip = false;
+  let videoPosterUrl = null;
 
   try {
     if (contentType.includes('multipart/form-data')) {
@@ -317,6 +330,9 @@ export async function handleCreatorUpload(request, env) {
       language = String(form.get('language') || 'ur').trim().toLowerCase().slice(0, 16);
       description = String(form.get('description') || '').trim().slice(0, 1000);
       subject = String(form.get('subject') || '').trim().slice(0, 120);
+      durationSec = Math.max(0, Math.round(Number(form.get('duration_sec') || form.get('durationSec') || 0)));
+      uploadAsClip = String(form.get('upload_as_clip') || form.get('uploadAsClip') || '').toLowerCase() === 'true';
+      videoPosterUrl = form.get('video_poster_url') ? String(form.get('video_poster_url')).trim() : null;
     } else {
       mimeType = contentType.split(';')[0].trim().toLowerCase();
       originalFilename = String(request.headers.get('X-Lawaih-Filename') || 'upload');
@@ -334,6 +350,11 @@ export async function handleCreatorUpload(request, env) {
       language = String(request.headers.get('X-Lawaih-Language') || 'ur').trim().toLowerCase().slice(0, 16);
       description = String(request.headers.get('X-Lawaih-Description') || '').trim().slice(0, 1000);
       subject = String(request.headers.get('X-Lawaih-Subject') || '').trim().slice(0, 120);
+      durationSec = Math.max(0, Math.round(Number(request.headers.get('X-Lawaih-Duration-Sec') || 0)));
+      uploadAsClip = String(request.headers.get('X-Lawaih-Upload-As-Clip') || '').toLowerCase() === 'true';
+      videoPosterUrl = request.headers.get('X-Lawaih-Poster-Url')
+        ? String(request.headers.get('X-Lawaih-Poster-Url')).trim()
+        : null;
       const ab = await request.arrayBuffer();
       fileBytes = new Uint8Array(ab);
     }
@@ -348,13 +369,15 @@ export async function handleCreatorUpload(request, env) {
       {
         ok: false,
         error:
-          'Unsupported file type. Allowed: audio/mpeg, audio/mp4, audio/ogg, audio/flac, application/pdf',
+          'Unsupported file type. Allowed: audio/mpeg, audio/mp4, audio/ogg, audio/flac, video/mp4, video/webm, video/quicktime, application/pdf',
       },
       415
     );
   }
 
   const isPdf = mimeType === 'application/pdf';
+  const isVideo = ALLOWED_VIDEO_MIMES.has(mimeType);
+  const isNativeClip = isVideo && ((durationSec > 0 && durationSec <= 45) || uploadAsClip);
   const maxBytes = isPdf ? MAX_PDF_BYTES : MAX_AUDIO_BYTES;
   if (!fileBytes || fileBytes.byteLength === 0) {
     return v1Json(request, { ok: false, error: 'Uploaded file cannot be empty' }, 400);
@@ -440,8 +463,8 @@ export async function handleCreatorUpload(request, env) {
     Authorization: `LOW ${iaAccessKey}:${iaSecretKey}`,
     'Content-Type': mimeType,
     'x-archive-auto-make-bucket': '1',
-    'x-archive-meta-mediatype': isPdf ? 'texts' : 'audio',
-    'x-archive-meta-collection': isPdf ? 'opensource' : 'opensource_audio',
+    'x-archive-meta-mediatype': isPdf ? 'texts' : isVideo ? 'movies' : 'audio',
+    'x-archive-meta-collection': isPdf ? 'opensource' : isVideo ? 'opensource_movies' : 'opensource_audio',
     'x-archive-meta-title': sanitizeHeaderMeta(title, 200),
     'x-archive-meta-creator': sanitizeHeaderMeta(scholarName, 140),
     'x-archive-meta-language': sanitizeHeaderMeta(language, 32),
@@ -500,6 +523,12 @@ export async function handleCreatorUpload(request, env) {
         ia_identifier: iaIdentifier,
         ia_file_master: safeFilename,
         audio_sha256: sha256Hex,
+        media_type: isVideo ? 'video' : 'audio',
+        clip_source: isNativeClip ? 'native_clip' : 'virtual_extract',
+        source_track_id: null,
+        video_url: isVideo ? `https://archive.org/download/${iaIdentifier}/${safeFilename}` : null,
+        video_poster_url: isVideo ? videoPosterUrl : null,
+        ...(durationSec > 0 ? { duration_sec: durationSec } : {}),
         moderation_status: 'processing',
         uploader_user_id: auth.user.id,
       };
@@ -531,7 +560,9 @@ export async function handleCreatorUpload(request, env) {
       ok: true,
       data: {
         id: insertedRow?.id || null,
-        media_kind: isPdf ? 'book' : 'audio',
+        media_kind: isPdf ? 'book' : isVideo ? 'video' : 'audio',
+        media_type: isPdf ? 'book' : isVideo ? 'video' : 'audio',
+        clip_source: isPdf ? null : isNativeClip ? 'native_clip' : 'virtual_extract',
         title,
         category_slug: categorySlug,
         storage_provider: 'internet_archive',

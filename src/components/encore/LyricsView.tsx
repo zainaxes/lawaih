@@ -5,9 +5,14 @@ import { ENCORE, formatDuration, formatPosition, Z_INDEX } from '../../constants
 import { useLawaih } from '../../context/LawaihContext';
 import { mediaEngine } from '../../services/mediaEngine';
 import {
+  detectScriptClass,
   fetchSyncedLyrics,
   getCachedLyricsSync,
+  getSavedLyricsLang,
+  LYRICS_LANGUAGE_GROUPS,
+  LYRICS_LANGUAGES_BY_CODE,
   LyricsPayload,
+  saveLyricsLang,
   SyncedLyricLine,
   SyncedWord,
 } from '../../services/lyricsService';
@@ -170,44 +175,76 @@ function binarySearchActiveWord(words: SyncedWord[] | undefined, currentMs: numb
 }
 
 /**
- * Shared hook that reads preloaded/IndexedDB synced lyrics (< 10ms reopen)
- * and tracks `audio.currentTime * 1000` at 60fps via `requestAnimationFrame`
- * with O(log N) binary search for active ayah + exact spoken Arabic word.
+ * Shared hook that reads preloaded/IndexedDB synced lyrics (< 10ms reopen),
+ * supports any of the 35 translation/transliteration languages, auto-polls `202 processing`
+ * jobs, and runs a 60fps `requestAnimationFrame` clock via direct ref callbacks without
+ * triggering per-frame React state re-renders.
  */
-export function useSyncedLyricsEngine(track: Track | null, active: boolean) {
-  const initialCached = track ? getCachedLyricsSync(track.id) : null;
+export function useSyncedLyricsEngine(
+  track: Track | null,
+  active: boolean,
+  lang = 'original',
+  onFrameTimeMsRef?: React.MutableRefObject<((nowMs: number) => void) | null>
+) {
+  const initialCached = track ? getCachedLyricsSync(track.id, lang) : null;
   const [payload, setPayload] = useState<LyricsPayload | null>(initialCached);
   const [loading, setLoading] = useState<boolean>(Boolean(track && active && !initialCached));
-  const [currentTimeMs, setCurrentTimeMs] = useState<number>(() =>
-    Math.round(mediaEngine.getPreciseCurrentTimeMs())
+  const [translating, setTranslating] = useState<boolean>(false);
+  const [activeLineIndex, setActiveLineIndex] = useState<number>(() => {
+    const lines = initialCached?.lines || [];
+    return binarySearchActiveLine(lines, Math.round(mediaEngine.getPreciseCurrentTimeMs()));
+  });
+  const [lineSyncSec, setLineSyncSec] = useState<number>(() =>
+    Math.round(mediaEngine.getPreciseCurrentTimeMs()) / 1000
   );
+
+  const payloadRef = useRef<LyricsPayload | null>(payload);
+  payloadRef.current = payload;
 
   useEffect(() => {
     if (!track || !active) return;
     let cancelled = false;
     let pollTimer: any = null;
+    let pollCount = 0;
 
-    // Instant synchronous render if background preload already cached this Surah
-    const memHit = getCachedLyricsSync(track.id);
+    // Instant synchronous render if background preload already cached this (track, lang)
+    const memHit = getCachedLyricsSync(track.id, lang);
     if (memHit) {
       setPayload(memHit);
       setLoading(false);
+      setTranslating(false);
       return;
     }
 
     const load = async (isPoll = false) => {
-      if (!isPoll) setLoading(true);
+      if (!isPoll) {
+        if (payloadRef.current && payloadRef.current.lines.length > 0 && lang !== 'original') {
+          setTranslating(true);
+        } else {
+          setLoading(true);
+        }
+      }
       try {
-        const res = await fetchSyncedLyrics(track, track.duration_sec || 0);
+        const res = await fetchSyncedLyrics(track, track.duration_sec || 0, lang);
         if (cancelled) return;
         setPayload(res);
         setLoading(false);
-        if (res.status === 'generating') {
-          pollTimer = setTimeout(() => load(true), 2000);
+        setTranslating(false);
+        const nowMs = Math.round(mediaEngine.getPreciseCurrentTimeMs());
+        setActiveLineIndex(binarySearchActiveLine(res.lines || [], nowMs));
+        setLineSyncSec(nowMs / 1000);
+
+        if ((res.status === 'processing' || res.status === 'generating') && pollCount < 15) {
+          pollCount += 1;
+          const retryMs = Math.max(4000, Math.min(15000, (res.retry_after_sec || 8) * 1000));
+          pollTimer = setTimeout(() => load(true), retryMs);
         }
       } catch {
         if (!cancelled) {
-          setPayload({ source: 'r2_whisper', status: 'unavailable', is_rtl: false, lines: [] });
+          setTranslating(false);
+          if (!payloadRef.current || payloadRef.current.lines.length === 0) {
+            setPayload({ source: 'r2_whisper', status: 'unavailable', is_rtl: false, lines: [] });
+          }
           setLoading(false);
         }
       }
@@ -218,19 +255,27 @@ export function useSyncedLyricsEngine(track: Track | null, active: boolean) {
       cancelled = true;
       if (pollTimer) clearTimeout(pollTimer);
     };
-  }, [track?.id, active]);
+  }, [track?.id, active, lang]);
 
-  // 60fps requestAnimationFrame loop reading `audio.currentTime * 1000` directly
+  // 60fps requestAnimationFrame loop driving direct DOM word illumination + React state ONLY on line transition
   useEffect(() => {
     if (!active || Platform.OS !== 'web' || typeof window === 'undefined') return;
     let rafId = 0;
-    let lastReportedMs = -1;
+    let lastCheckedMs = -1;
+    let lastReportedLineIdx = -99;
+
     const tick = () => {
       const nowMs = Math.round(mediaEngine.getPreciseCurrentTimeMs());
-      // Update whenever time advances by >= 16ms (~60fps) for ultra-fluid word illumination
-      if (Math.abs(nowMs - lastReportedMs) >= 16) {
-        lastReportedMs = nowMs;
-        setCurrentTimeMs(nowMs);
+      if (Math.abs(nowMs - lastCheckedMs) >= 16) {
+        lastCheckedMs = nowMs;
+        onFrameTimeMsRef?.current?.(nowMs);
+        const lines = payloadRef.current?.lines || [];
+        const nextLineIdx = binarySearchActiveLine(lines, nowMs);
+        if (nextLineIdx !== lastReportedLineIdx) {
+          lastReportedLineIdx = nextLineIdx;
+          setActiveLineIndex(nextLineIdx);
+          setLineSyncSec(nowMs / 1000);
+        }
       }
       rafId = window.requestAnimationFrame(tick);
     };
@@ -240,22 +285,19 @@ export function useSyncedLyricsEngine(track: Track | null, active: boolean) {
     };
   }, [active, track?.id]);
 
-  const activeLineIndex = useMemo(() => {
-    const lines = payload?.lines || [];
-    return binarySearchActiveLine(lines, currentTimeMs);
-  }, [payload?.lines, currentTimeMs]);
-
+  const currentMsSnapshot = Math.round(mediaEngine.getPreciseCurrentTimeMs());
   const activeWordIndex = useMemo(() => {
     if (activeLineIndex < 0) return -1;
     const line = payload?.lines?.[activeLineIndex];
-    return binarySearchActiveWord(line?.words, currentTimeMs);
-  }, [payload?.lines, activeLineIndex, currentTimeMs]);
+    return binarySearchActiveWord(line?.words, currentMsSnapshot);
+  }, [payload?.lines, activeLineIndex, lineSyncSec]);
 
   return {
     payload,
     loading,
-    currentTimeMs,
-    currentTimeSec: currentTimeMs / 1000,
+    translating,
+    currentTimeMs: currentMsSnapshot,
+    currentTimeSec: lineSyncSec,
     activeLineIndex,
     activeWordIndex,
   };
@@ -386,6 +428,179 @@ async function exportSpotifyQuotePng(
   return true;
 }
 
+interface MemoLyricLineProps {
+  line: SyncedLyricLine;
+  idx: number;
+  isStatic: boolean;
+  isActive: boolean;
+  isPassed: boolean;
+  isSelected: boolean;
+  activeWordIndex: number;
+  isRtl: boolean;
+  isQuranPayload: boolean;
+  showTranslation: boolean;
+  quranTranslationMode: 'ur' | 'en' | 'both';
+  selectedLang: string;
+  scriptClass: string;
+  lineLang: string;
+  transScriptClass: string;
+  transRtl: boolean;
+  compactMobileFullscreen: boolean;
+  shareMode: boolean;
+  isPlaying: boolean;
+  registerLineEl: (idx: number, el: HTMLDivElement | null) => void;
+  registerWordEl: (lineIdx: number, wordIdx: number, el: HTMLSpanElement | null) => void;
+  onLineClick: (line: SyncedLyricLine, idx: number) => void;
+  onWordSeek: (startMs: number) => void;
+}
+
+const MemoLyricLine: React.FC<MemoLyricLineProps> = React.memo(
+  ({
+    line,
+    idx,
+    isStatic,
+    isActive,
+    isPassed,
+    isSelected,
+    activeWordIndex,
+    isRtl,
+    isQuranPayload,
+    showTranslation,
+    quranTranslationMode,
+    selectedLang,
+    scriptClass,
+    lineLang,
+    transScriptClass,
+    transRtl,
+    compactMobileFullscreen,
+    shareMode,
+    registerLineEl,
+    registerWordEl,
+    onLineClick,
+    onWordSeek,
+  }) => {
+    const isUrduOrPersian =
+      scriptClass === 'lawaih-script-urdu' || scriptClass === 'lawaih-script-persian';
+    const isArabic = scriptClass === 'lawaih-script-arabic';
+
+    const urduKanzText = line.translations?.ur || line.translation || '';
+    const englishKanzText = line.translations?.en || line.translationEn || '';
+    const dynamicAltTr =
+      line.tr &&
+      selectedLang !== 'original' &&
+      (!isQuranPayload || (selectedLang !== 'ur' && selectedLang !== 'en'))
+        ? line.tr
+        : '';
+
+    return (
+      <div
+        ref={(el) => registerLineEl(idx, el)}
+        className={`lawaih-lyric-line ${scriptClass}`}
+        data-line-active={isActive ? 'true' : 'false'}
+        role="button"
+        tabIndex={0}
+        onClick={() => onLineClick(line, idx)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onLineClick(line, idx);
+          }
+        }}
+        dir={isArabic || isUrduOrPersian ? 'rtl' : 'auto'}
+        lang={lineLang}
+        style={{
+          textAlign: isArabic || isUrduOrPersian ? 'right' : 'start',
+          unicodeBidi: isArabic || isUrduOrPersian ? undefined : 'plaintext',
+          fontSize: compactMobileFullscreen
+            ? isRtl
+              ? 24
+              : 23
+            : isUrduOrPersian
+            ? 'clamp(22px, 2.8vw, 31px)'
+            : isRtl
+            ? 'clamp(26px, 3.2vw, 38px)'
+            : 'clamp(24px, 3vw, 36px)',
+          fontWeight: isUrduOrPersian ? 500 : isArabic ? 400 : 700,
+          lineHeight: isUrduOrPersian ? 2.55 : isArabic ? 2.15 : 1.5,
+          letterSpacing: isRtl ? 0 : '-0.02em',
+          marginBottom: isUrduOrPersian ? 28 : 26,
+          paddingTop: isUrduOrPersian ? '0.35em' : 4,
+          paddingBottom: isUrduOrPersian ? '0.35em' : 4,
+          overflow: 'visible',
+          cursor: 'pointer',
+          userSelect: 'text',
+          borderRadius: 8,
+          paddingLeft: shareMode ? 14 : 0,
+          paddingRight: shareMode ? 14 : 0,
+          backgroundColor: shareMode && isSelected ? 'rgba(0, 0, 0, 0.36)' : 'transparent',
+          outline: shareMode && isSelected ? '1px solid rgba(255,255,255,0.55)' : 'none',
+        }}
+      >
+        {Array.isArray(line.words) && line.words.length > 0 ? (
+          <span>
+            {line.words.map((w, wi) => {
+              const wStartMs = w.startMs ?? Math.round(w.start * 1000);
+              const initialState = isStatic
+                ? 'past'
+                : isActive
+                ? wi === activeWordIndex
+                  ? 'active'
+                  : wi < activeWordIndex
+                  ? 'past'
+                  : 'future'
+                : isPassed
+                ? 'past'
+                : 'future';
+              return (
+                <span
+                  key={wi}
+                  ref={(el) => registerWordEl(idx, wi, el)}
+                  className="lawaih-word"
+                  data-state={initialState}
+                  onClick={(e) => {
+                    if (shareMode) return;
+                    e.stopPropagation();
+                    onWordSeek(wStartMs);
+                  }}
+                >
+                  {w.word}
+                  {wi < line.words!.length - 1 ? ' ' : ''}
+                </span>
+              );
+            })}
+          </span>
+        ) : (
+          <span>{line.text}</span>
+        )}
+
+        {/* Quran Kanz-ul-Iman quick toggle translations */}
+        {isQuranPayload && showTranslation && (quranTranslationMode === 'ur' || quranTranslationMode === 'both') && urduKanzText ? (
+          <div className="lawaih-trans-subline lawaih-script-urdu" dir="rtl" lang="ur">
+            {urduKanzText}
+          </div>
+        ) : null}
+
+        {isQuranPayload && showTranslation && (quranTranslationMode === 'en' || quranTranslationMode === 'both') && englishKanzText ? (
+          <div className="lawaih-trans-subline lawaih-script-latin" dir="ltr" lang="en">
+            {englishKanzText}
+          </div>
+        ) : null}
+
+        {/* Dynamic R2-cached multi-language translation subline */}
+        {dynamicAltTr ? (
+          <div
+            className={`lawaih-trans-subline ${transScriptClass}`}
+            dir={transRtl ? 'rtl' : 'ltr'}
+            lang={selectedLang}
+          >
+            {dynamicAltTr}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+);
+
 interface LyricsViewProps {
   compactMobileFullscreen?: boolean;
   onClose?: () => void;
@@ -400,16 +615,6 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
 }) => {
   const { playback, seekTo, togglePlayPause, showToast } = useLawaih();
   const track = playback.currentTrack;
-
-  const bgColor = useDominantLyricsColor(track);
-  const {
-    payload,
-    loading,
-    currentTimeMs,
-    currentTimeSec,
-    activeLineIndex,
-    activeWordIndex,
-  } = useSyncedLyricsEngine(track, Boolean(track));
 
   const MUSHAF_LANG_KEY = 'lawaih_mushaf_lang_v1';
   const [mushafPref, setMushafPref] = useState<'ur' | 'en' | 'both' | 'off'>(() => {
@@ -433,7 +638,22 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
       }
     } catch {}
   }, []);
-  const [nonQuranLangMode, setNonQuranLangMode] = useState<'original' | 'en' | 'ar' | 'hi'>('original');
+
+  const [selectedLang, setSelectedLang] = useState<string>(() => getSavedLyricsLang());
+  const [langMenuOpen, setLangMenuOpen] = useState<boolean>(false);
+  const frameCallbackRef = useRef<((nowMs: number) => void) | null>(null);
+
+  const bgColor = useDominantLyricsColor(track);
+  const {
+    payload,
+    loading,
+    translating,
+    currentTimeMs,
+    currentTimeSec,
+    activeLineIndex,
+    activeWordIndex,
+  } = useSyncedLyricsEngine(track, Boolean(track), selectedLang, frameCallbackRef);
+
   const [shareMode, setShareMode] = useState<boolean>(false);
   const [shareAspect, setShareAspect] = useState<ShareCardAspect>('story');
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
@@ -442,17 +662,136 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const lineRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const wordRefs = useRef<Array<Array<HTMLSpanElement | null>>>([]);
+  const prevLineRef = useRef<number>(-1);
+  const prevWordRef = useRef<number>(-1);
+  const mobileProgressFillRef = useRef<HTMLDivElement | null>(null);
+  const mobileTimeTextRef = useRef<HTMLSpanElement | null>(null);
   const manualPauseTimerRef = useRef<any>(null);
   const isAutoScrollingRef = useRef<boolean>(false);
   const lastScrolledIdxRef = useRef<number>(-1);
+
+  const registerLineEl = useCallback((idx: number, el: HTMLDivElement | null) => {
+    lineRefs.current[idx] = el;
+  }, []);
+
+  const registerWordEl = useCallback(
+    (lineIdx: number, wordIdx: number, el: HTMLSpanElement | null) => {
+      if (!wordRefs.current[lineIdx]) wordRefs.current[lineIdx] = [];
+      wordRefs.current[lineIdx][wordIdx] = el;
+    },
+    []
+  );
+
+  const handleSelectLanguage = useCallback(
+    (code: string) => {
+      saveLyricsLang(code);
+      setSelectedLang(code);
+      if (code === 'ur' || code === 'en') {
+        setMushafLangPreference(code);
+      } else if (code === 'original') {
+        setMushafLangPreference('off');
+      }
+      setLangMenuOpen(false);
+    },
+    [setMushafLangPreference]
+  );
+
+  const handleWordSeek = useCallback(
+    (wStartMs: number) => {
+      if (manualPauseTimerRef.current) clearTimeout(manualPauseTimerRef.current);
+      setManualScrollPaused(false);
+      seekTo(wStartMs);
+      if (!playback.isPlaying) {
+        mediaEngine.play();
+      }
+    },
+    [seekTo, playback.isPlaying]
+  );
 
   useEffect(() => {
     setShareMode(false);
     setSelectedIndices([]);
     setManualScrollPaused(false);
-    setNonQuranLangMode('original');
+    setLangMenuOpen(false);
     lastScrolledIdxRef.current = -1;
+    prevLineRef.current = -1;
+    prevWordRef.current = -1;
+    lineRefs.current = [];
+    wordRefs.current = [];
   }, [track?.id]);
+
+  // Bind 60fps imperative DOM attribute updater to frameCallbackRef (zero React state churn)
+  useEffect(() => {
+    const lines = payload?.lines || [];
+    const isStatic = Boolean(payload?.isStaticKalam);
+    const totalSec =
+      playback.durationMillis > 0 ? playback.durationMillis / 1000 : track?.duration_sec || 0;
+
+    frameCallbackRef.current = (nowMs: number) => {
+      if (compactMobileFullscreen && totalSec > 0) {
+        const pct = Math.max(0, Math.min(100, (nowMs / 1000 / totalSec) * 100));
+        if (mobileProgressFillRef.current) {
+          mobileProgressFillRef.current.style.width = `${pct.toFixed(1)}%`;
+        }
+        if (mobileTimeTextRef.current) {
+          mobileTimeTextRef.current.textContent = formatPosition(nowMs / 1000);
+        }
+      }
+
+      if (isStatic || lines.length === 0) return;
+      const nextLine = binarySearchActiveLine(lines, nowMs);
+      const nextWord = nextLine >= 0 ? binarySearchActiveWord(lines[nextLine]?.words, nowMs) : -1;
+
+      const prevLine = prevLineRef.current;
+      const prevWord = prevWordRef.current;
+      if (nextLine === prevLine && nextWord === prevWord) return;
+
+      if (prevLine >= 0 && prevLine !== nextLine) {
+        const prevEl = lineRefs.current[prevLine];
+        if (prevEl) prevEl.setAttribute('data-line-active', 'false');
+        const prevLineObj = lines[prevLine];
+        const prevEndMs = prevLineObj
+          ? prevLineObj.endMs ?? Math.round((prevLineObj.end || 0) * 1000)
+          : 0;
+        const prevWordState = nowMs > prevEndMs ? 'past' : 'future';
+        const pWords = wordRefs.current[prevLine] || [];
+        for (let wi = 0; wi < pWords.length; wi += 1) {
+          pWords[wi]?.setAttribute('data-state', prevWordState);
+        }
+      }
+
+      if (nextLine >= 0) {
+        const nextEl = lineRefs.current[nextLine];
+        if (nextEl) nextEl.setAttribute('data-line-active', 'true');
+        const nWords = wordRefs.current[nextLine] || [];
+        for (let wi = 0; wi < nWords.length; wi += 1) {
+          const wEl = nWords[wi];
+          if (!wEl) continue;
+          const wData = lines[nextLine]?.words?.[wi];
+          const wStart = wData ? wData.startMs ?? Math.round((wData.start || 0) * 1000) : 0;
+          const state =
+            wi === nextWord
+              ? 'active'
+              : nextWord >= 0
+              ? wi < nextWord
+                ? 'past'
+                : 'future'
+              : nowMs >= wStart
+              ? 'past'
+              : 'future';
+          wEl.setAttribute('data-state', state);
+        }
+      }
+
+      prevLineRef.current = nextLine;
+      prevWordRef.current = nextWord;
+    };
+
+    return () => {
+      frameCallbackRef.current = null;
+    };
+  }, [payload, compactMobileFullscreen, playback.durationMillis, track?.duration_sec]);
 
   // Smart auto-scroll active line to vertical center unless user manually scrolled
   useEffect(() => {
@@ -615,13 +954,31 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
 
   const lines = payload?.lines || [];
   const isRtl = Boolean(payload?.is_rtl);
-  const isQuranPayload = payload?.source === 'quran_api' || payload?.source === 'quran_verses';
-  const hasTranslation = lines.some((l) => Boolean(l.translation || l.translationEn));
-  const hasBothTranslations = lines.some((l) => Boolean(l.translation && l.translationEn));
-  const hasNonQuranTranslations =
-    !isQuranPayload &&
-    lines.some((l) => Boolean(l.translations?.en || l.translations?.ar || l.translations?.hi));
-  const isGenerating = loading || payload?.status === 'generating';
+  const isQuranPayload =
+    payload?.source === 'qdc_v4' ||
+    payload?.source === 'quran_api' ||
+    payload?.source === 'quran_verses';
+  const hasTranslation = lines.some((l) => Boolean(l.translation || l.translationEn || l.tr));
+  const isProcessing = payload?.status === 'processing' || payload?.status === 'generating';
+  const isGenerating = loading || (isProcessing && lines.length === 0);
+
+  const firstSample = lines[0]?.text || '';
+  const lineScriptClass = detectScriptClass(payload?.script, payload?.language, isRtl, firstSample);
+  const lineLangAttr = payload?.language || (isQuranPayload ? 'ar' : isRtl ? 'ar' : 'en');
+  const firstTrSample = lines.find((l) => Boolean(l.tr))?.tr || '';
+  const transOpt = LYRICS_LANGUAGES_BY_CODE[selectedLang];
+  const transScriptClass = detectScriptClass(
+    payload?.translation_script || transOpt?.script,
+    selectedLang,
+    payload?.translation_is_rtl ?? transOpt?.isRtl,
+    firstTrSample
+  );
+  const transIsRtl =
+    Boolean(payload?.translation_is_rtl) ||
+    Boolean(transOpt?.isRtl) ||
+    transScriptClass === 'lawaih-script-urdu' ||
+    transScriptClass === 'lawaih-script-arabic' ||
+    transScriptClass === 'lawaih-script-persian';
 
   const durationSec =
     playback.durationMillis > 0
@@ -800,74 +1157,123 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
             </div>
           ) : null}
 
-          {!isQuranPayload && hasNonQuranTranslations ? (
-            <div
-              role="group"
-              aria-label="Lyrics translation language"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                backgroundColor: 'rgba(0,0,0,0.38)',
-                borderRadius: 9999,
-                padding: 2,
-                gap: 2,
-              }}
-            >
-              {(
-                [
-                  ['original', 'Original'],
-                  ['en', 'English'],
-                  ['ar', 'Arabic'],
-                  ['hi', 'Hindi'],
-                ] as const
-              ).map(([mode, label]) => {
-                const active = nonQuranLangMode === mode;
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setNonQuranLangMode(mode)}
-                    style={{
-                      height: 28,
-                      padding: '0 10px',
-                      borderRadius: 9999,
-                      border: 'none',
-                      backgroundColor: active ? '#FFFFFF' : 'transparent',
-                      color: active ? LAWAIH_TOKENS.bgVoid : '#FFFFFF',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-
-          {!isQuranPayload && !hasNonQuranTranslations && hasTranslation ? (
+          {/* Grouped 35-Language Selector Pill (Translations + Transliteration) */}
+          <div style={{ position: 'relative' }}>
             <button
               type="button"
-              onClick={() => setMushafLangPreference(showTranslation ? 'off' : 'ur')}
+              aria-expanded={langMenuOpen}
+              aria-label="Select lyrics translation language"
+              onClick={() => setLangMenuOpen((prev) => !prev)}
               style={{
                 height: 32,
-                padding: '0 14px',
+                padding: '0 12px',
                 borderRadius: 9999,
-                border: 'none',
-                backgroundColor: showTranslation ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.35)',
-                color: LAWAIH_TOKENS.textPrimary,
+                border: '1px solid rgba(255,255,255,0.16)',
+                backgroundColor:
+                  selectedLang !== 'original' ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.42)',
+                color: '#FFFFFF',
                 fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
                 whiteSpace: 'nowrap',
               }}
             >
-              Translation: {showTranslation ? 'ON' : 'OFF'}
+              <Ionicons name="language-outline" size={14} color="#FFFFFF" />
+              <span>
+                {selectedLang === 'original'
+                  ? 'Translate'
+                  : transOpt?.nativeName || transOpt?.name || selectedLang}
+              </span>
+              {translating ? (
+                <ActivityIndicator size="small" color="#6FB3B3" />
+              ) : (
+                <Ionicons
+                  name={langMenuOpen ? 'chevron-up' : 'chevron-down'}
+                  size={13}
+                  color="rgba(255,255,255,0.8)"
+                />
+              )}
             </button>
-          ) : null}
-          {void hasBothTranslations}
+
+            {langMenuOpen ? (
+              <div
+                role="menu"
+                aria-label="Lyrics language selector"
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  top: 38,
+                  width: 268,
+                  maxHeight: 360,
+                  overflowY: 'auto',
+                  backgroundColor: '#16181C',
+                  border: '1px solid rgba(255,255,255,0.14)',
+                  borderRadius: 12,
+                  padding: 8,
+                  boxShadow: '0 16px 40px rgba(0,0,0,0.65)',
+                  zIndex: Z_LOCAL.CHROME_TOP + 5,
+                }}
+              >
+                {LYRICS_LANGUAGE_GROUPS.map((group) => (
+                  <div key={group.id} style={{ marginBottom: 8 }}>
+                    <div
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        letterSpacing: '0.06em',
+                        textTransform: 'uppercase',
+                        color: 'rgba(255,255,255,0.52)',
+                        padding: '4px 8px',
+                      }}
+                    >
+                      {group.label}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: '2px 4px' }}>
+                      {group.options.map((opt) => {
+                        const isPicked = selectedLang === opt.code;
+                        return (
+                          <button
+                            key={opt.code}
+                            type="button"
+                            onClick={() => handleSelectLanguage(opt.code)}
+                            style={{
+                              padding: '5px 9px',
+                              borderRadius: 8,
+                              border: isPicked
+                                ? '1px solid #6FB3B3'
+                                : '1px solid rgba(255,255,255,0.08)',
+                              backgroundColor: isPicked
+                                ? 'rgba(52, 136, 136, 0.28)'
+                                : 'rgba(255,255,255,0.05)',
+                              color: isPicked ? '#FFFFFF' : 'rgba(255,255,255,0.84)',
+                              fontFamily:
+                                "'Noto Sans Bengali', 'Noto Sans Devanagari', 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', 'Plus Jakarta Sans', sans-serif",
+                              fontSize: 12,
+                              fontWeight: isPicked ? 700 : 500,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
+                            }}
+                          >
+                            <span>{opt.nativeName}</span>
+                            {opt.nativeName !== opt.name && opt.code !== 'original' ? (
+                              <span style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)' }}>
+                                ({opt.name})
+                              </span>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
 
           {lines.length > 0 ? (
             <button
@@ -902,7 +1308,9 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                     toastMsg = 'Surah text & references copied';
                   }
                 } else {
-                  const body = lines.map((l) => l.text).join('\n');
+                  const body = lines
+                    .map((l) => (l.tr && selectedLang !== 'original' ? `${l.text}\n${l.tr}` : l.text))
+                    .join('\n');
                   copyText = `${body}\n\n— ${track.title}${track.reciter?.name ? ` (${track.reciter.name})` : ''}`;
                   toastMsg = 'Transcript copied to clipboard';
                 }
@@ -968,6 +1376,29 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               <span>{shareMode ? 'Cancel' : 'Share Quote'}</span>
             </button>
           ) : null}
+
+          {!compactMobileFullscreen && onClose ? (
+            <button
+              type="button"
+              aria-label="Close lyrics"
+              onClick={onClose}
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: '50%',
+                border: '1px solid rgba(255,255,255,0.16)',
+                backgroundColor: 'rgba(0,0,0,0.42)',
+                color: '#FFFFFF',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <Ionicons name="close" size={18} color="#FFFFFF" />
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -1004,8 +1435,8 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                   marginBottom: 8,
                 }}
               >
-                {payload?.status === 'generating'
-                  ? 'Syncing word-level timestamps...'
+                {isProcessing
+                  ? 'Syncing & aligning words with audio...'
                   : 'Loading synced lyrics...'}
               </div>
               {[72, 88, 64, 92, 58, 84, 70].map((w, idx) => (
@@ -1054,201 +1485,33 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                 idx === activeLineIndex;
               const isSelected = selectedIndices.includes(idx);
 
-              // WCAG 2.2 AA contrast (>= 4.5:1 against darkened mid-dark lyrics canvas)
-              const baseColor = isActive
-                ? '#FFFFFF'
-                : isPassed
-                ? 'rgba(255, 255, 255, 0.78)'
-                : 'rgba(255, 255, 255, 0.72)';
-
-              const isUrduKalam =
-                !isQuranPayload &&
-                (payload?.language === 'ur' ||
-                  (payload?.source === 'track_lyrics' && isRtl && payload?.language !== 'ar'));
-              const isQuranArabic = isQuranPayload || (isRtl && !isUrduKalam);
-              const lineLang = isQuranPayload ? 'ar' : payload?.language || (isRtl ? 'ar' : 'en');
-
-              const urduKanzText = line.translations?.ur || line.translation || '';
-              const englishKanzText = line.translations?.en || line.translationEn || '';
-              const nonQuranAltText =
-                !isQuranPayload && nonQuranLangMode !== 'original'
-                  ? line.translations?.[nonQuranLangMode] || ''
-                  : '';
-
               return (
-                <div
+                <MemoLyricLine
                   key={`${idx}-${line.start}`}
-                  ref={(el) => {
-                    lineRefs.current[idx] = el;
-                  }}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => handleLineClick(line, idx)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleLineClick(line, idx);
-                    }
-                  }}
-                  dir={isQuranArabic || isUrduKalam ? 'rtl' : 'auto'}
-                  lang={lineLang}
-                  style={{
-                    textAlign: isQuranArabic || isUrduKalam ? 'right' : 'start',
-                    unicodeBidi: isQuranArabic || isUrduKalam ? undefined : 'plaintext',
-                    fontFamily: isUrduKalam
-                      ? "'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif"
-                      : isQuranArabic
-                      ? "'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', serif"
-                      : ENCORE.fontSans,
-                    fontSize: compactMobileFullscreen
-                      ? isRtl
-                        ? 24
-                        : 23
-                      : isUrduKalam
-                      ? 'clamp(22px, 2.8vw, 32px)'
-                      : isRtl
-                      ? 'clamp(26px, 3.2vw, 38px)'
-                      : 'clamp(24px, 3vw, 36px)',
-                    // Amiri Quran & Noto Nastaliq Urdu render authentically at weight 400 — never faux-bold
-                    fontWeight: isQuranArabic ? 400 : isUrduKalam ? 400 : 700,
-                    lineHeight: isUrduKalam ? 2.35 : isQuranArabic ? 2.1 : 1.5,
-                    letterSpacing: isRtl ? 0 : '-0.02em',
-                    marginBottom: isUrduKalam ? 28 : 26,
-                    paddingTop: isUrduKalam ? 8 : 3,
-                    paddingBottom: isUrduKalam ? 8 : 3,
-                    color: baseColor,
-                    cursor: 'pointer',
-                    userSelect: 'text',
-                    transition: 'color 180ms ease, opacity 180ms ease, background-color 180ms ease',
-                    borderRadius: 8,
-                    paddingLeft: shareMode ? 14 : 0,
-                    paddingRight: shareMode ? 14 : 0,
-                    backgroundColor:
-                      shareMode && isSelected ? 'rgba(0, 0, 0, 0.36)' : 'transparent',
-                    outline:
-                      shareMode && isSelected ? '1px solid rgba(255,255,255,0.55)' : 'none',
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!isActive) e.currentTarget.style.color = '#FFFFFF';
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!isActive) e.currentTarget.style.color = baseColor;
-                  }}
-                >
-                  {/* 60fps Word-by-Word illumination on the active ayah/line */}
-                  {isActive && !isStatic && Array.isArray(line.words) && line.words.length > 0 ? (
-                    <span>
-                      {line.words.map((w, wi) => {
-                        const wStartMs = w.startMs ?? Math.round(w.start * 1000);
-                        const isCurrentWord = wi === activeWordIndex;
-                        const isSpoken = currentTimeMs >= wStartMs;
-                        return (
-                          <span
-                            key={wi}
-                            onClick={(e) => {
-                              if (shareMode) return;
-                              e.stopPropagation();
-                              if (manualPauseTimerRef.current) clearTimeout(manualPauseTimerRef.current);
-                              setManualScrollPaused(false);
-                              seekTo(wStartMs);
-                              if (!playback.isPlaying) {
-                                mediaEngine.play();
-                              }
-                            }}
-                            style={{
-                              color: isCurrentWord
-                                ? ENCORE.accentGreen
-                                : isSpoken
-                                ? '#FFFFFF'
-                                : 'rgba(255, 255, 255, 0.72)',
-                              fontWeight: isQuranArabic || isUrduKalam ? 400 : isCurrentWord ? 800 : 700,
-                              textShadow: isCurrentWord
-                                ? '0 0 18px rgba(52, 136, 136, 0.35)'
-                                : 'none',
-                              transition: 'color 90ms linear',
-                              display: 'inline',
-                            }}
-                          >
-                            {w.word}
-                            {wi < line.words!.length - 1 ? ' ' : ''}
-                          </span>
-                        );
-                      })}
-                    </span>
-                  ) : (
-                    <span>{line.text}</span>
-                  )}
-
-                  {/* QURAN TRANSLATIONS: Kanz-ul-Iman Urdu (Noto Nastaliq Urdu 400) & English (Plus Jakarta Sans) */}
-                  {isQuranPayload && showTranslation && (quranTranslationMode === 'ur' || quranTranslationMode === 'both') && urduKanzText ? (
-                    <div
-                      dir="rtl"
-                      lang="ur"
-                      style={{
-                        textAlign: 'right',
-                        fontFamily: "'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif",
-                        fontSize: compactMobileFullscreen ? 16 : 18,
-                        fontWeight: 400,
-                        lineHeight: 2.3,
-                        letterSpacing: 0,
-                        paddingTop: 4,
-                        paddingBottom: 4,
-                        color: isActive
-                          ? 'rgba(255, 255, 255, 0.92)'
-                          : 'rgba(255, 255, 255, 0.72)',
-                        marginTop: 8,
-                      }}
-                    >
-                      {urduKanzText}
-                    </div>
-                  ) : null}
-
-                  {isQuranPayload && showTranslation && (quranTranslationMode === 'en' || quranTranslationMode === 'both') && englishKanzText ? (
-                    <div
-                      dir="ltr"
-                      lang="en"
-                      style={{
-                        textAlign: 'left',
-                        fontFamily: ENCORE.fontSans,
-                        fontSize: 15.5,
-                        fontWeight: 500,
-                        lineHeight: 1.65,
-                        letterSpacing: 0,
-                        color: isActive
-                          ? 'rgba(255, 255, 255, 0.88)'
-                          : 'rgba(255, 255, 255, 0.72)',
-                        marginTop: 8,
-                      }}
-                    >
-                      {englishKanzText}
-                    </div>
-                  ) : null}
-
-                  {/* NON-QURAN MULTI-LANGUAGE TRANSLATION OVERLAY (English | Arabic | Hindi) */}
-                  {!isQuranPayload && nonQuranAltText ? (
-                    <div
-                      dir={nonQuranLangMode === 'ar' ? 'rtl' : 'ltr'}
-                      lang={nonQuranLangMode}
-                      style={{
-                        textAlign: nonQuranLangMode === 'ar' ? 'right' : 'left',
-                        fontFamily:
-                          nonQuranLangMode === 'ar'
-                            ? "'Noto Naskh Arabic', serif"
-                            : ENCORE.fontSans,
-                        fontSize: nonQuranLangMode === 'ar' ? 19 : 16,
-                        fontWeight: nonQuranLangMode === 'ar' ? 400 : 500,
-                        lineHeight: nonQuranLangMode === 'ar' ? 2.0 : 1.6,
-                        letterSpacing: 0,
-                        color: isActive
-                          ? 'rgba(255, 255, 255, 0.90)'
-                          : 'rgba(255, 255, 255, 0.72)',
-                        marginTop: 8,
-                      }}
-                    >
-                      {nonQuranAltText}
-                    </div>
-                  ) : null}
-                </div>
+                  line={line}
+                  idx={idx}
+                  isStatic={isStatic}
+                  isActive={isActive}
+                  isPassed={isPassed}
+                  isSelected={isSelected}
+                  activeWordIndex={isActive ? activeWordIndex : -1}
+                  isRtl={isRtl}
+                  isQuranPayload={isQuranPayload}
+                  showTranslation={showTranslation}
+                  quranTranslationMode={quranTranslationMode}
+                  selectedLang={selectedLang}
+                  scriptClass={lineScriptClass}
+                  lineLang={lineLangAttr}
+                  transScriptClass={transScriptClass}
+                  transRtl={transIsRtl}
+                  compactMobileFullscreen={compactMobileFullscreen}
+                  shareMode={shareMode}
+                  isPlaying={playback.isPlaying}
+                  registerLineEl={registerLineEl}
+                  registerWordEl={registerWordEl}
+                  onLineClick={handleLineClick}
+                  onWordSeek={handleWordSeek}
+                />
               );
             })
           )}
@@ -1273,8 +1536,8 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               height: 36,
               padding: '0 18px',
               borderRadius: 9999,
-              border: 'none',
-              backgroundColor: LAWAIH_TOKENS.accentPrimary,
+              border: '1px solid rgba(255,255,255,0.18)',
+              backgroundColor: 'rgba(18, 19, 21, 0.92)',
               color: '#FFFFFF',
               fontSize: 13,
               fontWeight: 700,
@@ -1283,7 +1546,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               alignItems: 'center',
               gap: 6,
               whiteSpace: 'nowrap',
-              boxShadow: '0 8px 20px rgba(0, 0, 0, 0.4)',
+              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.5)',
             }}
           >
             <Ionicons name="sync-outline" size={15} color="#FFFFFF" />
@@ -1405,6 +1668,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
               }}
             >
               <div
+                ref={mobileProgressFillRef}
                 style={{
                   height: '100%',
                   width: `${Math.round(progressRatio * 1000) / 10}%`,
@@ -1422,6 +1686,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
             }}
           >
             <span
+              ref={mobileTimeTextRef}
               style={{
                 color: 'rgba(255,255,255,0.75)',
                 fontSize: 11.5,
@@ -1560,7 +1825,7 @@ export const MobileLyricsPreviewCard: React.FC<{
           gap: 10,
         }}
       >
-        {loading || payload?.status === 'generating' ? (
+        {loading || payload?.status === 'processing' || payload?.status === 'generating' ? (
           [80, 92, 68, 76].map((w, i) => (
             <div
               key={i}
@@ -1591,30 +1856,37 @@ export const MobileLyricsPreviewCard: React.FC<{
               (currentTimeSec >= line.start && currentTimeSec <= line.end) ||
               globalIdx === activeLineIndex;
             const isPassed = currentTimeSec > line.end;
+            const isUrduPreview =
+              payload?.script === 'urdu_nastaliq' ||
+              payload?.language === 'ur' ||
+              /[\u0679\u0688\u0691\u06BA\u06BE\u06C1\u06D2]/.test(line.text || '');
             return (
                 <div
                   key={`${globalIdx}-${line.start}`}
-                  dir={isRtl ? 'rtl' : 'ltr'}
+                  className={isUrduPreview ? 'lawaih-script-urdu' : undefined}
+                  dir={isRtl || isUrduPreview ? 'rtl' : 'ltr'}
                   lang={payload?.language || (isRtl ? 'ar' : 'en')}
                   style={{
-                    textAlign: isRtl ? 'right' : 'left',
-                    fontFamily:
-                      payload?.language === 'ur'
-                        ? "'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif"
-                        : isRtl
-                        ? "'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', serif"
-                        : ENCORE.fontSans,
-                    fontSize: 20,
-                    fontWeight: isRtl ? 400 : 700,
-                    lineHeight: payload?.language === 'ur' ? 2.2 : isRtl ? 1.85 : 1.35,
+                    textAlign: isRtl || isUrduPreview ? 'right' : 'left',
+                    fontFamily: isUrduPreview
+                      ? "'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif"
+                      : isRtl
+                      ? "'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', serif"
+                      : ENCORE.fontSans,
+                    fontSize: isUrduPreview ? 18 : 20,
+                    fontWeight: isUrduPreview ? 500 : isRtl ? 400 : 700,
+                    lineHeight: isUrduPreview ? 2.55 : isRtl ? 1.85 : 1.35,
+                    letterSpacing: isRtl || isUrduPreview ? 0 : undefined,
+                    paddingTop: isUrduPreview ? 4 : 0,
+                    paddingBottom: isUrduPreview ? 4 : 0,
                     color: isActive
                       ? '#FFFFFF'
                       : isPassed
                       ? 'rgba(255,255,255,0.78)'
                       : 'rgba(255,255,255,0.72)',
                     whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
+                    overflow: isUrduPreview ? 'visible' : 'hidden',
+                    textOverflow: isUrduPreview ? 'clip' : 'ellipsis',
                   }}
                 >
                   {line.text}

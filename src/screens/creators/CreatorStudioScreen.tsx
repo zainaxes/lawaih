@@ -16,6 +16,7 @@ import {
   creatorSupabase,
   deleteMediaViaEdgeFunction,
   extractAudioDurationSec,
+  extractVideoMetadata,
   fetchCreatorUploads,
   fetchUserModerationAlerts,
   markModerationAlertsRead,
@@ -170,6 +171,8 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
   // ==================== UPLOAD FORM STATE ====================
   const [uploadTab, setUploadTab] = useState<'audio' | 'book'>('audio');
   const [file, setFile] = useState<File | null>(null);
+  const [isVideoFile, setIsVideoFile] = useState(false);
+  const [uploadAsClip, setUploadAsClip] = useState(false);
   const [durationSec, setDurationSec] = useState<number>(0);
   const [title, setTitle] = useState('');
   const [nativeTitle, setNativeTitle] = useState('');
@@ -221,31 +224,62 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
     setUploadSuccess(null);
     if (!picked) {
       setFile(null);
+      setIsVideoFile(false);
+      setUploadAsClip(false);
+      setDurationSec(0);
       return;
     }
     if (picked.size > 50 * 1024 * 1024) {
       setUploadError('File exceeds the 50 MB maximum limit.');
       setFile(null);
+      setIsVideoFile(false);
+      setUploadAsClip(false);
       return;
     }
     const lower = picked.name.toLowerCase();
-    if (uploadTab === 'audio' && !lower.endsWith('.mp3') && !lower.endsWith('.m4a')) {
-      setUploadError('Audio uploads must be MP3 or M4A.');
+    const mime = (picked.type || '').toLowerCase();
+    const pickedIsVideo =
+      mime === 'video/mp4' ||
+      mime === 'video/webm' ||
+      mime === 'video/quicktime' ||
+      lower.endsWith('.mp4') ||
+      lower.endsWith('.webm') ||
+      lower.endsWith('.mov');
+    const pickedIsAudio =
+      mime === 'audio/mpeg' ||
+      mime === 'audio/mp4' ||
+      lower.endsWith('.mp3') ||
+      lower.endsWith('.m4a');
+
+    if (uploadTab === 'audio' && !pickedIsAudio && !pickedIsVideo) {
+      setUploadError('Media uploads must be MP3, M4A, MP4, WebM, or MOV.');
       setFile(null);
+      setIsVideoFile(false);
+      setUploadAsClip(false);
       return;
     }
     if (uploadTab === 'book' && !lower.endsWith('.pdf')) {
       setUploadError('Book uploads must be PDF files.');
       setFile(null);
+      setIsVideoFile(false);
+      setUploadAsClip(false);
       return;
     }
     setFile(picked);
+    setIsVideoFile(uploadTab === 'audio' && pickedIsVideo);
     if (!title.trim()) {
       setTitle(picked.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim());
     }
     if (uploadTab === 'audio') {
-      const dur = await extractAudioDurationSec(picked);
-      setDurationSec(dur);
+      if (pickedIsVideo) {
+        const meta = await extractVideoMetadata(picked);
+        setDurationSec(meta.durationSec);
+        setUploadAsClip(meta.durationSec > 0 && meta.durationSec <= 45);
+      } else {
+        const dur = await extractAudioDurationSec(picked);
+        setDurationSec(dur);
+        setUploadAsClip(false);
+      }
     }
   };
 
@@ -299,10 +333,11 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
     setUploading(true);
     setUploadProgress(4);
 
+    const willPublishToClips = uploadTab === 'audio' && isVideoFile && ((durationSec > 0 && durationSec <= 45) || uploadAsClip);
     const res = await uploadMediaViaEdgeFunction(
       session.access_token,
       {
-        kind: uploadTab,
+        kind: uploadTab === 'book' ? 'book' : isVideoFile ? 'video' : 'audio',
         file,
         title: title.trim(),
         nativeTitle: nativeTitle.trim() || undefined,
@@ -314,11 +349,13 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
         authorId: uploadTab === 'book' && attributionMode === 'scholar' ? selectedAuthorId : undefined,
         rightsConfirmed: true,
         coverUrl: coverUrl || undefined,
+        videoPosterUrl: isVideoFile && coverUrl ? coverUrl : undefined,
         collection: collection.trim() || undefined,
         publisher: publisher.trim() || undefined,
         pageCount: pageCount ? parseInt(pageCount, 10) || undefined : undefined,
         description: description.trim() || undefined,
         durationSec: uploadTab === 'audio' ? durationSec || undefined : undefined,
+        uploadAsClip: willPublishToClips || undefined,
         surahNumber:
           uploadTab === 'audio' && categorySlug === 'quran' && surahNumber
             ? parseInt(surahNumber, 10)
@@ -350,6 +387,8 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
         'Finalizing archive (~20–30 seconds). Your file is live in Lawaih and Internet Archive edge nodes are completing propagation.',
     });
     setFile(null);
+    setIsVideoFile(false);
+    setUploadAsClip(false);
     setDurationSec(0);
     setTitle('');
     setNativeTitle('');
@@ -1128,6 +1167,9 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                     onClick={() => {
                       setUploadTab(tab);
                       setFile(null);
+                      setIsVideoFile(false);
+                      setUploadAsClip(false);
+                      setDurationSec(0);
                       setUploadError(null);
                       setUploadSuccess(null);
                     }}
@@ -1143,7 +1185,7 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                       cursor: 'pointer',
                     }}
                   >
-                    {tab === 'audio' ? 'Upload Audio (MP3 / M4A)' : 'Upload Sunni Book (PDF)'}
+                    {tab === 'audio' ? 'Upload Audio / Clip (MP3 · M4A · MP4)' : 'Upload Sunni Book (PDF)'}
                   </button>
                 );
               })}
@@ -1236,7 +1278,9 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
               {/* File Dropzone */}
               <div>
                 <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 8 }}>
-                  {uploadTab === 'audio' ? 'Audio file (MP3 or M4A, max 50 MB)' : 'PDF manuscript (max 50 MB)'}
+                  {uploadTab === 'audio'
+                    ? 'Audio or Short Video file (MP3, M4A, MP4, WebM, MOV, max 50 MB)'
+                    : 'PDF manuscript (max 50 MB)'}
                 </div>
                 <label
                   style={{
@@ -1254,12 +1298,20 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                   }}
                 >
                   <Ionicons
-                    name={uploadTab === 'audio' ? 'musical-note-outline' : 'document-text-outline'}
+                    name={
+                      uploadTab === 'book'
+                        ? 'document-text-outline'
+                        : isVideoFile
+                        ? 'videocam-outline'
+                        : 'musical-note-outline'
+                    }
                     size={28}
                     color={file ? ENCORE.accentGreen : ENCORE.textSecondary}
                   />
                   <div style={{ fontSize: 14.5, fontWeight: 700 }}>
-                    {file ? file.name : `Choose ${uploadTab === 'audio' ? 'MP3 / M4A' : 'PDF'} file`}
+                    {file
+                      ? file.name
+                      : `Choose ${uploadTab === 'audio' ? 'MP3 / M4A or Short Video (MP4 / WebM / MOV)' : 'PDF'} file`}
                   </div>
                   <div style={{ fontSize: 12.5, color: ENCORE.textSubdued }}>
                     {file
@@ -1268,11 +1320,66 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                   </div>
                   <input
                     type="file"
-                    accept={uploadTab === 'audio' ? '.mp3,.m4a,audio/mpeg,audio/mp4' : '.pdf,application/pdf'}
+                    accept={
+                      uploadTab === 'audio'
+                        ? '.mp3,.m4a,.mp4,.webm,.mov,audio/mpeg,audio/mp4,video/mp4,video/webm,video/quicktime'
+                        : '.pdf,application/pdf'
+                    }
                     onChange={handleMediaFileChange}
                     style={{ display: 'none' }}
                   />
                 </label>
+
+                {uploadTab === 'audio' && isVideoFile ? (
+                  <div
+                    style={{
+                      marginTop: 12,
+                      padding: '12px 14px',
+                      borderRadius: 10,
+                      backgroundColor: 'rgba(52, 136, 136, 0.14)',
+                      border: '1px solid rgba(52, 136, 136, 0.42)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 10,
+                    }}
+                  >
+                    {(durationSec > 0 && durationSec <= 45) || uploadAsClip ? (
+                      <div
+                        data-short-video-badge="1"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          color: '#6FB3B3',
+                          fontSize: 13,
+                          fontWeight: 700,
+                        }}
+                      >
+                        <Ionicons name="film-outline" size={16} color="#6FB3B3" />
+                        <span>Short video detected (&le;45s) — will publish directly to Clips</span>
+                      </div>
+                    ) : null}
+
+                    <label
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: LAWAIH_TOKENS.textPrimary,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={uploadAsClip}
+                        onChange={(ev) => setUploadAsClip(ev.target.checked)}
+                      />
+                      <span>Upload as Clip (publish straight to /clips feed)</span>
+                    </label>
+                  </div>
+                ) : null}
               </div>
 
               {/* Title + Native RTL Title */}

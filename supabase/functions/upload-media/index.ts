@@ -56,7 +56,7 @@ function randomShortId(): string {
 }
 
 function validateMagicBytes(
-  kind: 'audio' | 'book',
+  kind: 'audio' | 'video' | 'book',
   head: Uint8Array,
   ext: string
 ): { ok: boolean; mime: string } {
@@ -73,12 +73,29 @@ function validateMagicBytes(
     return { ok: isPdf, mime: 'application/pdf' };
   }
 
+  // ISO BMFF 'ftyp' / QuickTime 'moov' / 'mdat' / 'wide' / 'free' at byte offset 4
+  const isFtyp =
+    head[4] === 0x66 && head[5] === 0x74 && head[6] === 0x79 && head[7] === 0x70;
+  const isQtAtom =
+    (head[4] === 0x6d && head[5] === 0x6f && head[6] === 0x6f && head[7] === 0x76) ||
+    (head[4] === 0x6d && head[5] === 0x64 && head[6] === 0x61 && head[7] === 0x74) ||
+    (head[4] === 0x77 && head[5] === 0x69 && head[6] === 0x64 && head[7] === 0x65) ||
+    (head[4] === 0x66 && head[5] === 0x72 && head[6] === 0x65 && head[7] === 0x65);
+  // WebM EBML header: 0x1A 0x45 0xDF 0xA3
+  const isEbml =
+    head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+
+  if (kind === 'video') {
+    if (ext === 'webm' && isEbml) return { ok: true, mime: 'video/webm' };
+    if (ext === 'mov' && (isFtyp || isQtAtom)) return { ok: true, mime: 'video/quicktime' };
+    if (isFtyp || isQtAtom) return { ok: true, mime: ext === 'mov' ? 'video/quicktime' : 'video/mp4' };
+    if (isEbml) return { ok: true, mime: 'video/webm' };
+    return { ok: false, mime: '' };
+  }
+
   // MP3: ID3 tag or MPEG frame sync (0xFF 0xE0..0xFF)
   const isId3 = head[0] === 0x49 && head[1] === 0x44 && head[2] === 0x33;
   const isMpegSync = head[0] === 0xff && (head[1] & 0xe0) === 0xe0;
-  // M4A / MP4: ISO BMFF 'ftyp' at byte offset 4
-  const isFtyp =
-    head[4] === 0x66 && head[5] === 0x74 && head[6] === 0x79 && head[7] === 0x70;
 
   if (ext === 'm4a' && isFtyp) {
     return { ok: true, mime: 'audio/mp4' };
@@ -181,9 +198,9 @@ Deno.serve(async (req: Request) => {
 
     // 3. Parse Multipart Form Data & Validate File
     const form = await req.formData();
-    const kind = String(form.get('kind') || '').trim().toLowerCase() as 'audio' | 'book';
-    if (kind !== 'audio' && kind !== 'book') {
-      return jsonResponse({ error: 'Invalid upload kind (expected audio or book).' }, 400, cors);
+    const kind = String(form.get('kind') || '').trim().toLowerCase() as 'audio' | 'video' | 'book';
+    if (kind !== 'audio' && kind !== 'video' && kind !== 'book') {
+      return jsonResponse({ error: 'Invalid upload kind (expected audio, video, or book).' }, 400, cors);
     }
 
     const rightsConfirmed = String(form.get('rightsConfirmed') || '') === 'true';
@@ -213,21 +230,36 @@ Deno.serve(async (req: Request) => {
     }
 
     const rawNameExt = (file.name.split('.').pop() || '').toLowerCase();
-    const ext =
+    const mimeLower = String(file.type || '').split(';')[0].trim().toLowerCase();
+    const effectiveKind: 'audio' | 'video' | 'book' =
       kind === 'book'
+        ? 'book'
+        : kind === 'video' || mimeLower.startsWith('video/') || rawNameExt === 'mp4' || rawNameExt === 'webm' || rawNameExt === 'mov'
+        ? 'video'
+        : 'audio';
+    const ext =
+      effectiveKind === 'book'
         ? 'pdf'
+        : effectiveKind === 'video'
+        ? rawNameExt === 'webm'
+          ? 'webm'
+          : rawNameExt === 'mov'
+          ? 'mov'
+          : 'mp4'
         : rawNameExt === 'm4a'
         ? 'm4a'
         : 'mp3';
 
     const fileBytes = new Uint8Array(await file.arrayBuffer());
-    const magic = validateMagicBytes(kind, fileBytes.subarray(0, 16), ext);
+    const magic = validateMagicBytes(effectiveKind, fileBytes.subarray(0, 16), ext);
     if (!magic.ok) {
       return jsonResponse(
         {
           error:
-            kind === 'book'
+            effectiveKind === 'book'
               ? 'Invalid PDF file signature. Upload a genuine PDF document.'
+              : effectiveKind === 'video'
+              ? 'Invalid video file signature. Upload a valid MP4, WebM, or MOV video.'
               : 'Invalid audio file signature. Upload a valid MP3 or M4A recording.',
         },
         415,
@@ -238,8 +270,10 @@ Deno.serve(async (req: Request) => {
     // 4. Construct ASCII-Safe Internet Archive Target & Stream PUT
     const year = new Date().getUTCFullYear();
     const iaIdentifier =
-      kind === 'book'
+      effectiveKind === 'book'
         ? `lawaih-community-books-${year}`
+        : effectiveKind === 'video'
+        ? `lawaih-community-clips-${year}`
         : `lawaih-community-audio-${year}`;
     const iaFilename = `${toAsciiSlug(rawTitle)}-${randomShortId()}.${ext}`;
     const s3Url = `https://s3.us.archive.org/${iaIdentifier}/${iaFilename}`;
@@ -251,8 +285,8 @@ Deno.serve(async (req: Request) => {
         'Content-Type': magic.mime,
         'Content-Length': String(fileBytes.byteLength),
         'x-archive-auto-make-bucket': '1',
-        'x-archive-meta-mediatype': kind === 'book' ? 'texts' : 'audio',
-        'x-archive-meta-title': `Lawaih Community ${kind === 'book' ? 'Books' : 'Audio'} ${year}`,
+        'x-archive-meta-mediatype': effectiveKind === 'book' ? 'texts' : effectiveKind === 'video' ? 'movies' : 'audio',
+        'x-archive-meta-title': `Lawaih Community ${effectiveKind === 'book' ? 'Books' : effectiveKind === 'video' ? 'Clips' : 'Audio'} ${year}`,
         'x-archive-queue-derive': '0',
       },
       body: fileBytes,
@@ -272,13 +306,15 @@ Deno.serve(async (req: Request) => {
 
     const publicArchiveUrl = `https://archive.org/download/${iaIdentifier}/${iaFilename}`;
     const coverUrl = String(form.get('coverUrl') || '').trim() || null;
+    const videoPosterUrlInput = String(form.get('videoPosterUrl') || '').trim() || null;
+    const uploadAsClipFlag = String(form.get('uploadAsClip') || '').toLowerCase() === 'true';
     const nativeTitle = String(form.get('nativeTitle') || '').trim() || null;
     const language = String(form.get('language') || 'Urdu').trim() || 'Urdu';
     const description = String(form.get('description') || '').trim() || null;
     const attributionMode = String(form.get('attributionMode') || 'self').trim();
 
     // 5. Insert Database Record
-    if (kind === 'audio') {
+    if (effectiveKind === 'audio' || effectiveKind === 'video') {
       const CANONICAL_SLUGS = new Set([
         'quran',
         'naats',
@@ -365,6 +401,12 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({ error: 'Could not resolve scholar profile for this track.' }, 400, cors);
       }
 
+      const isNativeVideoClip =
+        effectiveKind === 'video' &&
+        ((durationSec > 0 && durationSec <= 45) || uploadAsClipFlag);
+      const mediaType = effectiveKind === 'video' ? 'video' : 'audio';
+      const clipSource = isNativeVideoClip ? 'native_clip' : 'virtual_extract';
+
       const { data: insertedTrack, error: insErr } = await adminClient
         .from('tracks')
         .insert({
@@ -387,6 +429,11 @@ Deno.serve(async (req: Request) => {
           created_by: userId,
           ia_identifier: iaIdentifier,
           ia_filename: iaFilename,
+          media_type: mediaType,
+          clip_source: clipSource,
+          source_track_id: null,
+          video_url: effectiveKind === 'video' ? publicArchiveUrl : null,
+          video_poster_url: effectiveKind === 'video' ? (videoPosterUrlInput || coverUrl) : null,
           status: 'live',
           is_verified_sunni: true,
           is_quarantined: false,
@@ -440,7 +487,8 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(
         {
           ok: true,
-          kind: 'audio',
+          kind: effectiveKind,
+          clipSource,
           item: insertedTrack,
           publicUrl: publicArchiveUrl,
           propagationNotice: 'Finalizing archive (~20–30s) before worldwide CDN playback settles.',

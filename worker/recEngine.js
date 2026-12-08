@@ -113,12 +113,26 @@ async function sbFetch(env, pathAndQuery, { method = 'GET', body = null, useServ
     'Content-Type': 'application/json',
   };
   if (prefer) headers.Prefer = prefer;
+  const shouldFilterNativeClips =
+    method === 'GET' &&
+    pathAndQuery.startsWith('public_verified_tracks?') &&
+    !pathAndQuery.includes('clip_source=');
+  const primaryPath = shouldFilterNativeClips
+    ? `${pathAndQuery}&clip_source=neq.native_clip`
+    : pathAndQuery;
   try {
-    const res = await fetch(`${url}/rest/v1/${pathAndQuery}`, {
+    let res = await fetch(`${url}/rest/v1/${primaryPath}`, {
       method,
       headers,
       body: body !== null ? JSON.stringify(body) : undefined,
     });
+    if (!res.ok && shouldFilterNativeClips && res.status === 400) {
+      res = await fetch(`${url}/rest/v1/${pathAndQuery}`, {
+        method,
+        headers,
+        body: body !== null ? JSON.stringify(body) : undefined,
+      });
+    }
     const text = await res.text();
     let data = null;
     try {
@@ -158,6 +172,17 @@ function mapCategoryToItemType(categorySlug, fallback = 'lecture') {
   if (s === 'books' || s === 'book') return 'book';
   if (s === 'azkar' || s === 'bayans' || s === 'tafsir-dars') return 'lecture';
   return fallback;
+}
+
+export function withCanonicalCreatorFields(track) {
+  if (!track || typeof track !== 'object') return track;
+  return {
+    ...track,
+    creator_id: track.reciter_id ?? track.creator_id ?? null,
+    creator_name: track.reciter_name ?? track.creator_name ?? null,
+    creator_slug: track.reciter_slug ?? track.creator_slug ?? null,
+    creator_avatar_url: track.reciter_avatar_url ?? track.creator_avatar_url ?? null,
+  };
 }
 
 // ============================================================================
@@ -1182,6 +1207,121 @@ export async function handleEmbedItemApi(request, env) {
 }
 
 // ============================================================================
+// 9B. BATCH EMBEDDING BACKFILL (Cron + Admin POST /api/embed/backfill)
+// ============================================================================
+export async function runEmbeddingBackfillBatch(env, limit = 50) {
+  if (!env?.AI) return { ok: false, reason: 'missing_ai_binding', embedded: 0 };
+  if (!env?.SUPABASE_SERVICE_ROLE_KEY) return { ok: false, reason: 'missing_service_key', embedded: 0 };
+
+  const clampedLimit = clampInt(limit, 1, 200, 50);
+  const rpcRes = await sbFetch(env, 'rpc/get_unembedded_tracks', {
+    method: 'POST',
+    body: { p_limit: clampedLimit },
+    useService: true,
+  });
+  if (!rpcRes.ok || !Array.isArray(rpcRes.data)) {
+    return { ok: false, reason: rpcRes.error || 'rpc_failed', embedded: 0 };
+  }
+  const rows = rpcRes.data;
+  if (rows.length === 0) {
+    return { ok: true, pending: 0, embedded: 0 };
+  }
+
+  let embedded = 0;
+  let failed = 0;
+  const CHUNK_SIZE = 20;
+
+  for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+    const chunk = rows.slice(i, i + CHUNK_SIZE);
+    const docs = chunk.map((r) => {
+      const cat = String(r.category_slug || '').toLowerCase();
+      const lang = cat === 'quran' ? 'Arabic' : Array.isArray(r.genre_tags) && r.genre_tags[0] ? String(r.genre_tags[0]) : 'Urdu';
+      const moods = inferInitialMoodTags({
+        title: r.title || '',
+        category_slug: cat,
+        language: lang,
+        surah_number: r.surah_number ?? null,
+      });
+      return [
+        `Title: ${r.title || ''}`,
+        r.reciter_name ? `Creator/Scholar: ${r.reciter_name}` : '',
+        cat ? `Category: ${cat}` : '',
+        r.album_or_collection ? `Collection: ${r.album_or_collection}` : '',
+        r.surah_number ? `Surah: ${r.surah_number}` : '',
+        `Language: ${lang}`,
+        moods.length > 0 ? `Mood & Intent: ${moods.join(', ')}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n')
+        .slice(0, 2000);
+    });
+
+    try {
+      const aiResp = await env.AI.run('@cf/baai/bge-m3', { text: docs });
+      const vectors = Array.isArray(aiResp?.data) ? aiResp.data : [];
+      const upsertRows = [];
+      for (let j = 0; j < chunk.length; j += 1) {
+        const vec = vectors[j];
+        if (!Array.isArray(vec) || vec.length !== 1024) {
+          failed += 1;
+          continue;
+        }
+        const r = chunk[j];
+        const cat = String(r.category_slug || '').toLowerCase();
+        const lang = cat === 'quran' ? 'Arabic' : 'Urdu';
+        const moods = inferInitialMoodTags({
+          title: r.title || '',
+          category_slug: cat,
+          language: lang,
+          surah_number: r.surah_number ?? null,
+        });
+        upsertRows.push({
+          item_id: r.id,
+          item_type: mapCategoryToItemType(cat, 'lecture'),
+          embedding: `[${vec.join(',')}]`,
+          category_slug: cat || null,
+          reciter_id: UUID_RE.test(String(r.reciter_id || '')) ? r.reciter_id : null,
+          language: lang,
+          surah_number: r.surah_number ?? null,
+          mood_tags: moods,
+          cold_start_stage: 2,
+          updated_at: new Date().toISOString(),
+        });
+      }
+      if (upsertRows.length > 0) {
+        const upRes = await sbFetch(env, 'item_embeddings?on_conflict=item_id,item_type', {
+          method: 'POST',
+          body: upsertRows,
+          useService: true,
+          prefer: 'resolution=merge-duplicates,return=minimal',
+        });
+        if (upRes.ok) {
+          embedded += upsertRows.length;
+        } else {
+          failed += upsertRows.length;
+        }
+      }
+    } catch {
+      failed += chunk.length;
+    }
+  }
+
+  return { ok: true, fetched: rows.length, embedded, failed };
+}
+
+export async function handleEmbedBackfillApi(request, env) {
+  if (request.method !== 'POST') return recJson({ error: 'Method not allowed' }, 405);
+  const authorized = await authorizeEmbedRequest(request, env);
+  if (!authorized) {
+    return recJson({ ok: false, error: 'Unauthorized: server secret or verified creator token required' }, 401);
+  }
+  const url = new URL(request.url);
+  const limit = clampInt(url.searchParams.get('limit'), 1, 200, 60);
+  const stats = await runEmbeddingBackfillBatch(env, limit);
+  return recJson(stats, stats.ok ? 200 : 502);
+}
+
+// ============================================================================
 // 10. ROUTE C: POST /api/onboarding/seed-taste & /api/onboarding/import-taste
 // ============================================================================
 export async function handleSeedTasteApi(request, env) {
@@ -1509,29 +1649,35 @@ export async function handleHomeFeedApi(request, env, ctx) {
       skipGuardRemaining: profile?.skip_guard_remaining || 0,
       shelfOrder,
       shelves: {
-        temporalShelf: temporalItems.map((x) => ({
-          ...x.track,
-          _framingReason: x._framing_reason,
-        })),
-        quickPicks: reranked.slice(0, 8).map((x) => x.track),
-        dailyMix: reranked.slice(0, 15).map((x) => ({
-          ...x.track,
-          _recMeta: {
-            score: x._score,
-            source: x.candidate_source,
-            slotReason: x._slot_reason,
-            framingReason: x._framing_reason,
-            isExploration: x._is_exploration,
-            loggingPropensity: x._logging_propensity,
-            lufs: x.lufs,
-            hookStartSec: x.hook_start_sec,
-          },
-        })),
+        temporalShelf: temporalItems.map((x) =>
+          withCanonicalCreatorFields({
+            ...x.track,
+            _framingReason: x._framing_reason,
+          })
+        ),
+        quickPicks: reranked.slice(0, 8).map((x) => withCanonicalCreatorFields(x.track)),
+        dailyMix: reranked.slice(0, 15).map((x) =>
+          withCanonicalCreatorFields({
+            ...x.track,
+            _recMeta: {
+              score: x._score,
+              source: x.candidate_source,
+              slotReason: x._slot_reason,
+              framingReason: x._framing_reason,
+              isExploration: x._is_exploration,
+              loggingPropensity: x._logging_propensity,
+              lufs: x.lufs,
+              hookStartSec: x.hook_start_sec,
+            },
+          })
+        ),
         reflectionClips: clipCandidates,
         weeklyNoor: reranked
           .filter((x) => x._slot_reason !== 'familiar_affinity' || x.cold_start_stage >= 3)
           .slice(0, 10)
-          .map((x) => ({ ...x.track, _framingReason: x._framing_reason })),
+          .map((x) =>
+            withCanonicalCreatorFields({ ...x.track, _framingReason: x._framing_reason })
+          ),
       },
     },
     200,
@@ -1583,7 +1729,7 @@ export async function handleAutoplayQueueApi(request, env, ctx) {
         mode: 'sequential_surah_continuity',
         skipGuardActive: false,
         exitRescueActive: false,
-        tracks: nextSurahRes.data,
+        tracks: nextSurahRes.data.map(withCanonicalCreatorFields),
       });
     }
   }
@@ -1654,19 +1800,21 @@ export async function handleAutoplayQueueApi(request, env, ctx) {
     skipGuardActive: effectiveSkipGuard > 0,
     exitRescueActive,
     skipGuardSlots: Math.min(3, effectiveSkipGuard),
-    tracks: slate.map((s) => ({
-      ...s.track,
-      _recMeta: {
-        score: s._score,
-        slotReason: s._slot_reason,
-        framingReason: s._framing_reason,
-        isExploration: s._is_exploration,
-        loggingPropensity: s._logging_propensity,
-        candidateSource: s.candidate_source,
-        lufs: s.lufs,
-        hookStartSec: s.hook_start_sec,
-      },
-    })),
+    tracks: slate.map((s) =>
+      withCanonicalCreatorFields({
+        ...s.track,
+        _recMeta: {
+          score: s._score,
+          slotReason: s._slot_reason,
+          framingReason: s._framing_reason,
+          isExploration: s._is_exploration,
+          loggingPropensity: s._logging_propensity,
+          candidateSource: s.candidate_source,
+          lufs: s.lufs,
+          hookStartSec: s.hook_start_sec,
+        },
+      })
+    ),
   });
 }
 
@@ -1712,14 +1860,14 @@ export async function handleHybridSearchApi(request, env) {
     const ids = rpcRes.data.map((r) => r.item_id).filter((id) => UUID_RE.test(String(id)));
     const trRes = await sbFetch(
       env,
-      `public_verified_tracks?id=in.(${ids.join(',')})&select=id,title,reciter_id,reciter_name,reciter_slug,reciter_avatar_url,category_slug,category_name,surah_number,audio_320k_url,audio_64k_url,cover_url,duration_sec,is_live_stream,is_featured,genre_tags,album_or_collection&limit=${limit}`
+      `public_verified_tracks?id=in.(${ids.join(',')})&select=id,title,reciter_id,reciter_name,reciter_slug,reciter_avatar_url,category_slug,category_name,surah_number,quran_com_reciter_id,audio_320k_url,audio_64k_url,cover_url,duration_sec,is_live_stream,is_featured,genre_tags,album_or_collection&limit=${limit}`
     );
     const byId = new Map((Array.isArray(trRes.data) ? trRes.data : []).map((t) => [t.id, t]));
     const ordered = rpcRes.data
       .map((r) => {
         const tr = byId.get(r.item_id);
         if (!tr) return null;
-        return {
+        return withCanonicalCreatorFields({
           ...tr,
           _searchMeta: {
             lexicalScore: r.lexical_score,
@@ -1727,7 +1875,7 @@ export async function handleHybridSearchApi(request, env) {
             personalScore: r.personal_score,
             combinedScore: r.combined_score,
           },
-        };
+        });
       })
       .filter(Boolean);
 
@@ -1747,7 +1895,7 @@ export async function handleHybridSearchApi(request, env) {
   const cleanPattern = query.replace(/[%_,()]/g, ' ').trim();
   const fallbackRes = await sbFetch(
     env,
-    `public_verified_tracks?or=(title.ilike.*${encodeURIComponent(cleanPattern)}*,reciter_name.ilike.*${encodeURIComponent(cleanPattern)}*)&select=id,title,reciter_id,reciter_name,reciter_slug,reciter_avatar_url,category_slug,category_name,surah_number,audio_320k_url,audio_64k_url,cover_url,duration_sec,is_live_stream,is_featured,genre_tags,album_or_collection&limit=${limit}`
+    `public_verified_tracks?or=(title.ilike.*${encodeURIComponent(cleanPattern)}*,reciter_name.ilike.*${encodeURIComponent(cleanPattern)}*)&select=id,title,reciter_id,reciter_name,reciter_slug,reciter_avatar_url,category_slug,category_name,surah_number,quran_com_reciter_id,audio_320k_url,audio_64k_url,cover_url,duration_sec,is_live_stream,is_featured,genre_tags,album_or_collection&limit=${limit}`
   );
 
   return recJson(
@@ -1755,7 +1903,7 @@ export async function handleHybridSearchApi(request, env) {
       ok: true,
       query,
       mode: 'lexical_fallback',
-      tracks: Array.isArray(fallbackRes.data) ? fallbackRes.data : [],
+      tracks: (Array.isArray(fallbackRes.data) ? fallbackRes.data : []).map(withCanonicalCreatorFields),
     },
     200,
     15
@@ -1780,6 +1928,25 @@ const TRENDING_GARBAGE_SCHOLAR_RE = /^(?:greentech|test|unknown|admin|demo|sampl
 const TRENDING_QUARANTINE_RE =
   /(watan\s+ki\s+mitti\s+gawah\s+rehna|top\s+\d+\s+poetry\s+you\s+must\s+read|milli\s+naghma|national\s+anthem|dj\s+remix|bollywood|qawali\s+music)/i;
 
+const MUSHAF_CURATED_COVERS = [
+  '/categories/quran-tilawat.jpg',
+  '/categories/haramain-hajj.jpg',
+  '/categories/madinah-courtyard.jpg',
+  '/categories/tafsir-manuscript.jpg',
+  '/categories/azan-minaret.jpg',
+  '/categories/aulia-architecture.jpg',
+  '/categories/islamic-arch.jpg',
+  '/categories/namaz-prayer.jpg',
+];
+
+function classifyTrendingBucket(t) {
+  const hay = `${t.category_slug || ''} ${t.category_name || ''} ${t.album_or_collection || ''}`.toLowerCase();
+  if (/\b(naat|naats|nasheed|nasheeds|hamd|manqabat|salam|milad)\b/.test(hay)) return 'naat';
+  if (/\b(quran|tilawat|surah|mushaf|tajwid)\b/.test(hay)) return 'quran';
+  if (/\b(bayan|bayans|seerah|tafsir|dars|fiqh|fiqah|lecture|khutbah|azkar|dua)\b/.test(hay)) return 'bayan';
+  return 'bayan';
+}
+
 export async function handleTrendingNowApi(request, env) {
   const url = new URL(request.url);
   const actorId =
@@ -1791,11 +1958,12 @@ export async function handleTrendingNowApi(request, env) {
     ) || 'anon_guest';
   const seed = String(url.searchParams.get('seed') || Date.now()).slice(0, 64);
   const limit = clampInt(url.searchParams.get('limit'), 12, 36, 36);
+  const isFriday = new Date().getUTCDay() === 5;
 
   const [trRes, chartRes, profRes] = await Promise.all([
     sbFetch(
       env,
-      'public_verified_tracks?select=id,title,reciter_id,reciter_name,reciter_slug,reciter_avatar_url,category_id,category_slug,category_name,surah_number,quran_com_reciter_id,audio_320k_url,audio_64k_url,cover_url,duration_sec,is_live_stream,is_featured,genre_tags,album_or_collection,created_at&order=is_featured.desc,created_at.desc&limit=160'
+      'public_verified_tracks?select=id,title,reciter_id,reciter_name,reciter_slug,reciter_avatar_url,category_id,category_slug,category_name,surah_number,quran_com_reciter_id,audio_320k_url,audio_64k_url,cover_url,duration_sec,is_live_stream,is_featured,genre_tags,album_or_collection,created_at&order=is_featured.desc,created_at.desc&limit=240'
     ),
     sbFetch(
       env,
@@ -1839,38 +2007,80 @@ export async function handleTrendingNowApi(request, env) {
         : 0);
     const featuredBoost = t.is_featured ? 0.25 : 0;
     const artBoost = t.cover_url || t.reciter_avatar_url ? 0.15 : 0;
+    const fridayKahfBoost =
+      isFriday && (t.surah_number === 18 || /\b(al[-\s]?kahf|kahf)\b/i.test(t.title || ''))
+        ? 1.5
+        : 0;
     const jitter = fnvSeedHash(`${seed}:${t.id}`) * 0.42;
     return {
       track: { ...t, play_count: playCount || undefined },
-      score: popNorm + prefBoost + featuredBoost + artBoost + jitter,
+      bucket: classifyTrendingBucket(t),
+      score: popNorm + prefBoost + featuredBoost + artBoost + fridayKahfBoost + jitter,
     };
   });
 
   scored.sort((a, b) => b.score - a.score);
 
+  const buckets = {
+    naat: scored.filter((s) => s.bucket === 'naat').map((s) => s.track),
+    bayan: scored.filter((s) => s.bucket === 'bayan').map((s) => s.track),
+    quran: scored.filter((s) => s.bucket === 'quran').map((s) => s.track),
+  };
+
+  // Weighted 12-slot pattern: 6 Naats (50%) / 3 Bayans (25%) / 3 Quran (25%) interleaved
+  const SLOT_PATTERN = [
+    'naat', 'bayan', 'naat', 'quran',
+    'naat', 'bayan', 'naat', 'quran',
+    'naat', 'bayan', 'naat', 'quran',
+  ];
+
   const selected = [];
+  const usedIds = new Set();
   const reciterCounts = new Map();
-  const pool = [...scored];
-  while (selected.length < limit && pool.length > 0) {
-    const prevReciterId = selected.length > 0 ? selected[selected.length - 1].reciter_id : null;
-    let pickIdx = -1;
-    for (let i = 0; i < pool.length; i += 1) {
-      const cand = pool[i].track;
-      const count = reciterCounts.get(cand.reciter_id) || 0;
-      if (count >= 2) continue;
-      if (prevReciterId && cand.reciter_id === prevReciterId && pool.length > 4) continue;
-      pickIdx = i;
-      break;
+
+  const pickFromBucket = (bucketName, prevReciterId) => {
+    const arr = buckets[bucketName];
+    for (let i = 0; i < arr.length; i += 1) {
+      const cand = arr[i];
+      if (usedIds.has(cand.id)) continue;
+      if ((reciterCounts.get(cand.reciter_id) || 0) >= 2) continue;
+      if (prevReciterId && cand.reciter_id === prevReciterId) continue;
+      arr.splice(i, 1);
+      return cand;
     }
-    if (pickIdx === -1) break;
-    const [picked] = pool.splice(pickIdx, 1);
-    selected.push(picked.track);
-    reciterCounts.set(picked.track.reciter_id, (reciterCounts.get(picked.track.reciter_id) || 0) + 1);
+    return null;
+  };
+
+  while (selected.length < limit) {
+    const slotBucket = SLOT_PATTERN[selected.length % SLOT_PATTERN.length];
+    const prevReciterId = selected.length > 0 ? selected[selected.length - 1].reciter_id : null;
+    const order = [slotBucket, ...['naat', 'bayan', 'quran'].filter((b) => b !== slotBucket)];
+    let picked = null;
+    for (const bName of order) {
+      picked = pickFromBucket(bName, prevReciterId);
+      if (picked) break;
+    }
+    if (!picked) {
+      // Relax adjacent reciter constraint if buckets are nearly exhausted
+      for (const bName of order) {
+        const arr = buckets[bName];
+        const idx = arr.findIndex((c) => !usedIds.has(c.id));
+        if (idx >= 0) {
+          picked = arr.splice(idx, 1)[0];
+          break;
+        }
+      }
+    }
+    if (!picked) break;
+    usedIds.add(picked.id);
+    selected.push(picked);
+    reciterCounts.set(picked.reciter_id, (reciterCounts.get(picked.reciter_id) || 0) + 1);
   }
 
   return recJson({
     ok: true,
     seed,
-    tracks: selected,
+    ratio: '6_naat_3_bayan_3_quran',
+    tracks: selected.map(withCanonicalCreatorFields),
   });
 }

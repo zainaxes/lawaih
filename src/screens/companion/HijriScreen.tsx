@@ -13,12 +13,13 @@ import { ENCORE } from '../../constants/encoreTheme';
 import { useLawaih } from '../../context/LawaihContext';
 import { EncoreTrackRow } from '../../components/encore/EncoreTrackRow';
 import {
+  getHijriDate,
   getHijriMonthGrid,
   HijriCalendarCell,
 } from '../../services/hijriEvents';
 import { getSalahSettings, saveSalahSettings } from '../../services/localUserData';
 
-import { Track } from '../../types/catalog';
+import { HijriOffsetDays, Track } from '../../types/catalog';
 import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 interface HijriScreenProps {
@@ -35,14 +36,30 @@ export const HijriScreen: React.FC<HijriScreenProps> = ({
   onOpenMenu,
 }) => {
   const { catalog } = useLawaih();
-  const [offsetDays, setOffsetDays] = useState<-1 | 0 | 1>(0);
+  const [offsetDays, setOffsetDays] = useState<HijriOffsetDays>(0);
+  const [monthOffset, setMonthOffset] = useState(0);
   const [selectedCell, setSelectedCell] = useState<HijriCalendarCell | null>(null);
 
   useEffect(() => {
-    getSalahSettings().then((s) => setOffsetDays(s.hijriOffsetDays || 0));
+    getSalahSettings().then((s) => setOffsetDays((s.hijriOffsetDays ?? 0) as HijriOffsetDays));
   }, []);
 
-  const grid = useMemo(() => getHijriMonthGrid(offsetDays), [offsetDays]);
+  const grid = useMemo(
+    () => getHijriMonthGrid(offsetDays, monthOffset),
+    [offsetDays, monthOffset]
+  );
+
+  const todayHijri = useMemo(() => getHijriDate(offsetDays, new Date()), [offsetDays]);
+  const todayGregorianLabel = useMemo(
+    () =>
+      new Date().toLocaleDateString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      }),
+    []
+  );
 
   useEffect(() => {
     const active =
@@ -53,7 +70,7 @@ export const HijriScreen: React.FC<HijriScreenProps> = ({
     setSelectedCell(active);
   }, [grid]);
 
-  const changeOffset = (next: -1 | 0 | 1) => {
+  const changeOffset = (next: HijriOffsetDays) => {
     setOffsetDays(next);
     getSalahSettings().then((s) =>
       saveSalahSettings({ ...s, hijriOffsetDays: next })
@@ -85,13 +102,13 @@ export const HijriScreen: React.FC<HijriScreenProps> = ({
             <Ionicons name="arrow-back" size={22} color={colors.white} />
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
-            <Text style={styles.headerTitle}>
-              {grid.monthName} {grid.year} AH
+            <Text style={styles.headerTitle}>{todayHijri.formatted}</Text>
+            <Text style={styles.headerSub}>
+              {todayGregorianLabel} · Moon-Sighting Adjustment
             </Text>
-            <Text style={styles.headerSub}>Moon-Sighting Adjustment</Text>
           </View>
           <View style={styles.stepper}>
-            {([-1, 0, 1] as const).map((off) => (
+            {([-2, -1, 0, 1, 2] as const).map((off) => (
               <TouchableOpacity
                 key={off}
                 style={[styles.stepBtn, offsetDays === off && styles.stepBtnActive]}
@@ -108,6 +125,38 @@ export const HijriScreen: React.FC<HijriScreenProps> = ({
               </TouchableOpacity>
             ))}
           </View>
+        </View>
+
+        {/* Month Navigation Bar (< Month Year AH > + Today button) */}
+        <View style={styles.monthNavBar}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <TouchableOpacity
+              style={styles.monthNavBtn}
+              onPress={() => setMonthOffset((m) => m - 1)}
+              accessibilityLabel="Previous Hijri month"
+            >
+              <Ionicons name="chevron-back" size={18} color={colors.white} />
+            </TouchableOpacity>
+            <Text style={styles.monthNavTitle}>
+              {grid.monthName} {grid.year} AH
+            </Text>
+            <TouchableOpacity
+              style={styles.monthNavBtn}
+              onPress={() => setMonthOffset((m) => m + 1)}
+              accessibilityLabel="Next Hijri month"
+            >
+              <Ionicons name="chevron-forward" size={18} color={colors.white} />
+            </TouchableOpacity>
+          </View>
+          {monthOffset !== 0 ? (
+            <TouchableOpacity
+              style={styles.todayBtn}
+              onPress={() => setMonthOffset(0)}
+              accessibilityLabel="Return to current Hijri month"
+            >
+              <Text style={styles.todayBtnText}>Today</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         {/* 7-Column Hijri Month Grid */}
@@ -241,7 +290,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   stepBtn: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 11,
   },
@@ -250,6 +299,39 @@ const styles = StyleSheet.create({
   },
   stepText: {
     color: colors.greyLight,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  monthNavBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginHorizontal: 16,
+    marginBottom: 10,
+  },
+  monthNavBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: LAWAIH_TOKENS.bgEditorial,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthNavTitle: {
+    color: colors.white,
+    fontSize: 15.5,
+    fontWeight: '700',
+  },
+  todayBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(52, 136, 136, 0.2)',
+    borderWidth: 1,
+    borderColor: '#348888',
+  },
+  todayBtnText: {
+    color: '#6FB3B3',
     fontSize: 12,
     fontWeight: '700',
   },

@@ -21,7 +21,8 @@ import { Book, Track } from '../types/catalog';
 import { fetchBookByIdOrSlug } from '../services/catalogService';
 
 import { GlobalTopBar, LawaihMarkSvg } from './encore/GlobalTopBar';
-import { LeftLibrarySidebar } from './encore/LeftLibrarySidebar';
+import { Sidebar } from './Sidebar';
+import { AppFooter } from './AppFooter';
 import { RightNowPlayingPanel } from './encore/RightNowPlayingPanel';
 import { EncorePlayerBar } from './encore/EncorePlayerBar';
 import { ContextMenuModal } from './encore/ContextMenuModal';
@@ -30,11 +31,12 @@ import { LyricsView } from './encore/LyricsView';
 import { QualityPickerSheet } from './QualityPickerSheet';
 import { ReportModal } from './ReportModal';
 import { SaveToPlaylistModal } from './SaveToPlaylistModal';
-import { StatsForNerdsModal } from './StatsForNerdsModal';
 import { SettingsModal } from './SettingsModal';
 import { SyncedMushafSheet } from './SyncedMushafSheet';
 import { OnboardingFlow } from './onboarding/OnboardingFlow';
-import { LamhatPlayer } from './LamhatPlayer';
+const LamhatPlayer = React.lazy(() =>
+  import('./LamhatPlayer').then((m) => ({ default: m.LamhatPlayer }))
+);
 import { HalqahRoom } from './HalqahRoom';
 import { BlendView } from './BlendView';
 import { RecapStories } from './RecapStories';
@@ -67,6 +69,17 @@ import { SalahScreen } from '../screens/companion/SalahScreen';
 import { TasbihScreen } from '../screens/companion/TasbihScreen';
 import { HijriScreen } from '../screens/companion/HijriScreen';
 import { LegalPageScreen } from '../screens/LegalPageScreen';
+import { AboutPage } from '../pages/AboutPage';
+import { DownloadPage } from '../pages/DownloadPage';
+import { EmbedTrackPage } from '../pages/EmbedTrackPage';
+import { UserCollectionScreen } from '../screens/UserCollectionScreen';
+import { UploadScreen } from '../screens/UploadScreen';
+import { ProfilePage } from '../pages/ProfilePage';
+import { UploadPage } from '../pages/UploadPage';
+import { MobileAuthReturnPage } from '../pages/MobileAuthReturnPage';
+import { CoursesComingSoonPage } from '../pages/CoursesComingSoonPage';
+import { CreatorGuidelinesScreen } from '../screens/CreatorGuidelinesScreen';
+import { UserProfileScreen } from '../screens/UserProfileScreen';
 import { NotFoundScreen } from '../screens/NotFoundScreen';
 import { DownloadScreen } from '../screens/DownloadScreen';
 import { CreatorPortalApp } from '../screens/creators/CreatorPortalApp';
@@ -83,6 +96,13 @@ import {
   fetchUserModerationAlerts,
   UserModerationNotification,
 } from '../services/creatorService';
+import {
+  cancelExportJob,
+  dismissExportJob,
+  ExportJob,
+  getExportJobsSnapshot,
+  subscribeExportJobs,
+} from '../lib/backgroundExportQueue';
 import { LAWAIH_TOKENS } from '../theme/tokens';
 
 const MOBILE_TOP_CHIPS = [
@@ -90,7 +110,7 @@ const MOBILE_TOP_CHIPS = [
   { key: 'quran', label: 'Quran', path: '/quran' },
   { key: 'bayans', label: 'Bayans', path: '/bayans' },
   { key: 'naats', label: 'Naat & Nasheed', path: '/naats' },
-  { key: 'books', label: 'Sunni Kutub', path: '/books' },
+  { key: 'books', label: 'Books', path: '/books' },
 ];
 
 export const AppShell: React.FC = () => {
@@ -116,6 +136,7 @@ export const AppShell: React.FC = () => {
     seekTo,
     toggleMute,
     setVolume,
+    toggleLike,
     setPlaybackRate,
     recentTrackIds,
     homeRecFeed,
@@ -127,6 +148,7 @@ export const AppShell: React.FC = () => {
     closeSettings,
     onboardingOpen,
     toastMessage,
+    toastAction,
     showToast,
   } = useLawaih();
 
@@ -134,6 +156,59 @@ export const AppShell: React.FC = () => {
   useSilentAutoUpdate(playback.isPlaying);
   const [offlineToastDismissed, setOfflineToastDismissed] = useState<boolean>(false);
   const [pendingNativeUpdate, setPendingNativeUpdate] = useState<PendingUpdateState | null>(null);
+  const [exportJobs, setExportJobs] = useState<ExportJob[]>(() => getExportJobsSnapshot());
+
+  useEffect(() => {
+    return subscribeExportJobs(() => {
+      setExportJobs(getExportJobsSnapshot());
+    });
+  }, []);
+
+  // Zero-wait /clips idle prewarm (skipped if Data Saver is enabled)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const navConn = (navigator as unknown as { connection?: { saveData?: boolean } }).connection;
+    if (navConn?.saveData) return;
+
+    const runPrewarm = async () => {
+      try {
+        const [feedRes, manifestRes] = await Promise.all([
+          fetch('/api/clips/feed?limit=6').catch(() => null),
+          fetch('https://lawaihmedia.zainaxes.com/clips-bg/manifest.json').catch(() => null),
+        ]);
+        const feedData = feedRes && feedRes.ok ? await feedRes.json() : null;
+        const manifestData = manifestRes && manifestRes.ok ? await manifestRes.json() : null;
+        const firstClip = Array.isArray(feedData?.clips) ? feedData.clips[0] : null;
+        const firstPoster =
+          manifestData?.madinah?.[0]?.posterUrl ||
+          manifestData?.makkah?.[0]?.posterUrl ||
+          manifestData?.nature?.[0]?.posterUrl ||
+          firstClip?.artwork_url;
+        if (firstPoster) {
+          const img = new window.Image();
+          img.src = firstPoster;
+        }
+        if (firstClip?.track_id) {
+          const tMs = Math.round((Number(firstClip.clip_start_sec) || 0) * 1000);
+          fetch(`/api/lyrics/${encodeURIComponent(firstClip.track_id)}?lang=en&t_ms=${tMs}`).catch(() => {});
+          fetch(`/api/stream/${encodeURIComponent(firstClip.track_id)}`, {
+            headers: { Range: 'bytes=0-65535' },
+          }).catch(() => {});
+        }
+      } catch {
+        // ignore idle prewarm failures
+      }
+    };
+
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) {
+      ric(() => {
+        runPrewarm();
+      }, { timeout: 2500 });
+    } else {
+      window.setTimeout(runPrewarm, 1500);
+    }
+  }, []);
   const [iosInstallModalOpen, setIosInstallModalOpen] = useState<boolean>(false);
   const [shortcutsModalVisible, setShortcutsModalVisible] = useState<boolean>(false);
   const [connectOpen, setConnectOpen] = useState<boolean>(false);
@@ -180,7 +255,7 @@ export const AppShell: React.FC = () => {
     });
 
     const unbindOAuth = bindNativeOAuthListeners(creatorSupabase, () => {
-      router.navigate('/creators/dashboard');
+      router.navigate('/profile');
     });
 
     // Listen for live moderation alerts (account ban / content removal) while signed in
@@ -249,18 +324,30 @@ export const AppShell: React.FC = () => {
     }
   }, [canDockRightPanel, playback.currentTrack, rightPanelTouched]);
 
-  // Sync /settings route with SettingsModal
+  // Sync /settings route with SettingsModal & /offline alias to /library?tab=offline
+  const openedSettingsForRouteRef = useRef(false);
   useEffect(() => {
-    if (router.route.name === 'settings' && !settingsOpen) {
-      openSettings();
+    if (router.route.name === 'settings') {
+      if (!openedSettingsForRouteRef.current) {
+        openedSettingsForRouteRef.current = true;
+        openSettings();
+      }
+    } else {
+      openedSettingsForRouteRef.current = false;
     }
-  }, [router.route.name, settingsOpen, openSettings]);
+  }, [router.route.name, openSettings]);
+
+  useEffect(() => {
+    if (router.route.name === 'offline') {
+      router.replace('/library?tab=offline');
+    }
+  }, [router.route.name, router.replace]);
 
   // Offline mode detection: strictly bound to real browser offline status (online/offline events)
   // so the pill NEVER stays stuck when online and streaming.
   const isBrowserOffline =
     Platform.OS === 'web'
-      ? !pwa.isWebOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)
+      ? typeof navigator !== 'undefined' && navigator.onLine === false
       : !isOnline;
   const isEffectivelyOffline =
     isBrowserOffline && !(playback.isPlaying && !playback.isOfflinePlayback);
@@ -268,11 +355,18 @@ export const AppShell: React.FC = () => {
     isBrowserOffline && playback.currentTrack && playback.isOfflinePlayback
   );
 
+  const showOfflineNotice = isEffectivelyOffline || isPlayingOfflineTrack;
   useEffect(() => {
-    if (!isBrowserOffline) {
+    if (!showOfflineNotice) {
       setOfflineToastDismissed(false);
+      return;
     }
-  }, [isBrowserOffline]);
+    setOfflineToastDismissed(false);
+    const timer = setTimeout(() => {
+      setOfflineToastDismissed(true);
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [showOfflineNotice]);
 
   // Global popover manager: close Profile / Sidebar '+' menus on outside click
   useEffect(() => {
@@ -411,6 +505,15 @@ export const AppShell: React.FC = () => {
     return () => clearTimeout(timer);
   }, [catalog?.tracks?.length, isOnline, router.route.name]);
 
+  // Permanent /lamhat -> /clips alias redirect
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const pathOnly = window.location.pathname.replace(/\/+$/, '') || '/';
+    if (pathOnly === '/lamhat') {
+      router.replace('/clips' + (window.location.search || ''));
+    }
+  }, [router.path, router.replace]);
+
   // Phase 2 Addendum: Atomic main-player save/pause on entering Lamhat & restore on exit (unless promoted)
   const prevRouteNameRef = useRef<string>(router.route.name);
   const lamhatSavedMainRef = useRef<{
@@ -437,18 +540,8 @@ export const AppShell: React.FC = () => {
         togglePlayPause().catch(() => {});
       }
     } else if (prevName === 'lamhat' && nextName !== 'lamhat') {
-      const saved = lamhatSavedMainRef.current;
+      // Restore bottom Player Bar in its paused state right where the listener left off
       lamhatSavedMainRef.current = null;
-      if (
-        saved &&
-        !saved.promotedFullTrack &&
-        saved.wasPlaying &&
-        saved.trackId &&
-        playbackRef.current.currentTrack?.id === saved.trackId &&
-        !playbackRef.current.isPlaying
-      ) {
-        togglePlayPause().catch(() => {});
-      }
     }
   }, [router.route.name, togglePlayPause]);
 
@@ -461,7 +554,7 @@ export const AppShell: React.FC = () => {
     }
   }, [router.path]);
 
-  // Global desktop keyboard shortcuts (Space, ArrowLeft/Right ±10s, Shift+Arrows next/prev, M, L, ?, Esc)
+  // Global desktop keyboard shortcuts (Space, Arrows ±10s/Vol, Shift+Arrows next/prev, M, L, /, ?, Esc)
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -485,8 +578,22 @@ export const AppShell: React.FC = () => {
         return;
       }
 
-      const tag = (document.activeElement?.tagName || '').toUpperCase();
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const activeEl = document.activeElement as HTMLElement | null;
+      const tag = (activeEl?.tagName || '').toUpperCase();
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        activeEl?.isContentEditable
+      ) {
+        return;
+      }
+
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
 
       if (e.key === '?') {
         e.preventDefault();
@@ -496,6 +603,7 @@ export const AppShell: React.FC = () => {
 
       if (e.code === 'Space' && playback.currentTrack) {
         e.preventDefault();
+        e.stopPropagation();
         togglePlayPause();
       } else if (e.shiftKey && e.key === 'ArrowRight' && playback.currentTrack) {
         e.preventDefault();
@@ -521,16 +629,34 @@ export const AppShell: React.FC = () => {
       ) {
         e.preventDefault();
         seekTo(Math.max(0, playback.positionMillis - 10000));
+      } else if (
+        !e.shiftKey &&
+        router.route.name !== 'book' &&
+        e.key === 'ArrowUp' &&
+        playback.currentTrack
+      ) {
+        e.preventDefault();
+        const nextVol = Math.min(1, Math.round((playback.volume + 0.05) * 100) / 100);
+        setVolume(nextVol);
+      } else if (
+        !e.shiftKey &&
+        router.route.name !== 'book' &&
+        e.key === 'ArrowDown' &&
+        playback.currentTrack
+      ) {
+        e.preventDefault();
+        const nextVol = Math.max(0, Math.round((playback.volume - 0.05) * 100) / 100);
+        setVolume(nextVol);
       } else if (e.key.toLowerCase() === 'm') {
         e.preventDefault();
         toggleMute();
-      } else if (e.key.toLowerCase() === 'l' && playback.currentTrack && isDesktop) {
+      } else if (e.key.toLowerCase() === 'l' && playback.currentTrack) {
         e.preventDefault();
-        setLyricsOpen((v) => !v);
+        toggleLike(playback.currentTrack.id);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [
     activePopover,
     companionDrawerOpen,
@@ -542,15 +668,17 @@ export const AppShell: React.FC = () => {
     mushafModalVisible,
     lyricsOpen,
     fullPlayerVisible,
-    isDesktop,
     router.route.name,
     playback.currentTrack,
     playback.positionMillis,
+    playback.volume,
     togglePlayPause,
     playNext,
     playPrevious,
     seekTo,
+    setVolume,
     toggleMute,
+    toggleLike,
   ]);
 
   const searchQuery = router.route.name === 'search' ? router.route.query : '';
@@ -670,20 +798,20 @@ export const AppShell: React.FC = () => {
     const route = router.route;
     if (route.name === 'creators') return;
 
-    let title = 'Lawaih — Ahl-us-Sunnah Audio, Quran & Kutub';
+    let title = 'Lawaih — Ahl-us-Sunnah Audio, Quran & Books';
     let desc =
-      '100% Free, Zero-Ads Ahl-us-Sunnah wal-Jama’ah Quran Tilawat, Bayans, Naats, and Classical Sunni Kutub.';
+      '100% Free, Zero-Ads Ahl-us-Sunnah wal-Jama’ah Quran Tilawat, Bayans, Naats, and Classical Books.';
     const isNotFound = route.name === 'notfound';
 
     if (route.name === 'landing') {
       const landingMeta = {
         home: {
-          title: 'Lawaih — Ahl-us-Sunnah Audio, Quran & Kutub',
-          desc: 'Free, zero-ads Ahl-us-Sunnah wal-Jama’ah Quran Tilawat, Naat Sharif, Bayans, and Classical Sunni PDF Kutub.',
+          title: 'Lawaih — Ahl-us-Sunnah Audio, Quran & Books',
+          desc: 'Free, zero-ads Ahl-us-Sunnah wal-Jama’ah Quran Tilawat, Naat Sharif, Bayans, and Classical PDF Books.',
         },
         about: {
-          title: 'About Lawaih · ZainAxes',
-          desc: 'Preserving authentic Ahl-us-Sunnah audio and classical Sunni Kutub with zero ads.',
+          title: 'About · Lawaih',
+          desc: 'Preserving authentic Ahl-us-Sunnah audio and classical books with zero ads.',
         },
         events: {
           title: 'Halqah & Gatherings · Lawaih',
@@ -717,11 +845,11 @@ export const AppShell: React.FC = () => {
         : 'Search · Lawaih';
     } else if (route.name === 'books') {
       title = route.subject
-        ? `${route.subject} Books — Sunni Kutub · Lawaih`
-        : 'Sunni Kutub — Classical Islamic Books · Lawaih';
-      desc = 'Read and save authentic classical Sunni PDF books offline on Lawaih.';
+        ? `${route.subject} Books · Lawaih`
+        : 'Books — Classical Islamic Library · Lawaih';
+      desc = 'Read and save authentic classical PDF books offline on Lawaih.';
     } else if (route.name === 'book' && activeBook) {
-      title = `${activeBook.title} · Sunni Kutub — Lawaih`;
+      title = `${activeBook.title} · Books — Lawaih`;
       desc = `Read ${activeBook.title} by ${activeBook.author?.name || 'Sunni Scholar'} free on Lawaih.`;
     } else if (route.name === 'scholar') {
       const sch = (catalog?.reciters || []).find(
@@ -735,7 +863,28 @@ export const AppShell: React.FC = () => {
         .join(' ');
       title = `${label} · Lawaih`;
     } else if (route.name === 'library') {
-      title = 'Your Library · Lawaih';
+      title = 'Collection · Lawaih';
+    } else if (route.name === 'user_collection') {
+      const collectionLabels = {
+        mixes: 'Mixes & Radio',
+        playlists: 'Playlists',
+        albums: 'Albums',
+        tracks: 'Tracks',
+        books: 'Books',
+        profiles: 'Profiles',
+        saved: 'Save for Later',
+      };
+      title = `${collectionLabels[route.section]} · Collection · Lawaih`;
+    } else if (route.name === 'upload') {
+      title = 'Upload · Lawaih for Creators';
+    } else if (route.name === 'creator_guidelines') {
+      title = 'Creator & Submission Guidelines · Lawaih';
+      desc =
+        'Accepted audio and PDF formats, Ahl-us-Sunnah verification standards, metadata rules, and copyright policy for Lawaih Creators.';
+    } else if (route.name === 'user_profile') {
+      title = `@${route.handle} · Lawaih`;
+    } else if (route.name === 'lamhat') {
+      title = 'Clips · Lawaih';
     } else if (route.name === 'offline') {
       title = 'Offline Downloads · Lawaih';
     } else if (route.name === 'halqah') {
@@ -752,6 +901,7 @@ export const AppShell: React.FC = () => {
     } else if (route.name === 'tool') {
       const toolTitles = {
         salah: 'Salah Times & Qibla · Lawaih',
+        qibla: 'Qibla Compass · Lawaih',
         tasbih: 'Digital Tasbih · Lawaih',
         hijri: 'Hijri Calendar · Lawaih',
       };
@@ -765,8 +915,8 @@ export const AppShell: React.FC = () => {
     } else if (route.name === 'legal') {
       const legalMeta = {
         about: {
-          title: 'About Lawaih · ZainAxes',
-          desc: 'Lawaih by ZainAxes (Zain Ul Abidin) — free, ad-free Ahl-us-Sunnah Islamic audio and books.',
+          title: 'About · Lawaih',
+          desc: 'Lawaih — free, ad-free Ahl-us-Sunnah Islamic audio and books.',
         },
         privacy: {
           title: 'Privacy Policy · Lawaih',
@@ -782,7 +932,7 @@ export const AppShell: React.FC = () => {
         },
         contact: {
           title: 'Contact · Lawaih',
-          desc: 'Contact ZainAxes at contact@zainaxes.com or report content to report@zainaxes.com.',
+          desc: 'Contact contact@zainaxes.com or report content to report@zainaxes.com.',
         },
       }[route.page];
       title = legalMeta.title;
@@ -968,7 +1118,7 @@ export const AppShell: React.FC = () => {
                 Book not found
               </div>
               <div style={{ color: ENCORE.textSecondary, fontSize: 14 }}>
-                This book link could not be found in the verified Sunni Kutub library.
+                This book link could not be found in the verified Books library.
               </div>
               <button
                 type="button"
@@ -985,7 +1135,7 @@ export const AppShell: React.FC = () => {
                   cursor: 'pointer',
                 }}
               >
-                Browse Sunni Kutub
+                Browse Books
               </button>
             </div>
           );
@@ -998,9 +1148,32 @@ export const AppShell: React.FC = () => {
       case 'library':
         return (
           <LibraryScreen
-            initialTab="all"
+            initialTab={route.tab || 'all'}
             onNavigate={router.navigate}
             onOpenMenu={handleOpenMenu}
+          />
+        );
+      case 'user_collection':
+        return (
+          <UserCollectionScreen
+            section={route.section}
+            onNavigate={router.navigate}
+            onOpenMenu={handleOpenMenu}
+          />
+        );
+      case 'profile':
+        return <ProfilePage onNavigate={router.navigate} />;
+      case 'courses':
+        return <CoursesComingSoonPage onNavigate={router.navigate} />;
+      case 'upload':
+        return <UploadPage onNavigate={router.navigate} />;
+      case 'creator_guidelines':
+        return <CreatorGuidelinesScreen onNavigate={router.navigate} />;
+      case 'user_profile':
+        return (
+          <UserProfileScreen
+            handle={route.handle}
+            onNavigate={router.navigate}
           />
         );
       case 'offline':
@@ -1014,8 +1187,13 @@ export const AppShell: React.FC = () => {
       case 'tool': {
         const handleToolBack = () =>
           router.canGoBack ? router.goBack() : router.navigate('/library');
-        if (route.tool === 'salah') {
-          return <SalahScreen onBack={handleToolBack} />;
+        if (route.tool === 'salah' || route.tool === 'qibla') {
+          return (
+            <SalahScreen
+              initialSection={route.tool === 'qibla' ? 'qibla' : 'times'}
+              onBack={handleToolBack}
+            />
+          );
         }
         if (route.tool === 'tasbih') {
           return <TasbihScreen onBack={handleToolBack} />;
@@ -1037,10 +1215,13 @@ export const AppShell: React.FC = () => {
       case 'studio':
         return <CreatorStudio onNavigate={router.navigate} />;
       case 'download':
-        return <DownloadScreen onNavigate={router.navigate} />;
+        return <DownloadPage onNavigate={router.navigate} />;
       case 'admin_mlops':
         return <AdminMLOpsDashboard onNavigate={router.navigate} />;
       case 'legal':
+        if (route.page === 'about') {
+          return <AboutPage onNavigate={router.navigate} />;
+        }
         return (
           <LegalPageScreen
             page={route.page}
@@ -1087,6 +1268,14 @@ export const AppShell: React.FC = () => {
           onNavigateCreator={router.navigate}
         />
       );
+    }
+
+    if (router.route.name === 'embed_track') {
+      return <EmbedTrackPage trackId={router.route.id} />;
+    }
+
+    if (router.route.name === 'mobile_auth_return') {
+      return <MobileAuthReturnPage />;
     }
 
     if (router.route.name === 'creators') {
@@ -1217,7 +1406,7 @@ export const AppShell: React.FC = () => {
             onGoForward={router.goForward}
             onSearchChange={handleSearchChange}
             onOpenBrowse={() => router.navigate('/search')}
-            onOpenLamhat={() => router.navigate('/lamhat')}
+            onOpenLamhat={() => router.navigate('/clips')}
             onOpenSettings={openSettings}
             onOpenCompanionTools={() => setCompanionDrawerOpen(true)}
             onOpenLawaihPlus={() => setPlusModalOpen(true)}
@@ -1331,30 +1520,22 @@ export const AppShell: React.FC = () => {
           </header>
         )}
 
-        {/* Region 2: 3-Panel Floating Workspace (Desktop) / Single Scrollable Stage (Mobile) */}
+        {/* Region 2: TIDAL Minimalist Sidebar + Main Matte-Black Canvas */}
         <div
           style={{
             flex: 1,
             minHeight: 0,
             display: 'flex',
             flexDirection: 'row',
-            gap: isDesktop ? 8 : 0,
-            padding: isDesktop ? '0 8px' : 0,
+            gap: 0,
+            padding: 0,
             overflow: 'hidden',
           }}
         >
           {isDesktop ? (
-            <LeftLibrarySidebar
+            <Sidebar
               currentPath={router.path}
               onNavigate={router.navigate}
-              onOpenLawaihPlus={() => setPlusModalOpen(true)}
-              createMenuOpen={activePopover === 'library-create'}
-              onToggleCreateMenu={() =>
-                setActivePopover((prev) =>
-                  prev === 'library-create' ? null : 'library-create'
-                )
-              }
-              onClosePopover={() => setActivePopover(null)}
             />
           ) : null}
 
@@ -1365,7 +1546,7 @@ export const AppShell: React.FC = () => {
               minWidth: 0,
               minHeight: 0,
               backgroundColor: LAWAIH_TOKENS.bgCanvas,
-              borderRadius: isDesktop ? ENCORE.radiusPanel : 0,
+              borderRadius: 0,
               overflowY: isDesktop && lyricsOpen && playback.currentTrack ? 'hidden' : 'auto',
               overflowX: 'hidden',
               position: 'relative',
@@ -1376,7 +1557,12 @@ export const AppShell: React.FC = () => {
             {isDesktop && lyricsOpen && playback.currentTrack ? (
               <LyricsView onClose={() => setLyricsOpen(false)} />
             ) : (
-              renderMainRoute()
+              <>
+                {renderMainRoute()}
+                {router.route.name !== 'lamhat' && router.route.name !== 'book' ? (
+                  <AppFooter onNavigate={router.navigate} />
+                ) : null}
+              </>
             )}
           </main>
 
@@ -1451,32 +1637,34 @@ export const AppShell: React.FC = () => {
           </div>
         ) : null}
 
-        {/* Region 3: Persistent Audio Player Bar (Desktop 72px / Mobile Floating 56px) */}
-        <EncorePlayerBar
-          rightPanelOpen={showRightPanel}
-          rightPanelMode={rightPanelMode}
-          lyricsOpen={isDesktop && lyricsOpen && Boolean(playback.currentTrack)}
-          keyboardOpen={keyboardOpen}
-          hideMobileMini={router.route.name === 'lamhat'}
-          onToggleRightPanel={handleToggleRightPanel}
-          onToggleLyrics={() => {
-            if (!playback.currentTrack) return;
-            if (isDesktop) {
-              setLyricsOpen((v) => !v);
-            } else {
+        {/* Region 3: Persistent Audio Player Bar (hidden while viewing /clips for exclusive audio handoff) */}
+        {router.route.name !== 'lamhat' ? (
+          <EncorePlayerBar
+            rightPanelOpen={showRightPanel}
+            rightPanelMode={rightPanelMode}
+            lyricsOpen={isDesktop && lyricsOpen && Boolean(playback.currentTrack)}
+            keyboardOpen={keyboardOpen}
+            hideMobileMini={false}
+            onToggleRightPanel={handleToggleRightPanel}
+            onToggleLyrics={() => {
+              if (!playback.currentTrack) return;
+              if (isDesktop) {
+                setLyricsOpen((v) => !v);
+              } else {
+                setFullPlayerVisible(true);
+              }
+            }}
+            onOpenFullPlayer={() => {
+              if (!playback.currentTrack) return;
               setFullPlayerVisible(true);
-            }
-          }}
-          onOpenFullPlayer={() => {
-            if (!playback.currentTrack) return;
-            setFullPlayerVisible(true);
-          }}
-          onOpenMushaf={() => setMushafModalVisible(true)}
-          onNavigate={router.navigate}
-          connectOpen={connectOpen}
-          onToggleConnect={() => setConnectOpen((v) => !v)}
-          onOpenDriveMode={() => setDriveModeOpen(true)}
-        />
+            }}
+            onOpenMushaf={() => setMushafModalVisible(true)}
+            onNavigate={router.navigate}
+            connectOpen={connectOpen}
+            onToggleConnect={() => setConnectOpen((v) => !v)}
+            onOpenDriveMode={() => setDriveModeOpen(true)}
+          />
+        ) : null}
 
         {/* Mobile Bottom Tab Bar (Home | Lamhat | Search | Library — hidden when keyboard opens) */}
         {!isDesktop && !keyboardOpen ? (
@@ -1516,8 +1704,8 @@ export const AppShell: React.FC = () => {
                 },
                 {
                   key: 'lamhat',
-                  label: 'Lamhat',
-                  path: '/lamhat',
+                  label: 'Clips',
+                  path: '/clips',
                   icon: 'play-circle-outline' as const,
                   iconActive: 'play-circle' as const,
                 },
@@ -1542,6 +1730,12 @@ export const AppShell: React.FC = () => {
                 <button
                   key={tab.key}
                   type="button"
+                  onMouseEnter={() => {
+                    if (tab.key === 'lamhat') import('./LamhatPlayer').catch(() => {});
+                  }}
+                  onTouchStart={() => {
+                    if (tab.key === 'lamhat') import('./LamhatPlayer').catch(() => {});
+                  }}
                   onClick={() => router.navigate(tab.path)}
                   style={{
                     height: 60,
@@ -1568,6 +1762,130 @@ export const AppShell: React.FC = () => {
               );
             })}
           </nav>
+        ) : null}
+
+        {/* Global Background Clip Export Mini-Toast (visible across all pages) */}
+        {exportJobs.length > 0 ? (
+          <div
+            style={{
+              position: 'fixed',
+              right: 16,
+              bottom: isDesktop ? 86 : 'calc(72px + var(--sab))',
+              zIndex: Z_INDEX.PLAYER_BAR + 5,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+              maxWidth: 320,
+            }}
+          >
+            {exportJobs.slice(-2).map((job) => (
+              <div
+                key={job.clipId}
+                style={{
+                  backgroundColor: '#1C1D20',
+                  border: '1px solid rgba(52,136,136,0.45)',
+                  borderRadius: 12,
+                  padding: '10px 14px',
+                  boxShadow: '0 12px 32px rgba(0,0,0,0.55)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 700, color: '#E5E5E7' }}>
+                    {job.status === 'ready'
+                      ? job.savedNativePath
+                        ? `Saved to ${job.savedNativePath}`
+                        : 'Clip ready'
+                      : job.status === 'error'
+                      ? `Export error: ${job.error || 'failed'}`
+                      : `Preparing Clip (${Math.round(job.progress * 100)}%)…`}
+                  </span>
+                  {job.status === 'ready' ? (
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      {job.blob && job.filename && !job.savedNativePath ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const mod = await import('../utils/lamhatVideoExporter');
+                            mod.triggerVideoDownload(job.blob!, job.filename!);
+                            dismissExportJob(job.clipId);
+                          }}
+                          style={{
+                            border: 'none',
+                            borderRadius: 9999,
+                            backgroundColor: '#348888',
+                            color: '#FFFFFF',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            padding: '4px 10px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Save
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => dismissExportJob(job.clipId)}
+                        style={{
+                          border: 'none',
+                          background: 'transparent',
+                          color: '#8E9696',
+                          fontSize: 11,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  ) : job.status === 'error' ? (
+                    <button
+                      type="button"
+                      onClick={() => dismissExportJob(job.clipId)}
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        color: '#8E9696',
+                        fontSize: 11,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Close
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => cancelExportJob(job.clipId)}
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        color: '#8E9696',
+                        fontSize: 11,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+                {job.status !== 'ready' && job.status !== 'error' ? (
+                  <div style={{ height: 3, borderRadius: 9999, backgroundColor: '#141416', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        width: `${Math.max(5, Math.round(job.progress * 100))}%`,
+                        height: '100%',
+                        backgroundColor: '#348888',
+                        transition: 'width 150ms linear',
+                      }}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </div>
         ) : null}
 
         {/* Synced Mushaf Modal Overlay */}
@@ -1651,7 +1969,6 @@ export const AppShell: React.FC = () => {
           onOpenConnect={() => setConnectOpen((v) => !v)}
         />
         <SaveToPlaylistModal />
-        <StatsForNerdsModal />
         <QualityPickerSheet />
         <ReportModal />
         <SettingsModal
@@ -1676,21 +1993,41 @@ export const AppShell: React.FC = () => {
           <OnboardingFlow onNavigate={router.navigate} />
         ) : null}
         {router.route.name === 'lamhat' ? (
-          <LamhatPlayer
-            seedTrackId={router.route.clipId}
-            manageMainAudioInShell
-            onClose={() => (router.canGoBack ? router.goBack() : router.navigate(webPlayerHome))}
-            onHandoffToFullTrack={(_track, _ms, openMushaf) => {
-              if (lamhatSavedMainRef.current) {
-                lamhatSavedMainRef.current.promotedFullTrack = true;
-              }
-              router.navigate(webPlayerHome);
-              if (openMushaf) {
-                if (isDesktop) setLyricsOpen(true);
-                else setMushafModalVisible(true);
-              }
-            }}
-          />
+          <React.Suspense
+            fallback={
+              <div
+                style={{
+                  position: 'fixed',
+                  inset: 0,
+                  zIndex: Z_INDEX.DRAWER_PANEL,
+                  backgroundColor: '#0A0B0C',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#E5E5E7',
+                  fontSize: 14,
+                  fontWeight: 600,
+                }}
+              >
+                Loading Clips…
+              </div>
+            }
+          >
+            <LamhatPlayer
+              seedTrackId={router.route.clipId}
+              manageMainAudioInShell
+              onNavigate={router.navigate}
+              onClose={() => (router.canGoBack ? router.goBack() : router.navigate(webPlayerHome))}
+              onHandoffToFullTrack={(track, ms, _openMushaf) => {
+                if (lamhatSavedMainRef.current) {
+                  lamhatSavedMainRef.current.promotedFullTrack = true;
+                }
+                const targetId = track.source_track_id || track.id;
+                const sec = Math.max(0, Math.floor(ms / 1000));
+                router.navigate(`/track/${encodeURIComponent(targetId)}${sec > 0 ? `?t=${sec}` : ''}`);
+              }}
+            />
+          </React.Suspense>
         ) : null}
 
         {/* Phase 4: Lawaih Connect Device Picker & Car / Drive Mode */}
@@ -1889,7 +2226,7 @@ export const AppShell: React.FC = () => {
             style={{
               position: 'fixed',
               left: isDesktop ? 296 : 14,
-              bottom: isDesktop ? 84 : 'calc(132px + var(--sab))',
+              bottom: isDesktop ? 'calc(var(--player-bar-h, 72px) + 16px)' : 'calc(132px + var(--sab))',
               maxWidth: 'calc(100vw - 28px)',
               backgroundColor: LAWAIH_TOKENS.bgEditorial,
               border: '1px solid rgba(52, 136, 136, 0.4)',
@@ -2079,13 +2416,13 @@ export const AppShell: React.FC = () => {
               backgroundColor: playback.error ? LAWAIH_TOKENS.bgElevated : ENCORE.textPrimary,
               color: playback.error ? LAWAIH_TOKENS.textPrimary : ENCORE.bgVoid,
               border: playback.error ? '1px solid rgba(111, 179, 179, 0.45)' : 'none',
-              padding: playback.error ? '8px 12px 8px 18px' : '10px 20px',
+              padding: playback.error ? '8px 12px 8px 18px' : toastAction ? '8px 10px 8px 18px' : '10px 20px',
               borderRadius: 9999,
               fontSize: 13.5,
               fontWeight: 700,
               zIndex: Z_INDEX.TOAST,
               boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
-              pointerEvents: playback.error ? 'auto' : 'none',
+              pointerEvents: playback.error || toastAction ? 'auto' : 'none',
               display: 'inline-flex',
               alignItems: 'center',
               gap: 12,
@@ -2093,6 +2430,24 @@ export const AppShell: React.FC = () => {
             }}
           >
             <span>{toastMessage || playback.error}</span>
+            {toastAction && !playback.error ? (
+              <button
+                type="button"
+                onClick={toastAction.onPress}
+                style={{
+                  border: 'none',
+                  borderRadius: 9999,
+                  backgroundColor: LAWAIH_TOKENS.accentPrimary,
+                  color: '#FFFFFF',
+                  padding: '4px 12px',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {toastAction.label}
+              </button>
+            ) : null}
             {playback.error && playback.currentTrack ? (
               <button
                 type="button"
@@ -2141,7 +2496,7 @@ export const AppShell: React.FC = () => {
           {(
             [
               { key: '/', label: 'Home', icon: 'home-outline' as const, activeIcon: 'home' as const },
-              { key: '/lamhat', label: 'Lamhat', icon: 'play-circle-outline' as const, activeIcon: 'play-circle' as const },
+              { key: '/clips', label: 'Clips', icon: 'play-circle-outline' as const, activeIcon: 'play-circle' as const },
               { key: '/search', label: 'Search', icon: 'search-outline' as const, activeIcon: 'search' as const },
               { key: '/library', label: 'Library', icon: 'library-outline' as const, activeIcon: 'library' as const },
             ] as const

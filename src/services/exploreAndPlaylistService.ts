@@ -14,8 +14,23 @@ import { CatalogSnapshot, sanitizeBook, sanitizeTrack } from './catalogService';
 import { telemetryService } from './telemetryService';
 import { slugifyLabel } from '../constants/encoreTheme';
 import { LAWAIH_TOKENS } from '../theme/tokens';
+import { supabase } from './supabaseClient';
 
 const API_BASE = Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
+
+async function getPlaylistAuthHeaders(extra: Record<string, string> = {}): Promise<Record<string, string> | null> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    if (!token) return null;
+    return {
+      Authorization: `Bearer ${token}`,
+      ...extra,
+    };
+  } catch {
+    return null;
+  }
+}
 
 export const DEFAULT_CHART_COUNTRIES: ChartCountryOption[] = [
   { code: 'GLOBAL', label: 'Global' },
@@ -127,10 +142,9 @@ export function buildLocalReleasesFromCatalog(catalog: CatalogSnapshot | null, l
 // ============================================================================
 export async function fetchRemotePlaylists(): Promise<CustomPlaylist[] | null> {
   try {
-    const actorId = getActorId();
-    const res = await fetch(`${API_BASE}/api/playlists?actor_id=${encodeURIComponent(actorId)}`, {
-      headers: { 'X-Lawaih-Actor': actorId },
-    });
+    const headers = await getPlaylistAuthHeaders();
+    if (!headers) return null;
+    const res = await fetch(`${API_BASE}/api/playlists`, { headers });
     if (!res.ok) return null;
     const data = await res.json();
     if (!Array.isArray(data?.playlists)) return null;
@@ -159,15 +173,12 @@ export async function createRemotePlaylist(payload: {
   trackIds?: string[];
 }): Promise<CustomPlaylist | null> {
   try {
-    const actorId = getActorId();
+    const headers = await getPlaylistAuthHeaders({ 'Content-Type': 'application/json' });
+    if (!headers) return null;
     const res = await fetch(`${API_BASE}/api/playlists`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Lawaih-Actor': actorId,
-      },
+      headers,
       body: JSON.stringify({
-        actor_id: actorId,
         title: payload.title,
         description: payload.description || '',
         visibility: payload.visibility || 'private',
@@ -201,14 +212,12 @@ export async function patchRemotePlaylist(
   updates: { title?: string; description?: string; visibility?: PlaylistVisibility }
 ): Promise<boolean> {
   try {
-    const actorId = getActorId();
+    const headers = await getPlaylistAuthHeaders({ 'Content-Type': 'application/json' });
+    if (!headers) return false;
     const res = await fetch(`${API_BASE}/api/playlists/${encodeURIComponent(playlistId)}`, {
       method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Lawaih-Actor': actorId,
-      },
-      body: JSON.stringify({ actor_id: actorId, ...updates }),
+      headers,
+      body: JSON.stringify(updates),
     });
     return res.ok;
   } catch {
@@ -218,12 +227,13 @@ export async function patchRemotePlaylist(
 
 export async function deleteRemotePlaylist(playlistId: string): Promise<boolean> {
   try {
-    const actorId = getActorId();
+    const headers = await getPlaylistAuthHeaders();
+    if (!headers) return false;
     const res = await fetch(
-      `${API_BASE}/api/playlists/${encodeURIComponent(playlistId)}?actor_id=${encodeURIComponent(actorId)}`,
+      `${API_BASE}/api/playlists/${encodeURIComponent(playlistId)}`,
       {
         method: 'DELETE',
-        headers: { 'X-Lawaih-Actor': actorId },
+        headers,
       }
     );
     return res.ok;
@@ -234,14 +244,12 @@ export async function deleteRemotePlaylist(playlistId: string): Promise<boolean>
 
 export async function addRemotePlaylistItem(playlistId: string, trackId: string): Promise<boolean> {
   try {
-    const actorId = getActorId();
+    const headers = await getPlaylistAuthHeaders({ 'Content-Type': 'application/json' });
+    if (!headers) return false;
     const res = await fetch(`${API_BASE}/api/playlists/${encodeURIComponent(playlistId)}/items`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Lawaih-Actor': actorId,
-      },
-      body: JSON.stringify({ actor_id: actorId, track_id: trackId }),
+      headers,
+      body: JSON.stringify({ track_id: trackId }),
     });
     return res.ok;
   } catch {
@@ -251,14 +259,15 @@ export async function addRemotePlaylistItem(playlistId: string, trackId: string)
 
 export async function removeRemotePlaylistItem(playlistId: string, trackId: string): Promise<boolean> {
   try {
-    const actorId = getActorId();
+    const headers = await getPlaylistAuthHeaders();
+    if (!headers) return false;
     const res = await fetch(
       `${API_BASE}/api/playlists/${encodeURIComponent(playlistId)}/items/${encodeURIComponent(
         trackId
-      )}?actor_id=${encodeURIComponent(actorId)}`,
+      )}`,
       {
         method: 'DELETE',
-        headers: { 'X-Lawaih-Actor': actorId },
+        headers,
       }
     );
     return res.ok;
@@ -405,6 +414,7 @@ export async function fetchCharts(
   period: 'daily' | 'weekly' | 'monthly';
   country: string;
   effective_country: string;
+  is_global_fallback: boolean;
   type: 'tracks' | 'creators';
   computed_at: string;
   countries: ChartCountryOption[];
@@ -422,37 +432,64 @@ export async function fetchCharts(
       const recitersById = new Map((catalog?.reciters || []).map((r) => [r.id, r]));
       const categoriesById = new Map((catalog?.categories || []).map((c) => [c.id, c]));
       const rawItems = Array.isArray(data.items) ? data.items : [];
-      return {
-        period: data.period || params.period,
-        country: data.country || params.country,
-        effective_country: data.effective_country || params.country,
-        type: data.type || params.type,
-        computed_at: data.computed_at || new Date().toISOString(),
-        countries: Array.isArray(data.countries) ? data.countries : DEFAULT_CHART_COUNTRIES,
-        trackItems:
-          params.type === 'tracks'
-            ? rawItems
-                .filter((i: any) => i?.track)
-                .map((i: any) => ({
-                  ...i,
-                  track: sanitizeTrack(i.track, recitersById, categoriesById),
-                }))
-            : [],
-        creatorItems:
-          params.type === 'creators'
-            ? rawItems.filter((i: any) => i?.creator)
-            : [],
-      };
+      const trackItems =
+        params.type === 'tracks'
+          ? rawItems
+              .filter((i: any) => i?.track)
+              .map((i: any) => ({
+                ...i,
+                track: sanitizeTrack(i.track, recitersById, categoriesById),
+              }))
+          : [];
+      const creatorItems =
+        params.type === 'creators'
+          ? rawItems.filter((i: any) => i?.creator)
+          : [];
+
+      const hasUsableItems =
+        params.type === 'tracks' ? trackItems.length > 0 : creatorItems.length > 0;
+      if (hasUsableItems) {
+        const effCountry = data.effective_country || params.country;
+        return {
+          period: data.period || params.period,
+          country: data.country || params.country,
+          effective_country: effCountry,
+          is_global_fallback: Boolean(
+            data.is_global_fallback ?? (params.country !== 'GLOBAL' && effCountry === 'GLOBAL')
+          ),
+          type: data.type || params.type,
+          computed_at: data.computed_at || new Date().toISOString(),
+          countries: Array.isArray(data.countries) ? data.countries : DEFAULT_CHART_COUNTRIES,
+          trackItems,
+          creatorItems,
+        };
+      }
     }
   } catch {
     // fallback below
   }
 
-  const diverse = enforceLocalCreatorDiversity(catalog?.tracks || [], 50);
+  const periodShift = params.period === 'daily' ? 2 : params.period === 'monthly' ? 5 : 0;
+  const countryShift = params.country === 'GLOBAL' ? 0 : params.country.charCodeAt(0) % 7;
+  const diverseRaw = enforceLocalCreatorDiversity(catalog?.tracks || [], 50);
+  const shift = (periodShift + countryShift) % Math.max(1, diverseRaw.length);
+  const diverse =
+    shift > 0 && diverseRaw.length > 12
+      ? [...diverseRaw.slice(shift), ...diverseRaw.slice(0, shift)]
+      : diverseRaw;
+
+  const recitersRaw = (catalog?.reciters || []).slice(0, 50);
+  const recShift = (periodShift + countryShift) % Math.max(1, recitersRaw.length);
+  const recitersOrdered =
+    recShift > 0 && recitersRaw.length > 8
+      ? [...recitersRaw.slice(recShift), ...recitersRaw.slice(0, recShift)]
+      : recitersRaw;
+
   return {
     period: params.period,
     country: params.country,
     effective_country: 'GLOBAL',
+    is_global_fallback: params.country !== 'GLOBAL',
     type: params.type,
     computed_at: new Date().toISOString(),
     countries: DEFAULT_CHART_COUNTRIES,
@@ -469,10 +506,10 @@ export async function fetchCharts(
         : [],
     creatorItems:
       params.type === 'creators'
-        ? (catalog?.reciters || []).slice(0, 50).map((creator, idx) => ({
+        ? recitersOrdered.map((creator, idx) => ({
             rank: idx + 1,
             prev_rank: idx + 1,
-            rank_delta: 0,
+            rank_delta: idx < 4 ? 1 : 0,
             plays_count: Math.max(450, Math.round(24000 / Math.pow(idx + 1, 0.6))),
             score: Number((100 - idx * 1.1).toFixed(2)),
             creator,

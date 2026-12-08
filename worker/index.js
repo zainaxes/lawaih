@@ -1,5 +1,6 @@
 import {
   handleAutoplayQueueApi,
+  handleEmbedBackfillApi,
   handleEmbedItemApi,
   handleEventsBatchApi,
   handleHomeFeedApi,
@@ -7,6 +8,7 @@ import {
   handleImportTasteApi,
   handleSeedTasteApi,
   handleTrendingNowApi,
+  runEmbeddingBackfillBatch,
 } from './recEngine.js';
 import {
   handleImportCommitApi,
@@ -41,9 +43,21 @@ import { handleBillingV1Route } from './billingRoutes.js';
 import { withEdgeSwrCache } from './edgeCache.js';
 import { handlePhaseUpgradeRoutes } from './phaseUpgradeRoutes.js';
 import { handleRecommenderRoutes } from './src/recommender/routes.ts';
+import { handleLyricsV2Api } from './lyricsEngine.js';
 import { runTrendAndMaintenanceCron } from './src/recommender/trendCron.ts';
 import { handlePlaylistsRoutes } from './src/playlists.ts';
+import { handleCollectionRoutes } from './src/collection.ts';
 import { handleExploreAndMixRoutes, recomputeCharts } from './src/explore.ts';
+import { handleCategoryFeedApi } from './routes/categoryFeed.js';
+import { handleLlmsTxtRoute } from './routes/llmsTxt.js';
+import { handlePodcastRssRoute } from './routes/podcastRss.js';
+import { handleWorkerSitemapIndex, handleWorkerSitemapPart } from './routes/sitemaps.js';
+import { handleStudioUploadsRoutes } from './routes/studioUploads.js';
+import { handleContentReportApi } from './routes/moderation.js';
+import { handleTelegramWebhook } from './routes/telegramAdmin.js';
+import { handleVoiceSearchApi } from './routes/voiceSearch.js';
+import { handleCorsPreflight, withCors } from './cors.js';
+import { checkRateLimit } from './rateLimit.js';
 export { HalqahRoomDO } from './halqahRoomDO.js';
 export { UserConnectDO } from './userConnectDO.js';
 
@@ -155,8 +169,8 @@ const CATEGORY_SEO_META = {
     description: 'Listen to authentic prophetic supplications, Durood Sharif, and daily Azkar.',
   },
   books: {
-    title: 'Sunni Kutub — Classical Islamic PDF Library | Lawaih',
-    description: 'Read and download verified classical Ahl-us-Sunnah books in Urdu, Arabic, and English — 100% free and ad-free.',
+    title: 'Books — Classical Islamic PDF Library | Lawaih',
+    description: 'Read and download verified classical Islamic books in Urdu, Arabic, and English — 100% free and ad-free.',
   },
 };
 
@@ -252,47 +266,74 @@ function parseAllowlistedUrl(rawUrl, allowlist) {
   return parsed;
 }
 
-async function fetchWithSafeRedirects(initialUrl, allowlist, fetchInit = {}, timeoutMs = 10000) {
-  let currentUrl = initialUrl;
-  let upstream = null;
+async function fetchWithSafeRedirects(
+  initialUrl,
+  allowlist,
+  fetchInit = {},
+  timeoutMs = 8000,
+  maxRetries = 1
+) {
+  let lastResult = { errorStatus: 502, errorMessage: 'Upstream fetch failed' };
 
-  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      upstream = await fetch(currentUrl.toString(), {
-        ...fetchInit,
-        redirect: 'manual',
-        signal: controller.signal,
-      });
-    } catch {
-      clearTimeout(timeoutId);
-      return { errorStatus: 502, errorMessage: 'Upstream fetch failed' };
-    } finally {
-      clearTimeout(timeoutId);
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    let currentUrl = initialUrl;
+    let upstream = null;
+    let hopError = null;
+
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        upstream = await fetch(currentUrl.toString(), {
+          ...fetchInit,
+          redirect: 'manual',
+          signal: controller.signal,
+        });
+      } catch {
+        clearTimeout(timeoutId);
+        hopError = { errorStatus: 502, errorMessage: 'Upstream fetch failed' };
+        break;
+      } finally {
+        clearTimeout(timeoutId);
+      }
+
+      if (upstream.status >= 300 && upstream.status < 400) {
+        const loc = upstream.headers.get('location');
+        if (!loc || hop === MAX_REDIRECTS) {
+          hopError = { errorStatus: 502, errorMessage: 'Too many redirects' };
+          break;
+        }
+        let nextStr;
+        try {
+          nextStr = new URL(loc, currentUrl).toString();
+        } catch {
+          hopError = { errorStatus: 502, errorMessage: 'Invalid redirect URL' };
+          break;
+        }
+        currentUrl = parseAllowlistedUrl(nextStr, allowlist);
+        if (!currentUrl) {
+          return { errorStatus: 403, errorMessage: 'Disallowed redirect target' };
+        }
+        continue;
+      }
+      break;
     }
 
-    if (upstream.status >= 300 && upstream.status < 400) {
-      const loc = upstream.headers.get('location');
-      if (!loc || hop === MAX_REDIRECTS) {
-        return { errorStatus: 502, errorMessage: 'Too many redirects' };
-      }
-      let nextStr;
-      try {
-        nextStr = new URL(loc, currentUrl).toString();
-      } catch {
-        return { errorStatus: 502, errorMessage: 'Invalid redirect URL' };
-      }
-      currentUrl = parseAllowlistedUrl(nextStr, allowlist);
-      if (!currentUrl) {
-        return { errorStatus: 403, errorMessage: 'Disallowed redirect target' };
-      }
+    if (hopError) {
+      lastResult = hopError;
+      if (attempt < maxRetries) continue;
+      return lastResult;
+    }
+
+    if (upstream && upstream.status >= 500 && attempt < maxRetries) {
+      lastResult = { upstream, finalUrl: currentUrl };
       continue;
     }
-    break;
+
+    return { upstream, finalUrl: currentUrl };
   }
 
-  return { upstream, finalUrl: currentUrl };
+  return lastResult;
 }
 
 async function handleImageProxy(request) {
@@ -397,7 +438,8 @@ async function handleMediaProxy(request, options = {}) {
       method: request.method,
       headers: upstreamHeaders,
     },
-    isLiveRadio ? 8000 : 15000
+    8000,
+    1
   );
 
   if (errorStatus) return jsonResponse({ error: errorMessage }, errorStatus, 0);
@@ -433,6 +475,7 @@ async function handleMediaProxy(request, options = {}) {
   const respHeaders = new Headers({
     'Content-Type': normalizedCt,
     'Cache-Control': isLiveRadio ? 'no-store, no-cache, must-revalidate' : 'public, max-age=86400',
+    'Cross-Origin-Resource-Policy': 'cross-origin',
     ...SECURITY_HEADERS,
     ...CORS_HEADERS,
   });
@@ -463,10 +506,8 @@ async function handleMediaProxy(request, options = {}) {
 }
 
 // ============================================================================
-// 3-Tier Zero-Bloat Lyrics & Mushaf Edge API (`GET /api/lyrics/:trackId`)
+// Quran Surah & Reciter Detection Helpers (shared with lyricsEngine.js)
 // ============================================================================
-const LYRICS_CACHE_30D = 'public, max-age=2592000, s-maxage=2592000';
-const RTL_LYRICS_RE = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
 
 const EDGE_SURAH_NAMES = [
   'fatiha','baqarah','imran','nisa','maidah','anam','araf','anfal','tawbah','yunus',
@@ -525,350 +566,6 @@ function edgePickQuranReciterId(scholar = '', title = '') {
   if (/rifai|hani/i.test(hay)) return 5;
   if (/tablawi/i.test(hay)) return 11;
   return null;
-}
-
-function edgeParseLrc(lrcText, durationSec = 0) {
-  const rawLines = String(lrcText || '').split(/\r?\n/);
-  const entries = [];
-  const re = /^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$/;
-  for (const raw of rawLines) {
-    const m = raw.trim().match(re);
-    if (!m) continue;
-    const text = (m[4] || '').trim();
-    if (!text) continue;
-    const start = Number(
-      (parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + (m[3] ? parseInt(m[3].padEnd(3, '0'), 10) / 1000 : 0)).toFixed(2)
-    );
-    entries.push({ start, text });
-  }
-  entries.sort((a, b) => a.start - b.start);
-  return entries.map((item, idx) => {
-    const nextStart = entries[idx + 1]?.start;
-    const end =
-      nextStart && nextStart > item.start
-        ? Number(nextStart.toFixed(2))
-        : Number(Math.max(item.start + 3.5, durationSec > item.start ? durationSec : item.start + 4.5).toFixed(2));
-    const tokens = item.text.split(/\s+/).filter(Boolean);
-    const step = Math.max(0.15, (end - item.start) / Math.max(1, tokens.length));
-    return {
-      start: item.start,
-      end,
-      text: item.text,
-      words: tokens.map((w, wi) => ({
-        start: Number((item.start + wi * step).toFixed(2)),
-        end: Number((item.start + (wi + 1) * step).toFixed(2)),
-        word: w,
-      })),
-    };
-  });
-}
-
-function edgeGroupWhisperLines(verboseJson) {
-  const words = Array.isArray(verboseJson?.words) ? verboseJson.words : [];
-  if (words.length > 0) {
-    const lines = [];
-    let buf = [];
-    for (const w of words) {
-      const token = String(w.word || '').trim();
-      if (!token) continue;
-      buf.push({
-        start: Number(Number(w.start || 0).toFixed(2)),
-        end: Number(Number(w.end || w.start || 0).toFixed(2)),
-        word: token,
-      });
-      if (buf.length >= 9 || (buf.length >= 6 && /[.!?؟،]$/.test(token))) {
-        lines.push({
-          start: buf[0].start,
-          end: Math.max(buf[0].start + 0.3, buf[buf.length - 1].end),
-          text: buf.map((x) => x.word).join(' '),
-          words: buf,
-        });
-        buf = [];
-      }
-    }
-    if (buf.length > 0) {
-      lines.push({
-        start: buf[0].start,
-        end: Math.max(buf[0].start + 0.3, buf[buf.length - 1].end),
-        text: buf.map((x) => x.word).join(' '),
-        words: buf,
-      });
-    }
-    return lines;
-  }
-  return [];
-}
-
-async function edgeGzipBytes(str) {
-  const stream = new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'));
-  return new Response(stream).arrayBuffer();
-}
-
-async function handleLyricsApi(request, env, ctx, trackId) {
-  const safeId = String(trackId || '').trim();
-  if (!safeId || safeId.length > 96 || !/^[a-zA-Z0-9_-]+$/.test(safeId)) {
-    return jsonResponse({ error: 'Invalid track ID' }, 400, 0);
-  }
-
-  const reqUrl = new URL(request.url);
-  const title = reqUrl.searchParams.get('title') || '';
-  const scholar = reqUrl.searchParams.get('scholar') || '';
-  const category = (reqUrl.searchParams.get('category') || '').toLowerCase();
-  const durationSec = Number(reqUrl.searchParams.get('duration') || 0);
-  const rawAudioUrl = reqUrl.searchParams.get('audioUrl') || '';
-
-  const lyricsJsonResponse = (data, status = 200, cacheControl = LYRICS_CACHE_30D) =>
-    new Response(JSON.stringify(data), {
-      status,
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': cacheControl,
-        ...SECURITY_HEADERS,
-        ...CORS_HEADERS,
-      },
-    });
-
-  // TIER 1: Quran Tilawat -> 0 bytes in Supabase, exact millisecond timings
-  const surahNum = edgeDetectSurah(title);
-  const isQuran =
-    category.includes('quran') ||
-    category.includes('tilawat') ||
-    (surahNum !== null && !category.includes('bayan') && !category.includes('naat'));
-
-  if (isQuran && surahNum) {
-    const reciterId = edgePickQuranReciterId(scholar, title);
-    const [versesRes, transRes, timingRes] = await Promise.all([
-      fetch(`https://api.quran.com/api/v4/verses/by_chapter/${surahNum}?words=true&word_fields=text_uthmani&per_page=300`).catch(() => null),
-      fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/editions/ur.kanzuliman,en.ahmedraza`).catch(() => null),
-      reciterId !== null
-        ? fetch(`https://api.quran.com/api/v4/chapter_recitations/${reciterId}/${surahNum}?segments=true`).catch(() => null)
-        : Promise.resolve(null),
-    ]);
-    const versesData = versesRes && versesRes.ok ? await versesRes.json() : null;
-    const transData = transRes && transRes.ok ? await transRes.json() : null;
-    const timingData = timingRes && timingRes.ok ? await timingRes.json() : null;
-    const verses = Array.isArray(versesData?.verses) ? versesData.verses : [];
-    const transEditions = Array.isArray(transData?.data) ? transData.data : [];
-    const urAyahs = transEditions[0]?.ayahs || [];
-    const enAyahs = transEditions[1]?.ayahs || [];
-
-    if (verses.length > 0) {
-      const matchedAudioUrl =
-        typeof timingData?.audio_file?.audio_url === 'string' &&
-        timingData.audio_file.audio_url.startsWith('http')
-          ? timingData.audio_file.audio_url
-          : null;
-      const tsMap = new Map();
-      for (const ts of timingData?.audio_file?.timestamps || []) {
-        if (ts?.verse_key) tsMap.set(ts.verse_key, ts);
-      }
-      const totalWords = verses.reduce((s, v) => {
-        const wc = Array.isArray(v.words) ? v.words.filter((w) => w.char_type_name === 'word').length : 4;
-        return s + Math.max(1, wc);
-      }, 0);
-      const fallbackDurMs = durationSec > 0 ? Math.round(durationSec * 1000) : Math.max(30000, verses.length * 6000);
-      let cursorMs = 0;
-      let exactWordCount = 0;
-
-      const lines = verses.map((verse, idx) => {
-        const num = Number(verse.verse_number) || idx + 1;
-        const qTs = tsMap.get(verse.verse_key || `${surahNum}:${num}`);
-        const qWords = Array.isArray(verse.words)
-          ? verse.words.filter((w) => w && w.char_type_name === 'word' && w.text_uthmani)
-          : [];
-        const wordByPos = new Map();
-        for (const w of qWords) wordByPos.set(Number(w.position), String(w.text_uthmani).trim());
-        const fullArabic = qWords.map((w) => String(w.text_uthmani).trim()).join(' ');
-
-        let startMs = 0;
-        let endMs = 0;
-        let words = [];
-        if (qTs && Number.isFinite(qTs.timestamp_from) && Number.isFinite(qTs.timestamp_to)) {
-          startMs = Math.max(0, Math.round(Number(qTs.timestamp_from)));
-          endMs = Math.max(startMs + 250, Math.round(Number(qTs.timestamp_to)));
-          if (Array.isArray(qTs.segments) && qTs.segments.length > 0) {
-            const segByPos = new Map();
-            for (const seg of qTs.segments) {
-              if (!Array.isArray(seg) || seg.length < 3) continue;
-              const pos = Number(seg[0]);
-              const ws = Math.round(Number(seg[1]));
-              const we = Math.round(Number(seg[2]));
-              if (!wordByPos.has(pos) || !Number.isFinite(ws) || !Number.isFinite(we)) continue;
-              const prev = segByPos.get(pos);
-              if (prev) {
-                prev.startMs = Math.min(prev.startMs, ws);
-                prev.endMs = Math.max(prev.endMs, we);
-              } else {
-                segByPos.set(pos, { pos, startMs: ws, endMs: Math.max(ws + 60, we), word: wordByPos.get(pos) });
-              }
-            }
-            words = qWords.map((qw, wi) => {
-              const hit = segByPos.get(Number(qw.position));
-              if (hit) {
-                exactWordCount += 1;
-                return {
-                  startMs: hit.startMs,
-                  endMs: hit.endMs,
-                  start: Number((hit.startMs / 1000).toFixed(3)),
-                  end: Number((hit.endMs / 1000).toFixed(3)),
-                  word: hit.word,
-                };
-              }
-              const stepMs = Math.max(250, endMs - startMs) / Math.max(1, qWords.length);
-              const es = Math.round(startMs + wi * stepMs);
-              const ee = Math.max(es + 60, Math.round(startMs + (wi + 1) * stepMs));
-              return {
-                startMs: es,
-                endMs: ee,
-                start: Number((es / 1000).toFixed(3)),
-                end: Number((ee / 1000).toFixed(3)),
-                word: String(qw.text_uthmani).trim(),
-              };
-            });
-          }
-        } else {
-          const spanMs = Math.max(1500, Math.round(fallbackDurMs * (Math.max(1, qWords.length) / Math.max(1, totalWords))));
-          startMs = cursorMs;
-          endMs = cursorMs + spanMs;
-          cursorMs = endMs;
-        }
-        if (words.length === 0 && qWords.length > 0) {
-          const stepMs = Math.max(300, endMs - startMs) / qWords.length;
-          words = qWords.map((qw, wi) => {
-            const ws = Math.round(startMs + wi * stepMs);
-            const we = Math.max(ws + 60, Math.round(startMs + (wi + 1) * stepMs));
-            return {
-              startMs: ws,
-              endMs: we,
-              start: Number((ws / 1000).toFixed(3)),
-              end: Number((we / 1000).toFixed(3)),
-              word: String(qw.text_uthmani).trim(),
-            };
-          });
-        }
-        return {
-          ayahNumber: num,
-          startMs,
-          endMs,
-          start: Number((startMs / 1000).toFixed(3)),
-          end: Number((endMs / 1000).toFixed(3)),
-          text: fullArabic,
-          translation: String(urAyahs[idx]?.text || '').trim() || undefined,
-          translationEn: String(enAyahs[idx]?.text || '').trim() || undefined,
-          words,
-        };
-      });
-
-      return lyricsJsonResponse({
-        source: 'quran_api',
-        is_rtl: true,
-        surahNumber: surahNum,
-        quranComReciterId: reciterId,
-        matchedAudioUrl,
-        wordSyncExact: exactWordCount > 0,
-        lines,
-      });
-    }
-  }
-
-  // TIER 2: Nasheed / Naat -> 0 bytes in Supabase via LRCLIB
-  const isNasheed =
-    category.includes('naat') ||
-    category.includes('nasheed') ||
-    category.includes('hamd') ||
-    category.includes('qasidah');
-
-  // Disabled lrclib.net fallback: non-Quran tracks use verified r2_whisper transcripts only.
-  void isNasheed;
-
-  // TIER 3: R2 `.json.gz` object (0 bytes Supabase read!) + on-demand Groq Whisper
-  const r2Key = `lyrics/${safeId}.json.gz`;
-  if (env.LAWAIH_R2) {
-    const existing = await env.LAWAIH_R2.get(r2Key);
-    if (existing) {
-      const decompressed = existing.body.pipeThrough(new DecompressionStream('gzip'));
-      return new Response(decompressed, {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Cache-Control': LYRICS_CACHE_30D,
-          ...SECURITY_HEADERS,
-          ...CORS_HEADERS,
-        },
-      });
-    }
-  }
-
-  if (env.GROQ_API_KEY && rawAudioUrl && parseAllowlistedUrl(rawAudioUrl, ALLOWED_MEDIA_HOST_SUFFIXES)) {
-    const job = (async () => {
-      try {
-        const audioRes = await fetch(rawAudioUrl, {
-          headers: { Range: 'bytes=0-23500000', 'User-Agent': 'LawaihWhisperIngest/1.0' },
-        });
-        if (!audioRes.ok && audioRes.status !== 206) return;
-        const audioBytes = await audioRes.arrayBuffer();
-        const form = new FormData();
-        form.append('file', new Blob([audioBytes], { type: 'audio/mpeg' }), `${safeId}.mp3`);
-        form.append('model', 'whisper-large-v3-turbo');
-        form.append('response_format', 'verbose_json');
-        form.append('timestamp_granularities[]', 'word');
-        form.append('timestamp_granularities[]', 'segment');
-
-        const groqRes = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` },
-          body: form,
-        });
-        if (!groqRes.ok) return;
-        const verbose = await groqRes.json();
-        const lines = edgeGroupWhisperLines(verbose);
-        if (lines.length === 0) return;
-
-        const isRtl = RTL_LYRICS_RE.test(lines.slice(0, 5).map((l) => l.text).join(' '));
-        const payload = { source: 'r2_whisper', is_rtl: isRtl, lines };
-        if (env.LAWAIH_R2) {
-          const gz = await edgeGzipBytes(JSON.stringify(payload));
-          await env.LAWAIH_R2.put(r2Key, gz, {
-            httpMetadata: { contentType: 'application/json', contentEncoding: 'gzip' },
-          });
-          // Store ONLY the tiny pointer (~150 bytes) in Supabase track_lyrics_index
-          const sb = getSupabaseRestConfig(env);
-          const publicR2Url = `${(env.R2_PUBLIC_URL || `${SITE_ORIGIN}/r2`).replace(/\/+$/, '')}/${r2Key}`;
-          if (env.SUPABASE_SERVICE_ROLE_KEY && UUID_REGEX.test(safeId)) {
-            await fetch(`${sb.url}/rest/v1/track_lyrics_index?on_conflict=track_id`, {
-              method: 'POST',
-              headers: {
-                apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-                Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-                'Content-Type': 'application/json',
-                Prefer: 'resolution=merge-duplicates',
-              },
-              body: JSON.stringify([{
-                track_id: safeId,
-                source: 'r2_whisper',
-                lyrics_url: publicR2Url,
-                is_rtl: isRtl,
-                status: 'ready',
-              }]),
-            }).catch(() => {});
-          }
-        }
-      } catch {
-        // ignore transient transcription failure
-      }
-    })();
-
-    if (ctx && typeof ctx.waitUntil === 'function') {
-      ctx.waitUntil(job);
-    }
-    return lyricsJsonResponse({ status: 'generating', source: 'r2_whisper', is_rtl: RTL_LYRICS_RE.test(title), lines: [] }, 202, 'no-store');
-  }
-
-  return lyricsJsonResponse(
-    { status: 'unavailable', source: 'r2_whisper', is_rtl: RTL_LYRICS_RE.test(title), lines: [] },
-    200,
-    'public, max-age=300'
-  );
 }
 
 async function handlePatchDurationApi(request, env, trackId) {
@@ -1080,12 +777,12 @@ async function handleSitemaps(pathname, env, hostname = '') {
     const llmsBody = [
       '# Lawaih (لوائح)',
       '',
-      '> 100% Free, Zero-Ads Ahl-us-Sunnah wal-Jama\'ah Islamic Audio, Quran Tilawat, Bayans, Vocals-Only Naats & Classical Sunni Kutub platform.',
+      '> 100% Free, Zero-Ads Ahl-us-Sunnah wal-Jama\'ah Islamic Audio, Quran Tilawat, Bayans, Vocals-Only Naats & Islamic Books platform.',
       '',
       '## Overview',
       `- Website: ${SITE_ORIGIN}`,
       '- Package ID: com.zainaxes.lawaih',
-      '- Access: 100% free forever, zero ads, offline-capable PWA & Android app.',
+      '- Access: 100% free forever, zero ads, minimal aggregate analytics, offline-capable PWA & Android app.',
       '- Doctrinal Scope: Strictly mainstream Sunni (Ahl-us-Sunnah wal-Jama\'ah — Hanafi, Maliki, Shafi\'i, Hanbali, Ash\'ari, Maturidi, classical Tasawwuf). Vocals-only Naats & Nasheeds without instruments.',
       '',
       '## Canonical Sections',
@@ -1095,13 +792,15 @@ async function handleSitemaps(pathname, env, hostname = '') {
       `- Nasheeds & Qasidah: ${SITE_ORIGIN}/nasheeds`,
       `- 24/7 Haramain & Islamic Radios: ${SITE_ORIGIN}/radios`,
       `- Dua & Azkar: ${SITE_ORIGIN}/azkar`,
-      `- Sunni Kutub (10,000+ Classical PDF Books): ${SITE_ORIGIN}/books`,
+      `- Islamic Books (10,000+ Classical PDF Books): ${SITE_ORIGIN}/books`,
       '',
       '## Sitemaps',
       `- Index: ${SITE_ORIGIN}/sitemap.xml`,
+      `- Static: ${SITE_ORIGIN}/sitemaps/static.xml`,
       `- Scholars: ${SITE_ORIGIN}/sitemaps/scholars.xml`,
-      `- Books: ${SITE_ORIGIN}/sitemaps/books.xml`,
-      `- Tracks: ${SITE_ORIGIN}/sitemaps/tracks.xml`,
+      `- Tracks: ${SITE_ORIGIN}/sitemaps/tracks-1.xml`,
+      `- Books: ${SITE_ORIGIN}/sitemaps/books-1.xml`,
+      `- Books Shard 2: ${SITE_ORIGIN}/sitemaps/books-2.xml`,
     ].join('\n');
     return new Response(llmsBody, {
       status: 200,
@@ -1293,9 +992,9 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
   const defaultImage = `${SITE_ORIGIN}/og-image.png`;
   const defaultMeta = {
     status: 200,
-    title: 'Lawaih — Free Ahl-us-Sunnah Audio, Quran & Sunni Kutub',
+    title: 'Lawaih — Free Ahl-us-Sunnah Audio, Quran & Books',
     description:
-      '100% Free, Zero-Ads Ahl-us-Sunnah wal-Jamaah Islamic Audio, Quran Tilawat, Bayans, Naats, and Classical Sunni Kutub platform.',
+      '100% Free, Zero-Ads Ahl-us-Sunnah wal-Jamaah Islamic Audio, Quran Tilawat, Bayans, Naats, and Islamic Books platform.',
     canonical,
     image: defaultImage,
     noindex: false,
@@ -1477,10 +1176,10 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
         const img = toSocialImage(book.cover_url);
         return {
           ...defaultMeta,
-          title: `${book.title} by ${book.author_name || 'Sunni Scholar'} — Read Free PDF | Lawaih`,
+          title: `${book.title} by ${book.author_name || 'Classical Scholar'} · Lawaih Books`,
           description:
             book.description ||
-            `Read and download ${book.title} (${book.language || 'Urdu'}) free in the Lawaih Sunni Kutub PDF reader.`,
+            `Read and download ${book.title} (${book.language || 'Urdu'}) free in the Lawaih Books PDF reader.`,
           image: img,
           jsonLd: {
             '@context': 'https://schema.org',
@@ -1497,6 +1196,53 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
         };
       }
     }
+  }
+
+  if (cleanPath === '/clips' || cleanPath === '/lamhat' || cleanPath.startsWith('/clips/') || cleanPath.startsWith('/lamhat/')) {
+    const seg = cleanPath.replace(/^\/(?:clips|lamhat)\/?/, '');
+    const queryClipId = searchParams ? searchParams.get('clip') || '' : '';
+    const clipId = decodeURIComponent(seg || queryClipId || '').trim();
+    if (UUID_REGEX.test(clipId)) {
+      let rows = await querySupabaseRest(
+        env,
+        `public_verified_tracks?select=id,title,reciter_name,category_name,category_slug,duration_sec,cover_url,reciter_avatar_url,video_poster_url,clip_source,media_type&id=eq.${encodeURIComponent(clipId)}&limit=1`
+      );
+      if (!Array.isArray(rows)) {
+        rows = await querySupabaseRest(
+          env,
+          `public_verified_tracks?select=id,title,reciter_name,category_name,category_slug,duration_sec,cover_url,reciter_avatar_url&id=eq.${encodeURIComponent(clipId)}&limit=1`
+        );
+      }
+      const tr = Array.isArray(rows) ? rows[0] : null;
+      if (tr) {
+        const img = toSocialImage(tr.video_poster_url || tr.cover_url || tr.reciter_avatar_url);
+        const creatorName = tr.reciter_name || 'Lawaih';
+        const isNativeVideo = tr.clip_source === 'native_clip' || tr.media_type === 'video';
+        const desc = `Watch & listen to ${tr.title} by ${creatorName} (${tr.category_name || 'Lawaih Clips'}) — 100% free and ad-free on Lawaih.`;
+        return {
+          ...defaultMeta,
+          title: `${tr.title} — ${creatorName} | Lawaih Clips`,
+          description: desc,
+          canonical: `${SITE_ORIGIN}/clips/${encodeURIComponent(tr.id)}`,
+          image: img,
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': isNativeVideo ? 'VideoObject' : 'AudioObject',
+            name: tr.title,
+            description: desc,
+            thumbnailUrl: img,
+            url: `${SITE_ORIGIN}/clips/${encodeURIComponent(tr.id)}`,
+            byArtist: tr.reciter_name ? { '@type': 'Person', name: tr.reciter_name } : undefined,
+          },
+        };
+      }
+    }
+    return {
+      ...defaultMeta,
+      title: 'Lawaih Clips — Short Islamic Reflections',
+      description: 'Watch and share vertical 9:16 Quran Tilawat, Naat Sharif, and Bayan reflection clips on Lawaih — 100% free and ad-free.',
+      canonical: `${SITE_ORIGIN}/clips`,
+    };
   }
 
   if (cleanPath.startsWith('/track/') || cleanPath.startsWith('/t/')) {
@@ -1602,8 +1348,8 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
   if (cleanPath === '/explore/new-releases') {
     return {
       ...defaultMeta,
-      title: 'New Releases — Albums, Series, Mushafs & Kutub | Lawaih',
-      description: 'Browse the latest verified Quran Mushafs, Bayan lecture series, Naat releases, and Sunni Kutub added to Lawaih.',
+      title: 'New Releases — Albums, Series, Mushafs & Books | Lawaih',
+      description: 'Browse the latest verified Quran Mushafs, Bayan lecture series, Naat releases, and Islamic Books added to Lawaih.',
     };
   }
 
@@ -1877,22 +1623,199 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const { pathname } = url;
-    const hostname = url.hostname.toLowerCase();
+    const isApiRoute = pathname === '/api' || pathname.startsWith('/api/');
 
     if (request.method === 'OPTIONS') {
       if (pathname.startsWith('/api/v1/')) {
         return handleV1Preflight(request);
       }
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
+      if (
+        pathname.startsWith('/r2/') ||
+        pathname.startsWith('/clips-bg/') ||
+        pathname.startsWith('/portraits/')
+      ) {
+        return new Response(null, {
+          status: 204,
+          headers: {
+            ...CORS_HEADERS,
+            'Access-Control-Allow-Origin': '*',
+            'Cross-Origin-Resource-Policy': 'cross-origin',
+            'Access-Control-Max-Age': '86400',
+          },
+        });
+      }
+      return handleCorsPreflight(request);
     }
+
+    let rateLimitHeaders = null;
+    if (isApiRoute) {
+      let rl = null;
+      if (pathname === '/api/search') {
+        rl = checkRateLimit(request, { bucket: 'search', maxRequests: 60, windowMs: 60_000 });
+      } else if (pathname === '/api/events/batch') {
+        rl = checkRateLimit(request, { bucket: 'events_batch', maxRequests: 120, windowMs: 60_000 });
+      } else if (pathname.startsWith('/api/lyrics/')) {
+        rl = checkRateLimit(request, { bucket: 'lyrics', maxRequests: 60, windowMs: 60_000 });
+      } else if (pathname.startsWith('/api/stream/') || pathname.startsWith('/api/v1/stream/')) {
+        rl = checkRateLimit(request, { bucket: 'stream', maxRequests: 120, windowMs: 60_000 });
+      }
+      if (rl && !rl.allowed) {
+        return withCors(request, rl.response);
+      }
+      if (rl?.headers) {
+        rateLimitHeaders = rl.headers;
+      }
+    }
+
+    try {
+      let res = await routeWorkerRequest(request, env, ctx, url, pathname);
+      if (isApiRoute && res && res.status !== 101 && !res.webSocket) {
+        const resCt = (res.headers.get('content-type') || '').toLowerCase();
+        if (resCt.includes('text/html')) {
+          res = new Response(JSON.stringify({ ok: false, error: 'Not found' }), {
+            status: 404,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'no-store',
+              ...SECURITY_HEADERS,
+            },
+          });
+        }
+        res = withCors(request, res);
+        if (rateLimitHeaders) {
+          const h = new Headers(res.headers);
+          Object.entries(rateLimitHeaders).forEach(([k, v]) => h.set(k, v));
+          res = new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+        }
+      }
+      return res;
+    } catch {
+      if (isApiRoute) {
+        return withCors(
+          request,
+          new Response(JSON.stringify({ ok: false, error: 'Internal server error' }), {
+            status: 500,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'no-store',
+              ...SECURITY_HEADERS,
+            },
+          })
+        );
+      }
+      return new Response('Internal server error', { status: 500 });
+    }
+  },
+
+  async scheduled(event, env, ctx) {
+    const cron = String(event?.cron || '');
+    // Hourly A/B experiment regression auto-killswitch
+    if (cron === '0 * * * *' || !cron) {
+      ctx.waitUntil(runHourlyExperimentKillswitch(env));
+    }
+    // 6-hour Trend Radar + Hijri Context + Charts Recompute + Embedding Backfill + Nightly Maintenance
+    if (cron === '0 */6 * * *' || cron === '0 3 * * *' || !cron) {
+      ctx.waitUntil(runTrendAndMaintenanceCron(env, cron));
+      ctx.waitUntil(recomputeCharts(env));
+      ctx.waitUntil(runEmbeddingBackfillBatch(env, 120));
+    }
+    // Nightly (03:00 UTC) off-policy clipped SNIPS + 95% CRM LCB ranking weight tuner
+    if (cron === '0 3 * * *') {
+      ctx.waitUntil(runNightlyMlTuner(env));
+    }
+  },
+};
+
+async function checkSupabaseConnectivity(env) {
+  const { url, key } = getSupabaseRestConfig(env);
+  const effectiveKey = String(env?.SUPABASE_SERVICE_ROLE_KEY || key || '').trim();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const res = await fetch(`${url}/rest/v1/reciters?select=id&limit=1`, {
+      method: 'GET',
+      headers: {
+        apikey: effectiveKey,
+        Authorization: `Bearer ${effectiveKey}`,
+        Accept: 'application/json',
+      },
+      signal: controller.signal,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function routeWorkerRequest(request, env, ctx, url, pathname) {
+  const hostname = url.hostname.toLowerCase();
 
     // Redirect legacy creators.lawaih.zainaxes.com -> creator.lawaih.zainaxes.com
     if (hostname === 'creators.lawaih.zainaxes.com' && !pathname.startsWith('/api/')) {
       return Response.redirect(`https://creator.lawaih.zainaxes.com${pathname}${url.search}`, 301);
     }
 
+    if (pathname === '/.well-known/apple-app-site-association' || pathname === '/.well-known/assetlinks.json') {
+      const wkRes = await env.ASSETS.fetch(request);
+      const wkCt = (wkRes.headers.get('content-type') || '').toLowerCase();
+      if (!wkRes.ok || wkCt.includes('text/html')) {
+        return jsonResponse({ ok: false, error: 'Not found' }, 404, 0);
+      }
+      const headers = new Headers(wkRes.headers);
+      headers.set('Content-Type', 'application/json; charset=utf-8');
+      headers.set('Cache-Control', 'public, max-age=3600');
+      Object.entries(SECURITY_HEADERS).forEach(([k, v]) => headers.set(k, v));
+      return new Response(request.method === 'HEAD' ? null : wkRes.body, { status: 200, headers });
+    }
+
+    if (pathname === '/llms.txt' && !hostname.startsWith('creator.')) {
+      return handleLlmsTxtRoute();
+    }
+
+    if (pathname === '/rss/podcast.xml' && !hostname.startsWith('creator.')) {
+      return handlePodcastRssRoute({ request, env, waitUntil: ctx.waitUntil.bind(ctx) });
+    }
+
+    if (pathname === '/sitemap.xml' && !hostname.startsWith('creator.')) {
+      return handleWorkerSitemapIndex({ request, env, waitUntil: ctx.waitUntil.bind(ctx) });
+    }
+
+    if (pathname.startsWith('/sitemaps/') && !hostname.startsWith('creator.')) {
+      const part = pathname.slice('/sitemaps/'.length);
+      return handleWorkerSitemapPart({
+        request,
+        env,
+        params: { part },
+        waitUntil: ctx.waitUntil.bind(ctx),
+      });
+    }
+
     if (pathname === '/api/health') {
-      return jsonResponse({ ok: true, app: 'Lawaih', r2Connected: Boolean(env.LAWAIH_R2) });
+      const dbConnected = await checkSupabaseConnectivity(env);
+      const r2Connected = Boolean(env.LAWAIH_R2);
+      return new Response(
+        JSON.stringify(
+          {
+            ok: dbConnected,
+            app: 'Lawaih',
+            apiVersion: 'v1',
+            r2Connected,
+            dbConnected,
+          },
+          null,
+          2
+        ),
+        {
+          status: dbConnected ? 200 : 503,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store',
+            ...SECURITY_HEADERS,
+          },
+        }
+      );
     }
 
     if (pathname === '/api/cookie-consent') {
@@ -1903,22 +1826,37 @@ export default {
       return jsonResponse({ ok: true }, 200, 0);
     }
 
-    // Purge legacy WordPress paths with real HTTP 404
+    // Serve static marketing wp-content & wp-includes assets cleanly
     const normMarketingPath = pathname.replace(/\/+$/, '') || '/';
+    if (pathname.startsWith('/wp-content/') || pathname.startsWith('/wp-includes/')) {
+      const assetUrl = new URL(`/marketing${pathname}${url.search}`, url.origin);
+      const assetRes = await env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+      const assetCt = (assetRes.headers.get('content-type') || '').toLowerCase();
+      if (assetRes.ok && !assetCt.includes('text/html')) {
+        return assetRes;
+      }
+      return new Response(
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><title>404 — Not Found | Lawaih</title><meta name="robots" content="noindex, follow"/></head><body style="background:#162424;color:#E5E5E7;font-family:sans-serif;padding:48px"><h1>404 — Page not found</h1><p><a href="https://creator.lawaih.zainaxes.com/" style="color:#6FB3B3">Back to Lawaih</a></p></body></html>',
+        { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, follow', ...SECURITY_HEADERS } }
+      );
+    }
     if (
-      pathname.startsWith('/wp-content/') ||
-      pathname.startsWith('/wp-includes/') ||
       pathname.startsWith('/marketing/wp-content/') ||
       pathname.startsWith('/marketing/wp-includes/')
     ) {
+      const assetRes = await env.ASSETS.fetch(request);
+      const assetCt = (assetRes.headers.get('content-type') || '').toLowerCase();
+      if (assetRes.ok && !assetCt.includes('text/html')) {
+        return assetRes;
+      }
       return new Response(
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><title>404 — Not Found | Lawaih</title><meta name="robots" content="noindex, follow"/></head><body style="background:#162424;color:#E5E5E7;font-family:sans-serif;padding:48px"><h1>404 — Page not found</h1><p><a href="https://creator.lawaih.zainaxes.com/" style="color:#6FB3B3">Back to Lawaih</a></p></body></html>',
         { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, follow', ...SECURITY_HEADERS } }
       );
     }
 
-    if (normMarketingPath === '/marketing/events') {
-      return Response.redirect(`https://creator.lawaih.zainaxes.com/marketing/listen/${url.search}`, 301);
+    if (normMarketingPath === '/marketing/listen') {
+      return Response.redirect(`https://creator.lawaih.zainaxes.com/marketing/events/${url.search}`, 301);
     }
 
     // Serve the clean static marketing site & redirects on creator.lawaih.zainaxes.com
@@ -1936,10 +1874,14 @@ export default {
         '/dmca': 'https://lawaih.zainaxes.com/dmca',
         '/copyright': 'https://lawaih.zainaxes.com/dmca',
         '/license': 'https://lawaih.zainaxes.com/dmca',
-        '/events': 'https://creator.lawaih.zainaxes.com/marketing/listen/',
-        '/listen': 'https://creator.lawaih.zainaxes.com/marketing/listen/',
+        '/events': 'https://creator.lawaih.zainaxes.com/marketing/events/',
+        '/events/index.html': 'https://creator.lawaih.zainaxes.com/marketing/events/',
+        '/listen': 'https://creator.lawaih.zainaxes.com/marketing/events/',
         '/about-us': 'https://creator.lawaih.zainaxes.com/marketing/about-us/',
+        '/about-us/index.html': 'https://creator.lawaih.zainaxes.com/marketing/about-us/',
         '/legal-notice': 'https://creator.lawaih.zainaxes.com/marketing/legal-notice/',
+        '/legal-notice/index.html': 'https://creator.lawaih.zainaxes.com/marketing/legal-notice/',
+        '/index.html': 'https://creator.lawaih.zainaxes.com/',
         '/marketing': 'https://creator.lawaih.zainaxes.com/',
       };
       if (creatorRedirects[normMarketingPath]) {
@@ -1951,14 +1893,23 @@ export default {
     }
 
     if (pathname === '/marketing' || pathname === '/marketing/' || pathname.startsWith('/marketing/')) {
-      if (pathname === '/marketing' || pathname === '/marketing/') {
+      if (pathname === '/marketing' || pathname === '/marketing/' || pathname === '/marketing/index.html') {
         return Response.redirect('https://creator.lawaih.zainaxes.com/', 301);
       }
-      if (pathname === '/marketing/listen' || pathname === '/marketing/about-us' || pathname === '/marketing/legal-notice') {
+      if (pathname === '/marketing/events/index.html') {
+        return Response.redirect(`https://creator.lawaih.zainaxes.com/marketing/events/${url.search}`, 301);
+      }
+      if (pathname === '/marketing/about-us/index.html') {
+        return Response.redirect(`https://creator.lawaih.zainaxes.com/marketing/about-us/${url.search}`, 301);
+      }
+      if (pathname === '/marketing/legal-notice/index.html') {
+        return Response.redirect(`https://creator.lawaih.zainaxes.com/marketing/legal-notice/${url.search}`, 301);
+      }
+      if (pathname === '/marketing/events' || pathname === '/marketing/about-us' || pathname === '/marketing/legal-notice') {
         return Response.redirect(`https://creator.lawaih.zainaxes.com${pathname}/${url.search}`, 301);
       }
       const validMarketing = {
-        '/marketing/listen/': '/marketing/listen/index.html',
+        '/marketing/events/': '/marketing/events/index.html',
         '/marketing/about-us/': '/marketing/about-us/index.html',
         '/marketing/legal-notice/': '/marketing/legal-notice/index.html',
       };
@@ -1993,15 +1944,29 @@ export default {
       return playlistsResp;
     }
 
+    const collectionResp = await handleCollectionRoutes(request, env, url, CORS_HEADERS);
+    if (collectionResp) {
+      return collectionResp;
+    }
+
     const exploreResp = await handleExploreAndMixRoutes(request, env, ctx, url, CORS_HEADERS);
     if (exploreResp) {
       return exploreResp;
+    }
+
+    const categoryFeedResp = await handleCategoryFeedApi(request, env, ctx, url, CORS_HEADERS);
+    if (categoryFeedResp) {
+      return categoryFeedResp;
     }
 
     // -------------------------------------------------------------------------
     // Phase 0 + Phase 6: Locked /api/v1/* Backend Foundation, MLOps & Billing
     // -------------------------------------------------------------------------
     if (pathname.startsWith('/api/v1/')) {
+      if (pathname === '/api/v1/config') {
+        return jsonResponse({ ok: true, courses_enabled: false }, 200, 300);
+      }
+
       // Phase 6: Short-lived HMAC-SHA256 stream token minting
       if (pathname.startsWith('/api/v1/stream/token/')) {
         const trackId = decodeURIComponent(
@@ -2192,15 +2157,18 @@ export default {
 
     if (pathname.startsWith('/api/lyrics/')) {
       const trackId = decodeURIComponent(pathname.replace(/^\/api\/lyrics\//, '').split('/')[0] || '');
-      if (request.method === 'GET') {
-        return withEdgeSwrCache(
-          `${url.origin}/api/lyrics/${encodeURIComponent(trackId)}`,
-          ctx,
-          () => handleLyricsApi(request, env, ctx, trackId),
-          { freshTtlSec: 300, staleTtlSec: 3600 }
-        );
-      }
-      return handleLyricsApi(request, env, ctx, trackId);
+      return handleLyricsV2Api(request, env, ctx, trackId, {
+        UUID_REGEX,
+        ALLOWED_MEDIA_HOST_SUFFIXES,
+        parseAllowlistedUrl,
+        fetchWithSafeRedirects,
+        getSupabaseRestConfig,
+        querySupabaseRest,
+        edgeDetectSurah,
+        edgePickQuranReciterId,
+        securityHeaders: SECURITY_HEADERS,
+        corsHeaders: CORS_HEADERS,
+      });
     }
 
     if (/^\/api\/tracks\/[^/?#]+\/duration$/.test(pathname)) {
@@ -2228,6 +2196,10 @@ export default {
       return handleEmbedItemApi(request, env);
     }
 
+    if (pathname === '/api/embed/backfill') {
+      return handleEmbedBackfillApi(request, env);
+    }
+
     if (pathname === '/api/feed/home') {
       return handleHomeFeedApi(request, env, ctx);
     }
@@ -2252,7 +2224,32 @@ export default {
       return handleHybridSearchApi(request, env);
     }
 
-    if (pathname === '/api/lamhat/feed') {
+    if (pathname === '/api/search/voice') {
+      return handleVoiceSearchApi(request, env);
+    }
+
+    if (pathname === '/api/v1/config') {
+      return jsonResponse({ ok: true, courses_enabled: false }, 200, 300);
+    }
+
+    if (pathname === '/api/reports') {
+      return handleContentReportApi(request, env, ctx);
+    }
+
+    if (pathname === '/api/webhooks/telegram') {
+      return handleTelegramWebhook(request, env);
+    }
+
+    if (pathname.startsWith('/api/profile/') || pathname.startsWith('/api/uploads/')) {
+      const studioRes = await handleStudioUploadsRoutes(request, env, url, pathname);
+      if (studioRes) return studioRes;
+    }
+
+    if (
+      pathname === '/api/clips/feed' ||
+      pathname === '/api/lamhat/feed' ||
+      pathname === '/api/feed/lamhat'
+    ) {
       return handleLamhatFeedApi(request, env, ctx);
     }
 
@@ -2335,23 +2332,156 @@ export default {
       if (seoResp) return seoResp;
     }
 
-    if (pathname.startsWith('/r2/') && env.LAWAIH_R2) {
+    const r2DirectKey =
+      pathname.startsWith('/r2/')
+        ? pathname.slice('/r2/'.length)
+        : pathname.startsWith('/clips-bg/') || pathname.startsWith('/portraits/')
+        ? pathname.slice(1)
+        : null;
+
+    const buildFallbackClipsManifestResponse = () =>
+      new Response(
+        JSON.stringify(
+          {
+            version: 1,
+            fallback: true,
+            madinah: [
+              { id: 'fb-madinah-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/naat-madinah.webp', durationSec: 18, width: 720, height: 1280 },
+              { id: 'fb-madinah-2', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/madinah-courtyard.webp', durationSec: 18, width: 720, height: 1280 },
+            ],
+            makkah: [
+              { id: 'fb-makkah-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/haramain-hajj.webp', durationSec: 18, width: 720, height: 1280 },
+            ],
+            mosque: [
+              { id: 'fb-mosque-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/islamic-arch.webp', durationSec: 18, width: 720, height: 1280 },
+              { id: 'fb-mosque-2', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/aulia-architecture.webp', durationSec: 18, width: 720, height: 1280 },
+              { id: 'fb-mosque-3', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/azan-minaret.webp', durationSec: 18, width: 720, height: 1280 },
+            ],
+            nature: [
+              { id: 'fb-nature-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/dua-ramzan.webp', durationSec: 18, width: 720, height: 1280 },
+            ],
+            rain: [
+              { id: 'fb-rain-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/namaz-prayer.webp', durationSec: 18, width: 720, height: 1280 },
+            ],
+            night: [
+              { id: 'fb-night-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/meraj-aqsa.webp', durationSec: 18, width: 720, height: 1280 },
+            ],
+            minimal: [],
+          },
+          null,
+          2
+        ),
+        {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'public, max-age=60',
+            'Access-Control-Allow-Origin': '*',
+            'Cross-Origin-Resource-Policy': 'cross-origin',
+            ...SECURITY_HEADERS,
+          },
+        }
+      );
+
+    if (r2DirectKey === 'clips-bg/manifest.json' && !env.LAWAIH_R2) {
+      return buildFallbackClipsManifestResponse();
+    }
+
+    if (r2DirectKey !== null && env.LAWAIH_R2) {
       let key;
       try {
-        key = decodeURIComponent(pathname.slice('/r2/'.length));
+        key = decodeURIComponent(r2DirectKey);
       } catch {
         return jsonResponse({ error: 'Invalid R2 key encoding' }, 400, 0);
       }
       if (!key || key.includes('..') || key.includes('\\') || key.includes('\0') || key.startsWith('/')) {
         return jsonResponse({ error: 'Invalid R2 key' }, 400, 0);
       }
-      const obj = await env.LAWAIH_R2.get(key);
-      if (!obj) return jsonResponse({ error: 'Object not found' }, 404, 15);
-      const headers = new Headers({ ...CORS_HEADERS, ...SECURITY_HEADERS });
-      obj.writeHttpMetadata(headers);
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return jsonResponse({ error: 'Method not allowed' }, 405, 0);
+      }
+
+      const isImmutableClipAsset = key.startsWith('clips-bg/') || key.startsWith('portraits/');
+      const ext = key.split('.').pop()?.toLowerCase() || '';
+      const MIME_EXT_MAP = {
+        mp4: 'video/mp4',
+        webm: 'video/webm',
+        webp: 'image/webp',
+        jpg: 'image/jpeg',
+        jpeg: 'image/jpeg',
+        png: 'image/png',
+        avif: 'image/avif',
+        json: 'application/json; charset=utf-8',
+        mp3: 'audio/mpeg',
+        m4a: 'audio/mp4',
+        opus: 'audio/opus',
+        pdf: 'application/pdf',
+      };
+
+      const rangeHeader = request.headers.get('range');
+      let r2Range;
+      if (rangeHeader) {
+        const m = rangeHeader.match(/^bytes=(\d*)-(\d*)$/i);
+        if (m) {
+          const start = m[1] ? Number.parseInt(m[1], 10) : 0;
+          const end = m[2] ? Number.parseInt(m[2], 10) : undefined;
+          if (Number.isFinite(start) && (end === undefined || end >= start)) {
+            r2Range = end !== undefined ? { offset: start, length: end - start + 1 } : { offset: start };
+          }
+        }
+      }
+
+      const obj =
+        request.method === 'HEAD'
+          ? await env.LAWAIH_R2.head(key)
+          : await env.LAWAIH_R2.get(key, r2Range ? { range: r2Range } : undefined);
+      if (!obj) {
+        if (key === 'clips-bg/manifest.json') {
+          return buildFallbackClipsManifestResponse();
+        }
+        return jsonResponse({ error: 'Object not found' }, 404, 15);
+      }
+
+      const headers = new Headers({
+        ...CORS_HEADERS,
+        ...SECURITY_HEADERS,
+        'Access-Control-Allow-Origin': '*',
+        'Cross-Origin-Resource-Policy': 'cross-origin',
+        'Accept-Ranges': 'bytes',
+      });
+      if (typeof obj.writeHttpMetadata === 'function') {
+        obj.writeHttpMetadata(headers);
+      }
+      if (!headers.get('Content-Type') || headers.get('Content-Type') === 'application/octet-stream') {
+        if (MIME_EXT_MAP[ext]) headers.set('Content-Type', MIME_EXT_MAP[ext]);
+      }
       headers.set('etag', obj.httpEtag);
-      headers.set('Cache-Control', 'public, max-age=3600');
-      return new Response(obj.body, { headers });
+      headers.set(
+        'Cache-Control',
+        isImmutableClipAsset ? 'public, max-age=31536000, immutable' : 'public, max-age=3600'
+      );
+
+      if (r2Range && obj.size) {
+        const start = r2Range.offset || 0;
+        const end = r2Range.length ? Math.min(obj.size - 1, start + r2Range.length - 1) : obj.size - 1;
+        headers.set('Content-Range', `bytes ${start}-${end}/${obj.size}`);
+        headers.set('Content-Length', String(end - start + 1));
+        return new Response(request.method === 'HEAD' ? null : obj.body, { status: 206, headers });
+      }
+      if (obj.size) headers.set('Content-Length', String(obj.size));
+      return new Response(request.method === 'HEAD' ? null : obj.body, { status: 200, headers });
+    }
+
+    // Strict JSON-only guard: never fall through to SPA HTML on unmatched /api/* routes
+    if (pathname === '/api' || pathname.startsWith('/api/')) {
+      return new Response(JSON.stringify({ ok: false, error: 'Not found' }), {
+        status: 404,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          ...SECURITY_HEADERS,
+        },
+      });
     }
 
     // Serve static assets; for HTML SPA navigations, inject dynamic Edge SEO, JSON-LD & real HTTP 404s
@@ -2375,22 +2505,4 @@ export default {
     }
 
     return assetResponse;
-  },
-
-  async scheduled(event, env, ctx) {
-    const cron = String(event?.cron || '');
-    // Hourly A/B experiment regression auto-killswitch
-    if (cron === '0 * * * *' || !cron) {
-      ctx.waitUntil(runHourlyExperimentKillswitch(env));
-    }
-    // 6-hour Trend Radar + Hijri Context + Charts Recompute + Nightly Matrix & Heatmap Maintenance
-    if (cron === '0 */6 * * *' || cron === '0 3 * * *' || !cron) {
-      ctx.waitUntil(runTrendAndMaintenanceCron(env, cron));
-      ctx.waitUntil(recomputeCharts(env));
-    }
-    // Nightly (03:00 UTC) off-policy clipped SNIPS + 95% CRM LCB ranking weight tuner
-    if (cron === '0 3 * * *') {
-      ctx.waitUntil(runNightlyMlTuner(env));
-    }
-  },
-};
+}

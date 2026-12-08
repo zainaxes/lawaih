@@ -1,0 +1,396 @@
+import { Platform } from 'react-native';
+import { adaptiveStreamService } from './adaptiveStreamService';
+import type { SyncedLyricLine } from './lyricsService';
+
+export type BackdropSceneKey =
+  | 'madinah'
+  | 'makkah'
+  | 'mosque'
+  | 'nature'
+  | 'rain'
+  | 'night'
+  | 'minimal';
+
+export type BackdropSelection = 'auto' | BackdropSceneKey;
+
+export interface BackdropLoopItem {
+  id: string;
+  url: string;
+  posterUrl: string;
+  durationSec: number;
+  width: number;
+  height: number;
+}
+
+export interface BackdropManifest {
+  version: number;
+  generatedAt?: string;
+  madinah: BackdropLoopItem[];
+  makkah: BackdropLoopItem[];
+  mosque: BackdropLoopItem[];
+  nature: BackdropLoopItem[];
+  rain: BackdropLoopItem[];
+  night: BackdropLoopItem[];
+  minimal: BackdropLoopItem[];
+}
+
+export const BACKDROP_SCENE_OPTIONS: ReadonlyArray<{
+  key: BackdropSelection;
+  label: string;
+}> = [
+  { key: 'auto', label: 'Auto' },
+  { key: 'minimal', label: 'Minimal Dark' },
+  { key: 'madinah', label: 'Madinah' },
+  { key: 'makkah', label: 'Makkah' },
+  { key: 'mosque', label: 'Mosque' },
+  { key: 'nature', label: 'Nature' },
+  { key: 'rain', label: 'Rain' },
+  { key: 'night', label: 'Night' },
+];
+
+export const CLIPS_BG_MANIFEST_PRIMARY =
+  'https://lawaihmedia.zainaxes.com/clips-bg/manifest.json';
+export const CLIPS_BG_MANIFEST_FALLBACK = '/r2/clips-bg/manifest.json';
+
+const FALLBACK_POSTER_MANIFEST: BackdropManifest = {
+  version: 1,
+  madinah: [
+    {
+      id: 'fb-madinah-1',
+      url: '',
+      posterUrl: '/categories/naat-madinah.webp',
+      durationSec: 18,
+      width: 720,
+      height: 1280,
+    },
+    {
+      id: 'fb-madinah-2',
+      url: '',
+      posterUrl: '/categories/madinah-courtyard.webp',
+      durationSec: 18,
+      width: 720,
+      height: 1280,
+    },
+  ],
+  makkah: [
+    {
+      id: 'fb-makkah-1',
+      url: '',
+      posterUrl: '/categories/haramain-hajj.webp',
+      durationSec: 18,
+      width: 720,
+      height: 1280,
+    },
+  ],
+  mosque: [
+    {
+      id: 'fb-mosque-1',
+      url: '',
+      posterUrl: '/categories/islamic-arch.webp',
+      durationSec: 18,
+      width: 720,
+      height: 1280,
+    },
+    {
+      id: 'fb-mosque-2',
+      url: '',
+      posterUrl: '/categories/aulia-architecture.webp',
+      durationSec: 18,
+      width: 720,
+      height: 1280,
+    },
+    {
+      id: 'fb-mosque-3',
+      url: '',
+      posterUrl: '/categories/azan-minaret.webp',
+      durationSec: 18,
+      width: 720,
+      height: 1280,
+    },
+  ],
+  nature: [
+    {
+      id: 'fb-nature-1',
+      url: '',
+      posterUrl: '/categories/dua-ramzan.webp',
+      durationSec: 18,
+      width: 720,
+      height: 1280,
+    },
+  ],
+  rain: [
+    {
+      id: 'fb-rain-1',
+      url: '',
+      posterUrl: '/categories/namaz-prayer.webp',
+      durationSec: 18,
+      width: 720,
+      height: 1280,
+    },
+  ],
+  night: [
+    {
+      id: 'fb-night-1',
+      url: '',
+      posterUrl: '/categories/meraj-aqsa.webp',
+      durationSec: 18,
+      width: 720,
+      height: 1280,
+    },
+  ],
+  minimal: [],
+};
+
+let cachedManifest: BackdropManifest | null = null;
+let manifestInFlight: Promise<BackdropManifest> | null = null;
+
+function normalizeSceneList(raw: unknown): BackdropLoopItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x): x is Record<string, unknown> => Boolean(x && typeof x === 'object'))
+    .map((item, idx) => ({
+      id: String(item.id || `bg-${idx}`),
+      url: String(item.url || ''),
+      posterUrl: String(item.posterUrl || item.poster_url || ''),
+      durationSec: Math.max(5, Number(item.durationSec || item.duration_sec || 18)),
+      width: Number(item.width || 720),
+      height: Number(item.height || 1280),
+    }))
+    .filter((item) => Boolean(item.url || item.posterUrl));
+}
+
+function normalizeManifest(raw: unknown): BackdropManifest {
+  if (!raw || typeof raw !== 'object') return FALLBACK_POSTER_MANIFEST;
+  const obj = raw as Record<string, unknown>;
+  const madinah = normalizeSceneList(obj.madinah);
+  const makkah = normalizeSceneList(obj.makkah);
+  const mosque = normalizeSceneList(obj.mosque);
+  const nature = normalizeSceneList(obj.nature);
+  const rain = normalizeSceneList(obj.rain);
+  const night = normalizeSceneList(obj.night);
+  return {
+    version: Number(obj.version || 1),
+    generatedAt: typeof obj.generatedAt === 'string' ? obj.generatedAt : undefined,
+    madinah: madinah.length > 0 ? madinah : FALLBACK_POSTER_MANIFEST.madinah,
+    makkah: makkah.length > 0 ? makkah : FALLBACK_POSTER_MANIFEST.makkah,
+    mosque: mosque.length > 0 ? mosque : FALLBACK_POSTER_MANIFEST.mosque,
+    nature: nature.length > 0 ? nature : FALLBACK_POSTER_MANIFEST.nature,
+    rain: rain.length > 0 ? rain : FALLBACK_POSTER_MANIFEST.rain,
+    night: night.length > 0 ? night : FALLBACK_POSTER_MANIFEST.night,
+    minimal: [],
+  };
+}
+
+export async function fetchBackdropManifest(): Promise<BackdropManifest> {
+  if (cachedManifest) return cachedManifest;
+  if (manifestInFlight) return manifestInFlight;
+
+  manifestInFlight = (async () => {
+    const urls =
+      Platform.OS === 'web'
+        ? [CLIPS_BG_MANIFEST_PRIMARY, CLIPS_BG_MANIFEST_FALLBACK]
+        : [CLIPS_BG_MANIFEST_PRIMARY];
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, { mode: 'cors' });
+        if (res.ok) {
+          const json = await res.json();
+          const parsed = normalizeManifest(json);
+          cachedManifest = parsed;
+          return parsed;
+        }
+      } catch {
+        // try next fallback URL
+      }
+    }
+    cachedManifest = FALLBACK_POSTER_MANIFEST;
+    return FALLBACK_POSTER_MANIFEST;
+  })().finally(() => {
+    manifestInFlight = null;
+  });
+
+  return manifestInFlight;
+}
+
+function hashClipKey(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+export function getAutoScenePoolForCategory(categorySlug?: string | null): BackdropSceneKey[] {
+  const cat = String(categorySlug || '').toLowerCase().trim();
+  if (
+    cat === 'naats' ||
+    cat === 'nasheeds' ||
+    cat === 'naat' ||
+    cat === 'naat-sharif' ||
+    cat === 'nasheed'
+  ) {
+    return ['madinah', 'mosque'];
+  }
+  if (cat === 'quran' || cat === 'quran-tilawat' || cat === 'tilawat') {
+    return ['makkah', 'night'];
+  }
+  if (
+    cat === 'bayans' ||
+    cat === 'bayan' ||
+    cat === 'tafsir-dars' ||
+    cat === 'serene' ||
+    cat === 'calm' ||
+    cat === 'azkar'
+  ) {
+    return ['rain', 'nature'];
+  }
+  return ['rain', 'nature', 'night'];
+}
+
+export function prefersReducedMotion(): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
+export function isBackdropDataSaverActive(): boolean {
+  if (Platform.OS !== 'web') return false;
+  const pref = adaptiveStreamService.getPreference();
+  if (pref === 'low') return true;
+  const net = adaptiveStreamService.getNetworkMetrics();
+  const et = (net.effectiveType || '').toLowerCase();
+  return Boolean(net.saveData || et === 'slow-2g' || et === '2g');
+}
+
+export interface ResolvedBackdrop {
+  scene: BackdropSceneKey;
+  item: BackdropLoopItem | null;
+  posterOnly: boolean;
+  isMinimal: boolean;
+}
+
+export function resolveClipBackdrop(params: {
+  clipId: string;
+  categorySlug?: string | null;
+  selection: BackdropSelection;
+  manifest: BackdropManifest | null;
+  prevLoopUrl?: string | null;
+}): ResolvedBackdrop {
+  const { clipId, categorySlug, selection, manifest, prevLoopUrl } = params;
+  const reducedMotion = prefersReducedMotion();
+  const dataSaver = isBackdropDataSaverActive();
+  const posterOnly = reducedMotion || dataSaver;
+
+  if (selection === 'minimal') {
+    return { scene: 'minimal', item: null, posterOnly: false, isMinimal: true };
+  }
+
+  const m = manifest || FALLBACK_POSTER_MANIFEST;
+  const targetKeys: BackdropSceneKey[] =
+    selection === 'auto'
+      ? getAutoScenePoolForCategory(categorySlug)
+      : [selection];
+
+  const poolWithScene: Array<{ scene: BackdropSceneKey; item: BackdropLoopItem }> = [];
+  for (const key of targetKeys) {
+    if (key === 'minimal') continue;
+    const list = m[key] || [];
+    for (const item of list) {
+      poolWithScene.push({ scene: key, item });
+    }
+  }
+
+  // Fallback to any non-empty scene in manifest if requested scene is empty
+  if (poolWithScene.length === 0) {
+    const fallbackOrder: BackdropSceneKey[] = ['madinah', 'makkah', 'mosque', 'nature', 'rain', 'night'];
+    for (const key of fallbackOrder) {
+      for (const item of m[key] || []) {
+        poolWithScene.push({ scene: key, item });
+      }
+      if (poolWithScene.length > 0 && selection !== 'auto') break;
+    }
+  }
+
+  if (poolWithScene.length === 0) {
+    return {
+      scene: targetKeys[0] || 'minimal',
+      item: null,
+      posterOnly: false,
+      isMinimal: true,
+    };
+  }
+
+  const idx = hashClipKey(clipId || 'lawaih') % poolWithScene.length;
+  let picked = poolWithScene[idx];
+  const getItemKey = (item: BackdropLoopItem) => item.url || item.posterUrl;
+  if (poolWithScene.length > 1 && prevLoopUrl && getItemKey(picked.item) === prevLoopUrl) {
+    picked = poolWithScene[(idx + 1) % poolWithScene.length];
+  }
+
+  return {
+    scene: picked.scene,
+    item: picked.item,
+    posterOnly: posterOnly || !picked.item.url,
+    isMinimal: false,
+  };
+}
+
+/**
+ * Snap [clipStartSec, clipEndSec] to nearest complete lyric line boundaries
+ * (never cutting mid-word), capping highlight duration to 15s–35s.
+ */
+export function snapClipWindowToLyricLines(
+  rawStartSec: number,
+  rawEndSec: number,
+  lines?: SyncedLyricLine[] | null
+): { startSec: number; endSec: number } {
+  const baseStart = Math.max(0, Number(rawStartSec) || 0);
+  const baseDur = Math.max(15, Math.min(35, (Number(rawEndSec) || baseStart + 25) - baseStart));
+  const baseEnd = baseStart + baseDur;
+
+  if (!lines || lines.length === 0) {
+    return { startSec: baseStart, endSec: baseEnd };
+  }
+
+  let startIdx = 0;
+  let bestStartDist = Infinity;
+  for (let i = 0; i < lines.length; i += 1) {
+    const lineStart = Math.max(0, Number(lines[i].start) || 0);
+    const dist = Math.abs(lineStart - baseStart);
+    if (dist < bestStartDist) {
+      bestStartDist = dist;
+      startIdx = i;
+    }
+  }
+
+  const snappedStart = Math.max(0, Number(lines[startIdx].start) || 0);
+  const minEnd = snappedStart + 15;
+  const maxEnd = snappedStart + 35;
+
+  let chosenEnd = Math.max(minEnd, Math.min(maxEnd, baseEnd));
+  for (let j = startIdx; j < lines.length; j += 1) {
+    const lineEnd = Math.max(
+      Number(lines[j].end) || (Number(lines[j].start) || 0) + 3,
+      Number(lines[j].start) || 0
+    );
+    if (lineEnd >= minEnd && lineEnd <= maxEnd) {
+      chosenEnd = lineEnd;
+    } else if (lineEnd > maxEnd) {
+      if (j === startIdx) {
+        chosenEnd = maxEnd;
+      }
+      break;
+    }
+  }
+
+  return {
+    startSec: snappedStart,
+    endSec: Math.max(snappedStart + 15, Math.min(snappedStart + 35, chosenEnd)),
+  };
+}

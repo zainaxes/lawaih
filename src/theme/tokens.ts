@@ -12,10 +12,12 @@
  */
 
 export const LAWAIH_TOKENS = {
-  // 5-Step Surface Elevation Ladder + Dull Matte Black Home Canvas
+  // 5-Step Surface Elevation Ladder + Dull Matte Black Home Canvas + TIDAL Sidebar
   bgVoid: '#0F1112',
+  bgSidebar: '#0A0B0C',
   bgBase: '#121212',
   bgCanvas: '#141416',
+  bgFlyout: '#1B1C20',
   bgSurface: '#1C1D20',
   bgSurfaceHover: '#242528',
   bgEditorial: '#162424',
@@ -70,8 +72,10 @@ export const LAWAIH_TOKENS = {
 
 export const LAWAIH_CSS_VARS_DECLARATION = `
   --bg-void: ${LAWAIH_TOKENS.bgVoid};
+  --bg-sidebar: ${LAWAIH_TOKENS.bgSidebar};
   --bg-base: ${LAWAIH_TOKENS.bgBase};
   --bg-canvas: ${LAWAIH_TOKENS.bgCanvas};
+  --bg-flyout: ${LAWAIH_TOKENS.bgFlyout};
   --bg-surface: ${LAWAIH_TOKENS.bgSurface};
   --bg-surface-hover: ${LAWAIH_TOKENS.bgSurfaceHover};
   --bg-editorial: ${LAWAIH_TOKENS.bgEditorial};

@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -35,11 +36,20 @@ import {
   removeDownload,
   subscribeNetworkStatus,
 } from '../services/offlineStorage';
+import { cleanTrackTitle } from '../services/artworkResolver';
 import {
   downloadBookOffline,
   getDownloadedBooks,
   removeOfflineBook,
 } from '../services/bookStorage';
+import {
+  CollectionBucket,
+  CollectionEntityType,
+  loadLocalCollectionKeys,
+  makeCollectionKey,
+  toggleCollectionItem,
+  toggleProfileFollow,
+} from '../services/collectionService';
 import {
   exportLibraryBackup,
   getCustomPlaylists,
@@ -159,6 +169,7 @@ interface LawaihContextValue {
   deleteBookDownload: (bookId: string) => Promise<void>;
 
   likedTrackIds: string[];
+  likedTracks: Track[];
   dislikedTrackIds: string[];
   recentTrackIds: string[];
   toggleLike: (trackId: string) => Promise<void>;
@@ -166,6 +177,19 @@ interface LawaihContextValue {
 
   followedScholarIds: string[];
   toggleFollowScholar: (scholarId: string) => void;
+
+  savedCollectionKeys: Set<string>;
+  isCollectionItemSaved: (
+    bucket: CollectionBucket,
+    entityType: CollectionEntityType,
+    entityId: string
+  ) => boolean;
+  toggleSaveCollectionItem: (
+    bucket: CollectionBucket,
+    entityType: CollectionEntityType,
+    entityId: string,
+    metadata?: Record<string, any>
+  ) => Promise<boolean>;
 
   playlists: CustomPlaylist[];
   createPlaylist: (
@@ -187,10 +211,6 @@ interface LawaihContextValue {
   saveToPlaylistTrack: Track | null;
   openSaveToPlaylist: (track: Track) => void;
   closeSaveToPlaylist: () => void;
-
-  statsForNerdsTrack: Track | null;
-  openStatsForNerds: (track: Track) => void;
-  closeStatsForNerds: () => void;
 
   sharedPlaylist: SharedPlaylistView | null;
   dismissSharedPlaylist: () => void;
@@ -230,7 +250,12 @@ interface LawaihContextValue {
   injectClipTrackIntoAutoplay: (track: Track, playImmediately?: boolean) => Promise<void>;
 
   toastMessage: string | null;
-  showToast: (msg: string) => void;
+  toastAction: { label: string; onPress: () => void } | null;
+  dismissToast: () => void;
+  showToast: (
+    msg: string,
+    options?: { actionLabel?: string; onAction?: () => void; durationMs?: number }
+  ) => void;
 }
 
 const LawaihContext = createContext<LawaihContextValue | null>(null);
@@ -275,8 +300,10 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
     return [];
   });
   const [playlists, setPlaylists] = useState<CustomPlaylist[]>([]);
+  const [savedCollectionKeys, setSavedCollectionKeys] = useState<Set<string>>(() =>
+    loadLocalCollectionKeys()
+  );
   const [saveToPlaylistTrack, setSaveToPlaylistTrack] = useState<Track | null>(null);
-  const [statsForNerdsTrack, setStatsForNerdsTrack] = useState<Track | null>(null);
   const [sharedPlaylist, setSharedPlaylist] = useState<SharedPlaylistView | null>(null);
   const [downloadSheetTrack, setDownloadSheetTrack] = useState<Track | null>(null);
 
@@ -291,6 +318,7 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
   const [homeRecFeed, setHomeRecFeed] = useState<DynamicHomeFeedResponse | null>(null);
   const [isHomeRecLoading, setIsHomeRecLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastAction, setToastAction] = useState<{ label: string; onPress: () => void } | null>(null);
   const toastTimerRef = useRef<any>(null);
   const restoredResumeRef = useRef(false);
   const lastPlaybackErrorRef = useRef<string | null>(null);
@@ -303,13 +331,40 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
     followedScholarIds: [] as string[],
   });
 
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
+  const dismissToast = useCallback(() => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => {
-      setToastMessage(null);
-    }, 3000);
+    setToastMessage(null);
+    setToastAction(null);
   }, []);
+
+  const showToast = useCallback(
+    (
+      msg: string,
+      options?: { actionLabel?: string; onAction?: () => void; durationMs?: number }
+    ) => {
+      setToastMessage(msg);
+      if (options?.actionLabel && options?.onAction) {
+        const cb = options.onAction;
+        setToastAction({
+          label: options.actionLabel,
+          onPress: () => {
+            cb();
+            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+            setToastMessage(null);
+            setToastAction(null);
+          },
+        });
+      } else {
+        setToastAction(null);
+      }
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = setTimeout(() => {
+        setToastMessage(null);
+        setToastAction(null);
+      }, options?.durationMs ?? 3000);
+    },
+    []
+  );
 
   useEffect(() => {
     const err = playback.error || null;
@@ -375,11 +430,54 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         } else {
           AsyncStorage.setItem('lawaih_followed_scholars', JSON.stringify(next)).catch(() => {});
         }
-        showToast(exists ? 'Removed from Your Library' : 'Following scholar');
+        telemetryService.trackEvent({
+          event_type: exists ? 'unsave' : 'save',
+          item_id: scholarId,
+          source_surface: 'scholar_follow',
+        });
+        toggleProfileFollow('creator', scholarId).catch(() => {});
+        showToast(exists ? 'Removed from Followed Creators' : 'Following creator');
         return next;
       });
     },
     [showToast]
+  );
+
+  const isCollectionItemSaved = useCallback(
+    (bucket: CollectionBucket, entityType: CollectionEntityType, entityId: string) => {
+      if (bucket === 'liked_track' && entityType === 'track') {
+        return likedTrackIds.includes(entityId);
+      }
+      return savedCollectionKeys.has(makeCollectionKey(bucket, entityType, entityId));
+    },
+    [likedTrackIds, savedCollectionKeys]
+  );
+
+  const toggleSaveCollectionItem = useCallback(
+    async (
+      bucket: CollectionBucket,
+      entityType: CollectionEntityType,
+      entityId: string,
+      metadata?: Record<string, any>
+    ): Promise<boolean> => {
+      const key = makeCollectionKey(bucket, entityType, entityId);
+      const wasSaved = savedCollectionKeys.has(key);
+      setSavedCollectionKeys((prev) => {
+        const next = new Set(prev);
+        if (wasSaved) next.delete(key);
+        else next.add(key);
+        return next;
+      });
+      const res = await toggleCollectionItem(bucket, entityType, entityId, metadata);
+      setSavedCollectionKeys((prev) => {
+        const next = new Set(prev);
+        if (res.saved) next.add(key);
+        else next.delete(key);
+        return next;
+      });
+      return res.saved;
+    },
+    [savedCollectionKeys]
   );
 
   const fetchPersonalizedFeed = useCallback(
@@ -811,12 +909,50 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
           item_id: trackId,
           source_surface: 'library_like',
         });
-        showToast(exists ? 'Removed from Liked Reflections' : 'Added to Liked Reflections');
+        toggleCollectionItem('liked_track', 'track', trackId).catch(() => {});
+        showToast(exists ? 'Removed from Liked' : 'Added to Liked');
         return next;
       });
     },
     [showToast]
   );
+
+  // Hydrated & deduplicated liked tracks with normalized titles shared across Settings, /liked, and /library
+  const likedTracks = useMemo(() => {
+    const map = new Map<string, Track>();
+    (catalog?.tracks || []).forEach((t) => map.set(t.id, t));
+    downloads.forEach((d) => {
+      if (d?.track?.id && !map.has(d.track.id)) map.set(d.track.id, d.track);
+    });
+    const seen = new Set<string>();
+    const out: Track[] = [];
+    for (const id of likedTrackIds) {
+      if (seen.has(id)) continue;
+      const found = map.get(id);
+      if (found) {
+        seen.add(id);
+        const normTitle = cleanTrackTitle(found.title, 'Untitled Recitation');
+        out.push(normTitle === found.title ? found : { ...found, title: normTitle });
+      }
+    }
+    return out;
+  }, [catalog?.tracks, downloads, likedTrackIds]);
+
+  // Prune any orphaned/deleted liked track IDs once the catalog has hydrated
+  useEffect(() => {
+    if (isCatalogLoading || !catalog || catalog.tracks.length === 0 || likedTrackIds.length === 0) {
+      return;
+    }
+    const validIds = new Set<string>(catalog.tracks.map((t) => t.id));
+    downloads.forEach((d) => {
+      if (d?.trackId) validIds.add(d.trackId);
+    });
+    const pruned = Array.from(new Set(likedTrackIds.filter((id) => validIds.has(id))));
+    if (pruned.length !== likedTrackIds.length) {
+      setLikedTrackIds(pruned);
+      saveLikedTrackIds(pruned).catch(() => {});
+    }
+  }, [isCatalogLoading, catalog, downloads, likedTrackIds]);
 
   const toggleDislike = useCallback(
     async (trackId: string) => {
@@ -1097,6 +1233,7 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         deleteBookDownload,
 
         likedTrackIds,
+        likedTracks,
         dislikedTrackIds,
         recentTrackIds,
         toggleLike,
@@ -1104,6 +1241,10 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
 
         followedScholarIds,
         toggleFollowScholar,
+
+        savedCollectionKeys,
+        isCollectionItemSaved,
+        toggleSaveCollectionItem,
 
         playlists,
         createPlaylist,
@@ -1116,10 +1257,6 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         saveToPlaylistTrack,
         openSaveToPlaylist: setSaveToPlaylistTrack,
         closeSaveToPlaylist: () => setSaveToPlaylistTrack(null),
-
-        statsForNerdsTrack,
-        openStatsForNerds: setStatsForNerdsTrack,
-        closeStatsForNerds: () => setStatsForNerdsTrack(null),
 
         sharedPlaylist,
         dismissSharedPlaylist: () => setSharedPlaylist(null),
@@ -1161,6 +1298,8 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         injectClipTrackIntoAutoplay,
 
         toastMessage,
+        toastAction,
+        dismissToast,
         showToast,
       }}
     >

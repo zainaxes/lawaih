@@ -1,0 +1,53 @@
+name: Auto-Moderate Upload ($0 AI Scanner)
+
+on:
+  repository_dispatch:
+    types: [moderate-upload]
+  workflow_dispatch:
+    inputs:
+      track_id:
+        description: 'UUID of the uploaded track to moderate'
+        required: true
+        type: string
+
+jobs:
+  moderate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg & Chromaprint
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libchromaprint-tools
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Cache YAMNet & NudeNet models
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/tfhub_modules
+            ~/.NudeNet
+          key: ml-moderation-models-v1
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy scipy requests tensorflow tensorflow-hub nudenet onnxruntime
+
+      - name: Run automated moderation scanner
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TFHUB_CACHE_DIR: /home/runner/.cache/tfhub_modules
+        run: |
+          TRACK_ID="${{ github.event.client_payload.track_id || github.event.inputs.track_id }}"
+          python3 ml/moderate_upload.py "$TRACK_ID"

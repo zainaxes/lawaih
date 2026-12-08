@@ -5,6 +5,30 @@
  */
 
 const MAX_REDIRECTS = 5;
+const REDIRECT_CACHE_TTL_MS = 10 * 60 * 1000;
+const resolvedRedirectCache = new Map();
+
+function getCachedRedirectTarget(rawSourceUrl) {
+  const entry = resolvedRedirectCache.get(rawSourceUrl);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    resolvedRedirectCache.delete(rawSourceUrl);
+    return null;
+  }
+  return entry.target;
+}
+
+function setCachedRedirectTarget(rawSourceUrl, targetUrl) {
+  if (!targetUrl || rawSourceUrl === targetUrl.toString()) return;
+  if (resolvedRedirectCache.size >= 200) {
+    const firstKey = resolvedRedirectCache.keys().next().value;
+    if (firstKey) resolvedRedirectCache.delete(firstKey);
+  }
+  resolvedRedirectCache.set(rawSourceUrl, {
+    target: targetUrl,
+    expiresAt: Date.now() + REDIRECT_CACHE_TTL_MS,
+  });
+}
 
 const ALLOWED_MEDIA_HOST_SUFFIXES = [
   'archive.org',
@@ -86,13 +110,15 @@ export async function onRequest(context) {
   }
 
   const reqUrl = new URL(request.url);
-  let currentUrl = parseAllowlistedUrl(reqUrl.searchParams.get('url'));
-  if (!currentUrl) {
+  const initialParsed = parseAllowlistedUrl(reqUrl.searchParams.get('url'));
+  if (!initialParsed) {
     return new Response(JSON.stringify({ error: 'Invalid or disallowed media URL' }), {
       status: 400,
       headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
     });
   }
+  const sourceKey = initialParsed.toString();
+  let currentUrl = getCachedRedirectTarget(sourceKey) || initialParsed;
 
   const fwdHeaders = { 'User-Agent': 'LawaihAudioStream/1.0 (+https://lawaih.zainaxes.com)' };
   const rangeHeader = request.headers.get('range');
@@ -101,6 +127,7 @@ export async function onRequest(context) {
   }
 
   let upstream = null;
+  let usedCachedRedirect = currentUrl !== initialParsed;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     try {
       upstream = await fetch(currentUrl.toString(), {
@@ -109,6 +136,12 @@ export async function onRequest(context) {
         redirect: 'manual',
       });
     } catch {
+      if (usedCachedRedirect) {
+        resolvedRedirectCache.delete(sourceKey);
+        currentUrl = initialParsed;
+        usedCachedRedirect = false;
+        continue;
+      }
       return new Response(JSON.stringify({ error: 'Upstream media fetch failed' }), { status: 502, headers: CORS_HEADERS });
     }
     if (upstream.status >= 300 && upstream.status < 400) {
@@ -116,11 +149,15 @@ export async function onRequest(context) {
       if (!loc || hop === MAX_REDIRECTS) {
         return new Response(JSON.stringify({ error: 'Too many redirects' }), { status: 502, headers: CORS_HEADERS });
       }
-      currentUrl = parseAllowlistedUrl(new URL(loc, currentUrl).toString());
-      if (!currentUrl) {
+      const nextUrl = parseAllowlistedUrl(new URL(loc, currentUrl).toString());
+      if (!nextUrl) {
         return new Response(JSON.stringify({ error: 'Disallowed redirect target' }), { status: 403, headers: CORS_HEADERS });
       }
+      currentUrl = nextUrl;
       continue;
+    }
+    if (upstream.ok || upstream.status === 206) {
+      setCachedRedirectTarget(sourceKey, currentUrl);
     }
     break;
   }
@@ -136,6 +173,7 @@ export async function onRequest(context) {
     'Content-Type': (upstream.headers.get('content-type') || 'application/octet-stream').split(';')[0].trim(),
     'Cache-Control': 'public, max-age=86400',
     'Accept-Ranges': upstream.headers.get('accept-ranges') || 'bytes',
+    'Cross-Origin-Resource-Policy': 'cross-origin',
     'X-Content-Type-Options': 'nosniff',
     ...CORS_HEADERS,
   });

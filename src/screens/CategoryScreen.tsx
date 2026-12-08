@@ -23,6 +23,7 @@ import { Category, Reciter, Track } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
 import { EncoreTrackRow } from '../components/encore/EncoreTrackRow';
 import { RadioMixCard } from '../components/encore/RadioMixCard';
+import { CategoryBrowseView } from '../components/CategoryBrowseView';
 import { resolveScholarAvatar } from '../utils/catalogHygiene';
 import {
   CANONICAL_CATEGORIES,
@@ -532,46 +533,48 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
                   width: isDesktop ? 'auto' : '100%',
                 }}
               >
-                {/* Sort Selector */}
-                <div
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    height: 36,
-                    borderRadius: 9999,
-                    backgroundColor: ENCORE.bgElevated,
-                    border: '1px solid rgba(111, 179, 179, 0.2)',
-                    padding: '0 12px',
-                  }}
-                >
-                  <Ionicons name="swap-vertical-outline" size={14} color={ENCORE.textSecondary} />
-                  <select
-                    aria-label={`Sort ${resolved.title}`}
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value as CategorySortKey)}
+                {/* Sort Selector (shown when searching/filtering) */}
+                {isFilterActive ? (
+                  <div
                     style={{
-                      backgroundColor: 'transparent',
-                      color: ENCORE.textPrimary,
-                      border: 'none',
-                      outline: 'none',
-                      fontSize: 13,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      paddingRight: 4,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      height: 36,
+                      borderRadius: 9999,
+                      backgroundColor: ENCORE.bgElevated,
+                      border: '1px solid rgba(111, 179, 179, 0.2)',
+                      padding: '0 12px',
                     }}
                   >
-                    {sortOptions.map((opt) => (
-                      <option
-                        key={opt.key}
-                        value={opt.key}
-                        style={{ backgroundColor: LAWAIH_TOKENS.bgEditorial, color: LAWAIH_TOKENS.textPrimary }}
-                      >
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                    <Ionicons name="swap-vertical-outline" size={14} color={ENCORE.textSecondary} />
+                    <select
+                      aria-label={`Sort ${resolved.title}`}
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value as CategorySortKey)}
+                      style={{
+                        backgroundColor: 'transparent',
+                        color: ENCORE.textPrimary,
+                        border: 'none',
+                        outline: 'none',
+                        fontSize: 13,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        paddingRight: 4,
+                      }}
+                    >
+                      {sortOptions.map((opt) => (
+                        <option
+                          key={opt.key}
+                          value={opt.key}
+                          style={{ backgroundColor: LAWAIH_TOKENS.bgEditorial, color: LAWAIH_TOKENS.textPrimary }}
+                        >
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
 
                 {/* Server-Backed Category Search Input */}
                 <div
@@ -703,6 +706,13 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
                 );
               })}
             </div>
+          ) : !isFilterActive && strictCategorySlug ? (
+            <CategoryBrowseView
+              category={strictCategorySlug}
+              onNavigate={onNavigate}
+              onPlayTrack={(track, queue) => playTrack(track, queue)}
+              onOpenMenu={onOpenMenu}
+            />
           ) : isInitialLoading ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {Array.from({ length: 6 }).map((_, idx) => (
@@ -803,7 +813,7 @@ export const CategoryScreen: React.FC<CategoryScreenProps> = ({
       style={styles.nativeContainer}
       contentContainerStyle={{ paddingBottom: 140 }}
     >
-      <View style={[styles.nativeHero, { backgroundColor: accent.hex }]}>
+      <View style={[styles.nativeHero, { backgroundColor: LAWAIH_TOKENS.bgSurface }]}>
         <Text style={styles.nativeKicker}>CATEGORY</Text>
         <Text style={styles.nativeTitle}>{resolved.title}</Text>
         <Text style={styles.nativeSub}>{resolved.subtitle}</Text>

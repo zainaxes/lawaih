@@ -101,8 +101,18 @@ function fallbackKuwaitiHijri(date: Date): { day: number; month: number; year: n
   };
 }
 
-export function getHijriDate(offsetDays: -1 | 0 | 1 = 0, baseDate = new Date()): HijriDateInfo {
-  const adjusted = new Date(baseDate.getTime() + offsetDays * 86400000);
+export function clampHijriOffset(offsetDays: number = 0): -2 | -1 | 0 | 1 | 2 {
+  const n = Math.round(Number(offsetDays) || 0);
+  if (n <= -2) return -2;
+  if (n === -1) return -1;
+  if (n === 1) return 1;
+  if (n >= 2) return 2;
+  return 0;
+}
+
+export function getHijriDate(offsetDays: number = 0, baseDate = new Date()): HijriDateInfo {
+  const safeOffset = clampHijriOffset(offsetDays);
+  const adjusted = new Date(baseDate.getTime() + safeOffset * 86400000);
   let hDay = 1;
   let hMonth = 1;
   let hYear = 1448;
@@ -233,7 +243,7 @@ export function getOccasionForHijriDay(
 }
 
 export function getActiveOccasions(
-  offsetDays: -1 | 0 | 1 = 0,
+  offsetDays: number = 0,
   baseDate = new Date()
 ): IslamicOccasion[] {
   const hijri = getHijriDate(offsetDays, baseDate);
@@ -245,8 +255,16 @@ export function getActiveOccasions(
   return occ ? [occ] : [];
 }
 
+function getLocalDateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export function getHijriMonthGrid(
-  offsetDays: -1 | 0 | 1 = 0,
+  offsetDays: number = 0,
+  monthOffset: number = 0,
   refDate = new Date()
 ): {
   monthName: string;
@@ -254,14 +272,35 @@ export function getHijriMonthGrid(
   month: number;
   cells: HijriCalendarCell[];
 } {
-  const current = getHijriDate(offsetDays, refDate);
-  const todayKey = refDate.toISOString().slice(0, 10);
+  const safeOffset = clampHijriOffset(offsetDays);
+  const safeMonthOffset = Math.trunc(Number(monthOffset) || 0);
 
-  // Walk backwards/forwards around refDate to gather all days of the current Hijri month
+  // Step accurately by Hijri months (average ~29.53059 days) and snap cleanly to month boundaries
+  let cursor = new Date(refDate.getTime());
+  if (safeMonthOffset !== 0) {
+    let targetSteps = Math.abs(safeMonthOffset);
+    const dir = safeMonthOffset > 0 ? 1 : -1;
+    let prev = getHijriDate(safeOffset, cursor);
+    while (targetSteps > 0) {
+      cursor = new Date(cursor.getTime() + dir * 29 * 86400000);
+      let next = getHijriDate(safeOffset, cursor);
+      while (next.month === prev.month && next.year === prev.year) {
+        cursor = new Date(cursor.getTime() + dir * 2 * 86400000);
+        next = getHijriDate(safeOffset, cursor);
+      }
+      prev = next;
+      targetSteps -= 1;
+    }
+  }
+
+  const current = getHijriDate(safeOffset, cursor);
+  const todayKey = getLocalDateKey(new Date());
+
+  // Walk backwards/forwards around cursor to gather all days of the target Hijri month
   const cells: HijriCalendarCell[] = [];
   for (let delta = -32; delta <= 32; delta += 1) {
-    const g = new Date(refDate.getTime() + delta * 86400000);
-    const h = getHijriDate(offsetDays, g);
+    const g = new Date(cursor.getTime() + delta * 86400000);
+    const h = getHijriDate(safeOffset, g);
     if (h.month === current.month && h.year === current.year) {
       const isFriday = g.getDay() === 5;
       cells.push({
@@ -270,7 +309,7 @@ export function getHijriMonthGrid(
         hijriMonth: h.month,
         hijriYear: h.year,
         weekday: g.getDay(),
-        isToday: g.toISOString().slice(0, 10) === todayKey,
+        isToday: getLocalDateKey(g) === todayKey,
         isFriday,
         occasion: getOccasionForHijriDay(h.month, h.day, isFriday),
       });

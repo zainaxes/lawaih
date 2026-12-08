@@ -58,10 +58,9 @@ const PAGE_DATA: Record<
         ],
       },
       {
-        heading: 'Developer',
+        heading: 'Publisher',
         body: [
-          'Built by ZainAxes (zainaxes.com).',
-          'Developer: Zain Ul Abidin.',
+          'Published by Lawaih (lawaih.zainaxes.com).',
         ],
       },
       {
@@ -112,7 +111,7 @@ const PAGE_DATA: Record<
       {
         heading: 'Privacy Questions',
         body: [
-          'Contact ZainAxes at contact@zainaxes.com for any privacy questions.',
+          'Contact contact@zainaxes.com for any privacy questions.',
         ],
       },
     ],
@@ -125,7 +124,7 @@ const PAGE_DATA: Record<
       {
         heading: 'Purpose & Free Access',
         body: [
-          'Lawaih is a free, non-commercial service operated by ZainAxes (Zain Ul Abidin) solely to spread authentic Islamic knowledge.',
+          'Lawaih is a free, non-commercial platform dedicated solely to sharing authentic Islamic knowledge.',
         ],
       },
       {
@@ -201,10 +200,9 @@ const PAGE_DATA: Record<
         body: ['Email: report@zainaxes.com'],
       },
       {
-        heading: 'Developer & Publisher',
+        heading: 'Platform',
         body: [
-          'ZainAxes — https://zainaxes.com',
-          'Developer: Zain Ul Abidin',
+          'Lawaih — https://lawaih.zainaxes.com',
         ],
       },
     ],

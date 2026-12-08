@@ -19,12 +19,15 @@ export interface LineTranslations {
 }
 
 export interface SyncedLyricLine {
+  id?: number;
   ayahNumber?: number;
+  ayah_number?: number;
   start: number;
   end: number;
   startMs?: number;
   endMs?: number;
   text: string;
+  tr?: string | null;
   translation?: string;
   translationEn?: string;
   translations?: LineTranslations;
@@ -32,10 +35,25 @@ export interface SyncedLyricLine {
 }
 
 export interface LyricsPayload {
-  source: 'quran_api' | 'quran_verses' | 'track_lyrics' | 'r2_whisper';
-  status?: 'ready' | 'generating' | 'unavailable';
+  version?: number;
+  source:
+    | 'qdc_v4'
+    | 'quran_api'
+    | 'quran_verses'
+    | 'track_lyrics'
+    | 'r2_whisper'
+    | 'groq_whisper'
+    | 'workers_ai_whisper'
+    | 'whisperx'
+    | 'none';
+  status?: 'ready' | 'processing' | 'generating' | 'unavailable';
+  retry_after_sec?: number;
   is_rtl: boolean;
-  language?: 'ar' | 'ur' | 'en' | 'hi' | 'fa';
+  language?: string;
+  script?: string | null;
+  translation_lang?: string | null;
+  translation_script?: string | null;
+  translation_is_rtl?: boolean;
   syncType?: 'word' | 'line' | 'static';
   poetName?: string | null;
   isStaticKalam?: boolean;
@@ -45,6 +63,140 @@ export interface LyricsPayload {
   matchedAudioUrl?: string | null;
   wordSyncExact?: boolean;
   lines: SyncedLyricLine[];
+}
+
+export interface LyricsLanguageOption {
+  code: string;
+  name: string;
+  nativeName: string;
+  script: string;
+  isRtl: boolean;
+}
+
+export interface LyricsLanguageGroup {
+  id: 'original' | 'transliteration' | 'popular' | 'more';
+  label: string;
+  options: LyricsLanguageOption[];
+}
+
+export const LYRICS_LANGUAGE_GROUPS: LyricsLanguageGroup[] = [
+  {
+    id: 'original',
+    label: 'Original',
+    options: [
+      { code: 'original', name: 'Original Audio', nativeName: 'Original', script: 'latin', isRtl: false },
+    ],
+  },
+  {
+    id: 'transliteration',
+    label: 'Transliteration',
+    options: [
+      { code: 'ur-Latn', name: 'Roman Urdu', nativeName: 'Roman Urdu', script: 'latin', isRtl: false },
+      { code: 'ar-Latn', name: 'Roman Arabic', nativeName: 'Roman Arabic', script: 'latin', isRtl: false },
+    ],
+  },
+  {
+    id: 'popular',
+    label: 'Popular',
+    options: [
+      { code: 'ur', name: 'Urdu', nativeName: 'اردو', script: 'urdu_nastaliq', isRtl: true },
+      { code: 'en', name: 'English', nativeName: 'English', script: 'latin', isRtl: false },
+      { code: 'ar', name: 'Arabic', nativeName: 'العربية', script: 'arabic_naskh', isRtl: true },
+      { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', script: 'devanagari', isRtl: false },
+      { code: 'bn', name: 'Bengali', nativeName: 'বাংলা', script: 'bengali', isRtl: false },
+      { code: 'id', name: 'Indonesian', nativeName: 'Bahasa Indonesia', script: 'latin', isRtl: false },
+      { code: 'ms', name: 'Malay', nativeName: 'Bahasa Melayu', script: 'latin', isRtl: false },
+      { code: 'tr', name: 'Turkish', nativeName: 'Türkçe', script: 'latin', isRtl: false },
+      { code: 'fa', name: 'Persian', nativeName: 'فارسی', script: 'persian_nastaliq', isRtl: true },
+      { code: 'pa', name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ', script: 'gurmukhi', isRtl: false },
+      { code: 'fr', name: 'French', nativeName: 'Français', script: 'latin', isRtl: false },
+      { code: 'es', name: 'Spanish', nativeName: 'Español', script: 'latin', isRtl: false },
+    ],
+  },
+  {
+    id: 'more',
+    label: 'More Languages',
+    options: [
+      { code: 'de', name: 'German', nativeName: 'Deutsch', script: 'latin', isRtl: false },
+      { code: 'pt', name: 'Portuguese', nativeName: 'Português', script: 'latin', isRtl: false },
+      { code: 'ru', name: 'Russian', nativeName: 'Русский', script: 'cyrillic', isRtl: false },
+      { code: 'sw', name: 'Swahili', nativeName: 'Kiswahili', script: 'latin', isRtl: false },
+      { code: 'ha', name: 'Hausa', nativeName: 'Hausa', script: 'latin', isRtl: false },
+      { code: 'so', name: 'Somali', nativeName: 'Soomaali', script: 'latin', isRtl: false },
+      { code: 'ta', name: 'Tamil', nativeName: 'தமிழ்', script: 'tamil', isRtl: false },
+      { code: 'te', name: 'Telugu', nativeName: 'తెలుగు', script: 'telugu', isRtl: false },
+      { code: 'ml', name: 'Malayalam', nativeName: 'മലയാളം', script: 'malayalam', isRtl: false },
+      { code: 'gu', name: 'Gujarati', nativeName: 'ગુજરાતી', script: 'gujarati', isRtl: false },
+      { code: 'mr', name: 'Marathi', nativeName: 'मराठी', script: 'devanagari', isRtl: false },
+      { code: 'ps', name: 'Pashto', nativeName: 'پښتو', script: 'arabic_naskh', isRtl: true },
+      { code: 'sd', name: 'Sindhi', nativeName: 'سنڌي', script: 'arabic_naskh', isRtl: true },
+      { code: 'ku', name: 'Kurdish', nativeName: 'کوردی', script: 'arabic_naskh', isRtl: true },
+      { code: 'az', name: 'Azerbaijani', nativeName: 'Azərbaycan', script: 'latin', isRtl: false },
+      { code: 'uz', name: 'Uzbek', nativeName: 'Oʻzbek', script: 'latin', isRtl: false },
+      { code: 'bs', name: 'Bosnian', nativeName: 'Bosanski', script: 'latin', isRtl: false },
+      { code: 'sq', name: 'Albanian', nativeName: 'Shqip', script: 'latin', isRtl: false },
+      { code: 'zh', name: 'Chinese', nativeName: '中文', script: 'cjk', isRtl: false },
+      { code: 'it', name: 'Italian', nativeName: 'Italiano', script: 'latin', isRtl: false },
+    ],
+  },
+];
+
+export const LYRICS_LANGUAGES_BY_CODE: Record<string, LyricsLanguageOption> =
+  LYRICS_LANGUAGE_GROUPS.flatMap((g) => g.options).reduce(
+    (acc, opt) => {
+      acc[opt.code] = opt;
+      return acc;
+    },
+    {} as Record<string, LyricsLanguageOption>
+  );
+
+const LYRICS_LANG_STORAGE_KEY = 'lawaih_lyrics_lang_v2';
+
+export function getSavedLyricsLang(): string {
+  try {
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
+      const saved = window.localStorage.getItem(LYRICS_LANG_STORAGE_KEY);
+      if (saved && LYRICS_LANGUAGES_BY_CODE[saved]) return saved;
+    }
+  } catch {
+    // ignore storage access issues
+  }
+  return 'original';
+}
+
+export function saveLyricsLang(lang: string): void {
+  const valid = LYRICS_LANGUAGES_BY_CODE[lang] ? lang : 'original';
+  try {
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(LYRICS_LANG_STORAGE_KEY, valid);
+    }
+  } catch {
+    // ignore storage access issues
+  }
+}
+
+export function detectScriptClass(
+  script?: string | null,
+  lang?: string | null,
+  isRtl?: boolean,
+  sampleText = ''
+): string {
+  if (script === 'urdu_nastaliq' || lang === 'ur' || /[\u0679\u0688\u0691\u06BA\u06BE\u06C1\u06D2]/.test(sampleText)) {
+    return 'lawaih-script-urdu';
+  }
+  if (script === 'persian_nastaliq' || lang === 'fa') {
+    return 'lawaih-script-persian';
+  }
+  if (script === 'arabic_naskh' || lang === 'ar' || lang === 'ps' || lang === 'sd' || lang === 'ku' || isRtl) {
+    return 'lawaih-script-arabic';
+  }
+  if (script === 'devanagari' || lang === 'hi' || lang === 'mr' || /[\u0900-\u097F]/.test(sampleText)) {
+    return 'lawaih-script-devanagari';
+  }
+  if (script === 'bengali' || lang === 'bn' || /[\u0980-\u09FF]/.test(sampleText)) {
+    return 'lawaih-script-bengali';
+  }
+  return 'lawaih-script-latin';
 }
 
 const IDB_NAME = 'lawaih_lyrics_cache_v4';
@@ -162,10 +314,19 @@ export function resolveQuranComMatchedAudio(track: Track | null | undefined): st
   return base ? `${base}/${surahNum}.mp3` : null;
 }
 
-export function getCachedLyricsSync(trackId?: string | null): LyricsPayload | null {
+export function getCachedLyricsSync(
+  trackId?: string | null,
+  lang = 'original'
+): LyricsPayload | null {
   if (!trackId) return null;
-  const hit = MEMORY_CACHE.get(trackId);
-  return hit && hit.lines.length > 0 ? hit : null;
+  const exact = MEMORY_CACHE.get(`${trackId}::${lang}`);
+  if (exact && exact.lines.length > 0) return exact;
+  if (lang === 'original') {
+    for (const [k, v] of MEMORY_CACHE.entries()) {
+      if (k.startsWith(`${trackId}::`) && v.lines.length > 0) return v;
+    }
+  }
+  return null;
 }
 
 function openLyricsDb(): Promise<IDBDatabase | null> {
@@ -234,49 +395,88 @@ async function writeToIdb(trackId: string, payload: LyricsPayload): Promise<void
   });
 }
 
-function normalizePayload(data: LyricsPayload): LyricsPayload {
-  const lines: SyncedLyricLine[] = (data.lines || []).map((line) => {
+function normalizePayload(data: any): LyricsPayload {
+  const lines: SyncedLyricLine[] = (data?.lines || []).map((line: any, idx: number) => {
     const startMs =
-      typeof line.startMs === 'number' && Number.isFinite(line.startMs)
+      typeof line.s === 'number' && Number.isFinite(line.s)
+        ? Math.round(line.s)
+        : typeof line.startMs === 'number' && Number.isFinite(line.startMs)
         ? Math.round(line.startMs)
         : Math.round((line.start || 0) * 1000);
     const endMs =
-      typeof line.endMs === 'number' && Number.isFinite(line.endMs)
+      typeof line.e === 'number' && Number.isFinite(line.e)
+        ? Math.round(line.e)
+        : typeof line.endMs === 'number' && Number.isFinite(line.endMs)
         ? Math.round(line.endMs)
         : Math.round((line.end || 0) * 1000);
+
     const words: SyncedWord[] | undefined = Array.isArray(line.words)
-      ? line.words.map((w) => ({
-          ...w,
-          startMs:
-            typeof w.startMs === 'number' && Number.isFinite(w.startMs)
-              ? Math.round(w.startMs)
-              : Math.round((w.start || 0) * 1000),
-          endMs:
-            typeof w.endMs === 'number' && Number.isFinite(w.endMs)
-              ? Math.round(w.endMs)
-              : Math.round((w.end || 0) * 1000),
-        }))
+      ? line.words
+          .map((w: any) => {
+            const wordStr = String(w?.w ?? w?.word ?? '').trim();
+            if (!wordStr) return null;
+            const ws =
+              typeof w.s === 'number' && Number.isFinite(w.s)
+                ? Math.round(w.s)
+                : typeof w.startMs === 'number' && Number.isFinite(w.startMs)
+                ? Math.round(w.startMs)
+                : Math.round((w.start || 0) * 1000);
+            const we =
+              typeof w.e === 'number' && Number.isFinite(w.e)
+                ? Math.round(w.e)
+                : typeof w.endMs === 'number' && Number.isFinite(w.endMs)
+                ? Math.round(w.endMs)
+                : Math.round((w.end || 0) * 1000);
+            return {
+              word: wordStr,
+              startMs: ws,
+              endMs: Math.max(ws + 40, we),
+              start: Number((ws / 1000).toFixed(3)),
+              end: Number((Math.max(ws + 40, we) / 1000).toFixed(3)),
+            };
+          })
+          .filter(Boolean) as SyncedWord[]
       : undefined;
+
+    const text = String(line.t ?? line.text ?? '').trim();
+    const tr = typeof line.tr === 'string' && line.tr.trim() ? line.tr.trim() : null;
+    const ayahNum = line.ayah_number ?? line.ayahNumber;
+
     return {
       ...line,
+      id: typeof line.id === 'number' ? line.id : idx,
+      ayahNumber: ayahNum,
+      ayah_number: ayahNum,
+      text,
+      tr: tr ?? line.translation ?? null,
       startMs,
-      endMs,
-      words,
+      endMs: Math.max(startMs + 200, endMs),
+      start: Number((startMs / 1000).toFixed(3)),
+      end: Number((Math.max(startMs + 200, endMs) / 1000).toFixed(3)),
+      words: words && words.length > 0 ? words : undefined,
     };
   });
+
+  const syncType = data?.sync_type || data?.syncType || 'word';
   return {
-    source: data.source || 'quran_verses',
-    status: 'ready',
-    is_rtl: Boolean(data.is_rtl),
-    language: data.language,
-    syncType: data.syncType,
-    poetName: data.poetName ?? null,
-    isStaticKalam: Boolean(data.isStaticKalam),
-    isQuranFollowAlong: Boolean(data.isQuranFollowAlong),
-    surahNumber: data.surahNumber,
-    quranComReciterId: data.quranComReciterId ?? null,
-    matchedAudioUrl: data.matchedAudioUrl ?? null,
-    wordSyncExact: Boolean(data.wordSyncExact),
+    version: data?.version ?? 2,
+    source: data?.source || 'qdc_v4',
+    status: data?.status || 'ready',
+    retry_after_sec: data?.retry_after_sec,
+    is_rtl: Boolean(data?.is_rtl),
+    language: data?.language,
+    script: data?.script ?? null,
+    translation_lang: data?.translation_lang ?? null,
+    translation_script: data?.translation_script ?? null,
+    translation_is_rtl: Boolean(data?.translation_is_rtl),
+    syncType,
+    poetName: data?.poetName ?? null,
+    isStaticKalam: Boolean(data?.isStaticKalam) || syncType === 'static',
+    isQuranFollowAlong: Boolean(data?.isQuranFollowAlong),
+    surahNumber: data?.surah_number ?? data?.surahNumber,
+    quranComReciterId: data?.quran_com_reciter_id ?? data?.quranComReciterId ?? null,
+    matchedAudioUrl: data?.matched_audio_url ?? data?.matchedAudioUrl ?? null,
+    wordSyncExact: Boolean(data?.word_sync_exact ?? data?.wordSyncExact),
     lines,
   };
 }
@@ -684,14 +884,68 @@ async function fetchVerifiedQuranLyrics(track: Track): Promise<LyricsPayload | n
  *  - NON-QURAN (`naats`, `nasheeds`, `azkar`, `bayans`, `tafsir-dars`):
  *      Uses ONLY human-verified (`is_verified = true`) rows from `public.track_lyrics`.
  */
+function getLyricsApiBase(): string {
+  return Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
+}
+
+async function fetchEdgeV2Lyrics(
+  track: Track,
+  durationSec: number,
+  lang: string,
+  tMs = 0
+): Promise<LyricsPayload | null> {
+  try {
+    const qs = new URLSearchParams();
+    qs.set('lang', lang);
+    if (tMs > 0) qs.set('t_ms', String(Math.round(tMs)));
+    if (track.title) qs.set('title', track.title);
+    if (track.reciter?.name || track.reciter?.slug) {
+      qs.set('scholar', track.reciter?.name || track.reciter?.slug || '');
+    }
+    if (track.category?.slug) qs.set('category', track.category.slug);
+    const dur = durationSec > 1000 ? Math.round(durationSec / 1000) : Math.round(durationSec || track.duration_sec || 0);
+    if (dur > 0) qs.set('duration', String(dur));
+    const audioCandidate = track.audio_64k_url || track.audio_320k_url;
+    if (audioCandidate) qs.set('audioUrl', audioCandidate);
+
+    const res = await fetch(
+      `${getLyricsApiBase()}/api/lyrics/${encodeURIComponent(track.id)}?${qs.toString()}`
+    );
+
+    if (res.status === 202) {
+      const body = await res.json().catch(() => ({}));
+      return {
+        version: 2,
+        source: 'r2_whisper',
+        status: 'processing',
+        retry_after_sec: Number(body?.retry_after_sec || 8),
+        is_rtl: /[\u0600-\u06FF]/.test(track.title || ''),
+        lines: [],
+      };
+    }
+
+    if (!res.ok) return null;
+    const raw = await res.json().catch(() => null);
+    if (!raw || raw.status === 'unavailable' || !Array.isArray(raw.lines) || raw.lines.length === 0) {
+      return null;
+    }
+    return normalizePayload(raw);
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchSyncedLyrics(
   track: Track,
-  durationSec = 0
+  durationSec = 0,
+  lang = 'original',
+  tMs = 0
 ): Promise<LyricsPayload> {
-  const key = `${track.id}::${track.quran_com_reciter_id ?? 'none'}`;
+  const resolvedLang = LYRICS_LANGUAGES_BY_CODE[lang] ? lang : 'original';
+  const key = `${track.id}::${resolvedLang}`;
 
   const mem = MEMORY_CACHE.get(key);
-  if (mem && mem.lines.length > 0) {
+  if (mem && mem.status === 'ready' && mem.lines.length > 0) {
     return mem;
   }
 
@@ -709,7 +963,21 @@ export async function fetchSyncedLyrics(
         return normalized;
       }
 
-      // PATH 1: QURAN TILAWAT (HARD ZERO-AI ISOLATION)
+      // PRIMARY V2 ENGINE (/api/lyrics/:trackId?lang=...)
+      // Worker enforces strict Quran vs Whisper separation, atomic concurrency lock, and R2 caching.
+      const edgePayload = await fetchEdgeV2Lyrics(track, durationSec, resolvedLang, tMs);
+      if (edgePayload) {
+        if (edgePayload.status === 'processing') {
+          return edgePayload;
+        }
+        if (edgePayload.lines.length > 0) {
+          MEMORY_CACHE.set(key, edgePayload);
+          writeToIdb(key, edgePayload).catch(() => {});
+          return edgePayload;
+        }
+      }
+
+      // OFFLINE / LOCAL BACKUP PATH 1: QURAN TILAWAT (ZERO-AI ISOLATION)
       if (isQuranTilawatTrack(track) || track.surah_number != null) {
         const quranPayload = await fetchVerifiedQuranLyrics(track).catch(() => null);
         if (quranPayload && quranPayload.lines.length > 0) {
@@ -723,11 +991,12 @@ export async function fetchSyncedLyrics(
           status: 'unavailable',
           is_rtl: true,
           language: 'ar',
+          script: 'arabic_naskh',
           lines: [],
         };
       }
 
-      // PATH 2: NON-QURAN (HUMAN-VERIFIED `public.track_lyrics` ONLY)
+      // OFFLINE / LOCAL BACKUP PATH 2: NON-QURAN HUMAN-VERIFIED `public.track_lyrics`
       const verifiedKalam = await fetchSupabaseTrackLyrics(track, durationSec);
       if (verifiedKalam && verifiedKalam.lines.length > 0) {
         const normalized = normalizePayload(verifiedKalam);
@@ -753,9 +1022,10 @@ export async function fetchSyncedLyrics(
 
 export function prefetchSyncedLyrics(track: Track | null | undefined): void {
   if (Platform.OS !== 'web' || !track || track.is_live_stream) return;
-  const key = `${track.id}::${track.quran_com_reciter_id ?? 'none'}`;
+  const lang = getSavedLyricsLang();
+  const key = `${track.id}::${lang}`;
   if (MEMORY_CACHE.has(key) || IN_FLIGHT.has(key)) return;
-  fetchSyncedLyrics(track, track.duration_sec || 0).catch(() => {});
+  fetchSyncedLyrics(track, track.duration_sec || 0, lang).catch(() => {});
 }
 
 export function prefetchSurahQueue(

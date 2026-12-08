@@ -84,6 +84,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
   const [chartCountries, setChartCountries] = useState<ChartCountryOption[]>(DEFAULT_CHART_COUNTRIES);
   const [chartTrackItems, setChartTrackItems] = useState<ChartTrackEntry[]>([]);
   const [chartCreatorItems, setChartCreatorItems] = useState<ChartCreatorEntry[]>([]);
+  const [chartIsGlobalFallback, setChartIsGlobalFallback] = useState(false);
   const [chartsLoading, setChartsLoading] = useState(false);
 
   // Mood detail state
@@ -134,6 +135,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
           setChartCountries(res.countries);
           setChartTrackItems(res.trackItems);
           setChartCreatorItems(res.creatorItems);
+          setChartIsGlobalFallback(Boolean(res.is_global_fallback));
         })
         .finally(() => {
           if (active) setChartsLoading(false);
@@ -255,54 +257,83 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
     <button
       key={rel.id || rel.slug}
       type="button"
+      className="lawaih-borderless-card"
       onClick={() => onNavigate(`/release/${encodeURIComponent(rel.slug)}`)}
       style={{
         display: 'flex',
         flexDirection: 'column',
-        backgroundColor: '#141416',
-        border: '1px solid rgba(229, 229, 231, 0.08)',
-        borderRadius: 10,
-        padding: 12,
+        backgroundColor: 'transparent',
+        border: 'none',
+        padding: 0,
         textAlign: 'left',
         cursor: 'pointer',
-        transition: 'background-color 140ms ease, border-color 140ms ease',
         minWidth: 0,
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.backgroundColor = '#1C1D20';
-        e.currentTarget.style.borderColor = 'rgba(111, 179, 179, 0.22)';
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.backgroundColor = '#141416';
-        e.currentTarget.style.borderColor = 'rgba(229, 229, 231, 0.08)';
       }}
     >
       <div
         style={{
+          position: 'relative',
           width: '100%',
           aspectRatio: '1 / 1',
           borderRadius: 8,
           overflow: 'hidden',
           marginBottom: 10,
-          backgroundColor: '#1C1D20',
+          backgroundColor: LAWAIH_TOKENS.bgSurface,
         }}
       >
         <SmartArtwork
           uri={rel.cover_url || rel.creator?.avatar_url}
           title={rel.title}
           subtitle={rel.creator?.name}
-          categoryHint={rel.release_type === 'mushaf' ? 'quran' : rel.release_type === 'series' ? 'bayans' : 'naats'}
+          categoryHint={
+            rel.release_type === 'mushaf'
+              ? 'quran'
+              : rel.release_type === 'series'
+              ? 'bayans'
+              : 'naats'
+          }
           size={180}
+          fill
           borderRadius={8}
         />
+        <div
+          className="lawaih-art-scrim"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundColor: 'rgba(10, 11, 12, 0.36)',
+            opacity: 0,
+            transition: 'opacity 160ms ease',
+            pointerEvents: 'none',
+          }}
+        />
+        <div
+          className="encore-card-fab"
+          style={{
+            position: 'absolute',
+            right: 10,
+            bottom: 10,
+            width: 36,
+            height: 36,
+            borderRadius: '50%',
+            backgroundColor: LAWAIH_TOKENS.accentPrimary,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            boxShadow: '0 8px 20px rgba(0, 0, 0, 0.45)',
+          }}
+        >
+          <Ionicons name="play" size={16} color="#FFFFFF" style={{ marginLeft: 2 }} />
+        </div>
       </div>
       <div
         dir="auto"
         style={{
-          color: LAWAIH_TOKENS.textPrimary,
+          color: LAWAIH_TOKENS.textHeading,
           fontSize: 13.5,
           fontWeight: 700,
           lineHeight: 1.3,
+          unicodeBidi: 'plaintext',
           display: '-webkit-box',
           WebkitLineClamp: 2,
           WebkitBoxOrient: 'vertical',
@@ -312,10 +343,12 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
         {rel.title}
       </div>
       <div
+        dir="auto"
         style={{
           color: LAWAIH_TOKENS.textSubdued,
           fontSize: 12,
           marginTop: 4,
+          unicodeBidi: 'plaintext',
           whiteSpace: 'nowrap',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
@@ -337,12 +370,12 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
     const books = homeData?.new_books || [];
 
     return (
-      <div style={{ minHeight: '100%', backgroundColor: LAWAIH_TOKENS.bgVoid, padding: pagePadding }}>
+      <div style={{ minHeight: '100%', backgroundColor: LAWAIH_TOKENS.bgCanvas, padding: pagePadding }}>
         <div style={{ maxWidth: 1280, margin: '0 auto' }}>
           <h1
             style={{
               margin: '0 0 20px',
-              color: LAWAIH_TOKENS.textPrimary,
+              color: LAWAIH_TOKENS.textHeading,
               fontSize: isDesktop ? 30 : 24,
               fontWeight: 800,
               letterSpacing: -0.5,
@@ -351,33 +384,39 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
             Explore
           </h1>
 
-          {/* 3 YouTube Music–Grade Top Entry Cards */}
+          {/* 4 Clean Unboxed Top Entry Cards */}
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: isDesktop ? 'repeat(3, minmax(0, 1fr))' : '1fr',
-              gap: 12,
+              gridTemplateColumns: isDesktop ? 'repeat(4, minmax(0, 1fr))' : '1fr',
+              gap: 14,
               marginBottom: 32,
             }}
           >
             {[
               {
-                icon: 'sparkles-outline' as const,
+                icon: 'disc-outline' as const,
                 title: 'New releases',
-                subtitle: 'Mushafs, lecture series & Kutub',
                 path: '/explore/new-releases',
+                soon: false,
               },
               {
                 icon: 'trending-up-outline' as const,
                 title: 'Charts',
-                subtitle: 'Daily, weekly & monthly rankings',
                 path: '/explore/charts',
+                soon: false,
               },
               {
-                icon: 'color-palette-outline' as const,
+                icon: 'compass-outline' as const,
                 title: 'Moods & genres',
-                subtitle: 'Sukun, Tahajjud, Ramadan & more',
                 path: '/explore/moods',
+                soon: false,
+              },
+              {
+                icon: 'school-outline' as const,
+                title: 'Courses',
+                path: '/courses',
+                soon: true,
               },
             ].map((card) => (
               <button
@@ -386,50 +425,47 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
                 onClick={() => onNavigate(card.path)}
                 style={{
                   display: 'flex',
-                  alignItems: 'center',
-                  gap: 14,
-                  padding: '16px 18px',
-                  backgroundColor: '#1C1D20',
-                  border: '1px solid rgba(229, 229, 231, 0.08)',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                  gap: 12,
+                  padding: '18px 20px',
+                  backgroundColor: LAWAIH_TOKENS.bgSurface,
+                  border: `1px solid ${LAWAIH_TOKENS.borderSubtle}`,
                   borderRadius: 10,
                   cursor: 'pointer',
                   textAlign: 'left',
                   transition: 'background-color 140ms ease, border-color 140ms ease',
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = LAWAIH_TOKENS.bgCharcoal;
-                  e.currentTarget.style.borderColor = 'rgba(111, 179, 179, 0.28)';
+                  e.currentTarget.style.backgroundColor = LAWAIH_TOKENS.bgSurfaceHover;
+                  e.currentTarget.style.borderColor = LAWAIH_TOKENS.borderHover;
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = '#1C1D20';
-                  e.currentTarget.style.borderColor = 'rgba(229, 229, 231, 0.08)';
+                  e.currentTarget.style.backgroundColor = LAWAIH_TOKENS.bgSurface;
+                  e.currentTarget.style.borderColor = LAWAIH_TOKENS.borderSubtle;
                 }}
               >
-                <div
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 8,
-                    backgroundColor: '#141416',
-                    border: '1px solid rgba(229, 229, 231, 0.08)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: LAWAIH_TOKENS.accentPrimaryHover,
-                    flexShrink: 0,
-                  }}
-                >
-                  <Ionicons name={card.icon} size={20} color="currentColor" />
+                <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Ionicons name={card.icon} size={22} color={LAWAIH_TOKENS.textPrimary} />
+                  {card.soon ? (
+                    <span
+                      style={{
+                        padding: '2px 8px',
+                        borderRadius: 9999,
+                        backgroundColor: 'rgba(52, 136, 136, 0.2)',
+                        border: '1px solid rgba(52, 136, 136, 0.45)',
+                        color: '#6FB3B3',
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                      }}
+                    >
+                      Soon
+                    </span>
+                  ) : null}
                 </div>
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 15.5, fontWeight: 700 }}>
-                    {card.title}
-                  </div>
-                  <div style={{ color: LAWAIH_TOKENS.textSubdued, fontSize: 12.5, marginTop: 2 }}>
-                    {card.subtitle}
-                  </div>
+                <div style={{ color: '#F4F4F5', fontSize: 18, fontWeight: 700, letterSpacing: '-0.015em' }}>
+                  {card.title}
                 </div>
-                <Ionicons name="chevron-forward" size={18} color={LAWAIH_TOKENS.textSubdued} />
               </button>
             ))}
           </div>
@@ -583,7 +619,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
             </div>
           </section>
 
-          {/* Section: Newly Added Sunni Kutub */}
+          {/* Section: Books */}
           {books.length > 0 ? (
             <section>
               <div
@@ -594,8 +630,8 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
                   marginBottom: 14,
                 }}
               >
-                <h2 style={{ margin: 0, color: LAWAIH_TOKENS.textPrimary, fontSize: 20, fontWeight: 800 }}>
-                  Sunni Kutub highlights
+                <h2 style={{ margin: 0, color: LAWAIH_TOKENS.textHeading, fontSize: 20, fontWeight: 800 }}>
+                  Books highlights
                 </h2>
                 <button
                   type="button"
@@ -622,33 +658,34 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
                     : isDesktop
                     ? 'repeat(4, minmax(0, 1fr))'
                     : 'repeat(2, minmax(0, 1fr))',
-                  gap: 14,
+                  gap: 20,
                 }}
               >
                 {books.slice(0, isWide ? 5 : 4).map((b) => (
                   <button
                     key={b.id}
                     type="button"
+                    className="lawaih-borderless-card"
                     onClick={() => onNavigate(`/book/${encodeURIComponent(b.id)}`)}
                     style={{
                       display: 'flex',
                       flexDirection: 'column',
-                      backgroundColor: '#141416',
-                      border: '1px solid rgba(229, 229, 231, 0.08)',
-                      borderRadius: 10,
-                      padding: 12,
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      padding: 0,
                       textAlign: 'left',
                       cursor: 'pointer',
                     }}
                   >
                     <div
                       style={{
+                        position: 'relative',
                         width: '100%',
                         aspectRatio: '3 / 4',
-                        borderRadius: 6,
+                        borderRadius: 8,
                         overflow: 'hidden',
                         marginBottom: 10,
-                        backgroundColor: '#1C1D20',
+                        backgroundColor: LAWAIH_TOKENS.bgSurface,
                       }}
                     >
                       <SmartArtwork
@@ -658,16 +695,29 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
                         categoryHint="books"
                         variant="book"
                         size={180}
-                        borderRadius={6}
+                        fill
+                        borderRadius={8}
+                      />
+                      <div
+                        className="lawaih-art-scrim"
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          backgroundColor: 'rgba(10, 11, 12, 0.36)',
+                          opacity: 0,
+                          transition: 'opacity 160ms ease',
+                          pointerEvents: 'none',
+                        }}
                       />
                     </div>
                     <div
                       dir="auto"
                       style={{
-                        color: LAWAIH_TOKENS.textPrimary,
+                        color: LAWAIH_TOKENS.textHeading,
                         fontSize: 13.5,
                         fontWeight: 700,
                         lineHeight: 1.35,
+                        unicodeBidi: 'plaintext',
                         display: '-webkit-box',
                         WebkitLineClamp: 2,
                         WebkitBoxOrient: 'vertical',
@@ -676,8 +726,16 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
                     >
                       {b.title}
                     </div>
-                    <div style={{ color: LAWAIH_TOKENS.textSubdued, fontSize: 12, marginTop: 4 }}>
-                      {b.language || 'Urdu'} · {b.author?.name || 'Sunni Kutub'}
+                    <div
+                      dir="auto"
+                      style={{
+                        color: LAWAIH_TOKENS.textSubdued,
+                        fontSize: 12,
+                        marginTop: 4,
+                        unicodeBidi: 'plaintext',
+                      }}
+                    >
+                      {b.language || 'Urdu'} · {b.author?.name || 'Classical Library'}
                     </div>
                   </button>
                 ))}
@@ -699,11 +757,11 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
       { id: 'series', label: 'Lecture Series' },
       { id: 'album', label: 'Albums' },
       { id: 'single', label: 'Singles' },
-      { id: 'book', label: 'Sunni Kutub' },
+      { id: 'book', label: 'Books' },
     ];
 
     return (
-      <div style={{ minHeight: '100%', backgroundColor: LAWAIH_TOKENS.bgVoid, padding: pagePadding }}>
+      <div style={{ minHeight: '100%', backgroundColor: LAWAIH_TOKENS.bgCanvas, padding: pagePadding }}>
         <div style={{ maxWidth: 1280, margin: '0 auto' }}>
           {renderBreadcrumb('New releases')}
           <h1 style={{ margin: '0 0 16px', color: LAWAIH_TOKENS.textPrimary, fontSize: 28, fontWeight: 800 }}>
@@ -796,8 +854,8 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
 
               {newReleasesData.books.length > 0 ? (
                 <section>
-                  <h2 style={{ margin: '0 0 14px', color: LAWAIH_TOKENS.textPrimary, fontSize: 18, fontWeight: 700 }}>
-                    Newly Added Sunni Kutub
+                  <h2 style={{ margin: '0 0 14px', color: LAWAIH_TOKENS.textHeading, fontSize: 18, fontWeight: 700 }}>
+                    Newly Added Books
                   </h2>
                   <div
                     style={{
@@ -807,32 +865,34 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
                         : isDesktop
                         ? 'repeat(4, minmax(0, 1fr))'
                         : 'repeat(2, minmax(0, 1fr))',
-                      gap: 14,
+                      gap: 20,
                     }}
                   >
                     {newReleasesData.books.map((b) => (
                       <button
                         key={b.id}
                         type="button"
+                        className="lawaih-borderless-card"
                         onClick={() => onNavigate(`/book/${encodeURIComponent(b.id)}`)}
                         style={{
                           display: 'flex',
                           flexDirection: 'column',
-                          backgroundColor: '#141416',
-                          border: '1px solid rgba(229, 229, 231, 0.08)',
-                          borderRadius: 10,
-                          padding: 12,
+                          backgroundColor: 'transparent',
+                          border: 'none',
+                          padding: 0,
                           textAlign: 'left',
                           cursor: 'pointer',
                         }}
                       >
                         <div
                           style={{
+                            position: 'relative',
                             width: '100%',
                             aspectRatio: '3 / 4',
-                            borderRadius: 6,
+                            borderRadius: 8,
                             overflow: 'hidden',
                             marginBottom: 10,
+                            backgroundColor: LAWAIH_TOKENS.bgSurface,
                           }}
                         >
                           <SmartArtwork
@@ -842,15 +902,28 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
                             categoryHint="books"
                             variant="book"
                             size={180}
-                            borderRadius={6}
+                            fill
+                            borderRadius={8}
+                          />
+                          <div
+                            className="lawaih-art-scrim"
+                            style={{
+                              position: 'absolute',
+                              inset: 0,
+                              backgroundColor: 'rgba(10, 11, 12, 0.36)',
+                              opacity: 0,
+                              transition: 'opacity 160ms ease',
+                              pointerEvents: 'none',
+                            }}
                           />
                         </div>
                         <div
                           dir="auto"
                           style={{
-                            color: LAWAIH_TOKENS.textPrimary,
+                            color: LAWAIH_TOKENS.textHeading,
                             fontSize: 13.5,
                             fontWeight: 700,
+                            unicodeBidi: 'plaintext',
                             display: '-webkit-box',
                             WebkitLineClamp: 2,
                             WebkitBoxOrient: 'vertical',
@@ -859,8 +932,16 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
                         >
                           {b.title}
                         </div>
-                        <div style={{ color: LAWAIH_TOKENS.textSubdued, fontSize: 12, marginTop: 4 }}>
-                          {b.language || 'Urdu'} · {b.author?.name || 'Sunni Kutub'}
+                        <div
+                          dir="auto"
+                          style={{
+                            color: LAWAIH_TOKENS.textSubdued,
+                            fontSize: 12,
+                            marginTop: 4,
+                            unicodeBidi: 'plaintext',
+                          }}
+                        >
+                          {b.language || 'Urdu'} · {b.author?.name || 'Classical Library'}
                         </div>
                       </button>
                     ))}
@@ -885,7 +966,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
     };
 
     return (
-      <div style={{ minHeight: '100%', backgroundColor: LAWAIH_TOKENS.bgVoid, padding: pagePadding }}>
+      <div style={{ minHeight: '100%', backgroundColor: LAWAIH_TOKENS.bgCanvas, padding: pagePadding }}>
         <div style={{ maxWidth: 1120, margin: '0 auto' }}>
           {renderBreadcrumb('Charts')}
 
@@ -900,9 +981,26 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
             }}
           >
             <div>
-              <h1 style={{ margin: 0, color: LAWAIH_TOKENS.textPrimary, fontSize: 28, fontWeight: 800 }}>
-                Charts
-              </h1>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <h1 style={{ margin: 0, color: LAWAIH_TOKENS.textPrimary, fontSize: 28, fontWeight: 800 }}>
+                  Charts
+                </h1>
+                {chartCountry !== 'GLOBAL' && chartIsGlobalFallback ? (
+                  <span
+                    style={{
+                      padding: '3px 10px',
+                      borderRadius: 9999,
+                      border: '1px solid rgba(111, 179, 179, 0.28)',
+                      backgroundColor: 'rgba(52, 136, 136, 0.14)',
+                      color: LAWAIH_TOKENS.accentPrimaryHover,
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                    }}
+                  >
+                    Showing Global fallback
+                  </span>
+                ) : null}
+              </div>
               <div style={{ color: LAWAIH_TOKENS.textSubdued, fontSize: 13, marginTop: 4 }}>
                 Automated Ahl-us-Sunnah listening rankings updated every 6 hours
               </div>
@@ -1049,143 +1147,156 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
                 Loading {chartPeriod} charts...
               </div>
             ) : chartType === 'tracks' ? (
-              chartTrackItems.map((entry) => {
-                const t = entry.track;
-                const isActive = playback.currentTrack?.id === t.id;
-                const deltaColor =
-                  entry.rank_delta > 0 ? LAWAIH_TOKENS.accentPrimaryHover : entry.rank_delta < 0 ? LAWAIH_TOKENS.textSubdued : '#5E6666';
-                const deltaGlyph =
-                  entry.rank_delta > 0 ? `▲ ${entry.rank_delta}` : entry.rank_delta < 0 ? `▼ ${Math.abs(entry.rank_delta)}` : '•';
+              chartTrackItems.length === 0 ? (
+                <div style={{ padding: 48, textAlign: 'center', color: LAWAIH_TOKENS.textSubdued, fontSize: 13.5 }}>
+                  No ranked tracks available for this window yet. Try switching region to Global.
+                </div>
+              ) : (
+                chartTrackItems.map((entry) => {
+                  const t = entry.track;
+                  const isActive = playback.currentTrack?.id === t.id;
+                  const deltaColor =
+                    entry.rank_delta > 0 ? LAWAIH_TOKENS.accentPrimaryHover : entry.rank_delta < 0 ? LAWAIH_TOKENS.textSubdued : '#5E6666';
+                  const deltaGlyph =
+                    entry.rank_delta > 0 ? `▲ ${entry.rank_delta}` : entry.rank_delta < 0 ? `▼ ${Math.abs(entry.rank_delta)}` : '•';
 
-                return (
-                  <div
-                    key={`${entry.rank}-${t.id}`}
-                    onClick={() => playTrack(t, chartTrackItems.map((x) => x.track))}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 12,
-                      padding: '10px 14px',
-                      borderBottom: '1px solid rgba(229, 229, 231, 0.06)',
-                      backgroundColor: isActive ? 'rgba(52, 136, 136, 0.12)' : 'transparent',
-                      cursor: 'pointer',
-                    }}
-                    onMouseEnter={(e) => {
-                      if (!isActive) e.currentTarget.style.backgroundColor = '#1C1D20';
-                    }}
-                    onMouseLeave={(e) => {
-                      if (!isActive) e.currentTarget.style.backgroundColor = 'transparent';
-                    }}
-                  >
-                    {/* Rank + Delta */}
+                  return (
                     <div
+                      key={`${entry.rank}-${t.id}`}
+                      onClick={() => playTrack(t, chartTrackItems.map((x) => x.track))}
                       style={{
-                        ...TABULAR_NUMS_STYLE,
-                        width: 46,
                         display: 'flex',
-                        flexDirection: 'column',
                         alignItems: 'center',
-                        flexShrink: 0,
+                        gap: 12,
+                        padding: '10px 14px',
+                        borderBottom: '1px solid rgba(229, 229, 231, 0.06)',
+                        backgroundColor: isActive ? 'rgba(52, 136, 136, 0.12)' : 'transparent',
+                        cursor: 'pointer',
+                      }}
+                      onMouseEnter={(e) => {
+                        if (!isActive) e.currentTarget.style.backgroundColor = '#1C1D20';
+                      }}
+                      onMouseLeave={(e) => {
+                        if (!isActive) e.currentTarget.style.backgroundColor = 'transparent';
                       }}
                     >
-                      <span
-                        style={{
-                          color: isActive ? LAWAIH_TOKENS.accentPrimaryHover : LAWAIH_TOKENS.textPrimary,
-                          fontSize: 14,
-                          fontWeight: 800,
-                        }}
-                      >
-                        {entry.rank}
-                      </span>
-                      <span style={{ color: deltaColor, fontSize: 10.5, fontWeight: 700 }}>
-                        {deltaGlyph}
-                      </span>
-                    </div>
-
-                    {/* Artwork */}
-                    <div style={{ width: 44, height: 44, borderRadius: 6, overflow: 'hidden', flexShrink: 0 }}>
-                      <SmartArtwork
-                        uri={t.cover_url || t.reciter?.avatar_url}
-                        title={t.title}
-                        subtitle={t.reciter?.name}
-                        categoryHint={t.category?.slug || t.category_slug}
-                        size={44}
-                        borderRadius={6}
-                      />
-                    </div>
-
-                    {/* Track Title & Creator */}
-                    <div style={{ minWidth: 0, flex: 1 }}>
+                      {/* Rank + Delta */}
                       <div
-                        dir="auto"
-                        style={{
-                          color: isActive ? LAWAIH_TOKENS.accentPrimaryHover : LAWAIH_TOKENS.textPrimary,
-                          fontSize: 14,
-                          fontWeight: 600,
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {t.title}
-                      </div>
-                      <div
-                        style={{
-                          color: LAWAIH_TOKENS.textSubdued,
-                          fontSize: 12,
-                          marginTop: 2,
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {t.reciter?.name || 'Lawaih'}
-                        {t.category?.name ? ` · ${t.category.name}` : ''}
-                      </div>
-                    </div>
-
-                    {/* Duration */}
-                    {isDesktop ? (
-                      <span
                         style={{
                           ...TABULAR_NUMS_STYLE,
-                          color: LAWAIH_TOKENS.textSubdued,
-                          fontSize: 12.5,
+                          width: 46,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
                           flexShrink: 0,
                         }}
                       >
-                        {formatDuration(t.duration_sec, Boolean(t.is_live_stream))}
-                      </span>
-                    ) : null}
+                        <span
+                          style={{
+                            color: isActive ? LAWAIH_TOKENS.accentPrimaryHover : LAWAIH_TOKENS.textPrimary,
+                            fontSize: 14,
+                            fontWeight: 800,
+                          }}
+                        >
+                          {entry.rank}
+                        </span>
+                        <span style={{ color: deltaColor, fontSize: 10.5, fontWeight: 700 }}>
+                          {deltaGlyph}
+                        </span>
+                      </div>
 
-                    {/* Unified ⋮ Menu */}
-                    <button
-                      type="button"
-                      aria-label={`More options for ${t.title}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        onOpenMenu(t, { x: rect.right, y: rect.bottom });
-                      }}
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: '50%',
-                        border: 'none',
-                        background: 'transparent',
-                        color: LAWAIH_TOKENS.textSubdued,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: 'pointer',
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Ionicons name="ellipsis-vertical" size={16} color="currentColor" />
-                    </button>
-                  </div>
-                );
-              })
+                      {/* Artwork */}
+                      <div style={{ width: 44, height: 44, borderRadius: 6, overflow: 'hidden', flexShrink: 0 }}>
+                        <SmartArtwork
+                          uri={t.cover_url || t.reciter?.avatar_url}
+                          title={t.title}
+                          subtitle={t.reciter?.name}
+                          categoryHint={t.category?.slug || t.category_slug}
+                          size={44}
+                          borderRadius={6}
+                        />
+                      </div>
+
+                      {/* Track Title & Creator */}
+                      <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
+                        <div
+                          dir="auto"
+                          style={{
+                            color: isActive ? LAWAIH_TOKENS.accentPrimaryHover : LAWAIH_TOKENS.textPrimary,
+                            fontSize: 14,
+                            fontWeight: 600,
+                            textAlign: 'left',
+                            unicodeBidi: 'plaintext',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {t.title}
+                        </div>
+                        <div
+                          style={{
+                            color: LAWAIH_TOKENS.textSubdued,
+                            fontSize: 12,
+                            marginTop: 2,
+                            textAlign: 'left',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {t.reciter?.name || 'Lawaih'}
+                          {t.category?.name ? ` · ${t.category.name}` : ''}
+                        </div>
+                      </div>
+
+                      {/* Duration */}
+                      {isDesktop ? (
+                        <span
+                          style={{
+                            ...TABULAR_NUMS_STYLE,
+                            color: LAWAIH_TOKENS.textSubdued,
+                            fontSize: 12.5,
+                            flexShrink: 0,
+                          }}
+                        >
+                          {formatDuration(t.duration_sec, Boolean(t.is_live_stream))}
+                        </span>
+                      ) : null}
+
+                      {/* Unified ⋮ Menu */}
+                      <button
+                        type="button"
+                        aria-label={`More options for ${t.title}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          onOpenMenu(t, { x: rect.right, y: rect.bottom });
+                        }}
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: '50%',
+                          border: 'none',
+                          background: 'transparent',
+                          color: LAWAIH_TOKENS.textSubdued,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Ionicons name="ellipsis-vertical" size={16} color="currentColor" />
+                      </button>
+                    </div>
+                  );
+                })
+              )
+            ) : chartCreatorItems.length === 0 ? (
+              <div style={{ padding: 48, textAlign: 'center', color: LAWAIH_TOKENS.textSubdued, fontSize: 13.5 }}>
+                No ranked scholars available for this region yet. Try switching region to Global.
+              </div>
             ) : (
               chartCreatorItems.map((entry) => {
                 const c = entry.creator;
@@ -1280,7 +1391,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
     ];
 
     return (
-      <div style={{ minHeight: '100%', backgroundColor: LAWAIH_TOKENS.bgVoid, padding: pagePadding }}>
+      <div style={{ minHeight: '100%', backgroundColor: LAWAIH_TOKENS.bgCanvas, padding: pagePadding }}>
         <div style={{ maxWidth: 1200, margin: '0 auto' }}>
           {renderBreadcrumb('Moods & genres')}
           <h1 style={{ margin: '0 0 24px', color: LAWAIH_TOKENS.textPrimary, fontSize: 28, fontWeight: 800 }}>
@@ -1319,7 +1430,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
   const moodTracks = moodDetail?.tracks || [];
 
   return (
-    <div style={{ minHeight: '100%', backgroundColor: LAWAIH_TOKENS.bgVoid, padding: pagePadding }}>
+    <div style={{ minHeight: '100%', backgroundColor: LAWAIH_TOKENS.bgCanvas, padding: pagePadding }}>
       <div style={{ maxWidth: 1120, margin: '0 auto' }}>
         {renderBreadcrumb(tag?.label || moodSlug || 'Mood')}
 

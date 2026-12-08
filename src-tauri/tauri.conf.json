@@ -18,7 +18,7 @@
         "height": 840,
         "minWidth": 900,
         "minHeight": 640,
-        "backgroundColor": "#121212",
+        "backgroundColor": "#0A0B0C",
         "titleBarStyle": "Overlay",
         "hiddenTitle": true
       }
@@ -65,8 +65,9 @@
       }
     },
     "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZCREJFMTEyQ0M3MEQyRkEKUldUNjBuRE1FdUhiYTRFWG0wZGhtZWxyRTNWM1g1RnoxdjZTSmZ0Qy8zbUdML2hQYVgzenRNWi8K",
       "endpoints": [
-        "https://github.com/zainaxes/lawaih/releases/latest/download/latest.json"
+        "https://lawaih.zainaxes.com/releases/latest.json"
       ]
     }
   }

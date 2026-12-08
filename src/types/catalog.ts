@@ -62,6 +62,11 @@ export interface Track {
   audio_320k_url?: string | null;
   video_480p_url?: string | null;
   video_720p_url?: string | null;
+  media_type?: 'audio' | 'video' | null;
+  clip_source?: 'virtual_extract' | 'native_clip' | null;
+  source_track_id?: string | null;
+  video_url?: string | null;
+  video_poster_url?: string | null;
   duration_sec: number;
   lyrics_or_translation?: string | null;
   is_featured: boolean;
@@ -242,10 +247,20 @@ export interface TasbihState {
   dailyDate: string;
 }
 
+export type PrayerCalculationMethod =
+  | 'karachi'
+  | 'mwl'
+  | 'isna'
+  | 'umm_al_qura'
+  | 'egyptian';
+
+export type HijriOffsetDays = -2 | -1 | 0 | 1 | 2;
+
 export interface SalahSettings {
   madhab: 'hanafi' | 'shafii';
   autoPauseOnAdhan: boolean;
-  hijriOffsetDays: -1 | 0 | 1;
+  hijriOffsetDays: HijriOffsetDays;
+  calculationMethod?: PrayerCalculationMethod;
   latitude?: number;
   longitude?: number;
   cityLabel?: string;

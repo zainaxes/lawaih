@@ -25,3 +25,4 @@ android/.kotlin/
 .ota-export/
 public/ota/
 backups/audio_sources_backup.json
+keystore.properties

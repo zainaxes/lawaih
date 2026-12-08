@@ -66,6 +66,16 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
   const [filterQuery, setFilterQuery] = useState('');
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState('');
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    if (!deleteConfirmOpen || Platform.OS !== 'web') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDeleteConfirmOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [deleteConfirmOpen]);
   const [hydratedTrack, setHydratedTrack] = useState<Track | null>(null);
   const [relatedRemoteTracks, setRelatedRemoteTracks] = useState<Track[]>([]);
   const [hydratingTrack, setHydratingTrack] = useState(false);
@@ -84,22 +94,23 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
 
   useEffect(() => {
     let active = true;
-    if (mode !== 'track' || cachedTrackMatch || !slugOrId.trim()) {
+    if (mode !== 'track' || !slugOrId.trim()) {
       setHydratedTrack(null);
       setRelatedRemoteTracks([]);
       setHydratingTrack(false);
       return;
     }
 
-    setHydratingTrack(true);
-    fetchTrackByIdOrSlug(slugOrId, catalog)
-      .then(async (found) => {
+    const loadTrackAndRelated = async () => {
+      if (!cachedTrackMatch) setHydratingTrack(true);
+      try {
+        const found = cachedTrackMatch || (await fetchTrackByIdOrSlug(slugOrId, catalog));
         if (!active) return;
-        setHydratedTrack(found);
+        if (!cachedTrackMatch) setHydratedTrack(found);
         if (found?.reciter_id) {
           const rel = await searchTracksPaginated({
             reciterId: found.reciter_id,
-            limit: 24,
+            limit: 32,
             offset: 0,
             snapshot: catalog,
           }).catch(() => ({ tracks: [], hasMore: false }));
@@ -107,16 +118,17 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
         } else if (active) {
           setRelatedRemoteTracks([]);
         }
-      })
-      .catch(() => {
+      } catch {
         if (active) {
-          setHydratedTrack(null);
+          if (!cachedTrackMatch) setHydratedTrack(null);
           setRelatedRemoteTracks([]);
         }
-      })
-      .finally(() => {
+      } finally {
         if (active) setHydratingTrack(false);
-      });
+      }
+    };
+
+    void loadTrackAndRelated();
 
     return () => {
       active = false;
@@ -141,6 +153,11 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
         title: pl.name,
         subtitle: `Your Library · ${items.length} ${items.length === 1 ? 'track' : 'tracks'}`,
         tracks: items,
+        fromCollectionTracks: [] as Track[],
+        moreFromCreatorTracks: [] as Track[],
+        collectionTitle: null as string | null,
+        creatorName: null as string | null,
+        creatorSlug: null as string | null,
         cover: null as string | null,
         useMosaic: true,
         playlistId: pl.id,
@@ -158,18 +175,40 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
           : null);
       if (!target) return null;
       const pool = Array.from(tracksById.values());
-      const related = pool.filter(
-        (t) =>
-          t.id !== target.id &&
-          (t.reciter_id === target.reciter_id ||
-            (t.album_or_collection && t.album_or_collection === target.album_or_collection))
-      );
-      const items = [target, ...related.slice(0, 24)];
+      const rawCollection = (target.album_or_collection || '').trim();
+      const hasDistinctCollection =
+        Boolean(rawCollection) &&
+        !/^(single|singles|lawaih|general|unknown)$/i.test(rawCollection);
+      const fromCollectionTracks = hasDistinctCollection
+        ? pool
+            .filter(
+              (t) =>
+                t.id !== target.id &&
+                (t.album_or_collection || '').trim().toLowerCase() === rawCollection.toLowerCase()
+            )
+            .slice(0, 24)
+        : [];
+      const fromCollectionIds = new Set(fromCollectionTracks.map((t) => t.id));
+      const moreFromCreatorTracks = target.reciter_id
+        ? pool
+            .filter(
+              (t) =>
+                t.id !== target.id &&
+                t.reciter_id === target.reciter_id &&
+                !fromCollectionIds.has(t.id)
+            )
+            .slice(0, 12)
+        : [];
       return {
         kicker: target.category?.name || 'Single Recording',
         title: target.title,
-        subtitle: `${target.reciter?.name || 'Lawaih'} · ${target.album_or_collection || 'Verified Ahl-us-Sunnah'}`,
-        tracks: items,
+        subtitle: `${target.reciter?.name || 'Lawaih'} · ${rawCollection || 'Verified Ahl-us-Sunnah'}`,
+        tracks: [target],
+        fromCollectionTracks,
+        moreFromCreatorTracks,
+        collectionTitle: hasDistinctCollection ? rawCollection : null,
+        creatorName: target.reciter?.name || null,
+        creatorSlug: target.reciter?.slug || null,
         cover: target.cover_url || target.reciter?.avatar_url || null,
         useMosaic: false,
         playlistId: null as string | null,
@@ -195,6 +234,11 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
       title,
       subtitle: `${items[0].reciter?.name || 'Lawaih'} · ${items.length} ${items.length === 1 ? 'track' : 'tracks'}`,
       tracks: items,
+      fromCollectionTracks: [] as Track[],
+      moreFromCreatorTracks: [] as Track[],
+      collectionTitle: null as string | null,
+      creatorName: null as string | null,
+      creatorSlug: null as string | null,
       cover: items[0].cover_url || items[0].reciter?.avatar_url || null,
       useMosaic: false,
       playlistId: null as string | null,
@@ -337,14 +381,40 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
     }
   };
 
+  const handleShareTrackOrCollection = async () => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const targetUrl = resolved.primaryTrack
+      ? `${window.location.origin}/track/${encodeURIComponent(resolved.primaryTrack.id)}`
+      : window.location.href;
+    if (typeof navigator !== 'undefined' && typeof (navigator as any).share === 'function' && !isDesktop) {
+      try {
+        await (navigator as any).share({
+          title: `${resolved.title} — Lawaih`,
+          url: targetUrl,
+        });
+        return;
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(targetUrl).catch(() => {});
+      showToast(mode === 'track' ? 'Track link copied' : 'Collection link copied');
+    }
+  };
+
   const handleDownloadAll = async () => {
     const candidates = filteredTracks.slice(0, 10);
     if (candidates.length === 0) return;
-    showToast(`Saving ${candidates.length} tracks offline...`);
+    showToast(
+      `Saving ${candidates.length} ${candidates.length === 1 ? 'track' : 'tracks'} offline...`
+    );
     for (const t of candidates) {
       await startDownload(t, 'audio_64k').catch(() => {});
     }
-    showToast('Saved tracks for offline listening');
+    showToast(
+      `Saved ${candidates.length} ${candidates.length === 1 ? 'track' : 'tracks'} for offline listening`
+    );
   };
 
   if (Platform.OS === 'web') {
@@ -468,7 +538,13 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
               }}
             >
               {resolved.subtitle}
-              {totalSec > 0
+              {mode === 'track' && resolved.primaryTrack
+                ? resolved.primaryTrack.is_live_stream
+                  ? ' · LIVE'
+                  : resolved.primaryTrack.duration_sec > 0
+                  ? ` · ${formatTrackDuration(resolved.primaryTrack.duration_sec)}`
+                  : ''
+                : totalSec > 0
                 ? ` · ${formatCollectionDuration(resolved.tracks.length, totalSec).split(' · ')[1] || ''}`
                 : ''}
               {mode === 'track' && startSec && startSec > 0
@@ -483,18 +559,20 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
           style={{
             padding: isDesktop ? '16px 24px' : '12px 16px',
             display: 'flex',
-            flexWrap: 'wrap',
+            flexWrap: isDesktop ? 'nowrap' : 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 12,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', minWidth: 0 }}>
             <button
               type="button"
               aria-label={isPlayingHere ? 'Pause' : 'Play'}
-              onClick={handlePlayAll}
-              className="encore-play-white"
+              aria-disabled={resolved.tracks.length === 0}
+              disabled={resolved.tracks.length === 0}
+              onClick={resolved.tracks.length === 0 ? undefined : handlePlayAll}
+              className={resolved.tracks.length === 0 ? undefined : 'encore-play-white'}
               style={{
                 width: 56,
                 height: 56,
@@ -504,7 +582,9 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                cursor: 'pointer',
+                opacity: resolved.tracks.length === 0 ? 0.4 : 1,
+                cursor: resolved.tracks.length === 0 ? 'not-allowed' : 'pointer',
+                flexShrink: 0,
               }}
             >
               <Ionicons
@@ -541,20 +621,49 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
             <button
               type="button"
               aria-label="Download all"
+              aria-disabled={resolved.tracks.length === 0}
+              disabled={resolved.tracks.length === 0}
               title="Save Offline"
-              onClick={handleDownloadAll}
+              onClick={resolved.tracks.length === 0 ? undefined : handleDownloadAll}
               className="encore-icon-hover"
               style={{
                 background: 'transparent',
                 border: 'none',
                 padding: 6,
-                cursor: 'pointer',
+                opacity: resolved.tracks.length === 0 ? 0.4 : 1,
+                cursor: resolved.tracks.length === 0 ? 'not-allowed' : 'pointer',
                 color: ENCORE.textSecondary,
                 display: 'flex',
               }}
             >
               <Ionicons name="arrow-down-circle-outline" size={28} color="currentColor" />
             </button>
+
+            {!resolved.playlistId ? (
+              <button
+                type="button"
+                aria-label="Share"
+                title="Share"
+                onClick={handleShareTrackOrCollection}
+                style={{
+                  height: 32,
+                  padding: '0 14px',
+                  borderRadius: 9999,
+                  border: `1px solid ${ENCORE.borderSubtle}`,
+                  backgroundColor: ENCORE.bgChip,
+                  color: ENCORE.textPrimary,
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Ionicons name="share-outline" size={14} color={ENCORE.textPrimary} />
+                <span>Share</span>
+              </button>
+            ) : null}
 
             {resolved.primaryTrack ? (
               <button
@@ -660,10 +769,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={async () => {
-                    await deletePlaylist(resolved.playlistId!);
-                    onNavigate('/library');
-                  }}
+                  onClick={() => setDeleteConfirmOpen(true)}
                   style={{
                     height: 32,
                     padding: '0 14px',
@@ -682,40 +788,43 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
             ) : null}
           </div>
 
-          <div
-            style={{
-              height: 34,
-              borderRadius: 4,
-              backgroundColor: ENCORE.bgElevated,
-              padding: '0 10px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              width: isDesktop ? 220 : '100%',
-            }}
-          >
-            <Ionicons name="search" size={15} color={ENCORE.textSecondary} />
-            <input
-              type="text"
-              value={filterQuery}
-              onChange={(e) => setFilterQuery(e.target.value)}
-              placeholder="Filter tracks"
+          {mode !== 'track' && resolved.tracks.length > 0 ? (
+            <div
               style={{
-                flex: 1,
-                minWidth: 0,
-                background: 'transparent',
-                border: 'none',
-                outline: 'none',
-                color: ENCORE.textPrimary,
-                fontSize: isDesktop ? 13 : 16,
+                height: 34,
+                borderRadius: 4,
+                backgroundColor: ENCORE.bgElevated,
+                padding: '0 10px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                width: isDesktop ? 210 : '100%',
+                flexShrink: 0,
               }}
-            />
-          </div>
+            >
+              <Ionicons name="search" size={15} color={ENCORE.textSecondary} />
+              <input
+                type="text"
+                value={filterQuery}
+                onChange={(e) => setFilterQuery(e.target.value)}
+                placeholder="Filter tracks"
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  color: ENCORE.textPrimary,
+                  fontSize: isDesktop ? 13 : 16,
+                }}
+              />
+            </div>
+          ) : null}
         </div>
 
         {/* Sticky Table Header + Rows */}
         <div style={{ padding: isDesktop ? '0 24px 48px' : '0 16px 144px' }}>
-          {isDesktop ? (
+          {filteredTracks.length > 0 && isDesktop ? (
             <div
               style={{
                 position: 'sticky',
@@ -747,8 +856,67 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
           ) : null}
 
           {filteredTracks.length === 0 ? (
-            <div style={{ padding: 32, textAlign: 'center', color: ENCORE.textSecondary }}>
-              No tracks in this list yet.
+            <div
+              style={{
+                padding: '44px 24px',
+                borderRadius: 12,
+                backgroundColor: LAWAIH_TOKENS.bgSurface,
+                border: `1px solid ${LAWAIH_TOKENS.borderSubtle}`,
+                textAlign: 'center',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 10,
+              }}
+            >
+              <div style={{ color: LAWAIH_TOKENS.textHeading, fontSize: 18, fontWeight: 700 }}>
+                {resolved.tracks.length === 0
+                  ? 'No tracks in this playlist yet'
+                  : 'No tracks match your filter'}
+              </div>
+              <div style={{ color: LAWAIH_TOKENS.textSubdued, fontSize: 13.5, maxWidth: 380 }}>
+                {resolved.tracks.length === 0
+                  ? 'Explore verified Quran recitations, scholarly bayans, and Naats to start building this list.'
+                  : 'Try clearing the filter text to see all tracks in this collection.'}
+              </div>
+              {resolved.tracks.length === 0 ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('/explore')}
+                    style={{
+                      height: 36,
+                      padding: '0 18px',
+                      borderRadius: 9999,
+                      border: 'none',
+                      backgroundColor: LAWAIH_TOKENS.accentPrimary,
+                      color: '#FFFFFF',
+                      fontSize: 13,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Browse Audio
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('/search')}
+                    style={{
+                      height: 36,
+                      padding: '0 18px',
+                      borderRadius: 9999,
+                      border: `1px solid ${LAWAIH_TOKENS.borderSubtle}`,
+                      backgroundColor: 'transparent',
+                      color: LAWAIH_TOKENS.textPrimary,
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Search Catalog
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : (
             filteredTracks.map((track, idx) => (
@@ -765,7 +933,175 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
               />
             ))
           )}
+
+          {mode === 'track' && resolved.collectionTitle && resolved.fromCollectionTracks.length > 0 ? (
+            <section style={{ marginTop: 32 }}>
+              <h2
+                dir="auto"
+                style={{
+                  margin: '0 0 12px',
+                  color: LAWAIH_TOKENS.textHeading,
+                  fontSize: 19,
+                  fontWeight: 700,
+                  unicodeBidi: 'plaintext',
+                }}
+              >
+                From &ldquo;{resolved.collectionTitle}&rdquo;
+              </h2>
+              {resolved.fromCollectionTracks.map((t, idx) => (
+                <EncoreTrackRow
+                  key={t.id}
+                  track={t}
+                  index={idx}
+                  queue={[resolved.primaryTrack!, ...resolved.fromCollectionTracks]}
+                  showCategory={isDesktop}
+                  compact={!isDesktop}
+                  onScholarPress={(s) => onNavigate(`/scholar/${encodeURIComponent(s)}`)}
+                  onTrackLinkPress={(tr) => onNavigate(`/track/${encodeURIComponent(tr.id)}`)}
+                  onOpenMenu={onOpenMenu}
+                />
+              ))}
+            </section>
+          ) : null}
+
+          {mode === 'track' && resolved.creatorName && resolved.moreFromCreatorTracks.length > 0 ? (
+            <section style={{ marginTop: 32 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: 12,
+                }}
+              >
+                <h2
+                  dir="auto"
+                  style={{
+                    margin: 0,
+                    color: LAWAIH_TOKENS.textHeading,
+                    fontSize: 19,
+                    fontWeight: 700,
+                    unicodeBidi: 'plaintext',
+                  }}
+                >
+                  More from {resolved.creatorName}
+                </h2>
+                {resolved.creatorSlug ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onNavigate(`/scholar/${encodeURIComponent(resolved.creatorSlug!)}`)
+                    }
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: LAWAIH_TOKENS.textSubdued,
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    View profile
+                  </button>
+                ) : null}
+              </div>
+              {resolved.moreFromCreatorTracks.map((t, idx) => (
+                <EncoreTrackRow
+                  key={t.id}
+                  track={t}
+                  index={idx}
+                  queue={[resolved.primaryTrack!, ...resolved.moreFromCreatorTracks]}
+                  showCategory={isDesktop}
+                  compact={!isDesktop}
+                  onScholarPress={(s) => onNavigate(`/scholar/${encodeURIComponent(s)}`)}
+                  onTrackLinkPress={(tr) => onNavigate(`/track/${encodeURIComponent(tr.id)}`)}
+                  onOpenMenu={onOpenMenu}
+                />
+              ))}
+            </section>
+          ) : null}
         </div>
+
+        {deleteConfirmOpen && mode === 'playlist' && resolved.playlistId ? (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Delete playlist confirmation"
+            onClick={() => setDeleteConfirmOpen(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(0, 0, 0, 0.72)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 16,
+              zIndex: Z_INDEX.MODAL_CONTENT,
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: '100%',
+                maxWidth: 400,
+                backgroundColor: '#1B1C20',
+                border: '1px solid rgba(229, 229, 231, 0.12)',
+                borderRadius: 12,
+                padding: 20,
+                boxShadow: '0 20px 44px rgba(0, 0, 0, 0.65)',
+              }}
+            >
+              <div style={{ color: ENCORE.textPrimary, fontSize: 16, fontWeight: 700 }}>
+                Delete playlist?
+              </div>
+              <div style={{ color: ENCORE.textSecondary, fontSize: 13.5, marginTop: 8, lineHeight: 1.5 }}>
+                Delete &lsquo;{resolved.title}&rsquo;? This cannot be undone.
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirmOpen(false)}
+                  style={{
+                    height: 34,
+                    padding: '0 16px',
+                    borderRadius: 9999,
+                    border: `1px solid ${ENCORE.borderSubtle}`,
+                    backgroundColor: 'transparent',
+                    color: ENCORE.textPrimary,
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const pid = resolved.playlistId!;
+                    setDeleteConfirmOpen(false);
+                    await deletePlaylist(pid);
+                    showToast(`Deleted "${resolved.title}"`);
+                    onNavigate('/library');
+                  }}
+                  style={{
+                    height: 34,
+                    padding: '0 18px',
+                    borderRadius: 9999,
+                    border: 'none',
+                    backgroundColor: '#DC2626',
+                    color: '#FFFFFF',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </div>
     );
   }

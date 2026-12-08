@@ -27,7 +27,7 @@ export function injectEncoreStyles(): void {
     fontLink.id = 'lawaih-encore-fonts';
     fontLink.rel = 'stylesheet';
     fontLink.href =
-      'https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Scheherazade+New:wght@400;700&display=swap';
+      'https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Scheherazade+New:wght@400;700&display=swap';
     document.head.appendChild(fontLink);
   }
 
@@ -313,13 +313,25 @@ body > div:not(#root) > div:has(> [aria-modal="true"]) {
 
 @media (hover: hover) {
   .encore-card:hover {
-    background-color: var(--bg-surface-hover) !important;
-    border-color: var(--border-hover) !important;
+    background-color: transparent !important;
   }
-  .encore-card:hover .encore-card-fab {
+  .encore-card:hover .encore-card-fab,
+  .lawaih-borderless-card:hover .encore-card-fab {
     opacity: 1;
     pointer-events: auto;
     transform: translateY(0);
+  }
+  .lawaih-borderless-card:hover .lawaih-art-scrim,
+  .encore-card:hover .lawaih-art-scrim {
+    opacity: 1 !important;
+  }
+  .lawaih-sidebar-item:hover {
+    background-color: var(--bg-surface-hover) !important;
+    color: var(--text-primary) !important;
+  }
+  .lawaih-flyout-item:hover {
+    background-color: var(--bg-surface-hover) !important;
+    color: var(--text-primary) !important;
   }
   .encore-card-fab:hover {
     background-color: var(--accent-primary-hover) !important;
@@ -530,7 +542,52 @@ body > div:not(#root) > div:has(> [aria-modal="true"]) {
   animation: lawaihFanCardIn 280ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
+@keyframes lawaihMarquee {
+  0%, 18% {
+    transform: translateX(0);
+  }
+  88%, 100% {
+    transform: translateX(var(--marquee-shift, 0px));
+  }
+}
+
+.lawaih-marquee-wrap {
+  position: relative;
+  overflow: hidden;
+  white-space: nowrap;
+  width: 100%;
+}
+
+.lawaih-marquee-wrap.is-overflowing {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+}
+
+.lawaih-marquee-track {
+  display: inline-block;
+  white-space: nowrap;
+  will-change: transform;
+  unicode-bidi: isolate;
+}
+
+.lawaih-marquee-wrap.is-overflowing .lawaih-marquee-track {
+  padding-inline: 12px;
+  animation: lawaihMarquee var(--marquee-duration, 10s) linear infinite alternate;
+}
+
+.lawaih-marquee-wrap.is-overflowing:hover .lawaih-marquee-track {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .lawaih-marquee-wrap.is-overflowing {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .lawaih-marquee-wrap.is-overflowing .lawaih-marquee-track {
+    animation: none !important;
+    transform: none !important;
+  }
   *,
   *::before,
   *::after {

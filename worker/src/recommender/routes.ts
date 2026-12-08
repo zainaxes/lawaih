@@ -420,22 +420,6 @@ export async function handleRecommenderRoutes(
     return jsonResp({ ok: true, ingested: events.length }, 202, cors);
   }
 
-  if (request.method === 'GET' && pathname === '/api/feed/lamhat') {
-    const actorId = url.searchParams.get('actor_id') || 'device:guest';
-    const limit = Math.min(40, Math.max(1, Number(url.searchParams.get('limit') || 15)));
-    const categoryFilter = url.searchParams.get('category') || undefined;
-    const hijri = getHijriContext();
-
-    const { candidates, profile } = await fetchCandidatesAndProfile(env, actorId, 'lamhat', hijri.contextBucket, 160);
-    const ranked = rankAndDiversify(candidates, profile, hijri, {
-      surface: 'lamhat',
-      limit,
-      filterCategory: categoryFilter,
-    });
-
-    return jsonResp({ ok: true, actor_id: actorId, context: hijri.contextBucket, items: ranked }, 200, cors);
-  }
-
   if (request.method === 'GET' && pathname === '/api/feed/home') {
     const actorId = url.searchParams.get('actor_id') || 'device:guest';
     const tzOffset = Number(url.searchParams.get('tz_offset') || 0);

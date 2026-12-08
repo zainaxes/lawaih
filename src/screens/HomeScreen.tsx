@@ -11,29 +11,32 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import {
   ENCORE,
-  getDominantAccent,
   isRtlText,
   slugifyLabel,
 } from '../constants/encoreTheme';
 import {
-  DISTINCT_QUICK_PICK_IMAGES,
   getCategoryThumbnail,
   isGarbageTrack,
   selectDiverseByScholar,
 } from '../data/categoryThumbnails';
 import { useLawaih } from '../context/LawaihContext';
 import { LiveStream, Reciter, Track } from '../types/catalog';
-import { SmartArtwork } from '../components/SmartArtwork';
 import { EncoreCard } from '../components/encore/EncoreCard';
 import { HorizontalShelf } from '../components/encore/HorizontalShelf';
-import { RadioCircleItem, RadioMixCard } from '../components/encore/RadioMixCard';
-import { observeShelfImpression } from '../services/telemetryService';
-import { getPinnedQuickPickIds } from '../services/phase2Service';
+import { RadioMixCard } from '../components/encore/RadioMixCard';
+import { TrendingNowShelf } from '../components/encore/TrendingNowShelf';
+import { CategoryBrowseView } from '../components/CategoryBrowseView';
+import { observeShelfImpression, telemetryService } from '../services/telemetryService';
+import {
+  buildLocalTrendingNowFeed,
+  fetchTrendingNowFeed,
+} from '../services/recommendationService';
 import {
   isExcludedScholar,
   normalizeAuthorName,
   normalizeBookTitle,
   resolveScholarAvatar,
+  resolveScholarRole,
 } from '../utils/catalogHygiene';
 import { LAWAIH_TOKENS } from '../theme/tokens';
 import { Z_INDEX } from '../theme/zIndex';
@@ -56,29 +59,13 @@ interface HomeScreenProps {
   onOpenMenu: (track: Track, coords?: { x: number; y: number }) => void;
 }
 
-interface QuickPickItem {
-  id: string;
-  title: string;
-  subtitle?: string;
-  imageUri?: string | null;
-  categoryHint?: string;
-  accentSeed: string;
-  targetPath: string;
-  playTracks?: Track[];
-  playLive?: LiveStream;
-  isLikedTile?: boolean;
-  isScholarTile?: boolean;
-  scholarId?: string;
-  scholarSlug?: string;
-}
-
 interface RadioShelfItem {
   id: string;
   title: string;
   subtitle: string;
   badge: 'RADIO' | 'MIX' | 'LIVE';
   imageUri?: string | null;
-  circleItems: [RadioCircleItem, RadioCircleItem, RadioCircleItem];
+  isPortrait: boolean;
   categoryHint?: string;
   isLive: boolean;
   liveStream?: LiveStream;
@@ -95,7 +82,7 @@ const PRIMARY_CHIPS = [
   { key: 'quran', label: 'Quran', path: '/quran' },
   { key: 'bayans', label: 'Bayans', path: '/bayans' },
   { key: 'naats', label: 'Naat & Nasheed', path: '/naats' },
-  { key: 'books', label: 'Sunni Kutub', path: '/books' },
+  { key: 'books', label: 'Books', path: '/books' },
 ] as const;
 
 function matchesCategoryHint(track: Track, keywords: string[]): boolean {
@@ -168,7 +155,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 }) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
-  const isCompactGrid = width < 960;
 
   const {
     catalog,
@@ -177,7 +163,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     playTrack,
     playLiveStream,
     togglePlayPause,
-    likedTrackIds,
     recentTrackIds,
     onboarding,
     personalizedFeed,
@@ -185,22 +170,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   } = useLawaih();
 
   const [activePill, setActivePill] = useState<string>('all');
-  const [hoveredSeed, setHoveredSeed] = useState<string>('lawaih-home');
-  const [isScrolled, setIsScrolled] = useState<boolean>(false);
-  const containerRef = useRef<HTMLDivElement | null>(null);
-
-  // Smooth scroll-triggered sticky header background when parent <main> scrolls > 32px
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    const scroller = containerRef.current?.closest('main') || null;
-    if (!scroller) return;
-    const onScroll = () => {
-      setIsScrolled(scroller.scrollTop > 32);
-    };
-    onScroll();
-    scroller.addEventListener('scroll', onScroll, { passive: true });
-    return () => scroller.removeEventListener('scroll', onScroll);
-  }, []);
+  const freshSessionSeed = useMemo(
+    () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    []
+  );
+  const [apiTrendingTracks, setApiTrendingTracks] = useState<Track[] | null>(null);
 
   // Filter out any garbage/test filenames ("n1", "Track 2", "Greentech", <= 3 chars) globally on Home
   const allTracks = useMemo(
@@ -213,6 +187,48 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   );
   const allBooks = catalog?.books || [];
   const allStreams = catalog?.liveStreams || [];
+
+  const localTrendingTracks = useMemo(
+    () =>
+      buildLocalTrendingNowFeed({
+        seed: freshSessionSeed,
+        catalog,
+        preferredScholarIds: onboarding.scholarIds,
+        preferredLanguages: onboarding.languages,
+        limit: 36,
+      }),
+    [freshSessionSeed, catalog, onboarding.scholarIds, onboarding.languages]
+  );
+
+  useEffect(() => {
+    let active = true;
+    if (allTracks.length === 0) return;
+    fetchTrendingNowFeed({
+      actorId: telemetryService.getUserId(),
+      seed: freshSessionSeed,
+      catalog,
+      preferredScholarIds: onboarding.scholarIds,
+      preferredLanguages: onboarding.languages,
+      limit: 36,
+    })
+      .then((res) => {
+        if (active && res.length >= 12) {
+          setApiTrendingTracks(res);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [allTracks.length, freshSessionSeed, catalog, onboarding.scholarIds, onboarding.languages]);
+
+  const trendingNowTracks = useMemo(
+    () =>
+      apiTrendingTracks && apiTrendingTracks.length >= 12
+        ? apiTrendingTracks
+        : localTrendingTracks,
+    [apiTrendingTracks, localTrendingTracks]
+  );
 
   // Prioritize user's chosen onboarding scholars & verified scholars with real portraits
   const featuredReciters = useMemo(() => {
@@ -255,24 +271,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     });
   }, [allBooks, onboarding.languages, personalizedFeed]);
 
-  const ambientAccent = useMemo(
-    () => getDominantAccent(hoveredSeed),
-    [hoveredSeed]
-  );
-
-  const likedTracks = useMemo(() => {
-    const map = new Map(allTracks.map((t) => [t.id, t]));
-    return likedTrackIds
-      .map((id) => map.get(id))
-      .filter((t): t is Track => Boolean(t));
-  }, [allTracks, likedTrackIds]);
+  const tracksByReciter = useMemo(() => {
+    const map = new Map<string, Track[]>();
+    for (const t of allTracks) {
+      if (!t.reciter_id) continue;
+      const list = map.get(t.reciter_id);
+      if (list) list.push(t);
+      else map.set(t.reciter_id, [t]);
+    }
+    return map;
+  }, [allTracks]);
 
   // Single cross-shelf deduplication pass (renderedTrackIds + renderedTitleKeys)
-  // guarantees zero duplicate tracks across Maghrib/Evening, Picked For You,
-  // Recently Played, and Trending Bayans & Recitations.
+  // seeded with Trending Now tracks so zero tracks repeat across shelves.
   const { primaryRecShelf, pickedForYouTracks, recentTracks, bayanAndTrending } = useMemo(() => {
     const renderedTrackIds = new Set<string>();
     const renderedTitleKeys = new Set<string>();
+
+    for (const tr of trendingNowTracks) {
+      renderedTrackIds.add(tr.id);
+      renderedTitleKeys.add(normalizeTrackDedupeKey(tr));
+    }
+
     const minVisible = isDesktop ? 5 : 1;
 
     // 1. Primary temporal/recommendation shelf (e.g. Maghrib & Evening Reflections)
@@ -288,11 +308,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       rawPrimary && primaryTracks.length >= minVisible
         ? { ...rawPrimary, tracks: primaryTracks }
         : null;
-    // If primary shelf won't be shown, release its claimed IDs
-    if (!resolvedPrimary) {
-      renderedTrackIds.clear();
-      renderedTitleKeys.clear();
-    }
 
     // 2. Picked For You
     const chosenScholars = new Set(onboarding.scholarIds || []);
@@ -414,18 +429,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     onboarding.scholarIds,
     personalizedFeed,
     recentTrackIds,
+    trendingNowTracks,
   ]);
-
-  const tracksByReciter = useMemo(() => {
-    const map = new Map<string, Track[]>();
-    for (const t of allTracks) {
-      if (!t.reciter_id) continue;
-      const list = map.get(t.reciter_id);
-      if (list) list.push(t);
-      else map.set(t.reciter_id, [t]);
-    }
-    return map;
-  }, [allTracks]);
 
   // Popular Series & Complete Quran (strict 1 per scholar/collection, diverse covers)
   const quranAndSeries = useMemo(() => {
@@ -470,52 +475,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     );
   }, [allTracks]);
 
-  // 10 Dark Editorial Haramain & Scholar Radio Cards (each with 3 distinct circular portraits)
+  // 10 Dull Matte Black Haramain & Scholar Radio Cards (single clean centered visual, zero flanking portraits)
   const radioShelfItems = useMemo<RadioShelfItem[]>(() => {
     const items: RadioShelfItem[] = [];
-    const photoReciters = featuredReciters.filter((r) => Boolean(resolveScholarAvatar(r)));
-
-    // Helper: pick 2 distinct peer portraits (different from excludeUri and from each other)
-    const pickFlankingPair = (
-      seedIdx: number,
-      excludeUri?: string | null,
-      fallbackLeftHint = 'quran',
-      fallbackRightHint = 'bayans'
-    ): [RadioCircleItem, RadioCircleItem] => {
-      const pool = photoReciters.filter((r) => {
-        const av = resolveScholarAvatar(r);
-        return Boolean(av) && av !== excludeUri;
-      });
-      if (pool.length >= 2) {
-        const leftRec = pool[(seedIdx * 2) % pool.length];
-        let rightIdx = (seedIdx * 2 + 1) % pool.length;
-        if (resolveScholarAvatar(pool[rightIdx]) === resolveScholarAvatar(leftRec) && pool.length > 2) {
-          rightIdx = (rightIdx + 1) % pool.length;
-        }
-        const rightRec = pool[rightIdx];
-        return [
-          { uri: resolveScholarAvatar(leftRec), title: leftRec.name, isPortrait: true },
-          { uri: resolveScholarAvatar(rightRec), title: rightRec.name, isPortrait: true },
-        ];
-      }
-      return [
-        {
-          uri: getCategoryThumbnail(fallbackLeftHint),
-          title: fallbackLeftHint,
-          categoryHint: fallbackLeftHint,
-          isPortrait: false,
-        },
-        {
-          uri: getCategoryThumbnail(fallbackRightHint),
-          title: fallbackRightHint,
-          categoryHint: fallbackRightHint,
-          isPortrait: false,
-        },
-      ];
-    };
 
     // First include all live 24/7 Haramain & Islamic Radio streams
-    allStreams.forEach((stream, idx) => {
+    allStreams.forEach((stream) => {
       const lower = `${stream.title} ${stream.subtitle || ''}`.toLowerCase();
       const hint = lower.includes('madinah') || lower.includes('nabawi')
         ? 'naats'
@@ -523,31 +488,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         ? 'quran'
         : 'radios';
       const centerUri = stream.cover_url || getCategoryThumbnail(hint, stream.title);
-      const leftHint = hint === 'naats' ? 'haramain-hajj' : 'madinah-courtyard';
-      const rightHint = hint === 'quran' ? 'azan-minaret' : 'quran';
-      const leftCircle: RadioCircleItem = {
-        uri: getCategoryThumbnail(leftHint),
-        title: leftHint,
-        categoryHint: leftHint,
-        isPortrait: false,
-      };
-      const rightCircle: RadioCircleItem = {
-        uri: getCategoryThumbnail(rightHint),
-        title: rightHint,
-        categoryHint: rightHint,
-        isPortrait: false,
-      };
       items.push({
         id: `radio-live-${stream.id}`,
         title: stream.title,
         subtitle: stream.subtitle || '24/7 Live Broadcast',
         badge: 'LIVE',
         imageUri: centerUri,
-        circleItems: [
-          { uri: centerUri, title: stream.title, categoryHint: hint, isPortrait: false },
-          leftCircle,
-          rightCircle,
-        ],
+        isPortrait: false,
         categoryHint: hint,
         isLive: true,
         liveStream: stream,
@@ -555,10 +502,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       });
     });
 
-    // Fill to 10 vibrant cards with distinct Scholar Radio Mixes (3 distinct circular portraits each)
+    // Fill to 10 cards with distinct Scholar Radio Mixes (single centered portrait)
     const usedIds = new Set<string>();
     const usedCenterUris = new Set<string>();
-    let scholarCardIdx = 0;
 
     for (const rec of featuredReciters) {
       if (items.length >= 10) break;
@@ -570,263 +516,72 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       usedIds.add(rec.id);
       if (canonicalAv) usedCenterUris.add(canonicalAv);
 
+      const role = resolveScholarRole(rec);
       const isQari =
-        recTracks.some((t) => matchesCategoryHint(t, ['quran', 'tilawat', 'surah'])) ||
-        /\bqari\b|\bsheikh\b|\balafasy\b|\bminshawi\b|\bhussary\b|\bsudais\b|\bghamdi\b/i.test(rec.name);
-      const [leftCircle, rightCircle] = pickFlankingPair(
-        scholarCardIdx + allStreams.length + 1,
-        canonicalAv,
-        isQari ? 'quran' : 'bayans',
-        isQari ? 'radios' : 'naats'
-      );
-      const peerNames = [leftCircle.title, rightCircle.title]
-        .filter((n): n is string => Boolean(n) && n !== rec.name)
-        .slice(0, 2);
+        role === 'qari' ||
+        recTracks.some((t) => matchesCategoryHint(t, ['quran', 'tilawat', 'surah']));
 
       items.push({
         id: `radio-scholar-${rec.id}`,
         title: `${rec.name} Radio`,
-        subtitle:
-          peerNames.length >= 2
-            ? `With ${peerNames[0]}, ${peerNames[1]} and more`
-            : isQari
-            ? `With ${rec.name} & renowned Sunni Qaris`
-            : `With ${rec.name} & Ahl-us-Sunnah scholars`,
+        subtitle: isQari ? '24/7 Quran Tilawat Mix' : 'Ahl-us-Sunnah Radio Mix',
         badge: items.length % 2 === 0 ? 'RADIO' : 'MIX',
         imageUri: canonicalAv,
-        circleItems: [
-          {
-            uri: canonicalAv,
-            title: rec.name,
-            categoryHint: isQari ? 'quran' : 'bayans',
-            isPortrait: true,
-          },
-          leftCircle,
-          rightCircle,
-        ],
+        isPortrait: true,
         categoryHint: isQari ? 'quran' : 'bayans',
         isLive: false,
         reciter: rec,
         tracks: recTracks.length > 0 ? recTracks : bayanAndTrending,
         targetPath: `/scholar/${encodeURIComponent(rec.slug)}`,
       });
-      scholarCardIdx += 1;
     }
 
     return items.slice(0, 10);
   }, [allStreams, featuredReciters, tracksByReciter, bayanAndTrending]);
 
-  // 8 Rich Quick-Pick Tiles (4x2 desktop, 2x4 < 960px — ZERO 2-letter monogram boxes!)
-  const quickPicks = useMemo<QuickPickItem[]>(() => {
-    const quranTracks = allTracks.filter((t) =>
-      matchesCategoryHint(t, ['quran', 'tilawat', 'surah'])
+  // Tab-filtered Home shelves (render cleanly on the exact same #141416 matte canvas)
+  const filteredTabShelves = useMemo(() => {
+    const quranTracks = dedupeShelfTracks(
+      allTracks.filter((t) => matchesCategoryHint(t, ['quran', 'tilawat', 'surah'])),
+      12
     );
-    const bayanTracks = allTracks.filter((t) =>
-      matchesCategoryHint(t, ['bayan', 'lecture', 'dars'])
+    const bayanTracks = dedupeShelfTracks(
+      allTracks.filter((t) =>
+        matchesCategoryHint(t, ['bayan', 'lecture', 'khutbah', 'sermon', 'tafsir', 'dars', 'fiqah'])
+      ),
+      12
     );
-    const naatTracks = allTracks.filter((t) =>
-      matchesCategoryHint(t, ['naat', 'nasheed', 'hamd', 'manqabat'])
+    const naatTracks = dedupeShelfTracks(
+      allTracks.filter((t) =>
+        matchesCategoryHint(t, ['naat', 'nasheed', 'hamd', 'manqabat', 'salam'])
+      ),
+      12
     );
-    const azkarTracks = allTracks.filter((t) =>
-      matchesCategoryHint(t, ['azkar', 'dua', 'ramzan', 'manajaat'])
-    );
-    const featuredScholar =
-      featuredReciters.find((r) => Boolean(resolveScholarAvatar(r))) || featuredReciters[0];
-    const featuredScholarTracks = featuredScholar
-      ? tracksByReciter.get(featuredScholar.id) || []
-      : [];
+    const qaris = featuredReciters
+      .filter((r) => resolveScholarRole(r) === 'qari')
+      .slice(0, 10);
+    const scholars = featuredReciters
+      .filter((r) => resolveScholarRole(r) === 'scholar')
+      .slice(0, 10);
+    const naatKhwans = featuredReciters
+      .filter((r) => resolveScholarRole(r) === 'naat_khwan')
+      .slice(0, 10);
 
-    const chosenScholarSet = new Set(onboarding.scholarIds || []);
-    const chosenScholarTiles: QuickPickItem[] = featuredReciters
-      .filter((r) => chosenScholarSet.has(r.id))
-      .slice(0, 3)
-      .map((rec) => ({
-        id: `qp-picked-${rec.id}`,
-        title: rec.name,
-        imageUri: resolveScholarAvatar(rec),
-        categoryHint: rec.slug || 'scholar',
-        isScholarTile: true,
-        scholarId: rec.id,
-        scholarSlug: rec.slug,
-        accentSeed: rec.name,
-        targetPath: `/scholar/${encodeURIComponent(rec.slug)}`,
-        playTracks: (tracksByReciter.get(rec.id) || pickedForYouTracks).slice(0, 20),
-      }));
-
-    const pinnedIds = getPinnedQuickPickIds();
-    const lamhatPinnedTiles: QuickPickItem[] = pinnedIds
-      .map((id) => allTracks.find((t) => t.id === id))
-      .filter((t): t is Track => Boolean(t))
-      .slice(0, 2)
-      .map((track) => ({
-        id: `qp-lamhat-pin-${track.id}`,
-        title: track.title,
-        subtitle: 'Replayed on Lamhat',
-        imageUri: track.cover_url || resolveScholarAvatar(track.reciter) || null,
-        categoryHint: track.category_slug || 'quran',
-        accentSeed: track.title,
-        targetPath: `/track/${encodeURIComponent(track.id)}`,
-        playTracks: [track, ...allTracks.filter((x) => x.id !== track.id).slice(0, 12)],
-      }));
-
-    const firstLive = allStreams[0];
-    const firstLiveImg =
-      firstLive && /makkah|haram/i.test(firstLive.title)
-        ? getCategoryThumbnail('radios')
-        : firstLive?.cover_url || getCategoryThumbnail('radios');
-
-    const baseItems: QuickPickItem[] = [
-      {
-        id: 'qp-liked',
-        title: 'Liked Reflections',
-        subtitle: `${likedTrackIds.length} saved`,
-        accentSeed: 'liked-reflections-teal',
-        targetPath: '/library',
-        playTracks: likedTracks.length > 0 ? likedTracks : allTracks.slice(0, 12),
-        isLikedTile: true,
-      },
-      ...lamhatPinnedTiles,
-      ...chosenScholarTiles,
-      firstLive
-        ? {
-            id: `qp-live-${firstLive.id}`,
-            title: firstLive.title,
-            imageUri: firstLiveImg,
-            categoryHint: 'radios',
-            accentSeed: firstLive.title,
-            targetPath: '/radios',
-            playLive: firstLive,
-          }
-        : {
-            id: 'qp-radios',
-            title: 'Live Haramain Radio',
-            imageUri: getCategoryThumbnail('radios'),
-            categoryHint: 'radios',
-            accentSeed: 'haramain-live-radio',
-            targetPath: '/radios',
-          },
-      {
-        id: 'qp-quran',
-        title: 'Quran Tilawat',
-        imageUri: getCategoryThumbnail('quran'),
-        categoryHint: 'quran',
-        accentSeed: 'quran-tilawat-teal',
-        targetPath: '/quran',
-        playTracks: quranTracks.slice(0, 20),
-      },
-      {
-        id: 'qp-bayans',
-        title: 'Bayans & Lectures',
-        imageUri: getCategoryThumbnail('bayans'),
-        categoryHint: 'bayans',
-        accentSeed: 'bayans-lectures-walnut',
-        targetPath: '/bayans',
-        playTracks: bayanTracks.slice(0, 20),
-      },
-      {
-        id: 'qp-naats',
-        title: 'Naat Sharif',
-        imageUri: getCategoryThumbnail('naats'),
-        categoryHint: 'naats',
-        accentSeed: 'naat-sharif-madinah',
-        targetPath: '/naats',
-        playTracks: naatTracks.slice(0, 20),
-      },
-      {
-        id: 'qp-books',
-        title: 'Sunni Kutub',
-        imageUri: getCategoryThumbnail('books'),
-        categoryHint: 'books',
-        accentSeed: 'sunni-kutub-library',
-        targetPath: '/books',
-      },
-      {
-        id: 'qp-azkar',
-        title: 'Dua & Azkar',
-        imageUri: getCategoryThumbnail('azkar'),
-        categoryHint: 'azkar',
-        accentSeed: 'dua-azkar-lantern',
-        targetPath: '/azkar',
-        playTracks: azkarTracks.length > 0 ? azkarTracks.slice(0, 20) : quranTracks.slice(0, 10),
-      },
-      featuredScholar
-        ? {
-            id: `qp-scholar-${featuredScholar.id}`,
-            title: featuredScholar.name,
-            imageUri: resolveScholarAvatar(featuredScholar),
-            categoryHint: featuredScholar.slug || 'scholar',
-            isScholarTile: true,
-            scholarId: featuredScholar.id,
-            scholarSlug: featuredScholar.slug,
-            accentSeed: featuredScholar.name,
-            targetPath: `/scholar/${encodeURIComponent(featuredScholar.slug)}`,
-            playTracks: featuredScholarTracks.slice(0, 20),
-          }
-        : {
-            id: 'qp-tafsir',
-            title: 'Tafsir & Dars',
-            imageUri: getCategoryThumbnail('tafsir-dars'),
-            categoryHint: 'tafsir-dars',
-            accentSeed: 'tafsir-dars-gold',
-            targetPath: '/tafsir-dars',
-            playTracks: bayanTracks.slice(0, 20),
-          },
-    ];
-
-    // Guarantee 100% unique visual across all 8 tiles (zero duplicate photos)
-    const usedQuickUris = new Set<string>();
-    return baseItems.slice(0, 8).map((item) => {
-      if (item.isLikedTile || item.isScholarTile) {
-        if (item.imageUri) usedQuickUris.add(item.imageUri.trim().toLowerCase());
-        return item;
-      }
-      const key = (item.imageUri || '').trim().toLowerCase();
-      if (!key || usedQuickUris.has(key)) {
-        const fresh = DISTINCT_QUICK_PICK_IMAGES.find(
-          (candidate) => !usedQuickUris.has(candidate.toLowerCase())
-        );
-        if (fresh) {
-          usedQuickUris.add(fresh.toLowerCase());
-          return { ...item, imageUri: fresh };
-        }
-      } else {
-        usedQuickUris.add(key);
-      }
-      return item;
-    });
-  }, [
-    allTracks,
-    allStreams,
-    featuredReciters,
-    tracksByReciter,
-    likedTrackIds.length,
-    likedTracks,
-    onboarding.scholarIds,
-    pickedForYouTracks,
-  ]);
+    return {
+      quranTracks,
+      bayanTracks,
+      naatTracks,
+      qaris: qaris.length > 0 ? qaris : featuredReciters.slice(0, 10),
+      scholars: scholars.length > 0 ? scholars : featuredReciters.slice(0, 10),
+      naatKhwans: naatKhwans.length > 0 ? naatKhwans : featuredReciters.slice(0, 10),
+    };
+  }, [allTracks, featuredReciters]);
 
   const handleTrackPlay = (track: Track, queue: Track[]) => {
     if (playback.currentTrack?.id === track.id) {
       togglePlayPause();
     } else {
       playTrack(track, queue);
-    }
-  };
-
-  const handleQuickPickPlay = (item: QuickPickItem) => {
-    if (item.playLive) {
-      playLiveStream(item.playLive);
-      return;
-    }
-    if (item.playTracks && item.playTracks.length > 0) {
-      const first = item.playTracks[0];
-      if (playback.currentTrack?.id === first.id) {
-        togglePlayPause();
-      } else {
-        playTrack(first, item.playTracks);
-      }
-    } else {
-      onNavigate(item.targetPath);
     }
   };
 
@@ -853,17 +608,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   if (Platform.OS === 'web') {
     const minShelfItems = isDesktop ? 5 : 1;
+    const hPad = width >= 1024 ? 24 : width >= 768 ? 20 : 16;
+    const containerPadding =
+      width >= 1024
+        ? '16px 24px 120px'
+        : width >= 768
+        ? '14px 20px 120px'
+        : '12px 16px 112px';
 
     return (
       <div
-        ref={containerRef}
         style={{
           position: 'relative',
           minHeight: '100%',
-          backgroundColor: ENCORE.bgBase,
+          backgroundColor: LAWAIH_TOKENS.bgCanvas,
         }}
       >
-        {/* Dynamic Top Ambient Wash (300px height, smoothly shifts on 2x4 tile hover) */}
+        {/* Whisper-subtle top editorial depth ONLY (zero blue/navy/purple/multicolor wash) */}
         <div
           aria-hidden="true"
           style={{
@@ -871,482 +632,405 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             top: 0,
             left: 0,
             right: 0,
-            height: 300,
+            height: 140,
             pointerEvents: 'none',
-            background: `linear-gradient(180deg, rgba(${ambientAccent.rgb}, 0.32) 0%, #121212 300px)`,
-            transition: 'background 320ms ease',
+            background: 'linear-gradient(180deg, rgba(22, 36, 36, 0.22) 0%, #141416 140px)',
             zIndex: 0,
           }}
         />
 
-        {/* Single Borderless Spotify Pill Row (Sticky + Scroll-Solid #121212) */}
-        {isDesktop ? (
-          <div
-            className="encore-no-scrollbar"
-            style={{
-              position: 'sticky',
-              top: 0,
-              zIndex: Z_INDEX.STICKY_HEADER,
-              height: 56,
-              padding: '0 24px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              overflowX: 'auto',
-              backgroundColor: isScrolled ? 'rgba(18, 18, 18, 0.95)' : 'transparent',
-              backdropFilter: isScrolled ? 'blur(12px)' : 'none',
-              WebkitBackdropFilter: isScrolled ? 'blur(12px)' : 'none',
-              transition: 'background-color 200ms ease',
-            }}
-          >
-            {PRIMARY_CHIPS.map((chip) => {
-              const active = activePill === chip.key;
-              return (
-                <button
-                  key={chip.key}
-                  type="button"
-                  onClick={() => {
-                    setActivePill(chip.key);
-                    if (chip.key !== 'all') {
-                      onNavigate(chip.path);
-                    }
-                  }}
-                  style={{
-                    height: 32,
-                    padding: '0 14px',
-                    borderRadius: ENCORE.radiusPill,
-                    border: 'none',
-                    backgroundColor: active ? '#FFFFFF' : 'rgba(255, 255, 255, 0.08)',
-                    color: active ? LAWAIH_TOKENS.bgVoid : '#FFFFFF',
-                    fontSize: 13,
-                    fontWeight: active ? 700 : 500,
-                    whiteSpace: 'nowrap',
-                    flexShrink: 0,
-                    cursor: 'pointer',
-                    transition: 'background-color 150ms ease, color 150ms ease',
-                  }}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
+        {/* Sticky Top Filter Pill Bar (All, Quran, Bayans, Naat & Nasheed, Sunni Kutub) */}
+        <div
+          className="encore-no-scrollbar"
+          role="tablist"
+          aria-label="Home category filters"
+          style={{
+            position: 'sticky',
+            top: 0,
+            zIndex: Z_INDEX.STICKY_HEADER,
+            backgroundColor: 'rgba(20, 20, 22, 0.88)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
+            padding: `12px ${hPad}px`,
+            marginBottom: 16,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            overflowX: 'auto',
+          }}
+        >
+          {PRIMARY_CHIPS.map((chip) => {
+            const active = activePill === chip.key;
+            return (
+              <button
+                key={chip.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-active={active ? 'true' : 'false'}
+                className="lawaih-home-pill"
+                onClick={() => setActivePill(chip.key)}
+                style={{
+                  height: 34,
+                  padding: '0 14px',
+                  borderRadius: 9999,
+                  border: active
+                    ? '1px solid #E5E5E7'
+                    : '1px solid rgba(229, 229, 231, 0.10)',
+                  backgroundColor: active ? '#E5E5E7' : LAWAIH_TOKENS.bgSurface,
+                  color: active ? LAWAIH_TOKENS.bgVoid : LAWAIH_TOKENS.textPrimary,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  cursor: 'pointer',
+                  transition: 'background-color 150ms ease, color 150ms ease, border-color 150ms ease',
+                }}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
 
-        {/* Main Content Stack — 2x4 Quick-Access Shortcut Grid immediately below top pills */}
+        {/* Main Content Stack */}
         <div
           style={{
             position: 'relative',
             zIndex: 1,
-            padding: isDesktop ? '12px 24px 48px' : '12px 16px 144px',
+            padding: containerPadding,
+            paddingTop: 0,
             display: 'flex',
             flexDirection: 'column',
-            gap: isDesktop ? 32 : 24,
+            gap: isDesktop ? 36 : 28,
           }}
         >
-          {/* 1. Quick-Pick Grid (8 Compact 52px Tiles, Hover-Only Play Buttons) */}
-          {isCatalogLoading && allTracks.length === 0 ? (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: isCompactGrid
-                  ? 'repeat(2, minmax(0, 1fr))'
-                  : 'repeat(4, minmax(0, 1fr))',
-                gap: isDesktop ? 10 : 8,
-              }}
-            >
-              {Array.from({ length: 8 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="encore-skeleton"
-                  style={{ height: 52, borderRadius: 4 }}
-                />
-              ))}
-            </div>
-          ) : (
-            <section aria-label="Quick picks">
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: isCompactGrid
-                    ? 'repeat(2, minmax(0, 1fr))'
-                    : 'repeat(4, minmax(0, 1fr))',
-                  gap: isDesktop ? 10 : 8,
-                }}
-              >
-                {quickPicks.map((item) => {
-                  const firstId = item.playLive
-                    ? `live-${item.playLive.id}`
-                    : item.playTracks?.[0]?.id;
-                  const isPlayingThis =
-                    Boolean(firstId) &&
-                    playback.currentTrack?.id === firstId &&
-                    playback.isPlaying;
-                  const tileHeight = 52;
-
-                  return (
-                    <div
-                      key={item.id}
-                      role="button"
-                      tabIndex={0}
-                      className="encore-quick-tile"
-                      onMouseEnter={() => setHoveredSeed(item.accentSeed)}
-                      onFocus={() => setHoveredSeed(item.accentSeed)}
-                      onClick={() => onNavigate(item.targetPath)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          onNavigate(item.targetPath);
-                        }
-                      }}
-                      style={{
-                        height: tileHeight,
-                        borderRadius: 4,
-                        backgroundColor: 'rgba(255, 255, 255, 0.07)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        overflow: 'hidden',
-                        cursor: 'pointer',
-                        position: 'relative',
-                        paddingRight: isDesktop ? 48 : 10,
-                        transition: 'background-color 180ms ease',
-                      }}
-                    >
-                      {item.isLikedTile ? (
-                        <div
-                          style={{
-                            width: tileHeight,
-                            height: tileHeight,
-                            flexShrink: 0,
-                            background: 'linear-gradient(135deg, #348888 0%, #162424 100%)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <Ionicons name="heart" size={20} color={LAWAIH_TOKENS.textPrimary} />
-                        </div>
-                      ) : (
-                        <SmartArtwork
-                          uri={item.imageUri}
-                          seedId={item.scholarId || item.id}
-                          title={item.title}
-                          subtitle={item.subtitle}
-                          categoryHint={item.isScholarTile ? item.scholarSlug || 'scholar' : item.categoryHint}
-                          variant={item.isScholarTile ? 'scholar' : 'category'}
-                          isPortrait={Boolean(item.isScholarTile)}
-                          size={tileHeight}
-                          borderRadius={0}
-                        />
-                      )}
-
+          {activePill === 'all' ? (
+            <>
+              {/* 1. High-Density Weighted 3x4 Trending Now Shelf (Naats / Bayans / Quran) */}
+              {isCatalogLoading && allTracks.length === 0 ? (
+                <>
+                  <TrendingNowShelf
+                    tracks={[]}
+                    loading
+                    currentTrackId={playback.currentTrack?.id}
+                    isPlaying={playback.isPlaying}
+                    onPlayTrack={handleTrackPlay}
+                    onOpenMenu={onOpenMenu}
+                  />
+                  <div style={{ display: 'flex', gap: 12, overflow: 'hidden' }}>
+                    {Array.from({ length: 6 }).map((_, idx) => (
                       <div
-                        dir="auto"
+                        key={idx}
+                        className="encore-skeleton"
                         style={{
-                          flex: 1,
-                          minWidth: 0,
-                          paddingLeft: 12,
-                          color: ENCORE.textPrimary,
-                          fontSize: isDesktop ? 13.5 : 12.5,
-                          fontWeight: 700,
-                          lineHeight: isRtlText(item.title) ? 1.45 : 1.25,
-                          unicodeBidi: 'plaintext',
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
+                          width: isDesktop ? 184 : 152,
+                          height: isDesktop ? 236 : 204,
+                          borderRadius: 8,
+                          flexShrink: 0,
                         }}
-                      >
-                        {item.title}
-                      </div>
-
-                      {isDesktop && (item.playLive || (item.playTracks && item.playTracks.length > 0)) ? (
-                        <button
-                          type="button"
-                          aria-label={isPlayingThis ? `Pause ${item.title}` : `Play ${item.title}`}
-                          className={`encore-quick-fab${isPlayingThis ? ' is-playing' : ''}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleQuickPickPlay(item);
-                          }}
-                          style={{
-                            position: 'absolute',
-                            right: 8,
-                            width: 36,
-                            height: 36,
-                            borderRadius: '50%',
-                            backgroundColor: LAWAIH_TOKENS.accentPrimary,
-                            border: 'none',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer',
-                            boxShadow: '0 8px 18px rgba(0, 0, 0, 0.45)',
-                            padding: 0,
-                          }}
-                        >
-                          <Ionicons
-                            name={isPlayingThis ? 'pause' : 'play'}
-                            size={16}
-                            color="#FFFFFF"
-                            style={isPlayingThis ? undefined : { marginLeft: 2 }}
-                          />
-                        </button>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          {/* Dynamic Temporal / Personalized Shelf (strictly >=5 items on desktop, 1 per scholar/artwork) */}
-          {primaryRecShelf && primaryRecShelf.tracks.length >= minShelfItems ? (
-            <HorizontalShelf
-              title={primaryRecShelf.title}
-              onShowAll={() => onNavigate('/search')}
-            >
-              {primaryRecShelf.tracks.map((track, idx) => (
-                <ObservedShelfSlot
-                  key={`rec-${primaryRecShelf.id}-${track.id}`}
-                  track={track}
-                  shelfId={primaryRecShelf.id}
-                  position={idx}
-                >
-                  <EncoreCard
-                    seedId={track.id}
-                    variant="track"
-                    title={track.title}
-                    subtitle={track.reciter?.name || track.category?.name}
-                    imageUri={track.cover_url}
-                    scholarAvatarUri={track.reciter?.avatar_url}
-                    categoryHint={track.category?.slug || track.category?.name}
-                    compact={!isDesktop}
-                    isPlaying={
-                      playback.currentTrack?.id === track.id && playback.isPlaying
-                    }
-                    onPress={() => onNavigate(`/track/${encodeURIComponent(track.id)}`)}
-                    onPlayPress={() => handleTrackPlay(track, primaryRecShelf.tracks)}
-                    onContextMenu={(e) =>
-                      onOpenMenu(track, { x: e.clientX, y: e.clientY })
-                    }
-                  />
-                </ObservedShelfSlot>
-              ))}
-            </HorizontalShelf>
-          ) : null}
-
-          {/* Personalized "Picked For You" shelf (hidden if < 5 items on desktop) */}
-          {pickedForYouTracks.length >= minShelfItems ? (
-            <HorizontalShelf
-              title="Picked For You"
-              onShowAll={() => onNavigate('/library')}
-            >
-              {pickedForYouTracks.map((track, idx) => (
-                <ObservedShelfSlot
-                  key={`picked-${track.id}`}
-                  track={track}
-                  shelfId="picked-for-you"
-                  position={idx}
-                >
-                  <EncoreCard
-                    seedId={track.id}
-                    variant="track"
-                    title={track.title}
-                    subtitle={track.reciter?.name || track.category?.name}
-                    imageUri={track.cover_url}
-                    scholarAvatarUri={track.reciter?.avatar_url}
-                    categoryHint={track.category?.slug || track.category?.name}
-                    compact={!isDesktop}
-                    isPlaying={
-                      playback.currentTrack?.id === track.id && playback.isPlaying
-                    }
-                    onPress={() => onNavigate(`/track/${encodeURIComponent(track.id)}`)}
-                    onPlayPress={() => handleTrackPlay(track, pickedForYouTracks)}
-                    onContextMenu={(e) =>
-                      onOpenMenu(track, { x: e.clientX, y: e.clientY })
-                    }
-                  />
-                </ObservedShelfSlot>
-              ))}
-            </HorizontalShelf>
-          ) : null}
-
-          {/* Optional Recently Played — ONLY shown when >= 5 clean items so Home never has empty black space */}
-          {recentTracks.length >= 5 ? (
-            <HorizontalShelf
-              title="Recently Played"
-              onShowAll={() => onNavigate('/library')}
-            >
-              {recentTracks.map((track) => (
-                <EncoreCard
-                  key={`recent-${track.id}`}
-                  seedId={track.id}
-                  variant="track"
-                  title={track.title}
-                  subtitle={track.reciter?.name || track.category?.name}
-                  imageUri={track.cover_url}
-                  scholarAvatarUri={track.reciter?.avatar_url}
-                  categoryHint={track.category?.slug || track.category?.name}
-                  compact={!isDesktop}
-                  isPlaying={
-                    playback.currentTrack?.id === track.id && playback.isPlaying
-                  }
-                  onPress={() => onNavigate(`/track/${encodeURIComponent(track.id)}`)}
-                  onPlayPress={() => handleTrackPlay(track, recentTracks)}
-                  onContextMenu={(e) =>
-                    onOpenMenu(track, { x: e.clientX, y: e.clientY })
-                  }
+                      />
+                    ))}
+                  </div>
+                </>
+              ) : trendingNowTracks.length > 0 ? (
+                <TrendingNowShelf
+                  tracks={trendingNowTracks}
+                  loading={isCatalogLoading && trendingNowTracks.length === 0}
+                  currentTrackId={playback.currentTrack?.id}
+                  isPlaying={playback.isPlaying}
+                  onPlayTrack={handleTrackPlay}
+                  onOpenMenu={onOpenMenu}
                 />
-              ))}
-            </HorizontalShelf>
-          ) : null}
+              ) : null}
 
-          {/* 2. Row 1: Trending Bayans & Recitations (10 Distinct Square Covers, Max 1 Per Scholar) */}
-          {bayanAndTrending.length >= minShelfItems ? (
-            <HorizontalShelf
-              title="Trending Bayans & Recitations"
-              onShowAll={() => onNavigate('/bayans')}
-            >
-              {bayanAndTrending.map((track) => (
-                <EncoreCard
-                  key={track.id}
-                  seedId={track.id}
-                  variant="track"
-                  title={track.title}
-                  subtitle={track.reciter?.name || track.album_or_collection}
-                  imageUri={track.cover_url}
-                  scholarAvatarUri={track.reciter?.avatar_url}
-                  categoryHint={track.category?.slug || 'bayans'}
-                  compact={!isDesktop}
-                  isPlaying={
-                    playback.currentTrack?.id === track.id && playback.isPlaying
-                  }
-                  onPress={() => onNavigate(`/track/${encodeURIComponent(track.id)}`)}
-                  onPlayPress={() => handleTrackPlay(track, bayanAndTrending)}
-                  onContextMenu={(e) =>
-                    onOpenMenu(track, { x: e.clientX, y: e.clientY })
-                  }
-                />
-              ))}
-            </HorizontalShelf>
-          ) : null}
+              {/* 3. Dynamic Temporal / Personalized Shelf */}
+              {primaryRecShelf && primaryRecShelf.tracks.length >= minShelfItems ? (
+                <HorizontalShelf
+                  title={primaryRecShelf.title}
+                  onShowAll={() => onNavigate('/search')}
+                >
+                  {primaryRecShelf.tracks.map((track, idx) => (
+                    <ObservedShelfSlot
+                      key={`rec-${primaryRecShelf.id}-${track.id}`}
+                      track={track}
+                      shelfId={primaryRecShelf.id}
+                      position={idx}
+                    >
+                      <EncoreCard
+                        seedId={track.id}
+                        variant="track"
+                        title={track.title}
+                        subtitle={track.reciter?.name || track.category?.name}
+                        imageUri={track.cover_url}
+                        scholarAvatarUri={track.reciter?.avatar_url}
+                        categoryHint={track.category?.slug || track.category?.name}
+                        compact={!isDesktop}
+                        isPlaying={
+                          playback.currentTrack?.id === track.id && playback.isPlaying
+                        }
+                        onPress={() => onNavigate(`/track/${encodeURIComponent(track.id)}`)}
+                        onPlayPress={() => handleTrackPlay(track, primaryRecShelf.tracks)}
+                        onContextMenu={(e) =>
+                          onOpenMenu(track, { x: e.clientX, y: e.clientY })
+                        }
+                      />
+                    </ObservedShelfSlot>
+                  ))}
+                </HorizontalShelf>
+              ) : null}
 
-          {/* 3. Row 2: Popular Scholars & Qaris (10 CIRCULAR Portraits — Breaks Visual Monotony) */}
-          {featuredReciters.length >= minShelfItems ? (
-            <HorizontalShelf
-              title="Popular Scholars & Qaris"
-              onShowAll={() => onNavigate('/scholars')}
-            >
-              {featuredReciters.slice(0, 10).map((reciter) => {
-                const recTracks = tracksByReciter.get(reciter.id) || [];
-                const isPlayingReciter =
-                  playback.isPlaying &&
-                  playback.currentTrack?.reciter_id === reciter.id;
-                return (
-                  <EncoreCard
-                    key={reciter.id}
-                    seedId={reciter.id}
-                    variant="scholar"
-                    categoryHint={reciter.slug}
-                    shape="circle"
-                    title={reciter.name}
-                    subtitle="Scholar"
-                    imageUri={resolveScholarAvatar(reciter)}
-                    compact={!isDesktop}
-                    isPlaying={isPlayingReciter}
-                    onPress={() =>
-                      onNavigate(`/scholar/${encodeURIComponent(reciter.slug)}`)
-                    }
-                    onPlayPress={
-                      recTracks.length > 0
-                        ? () => handleTrackPlay(recTracks[0], recTracks)
-                        : undefined
-                    }
-                  />
-                );
-              })}
-            </HorizontalShelf>
-          ) : null}
+              {/* 4. Personalized "Picked For You" shelf */}
+              {pickedForYouTracks.length >= minShelfItems ? (
+                <HorizontalShelf
+                  title="Picked For You"
+                  onShowAll={() => onNavigate('/library')}
+                >
+                  {pickedForYouTracks.map((track, idx) => (
+                    <ObservedShelfSlot
+                      key={`picked-${track.id}`}
+                      track={track}
+                      shelfId="picked-for-you"
+                      position={idx}
+                    >
+                      <EncoreCard
+                        seedId={track.id}
+                        variant="track"
+                        title={track.title}
+                        subtitle={track.reciter?.name || track.category?.name}
+                        imageUri={track.cover_url}
+                        scholarAvatarUri={track.reciter?.avatar_url}
+                        categoryHint={track.category?.slug || track.category?.name}
+                        compact={!isDesktop}
+                        isPlaying={
+                          playback.currentTrack?.id === track.id && playback.isPlaying
+                        }
+                        onPress={() => onNavigate(`/track/${encodeURIComponent(track.id)}`)}
+                        onPlayPress={() => handleTrackPlay(track, pickedForYouTracks)}
+                        onContextMenu={(e) =>
+                          onOpenMenu(track, { x: e.clientX, y: e.clientY })
+                        }
+                      />
+                    </ObservedShelfSlot>
+                  ))}
+                </HorizontalShelf>
+              ) : null}
 
-          {/* 4. Row 3: Popular Series & Complete Quran (10 Distinct Square Covers) */}
-          {quranAndSeries.length >= minShelfItems ? (
-            <HorizontalShelf
-              title="Popular Series & Complete Quran"
-              onShowAll={() => onNavigate('/quran')}
-            >
-              {quranAndSeries.map((col) => {
-                const isPlayingCol =
-                  playback.isPlaying &&
-                  col.tracks.some((t) => t.id === playback.currentTrack?.id);
-                return (
-                  <EncoreCard
-                    key={col.slug}
-                    seedId={col.slug}
-                    variant="track"
-                    title={col.title}
-                    subtitle={`${col.subtitle} · ${col.tracks.length} ${col.tracks.length === 1 ? 'track' : 'tracks'}`}
-                    imageUri={col.tracks[0]?.cover_url || null}
-                    scholarAvatarUri={col.tracks[0]?.reciter?.avatar_url || col.cover}
-                    categoryHint="quran"
-                    compact={!isDesktop}
-                    isPlaying={isPlayingCol}
-                    onPress={() =>
-                      onNavigate(`/collection/${encodeURIComponent(col.slug)}`)
-                    }
-                    onPlayPress={() => handleTrackPlay(col.tracks[0], col.tracks)}
-                  />
-                );
-              })}
-            </HorizontalShelf>
-          ) : null}
+              {/* 5. Recently Played */}
+              {recentTracks.length >= 5 ? (
+                <HorizontalShelf
+                  title="Recently Played"
+                  onShowAll={() => onNavigate('/library')}
+                >
+                  {recentTracks.map((track) => (
+                    <EncoreCard
+                      key={`recent-${track.id}`}
+                      seedId={track.id}
+                      variant="track"
+                      title={track.title}
+                      subtitle={track.reciter?.name || track.category?.name}
+                      imageUri={track.cover_url}
+                      scholarAvatarUri={track.reciter?.avatar_url}
+                      categoryHint={track.category?.slug || track.category?.name}
+                      compact={!isDesktop}
+                      isPlaying={
+                        playback.currentTrack?.id === track.id && playback.isPlaying
+                      }
+                      onPress={() => onNavigate(`/track/${encodeURIComponent(track.id)}`)}
+                      onPlayPress={() => handleTrackPlay(track, recentTracks)}
+                      onContextMenu={(e) =>
+                        onOpenMenu(track, { x: e.clientX, y: e.clientY })
+                      }
+                    />
+                  ))}
+                </HorizontalShelf>
+              ) : null}
 
-          {/* 5. Row 4: 24/7 Haramain & Scholar Radios (10 Colorful Spotify-Style Radio Cards) */}
-          {radioShelfItems.length >= minShelfItems ? (
-            <HorizontalShelf
-              title="24/7 Haramain & Scholar Radios"
-              onShowAll={() => onNavigate('/radios')}
-            >
-              {radioShelfItems.map((item, idx) => {
-                const isPlayingThis = item.isLive && item.liveStream
-                  ? playback.isPlaying &&
-                    playback.currentTrack?.id === `live-${item.liveStream.id}`
-                  : Boolean(
-                      item.reciter &&
-                        playback.isPlaying &&
-                        playback.currentTrack?.reciter_id === item.reciter.id
+              {/* 6. Trending Bayans & Recitations */}
+              {bayanAndTrending.length >= minShelfItems ? (
+                <HorizontalShelf
+                  title="Trending Bayans & Recitations"
+                  onShowAll={() => onNavigate('/bayans')}
+                >
+                  {bayanAndTrending.map((track) => (
+                    <EncoreCard
+                      key={track.id}
+                      seedId={track.id}
+                      variant="track"
+                      title={track.title}
+                      subtitle={track.reciter?.name || track.album_or_collection}
+                      imageUri={track.cover_url}
+                      scholarAvatarUri={track.reciter?.avatar_url}
+                      categoryHint={track.category?.slug || 'bayans'}
+                      compact={!isDesktop}
+                      isPlaying={
+                        playback.currentTrack?.id === track.id && playback.isPlaying
+                      }
+                      onPress={() => onNavigate(`/track/${encodeURIComponent(track.id)}`)}
+                      onPlayPress={() => handleTrackPlay(track, bayanAndTrending)}
+                      onContextMenu={(e) =>
+                        onOpenMenu(track, { x: e.clientX, y: e.clientY })
+                      }
+                    />
+                  ))}
+                </HorizontalShelf>
+              ) : null}
+
+              {/* 7. Popular Creators (Scholars & Qaris) */}
+              {featuredReciters.length >= minShelfItems ? (
+                <HorizontalShelf
+                  title="Popular Creators"
+                  onShowAll={() => onNavigate('/scholars')}
+                >
+                  {featuredReciters.slice(0, 10).map((reciter) => {
+                    const recTracks = tracksByReciter.get(reciter.id) || [];
+                    const isPlayingReciter =
+                      playback.isPlaying &&
+                      playback.currentTrack?.reciter_id === reciter.id;
+                    return (
+                      <EncoreCard
+                        key={reciter.id}
+                        seedId={reciter.id}
+                        variant="scholar"
+                        categoryHint={reciter.slug}
+                        shape="circle"
+                        title={reciter.name}
+                        subtitle="Scholar"
+                        imageUri={resolveScholarAvatar(reciter)}
+                        compact={!isDesktop}
+                        isPlaying={isPlayingReciter}
+                        onPress={() =>
+                          onNavigate(`/scholar/${encodeURIComponent(reciter.slug)}`)
+                        }
+                        onPlayPress={
+                          recTracks.length > 0
+                            ? () => handleTrackPlay(recTracks[0], recTracks)
+                            : undefined
+                        }
+                      />
                     );
+                  })}
+                </HorizontalShelf>
+              ) : null}
 
-                return (
-                  <RadioMixCard
-                    key={item.id}
-                    title={item.title}
-                    subtitle={item.subtitle}
-                    badge={item.badge}
-                    colorIndex={idx}
-                    imageUri={item.imageUri}
-                    circleItems={item.circleItems}
-                    categoryHint={item.categoryHint}
-                    isLive={item.isLive}
-                    isPlaying={isPlayingThis}
-                    compact={!isDesktop}
-                    onPress={() =>
-                      item.isLive ? handleRadioPlay(item) : onNavigate(item.targetPath)
-                    }
-                    onPlayPress={() => handleRadioPlay(item)}
-                  />
-                );
-              })}
-            </HorizontalShelf>
-          ) : null}
+              {/* 8. Popular Series & Complete Quran */}
+              {quranAndSeries.length >= minShelfItems ? (
+                <HorizontalShelf
+                  title="Popular Series & Complete Quran"
+                  onShowAll={() => onNavigate('/quran')}
+                >
+                  {quranAndSeries.map((col) => {
+                    const isPlayingCol =
+                      playback.isPlaying &&
+                      col.tracks.some((t) => t.id === playback.currentTrack?.id);
+                    return (
+                      <EncoreCard
+                        key={col.slug}
+                        seedId={col.slug}
+                        variant="track"
+                        title={col.title}
+                        subtitle={`${col.subtitle} · ${col.tracks.length} ${col.tracks.length === 1 ? 'track' : 'tracks'}`}
+                        imageUri={col.tracks[0]?.cover_url || null}
+                        scholarAvatarUri={col.tracks[0]?.reciter?.avatar_url || col.cover}
+                        categoryHint="quran"
+                        compact={!isDesktop}
+                        isPlaying={isPlayingCol}
+                        onPress={() =>
+                          onNavigate(`/collection/${encodeURIComponent(col.slug)}`)
+                        }
+                        onPlayPress={() => handleTrackPlay(col.tracks[0], col.tracks)}
+                      />
+                    );
+                  })}
+                </HorizontalShelf>
+              ) : null}
 
-          {/* 6. Row 5: Sunni Kutub · Classical Books (2:3 Portrait Covers) */}
-          {personalizedBooks.length >= minShelfItems ? (
+              {/* 9. 24/7 Haramain & Scholar Radios (Dull Matte Black, zero pastels) */}
+              {radioShelfItems.length >= minShelfItems ? (
+                <HorizontalShelf
+                  title="24/7 Haramain & Scholar Radios"
+                  onShowAll={() => onNavigate('/radios')}
+                >
+                  {radioShelfItems.map((item) => {
+                    const isPlayingThis = item.isLive && item.liveStream
+                      ? playback.isPlaying &&
+                        playback.currentTrack?.id === `live-${item.liveStream.id}`
+                      : Boolean(
+                          item.reciter &&
+                            playback.isPlaying &&
+                            playback.currentTrack?.reciter_id === item.reciter.id
+                        );
+
+                    return (
+                      <RadioMixCard
+                        key={item.id}
+                        title={item.title}
+                        subtitle={item.subtitle}
+                        badge={item.badge}
+                        imageUri={item.imageUri}
+                        circleItems={[
+                          {
+                            uri: item.imageUri,
+                            title: item.title,
+                            categoryHint: item.categoryHint,
+                            isPortrait: item.isPortrait,
+                          },
+                        ]}
+                        categoryHint={item.categoryHint}
+                        isLive={item.isLive}
+                        isPlaying={isPlayingThis}
+                        compact={!isDesktop}
+                        onPress={() =>
+                          item.isLive ? handleRadioPlay(item) : onNavigate(item.targetPath)
+                        }
+                        onPlayPress={() => handleRadioPlay(item)}
+                      />
+                    );
+                  })}
+                </HorizontalShelf>
+              ) : null}
+
+              {/* 10. Books */}
+              {personalizedBooks.length >= minShelfItems ? (
+                <HorizontalShelf
+                  title="Books"
+                  onShowAll={() => onNavigate('/books')}
+                >
+                  {personalizedBooks.slice(0, 16).map((book) => {
+                    const cleanTitle = normalizeBookTitle(book.title);
+                    const cleanAuthor = normalizeAuthorName(book.author?.name, 'Sunni Scholar');
+                    return (
+                      <EncoreCard
+                        key={book.id}
+                        seedId={book.id}
+                        variant="book"
+                        shape="portrait"
+                        title={cleanTitle}
+                        subtitle={`${cleanAuthor} · ${book.language}`}
+                        subject={book.category}
+                        imageUri={book.cover_url}
+                        categoryHint="books"
+                        compact={!isDesktop}
+                        onPress={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}
+                      />
+                    );
+                  })}
+                </HorizontalShelf>
+              ) : null}
+            </>
+          ) : activePill === 'quran' || activePill === 'bayans' || activePill === 'naats' ? (
+            <CategoryBrowseView
+              category={activePill}
+              onNavigate={onNavigate}
+              onPlayTrack={handleTrackPlay}
+              onOpenMenu={onOpenMenu}
+            />
+          ) : (
             <HorizontalShelf
-              title="Sunni Kutub · Classical Books"
+              title="Books"
               onShowAll={() => onNavigate('/books')}
             >
-              {personalizedBooks.slice(0, 16).map((book) => {
+              {personalizedBooks.slice(0, 20).map((book) => {
                 const cleanTitle = normalizeBookTitle(book.title);
                 const cleanAuthor = normalizeAuthorName(book.author?.name, 'Sunni Scholar');
                 return (
@@ -1366,7 +1050,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 );
               })}
             </HorizontalShelf>
-          ) : null}
+          )}
         </div>
       </div>
     );
@@ -1378,26 +1062,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       style={styles.nativeContainer}
       contentContainerStyle={styles.nativeContent}
     >
-      <View style={styles.nativeQuickGrid}>
-        {quickPicks.slice(0, 6).map((item) => (
-          <TouchableOpacity
-            key={item.id}
-            style={styles.nativeQuickTile}
-            onPress={() => onNavigate(item.targetPath)}
-          >
-            <SmartArtwork
-              uri={item.imageUri}
-              title={item.title}
-              categoryHint={item.categoryHint}
-              size={52}
-              borderRadius={0}
-            />
-            <Text style={styles.nativeQuickTitle} numberOfLines={2}>
-              {item.title}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      {trendingNowTracks.length > 0 ? (
+        <TrendingNowShelf
+          tracks={trendingNowTracks}
+          loading={isCatalogLoading && trendingNowTracks.length === 0}
+          currentTrackId={playback.currentTrack?.id}
+          isPlaying={playback.isPlaying}
+          onPlayTrack={handleTrackPlay}
+          onOpenMenu={onOpenMenu}
+        />
+      ) : null}
 
       {bayanAndTrending.length > 0 ? (
         <HorizontalShelf
@@ -1462,33 +1136,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 const styles = StyleSheet.create({
   nativeContainer: {
     flex: 1,
-    backgroundColor: ENCORE.bgBase,
+    backgroundColor: LAWAIH_TOKENS.bgCanvas,
   },
   nativeContent: {
     padding: 16,
     gap: 24,
     paddingBottom: 140,
-  },
-  nativeQuickGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  nativeQuickTile: {
-    width: '48.5%',
-    height: 52,
-    borderRadius: 4,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    overflow: 'hidden',
-    paddingRight: 8,
-  },
-  nativeQuickTitle: {
-    flex: 1,
-    marginLeft: 8,
-    color: ENCORE.textPrimary,
-    fontSize: 12.5,
-    fontWeight: '700',
   },
 });

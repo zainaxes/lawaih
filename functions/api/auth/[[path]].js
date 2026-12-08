@@ -1,17 +1,12 @@
+import { handleCorsPreflight, withCors } from '../../_cors.js';
+
 const SUPABASE_AUTH_FN = 'https://nnfziizfwyicqfddckyk.supabase.co/functions/v1/auth-password';
 
 export async function onRequest(context) {
   const { request, params } = context;
 
   if (request.method === 'OPTIONS') {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-      },
-    });
+    return handleCorsPreflight(request);
   }
 
   const incomingUrl = new URL(request.url);
@@ -42,11 +37,15 @@ export async function onRequest(context) {
     ...(hasBody ? { duplex: 'half' } : {}),
   });
 
-  return new Response(res.body, {
-    status: res.status,
-    headers: {
-      'Content-Type': res.headers.get('content-type') || 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-    },
-  });
+  return withCors(
+    request,
+    new Response(res.body, {
+      status: res.status,
+      headers: {
+        'Content-Type': res.headers.get('content-type') || 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    })
+  );
 }

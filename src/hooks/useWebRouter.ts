@@ -18,10 +18,21 @@ export type ParsedRoute =
   | { name: 'scholar'; slug: string }
   | { name: 'collection'; slug: string }
   | { name: 'track'; slug: string; startSec?: number }
+  | { name: 'embed_track'; id: string }
   | { name: 'playlist'; id: string }
-  | { name: 'library' }
+  | { name: 'library'; tab?: 'all' | 'offline' }
   | { name: 'offline' }
-  | { name: 'tool'; tool: 'salah' | 'tasbih' | 'hijri' }
+  | {
+      name: 'user_collection';
+      section: 'mixes' | 'playlists' | 'albums' | 'tracks' | 'books' | 'profiles' | 'saved';
+    }
+  | { name: 'upload' }
+  | { name: 'profile' }
+  | { name: 'courses' }
+  | { name: 'mobile_auth_return' }
+  | { name: 'creator_guidelines' }
+  | { name: 'user_profile'; handle: string }
+  | { name: 'tool'; tool: 'salah' | 'qibla' | 'tasbih' | 'hijri' }
   | { name: 'legal'; page: 'about' | 'privacy' | 'terms' | 'dmca' | 'contact' }
   | { name: 'category'; slug: string }
   | { name: 'lamhat'; clipId?: string }
@@ -114,9 +125,56 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   if (normalized === '/about-us') return { name: 'landing', page: 'about' };
   if (normalized === '/events') return { name: 'landing', page: 'events' };
   if (normalized === '/legal-notice') return { name: 'landing', page: 'legal' };
-  if (normalized === '/lamhat' || normalized === '/clips') {
-    const clipId = params.get('clip') || undefined;
+  if (
+    normalized === '/lamhat' ||
+    normalized === '/clips' ||
+    normalized.startsWith('/clips/') ||
+    normalized.startsWith('/lamhat/')
+  ) {
+    const pathClipId = normalized.startsWith('/clips/')
+      ? decodeURIComponent(normalized.slice('/clips/'.length)).trim()
+      : normalized.startsWith('/lamhat/')
+      ? decodeURIComponent(normalized.slice('/lamhat/'.length)).trim()
+      : '';
+    const clipId = pathClipId || params.get('clip') || undefined;
     return { name: 'lamhat', clipId };
+  }
+  if (normalized === '/liked') {
+    return { name: 'user_collection', section: 'tracks' };
+  }
+  if (normalized === '/auth/mobile-return') {
+    return { name: 'mobile_auth_return' };
+  }
+  if (normalized === '/profile') {
+    return { name: 'profile' };
+  }
+  if (normalized === '/courses') {
+    return { name: 'courses' };
+  }
+  if (normalized === '/upload') {
+    return { name: 'upload' };
+  }
+  if (normalized === '/creator-guidelines') {
+    return { name: 'creator_guidelines' };
+  }
+  if (normalized.startsWith('/profile/')) {
+    const rawHandle = decodeURIComponent(normalized.slice(9)).replace(/^@+/, '');
+    if (rawHandle) return { name: 'user_profile', handle: rawHandle };
+  }
+  if (normalized.startsWith('/collection/')) {
+    const sub = decodeURIComponent(normalized.slice(12)).toLowerCase();
+    if (
+      sub === 'mixes' ||
+      sub === 'playlists' ||
+      sub === 'albums' ||
+      sub === 'tracks' ||
+      sub === 'books' ||
+      sub === 'profiles' ||
+      sub === 'saved'
+    ) {
+      return { name: 'user_collection', section: sub };
+    }
+    return { name: 'collection', slug: decodeURIComponent(normalized.slice(12)) };
   }
   if (normalized === '/search') {
     return { name: 'search', query: params.get('q') || '' };
@@ -154,6 +212,10 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   if (normalized === '/admin/mlops') return { name: 'admin_mlops' };
   if (normalized === '/download') return { name: 'download' };
   if (normalized === '/import') return { name: 'import' };
+  if (normalized.startsWith('/embed/track/')) {
+    const id = decodeURIComponent(normalized.slice('/embed/track/'.length)).trim();
+    if (id) return { name: 'embed_track', id };
+  }
   if (normalized.startsWith('/track/') || normalized.startsWith('/t/')) {
     const prefixLen = normalized.startsWith('/t/') ? 3 : 7;
     const rawT = params.get('t');
@@ -164,10 +226,15 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   if (normalized.startsWith('/playlist/')) {
     return { name: 'playlist', id: decodeURIComponent(normalized.slice(10)) };
   }
-  if (normalized === '/library') return { name: 'library' };
+  if (normalized === '/library') {
+    return { name: 'library', tab: params.get('tab') === 'offline' ? 'offline' : 'all' };
+  }
   if (normalized === '/offline') return { name: 'offline' };
   if (normalized === '/settings') return { name: 'settings' };
-  if (normalized === '/tools/salah') return { name: 'tool', tool: 'salah' };
+  if (normalized === '/tools' || normalized === '/tools/salah') {
+    return { name: 'tool', tool: 'salah' };
+  }
+  if (normalized === '/tools/qibla') return { name: 'tool', tool: 'qibla' };
   if (normalized === '/tools/tasbih') return { name: 'tool', tool: 'tasbih' };
   if (normalized === '/tools/hijri') return { name: 'tool', tool: 'hijri' };
   if (normalized === '/about') return { name: 'legal', page: 'about' };

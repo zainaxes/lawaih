@@ -33,7 +33,15 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
 
-  const { catalog, playback, playTrack, startTrackMix, createPlaylist } = useLawaih();
+  const {
+    catalog,
+    playback,
+    playTrack,
+    startTrackMix,
+    createPlaylist,
+    isCollectionItemSaved,
+    toggleSaveCollectionItem,
+  } = useLawaih();
 
   const [release, setRelease] = useState<Release | null>(null);
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -294,6 +302,57 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
               >
                 <Ionicons name="radio-outline" size={16} color={LAWAIH_TOKENS.accentPrimaryHover} />
                 <span>Start mix</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  toggleSaveCollectionItem('saved_album', 'release', release.id, {
+                    title: release.title,
+                    slug: release.slug,
+                    cover_url: release.cover_url,
+                    creator_name: release.creator?.name,
+                  })
+                }
+                style={{
+                  height: 38,
+                  padding: '0 16px',
+                  borderRadius: 9999,
+                  border: `1px solid ${
+                    isCollectionItemSaved('saved_album', 'release', release.id)
+                      ? LAWAIH_TOKENS.accentPrimaryHover
+                      : 'rgba(229, 229, 231, 0.16)'
+                  }`,
+                  backgroundColor: isCollectionItemSaved('saved_album', 'release', release.id)
+                    ? 'rgba(52, 136, 136, 0.18)'
+                    : 'transparent',
+                  color: LAWAIH_TOKENS.textPrimary,
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Ionicons
+                  name={
+                    isCollectionItemSaved('saved_album', 'release', release.id)
+                      ? 'bookmark'
+                      : 'bookmark-outline'
+                  }
+                  size={16}
+                  color={
+                    isCollectionItemSaved('saved_album', 'release', release.id)
+                      ? LAWAIH_TOKENS.accentPrimaryHover
+                      : LAWAIH_TOKENS.textPrimary
+                  }
+                />
+                <span>
+                  {isCollectionItemSaved('saved_album', 'release', release.id)
+                    ? 'Saved'
+                    : 'Save Album'}
+                </span>
               </button>
 
               <button

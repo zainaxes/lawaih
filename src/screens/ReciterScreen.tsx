@@ -29,6 +29,7 @@ import {
   submitModerationReport,
 } from '../services/creatorService';
 import { Book, Reciter, Track } from '../types/catalog';
+import { buildQariMushafTracks } from '../services/quranReciterCatalog';
 import { SmartArtwork } from '../components/SmartArtwork';
 import { EncoreCard } from '../components/encore/EncoreCard';
 import { EncoreTrackRow } from '../components/encore/EncoreTrackRow';
@@ -162,6 +163,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
   useEffect(() => {
     let active = true;
     if (!reciter) {
+      setLoading(false);
       setRemoteTracks([]);
       setExactTrackCount(null);
       setScholarRemoteBooks([]);
@@ -170,14 +172,18 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
       return;
     }
     setLoading(true);
+    let timeoutId: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+      if (active) setLoading(false);
+    }, 6500);
+
     Promise.all([
       searchTracksPaginated({
         reciterId: reciter.id,
         limit: PAGE_SIZE,
         offset: 0,
         snapshot: catalog,
-      }),
-      fetchExactReciterTrackCount(reciter.id),
+      }).catch(() => ({ tracks: [] as Track[], hasMore: false })),
+      fetchExactReciterTrackCount(reciter.id).catch(() => null),
       searchBooksPaginated({
         query: reciter.name,
         limit: 16,
@@ -187,9 +193,9 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
     ])
       .then(([res, exactCount, booksRes]) => {
         if (!active) return;
-        setRemoteTracks(res.tracks);
-        setHasMoreTracks(res.hasMore);
-        setTracksOffset(res.tracks.length);
+        setRemoteTracks(res.tracks || []);
+        setHasMoreTracks(Boolean(res.hasMore));
+        setTracksOffset((res.tracks || []).length);
         setExactTrackCount(typeof exactCount === 'number' ? exactCount : null);
         setScholarRemoteBooks(booksRes.books || []);
       })
@@ -203,10 +209,15 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
         }
       })
       .finally(() => {
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+          timeoutId = null;
+        }
         if (active) setLoading(false);
       });
     return () => {
       active = false;
+      if (timeoutId) clearTimeout(timeoutId);
     };
   }, [reciter?.id, reciter?.name, catalog]);
 
@@ -240,7 +251,9 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
       .filter((t) => t.reciter_id === reciter.id)
       .forEach((t) => map.set(t.id, t));
     remoteTracks.forEach((t) => map.set(t.id, t));
-    return Array.from(map.values());
+    const merged = Array.from(map.values());
+    if (merged.length > 0) return merged;
+    return buildQariMushafTracks(reciter);
   }, [catalog, reciter, remoteTracks]);
 
   const collections = useMemo(() => {

@@ -18,10 +18,12 @@ import {
 import { useLawaih } from '../context/LawaihContext';
 import {
   normalizeCategoryDedupKey,
+  rankTrackForSearch,
   searchBooksPaginated,
   searchCatalogLocal,
   searchTracksPaginated,
 } from '../services/catalogService';
+import { searchQariMushafCatalog } from '../services/quranReciterCatalog';
 import { getCategoryThumbnail } from '../data/categoryThumbnails';
 import { Book, Reciter, Track } from '../types/catalog';
 import { SmartArtwork } from '../components/SmartArtwork';
@@ -34,6 +36,7 @@ import {
   recommendationSdk,
 } from '../services/recommendationSdk';
 import { getCanonicalScholarAvatar, normalizeBookTitle } from '../utils/catalogHygiene';
+import { normalizeIslamicText, scoreIslamicMatch } from '../utils/islamicTextNormalize';
 import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface SearchScreenProps {
@@ -50,7 +53,7 @@ const FALLBACK_BROWSE_TILES = [
   { slug: 'bayans', name: 'Bayans & Lectures' },
   { slug: 'naats', name: 'Naat Sharif' },
   { slug: 'nasheeds', name: 'Nasheeds' },
-  { slug: 'books', name: 'Sunni Kutub' },
+  { slug: 'books', name: 'Books' },
   { slug: 'radios', name: '24/7 Live Radios' },
   { slug: 'azkar', name: 'Dua & Azkar' },
   { slug: 'offline', name: 'Offline Library' },
@@ -169,7 +172,12 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
   const catalogRef = useRef(catalog);
   catalogRef.current = catalog;
 
-  // Instant local results + timed-out remote refinement (NEVER stuck on skeleton loader)
+  // Reset active tab when query changes so sticky empty tabs never blank out
+  useEffect(() => {
+    setFilter('all');
+  }, [trimmed]);
+
+  // Unified local + remote search so tab counts (Tracks, Scholars, Books) settle atomically
   useEffect(() => {
     if (!trimmed) {
       setTracks([]);
@@ -183,30 +191,40 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
     let cancelled = false;
     const snap = catalogRef.current;
 
-    // Immediately show local matches if available so UI never stalls
-    if (snap) {
-      const local = searchCatalogLocal(snap, trimmed);
-      const localTracks = Array.isArray(local?.tracks) ? local.tracks : [];
-      const qLower = trimmed.toLowerCase();
-      const localBooks = (snap.books || []).filter(
-        (b) =>
-          (b.title || '').toLowerCase().includes(qLower) ||
-          (b.author?.name || '').toLowerCase().includes(qLower) ||
-          (b.category || '').toLowerCase().includes(qLower)
-      );
-      if (localTracks.length > 0 || localBooks.length > 0) {
-        setTracks(localTracks.slice(0, 40));
-        setTracksHasMore(localTracks.length > 40);
-        setRemoteBooks(localBooks.slice(0, 24));
-        setBooksHasMore(localBooks.length > 24);
-        setLoading(false);
-      } else {
-        setLoading(true);
-      }
-    } else {
-      setLoading(true);
+    // Clear stale results from the previous query immediately while searching
+    setTracks([]);
+    setRemoteBooks([]);
+    setTracksHasMore(false);
+    setBooksHasMore(false);
+
+    const localSearch = snap
+      ? searchCatalogLocal(snap, trimmed)
+      : { tracks: [] as Track[], reciters: [] as Reciter[] };
+    const localTracks = Array.isArray(localSearch?.tracks) ? localSearch.tracks : [];
+    const localBooks = (snap?.books || [])
+      .map((b) => ({
+        book: b,
+        score: scoreIslamicMatch(
+          `${b.title} ${b.author?.name || ''} ${b.category || ''} ${b.language || ''}`,
+          trimmed
+        ),
+      }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((x) => x.book);
+
+    const isOffline =
+      Platform.OS === 'web' && typeof navigator !== 'undefined' && !navigator.onLine;
+    if (isOffline && snap) {
+      setTracks(localTracks.slice(0, 40));
+      setTracksHasMore(localTracks.length > 40);
+      setRemoteBooks(localBooks.slice(0, 24));
+      setBooksHasMore(localBooks.length > 24);
+      setLoading(false);
+      return;
     }
 
+    setLoading(true);
     const timer = setTimeout(() => {
       const activeSnap = catalogRef.current;
       Promise.all([
@@ -215,41 +233,63 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
           limit: 40,
           offset: 0,
           snapshot: activeSnap,
-        }).catch(() => ({ tracks: [] as Track[], hasMore: false })),
+        }).catch(() => ({ tracks: localTracks.slice(0, 40), hasMore: localTracks.length > 40 })),
         searchBooksPaginated({
           query: trimmed,
           limit: 24,
           offset: 0,
           snapshot: activeSnap,
-        }).catch(() => ({ books: [] as Book[], hasMore: false })),
+        }).catch(() => ({
+          books: localBooks.slice(0, 24),
+          hasMore: localBooks.length > 24,
+        })),
       ])
         .then(([trackRes, bookRes]) => {
-          if (!cancelled) {
-            if (trackRes.tracks.length > 0 || !activeSnap) {
-              setTracks(trackRes.tracks);
-              setTracksHasMore(Boolean(trackRes.hasMore));
+          if (cancelled) return;
+          const qariMushafMatches = searchQariMushafCatalog(
+            trimmed,
+            activeSnap?.reciters || [],
+            32
+          );
+          const seenTracks = new Set<string>();
+          const seenSurahPairs = new Set<string>();
+          const mergedTracks: Track[] = [];
+          for (const t of [...trackRes.tracks, ...localTracks, ...qariMushafMatches]) {
+            if (!t?.id || seenTracks.has(t.id)) continue;
+            if (t.reciter_id && t.surah_number != null) {
+              const pairKey = `${t.reciter_id}::${t.surah_number}`;
+              if (seenSurahPairs.has(pairKey)) continue;
+              seenSurahPairs.add(pairKey);
             }
-            if (bookRes.books.length > 0 || !activeSnap) {
-              setRemoteBooks(bookRes.books);
-              setBooksHasMore(Boolean(bookRes.hasMore));
-            }
+            seenTracks.add(t.id);
+            mergedTracks.push(t);
           }
+
+          mergedTracks.sort(
+            (a, b) => rankTrackForSearch(b, trimmed) - rankTrackForSearch(a, trimmed)
+          );
+
+          const seenBooks = new Set<string>();
+          const mergedBooks: Book[] = [];
+          for (const b of [...bookRes.books, ...localBooks]) {
+            if (!b?.id || seenBooks.has(b.id)) continue;
+            seenBooks.add(b.id);
+            mergedBooks.push(b);
+          }
+
+          setTracks(mergedTracks.slice(0, 40));
+          setTracksHasMore(Boolean(trackRes.hasMore) || mergedTracks.length > 40);
+          setRemoteBooks(mergedBooks.slice(0, 24));
+          setBooksHasMore(Boolean(bookRes.hasMore) || mergedBooks.length > 24);
         })
         .finally(() => {
           if (!cancelled) setLoading(false);
         });
-    }, 180);
-
-    const historyTimer = setTimeout(() => {
-      if (!cancelled && trimmed.length >= 2) {
-        saveRecentSearch(trimmed);
-      }
-    }, 1200);
+    }, 120);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
-      clearTimeout(historyTimer);
     };
   }, [trimmed]);
 
@@ -295,7 +335,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
 
   const matchedReciters = useMemo<Reciter[]>(() => {
     if (!trimmed) return [];
-    const norm = (s: string) =>
+    const normAlias = (s: string) =>
       String(s || '')
         .toLowerCase()
         .replace(/\b(mishari|meshary)\b/g, 'mishary')
@@ -303,55 +343,84 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
         .replace(/\b(sudaes|assudais|alsudaes)\b/g, 'sudais')
         .replace(/\b(husary)\b/g, 'hussary')
         .replace(/\b(minshavi)\b/g, 'minshawi');
-    const q = norm(trimmed);
-    const byId = new Map<string, Reciter>();
+    const qAlias = normAlias(trimmed);
+    const scored = new Map<string, { reciter: Reciter; score: number }>();
 
-    for (const r of catalog?.reciters || []) {
-      const hay = norm(`${r.name} ${r.slug.replace(/-/g, ' ')} ${r.bio || ''}`);
-      if (hay.includes(q)) {
-        byId.set(r.id, r);
+    const evaluateReciter = (r: Reciter) => {
+      const hay = `${r.name} ${(r.slug || '').replace(/-/g, ' ')} ${r.bio || ''}`;
+      let score = scoreIslamicMatch(hay, trimmed);
+      if (score === 0 && normAlias(hay).includes(qAlias)) {
+        score = 0.8;
       }
-    }
+      if (score > 0) {
+        const existing = scored.get(r.id);
+        if (!existing || score > existing.score) {
+          scored.set(r.id, { reciter: r, score });
+        }
+      }
+    };
+
+    for (const r of catalog?.reciters || []) evaluateReciter(r);
     for (const t of tracks) {
-      const r = t.reciter;
-      if (!r || byId.has(r.id)) continue;
-      const hay = norm(`${r.name} ${(r.slug || '').replace(/-/g, ' ')} ${r.bio || ''}`);
-      if (hay.includes(q)) {
-        byId.set(r.id, r);
+      if (t.reciter) {
+        if (!scored.has(t.reciter.id)) {
+          const recHay = `${t.reciter.name} ${(t.reciter.slug || '').replace(/-/g, ' ')} ${t.title}`;
+          const recScore = Math.max(
+            scoreIslamicMatch(recHay, trimmed),
+            normAlias(recHay).includes(qAlias) ? 0.7 : 0
+          );
+          if (recScore > 0) scored.set(t.reciter.id, { reciter: t.reciter, score: recScore });
+        }
       }
     }
-    return Array.from(byId.values());
+
+    return Array.from(scored.values())
+      .sort((a, b) => b.score - a.score)
+      .map((x) => x.reciter);
   }, [trimmed, catalog, tracks]);
 
   const matchedBooks = useMemo<Book[]>(() => {
     if (!trimmed) return [];
-    const byId = new Map<string, Book>();
-    remoteBooks.forEach((b) => byId.set(b.id, b));
+    const byId = new Map<string, { book: Book; score: number }>();
+    remoteBooks.forEach((b, idx) =>
+      byId.set(b.id, { book: b, score: 1 - idx * 0.001 })
+    );
     if (catalog) {
-      const q = trimmed.toLowerCase();
       catalog.books.forEach((b) => {
-        if (
-          b.title.toLowerCase().includes(q) ||
-          (b.author?.name || '').toLowerCase().includes(q) ||
-          (b.category || '').toLowerCase().includes(q) ||
-          (b.language || '').toLowerCase().includes(q)
-        ) {
-          if (!byId.has(b.id)) byId.set(b.id, b);
+        const score = scoreIslamicMatch(
+          `${b.title} ${b.author?.name || ''} ${b.category || ''} ${b.language || ''}`,
+          trimmed
+        );
+        if (score > 0 && !byId.has(b.id)) {
+          byId.set(b.id, { book: b, score });
         }
       });
     }
-    return Array.from(byId.values());
+    return Array.from(byId.values())
+      .sort((a, b) => b.score - a.score)
+      .map((x) => x.book);
   }, [trimmed, catalog, remoteBooks]);
 
   const browseTiles = useMemo(() => {
     const rawCats = catalog?.categories || [];
     const seenKeys = new Set<string>();
-    const dedupedCats = rawCats.filter((cat) => {
-      const k = normalizeCategoryDedupKey(cat.slug, cat.name);
-      if (k && seenKeys.has(k)) return false;
-      if (k) seenKeys.add(k);
-      return true;
-    });
+    const dedupedCats = rawCats
+      .filter((cat) => {
+        const k = normalizeCategoryDedupKey(cat.slug, cat.name);
+        if (k && seenKeys.has(k)) return false;
+        if (k) seenKeys.add(k);
+        return true;
+      })
+      .map((cat) => {
+        const k = normalizeCategoryDedupKey(cat.slug, cat.name);
+        if (k === 'radios') {
+          return { ...cat, slug: 'radios', name: '24/7 Live Radios' };
+        }
+        if (cat.slug === 'books' || /kutub/i.test(cat.name)) {
+          return { ...cat, name: 'Books' };
+        }
+        return cat;
+      });
 
     const baseList =
       dedupedCats.length > 0
@@ -410,12 +479,12 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
     });
   }, [catalog]);
 
-  // Determine Top Result (prefer exact scholar match, else first track, else first book)
+  // Determine Top Result (prefer normalized prefix scholar match, else first track, else first book)
   const topResult = useMemo(() => {
     if (!trimmed) return null;
-    const q = trimmed.toLowerCase();
+    const qNorm = normalizeIslamicText(trimmed);
     const strongReciter = matchedReciters.find((r) =>
-      r.name.toLowerCase().startsWith(q)
+      normalizeIslamicText(r.name).startsWith(qNorm)
     );
     if (strongReciter) {
       return { kind: 'reciter' as const, item: strongReciter };
@@ -433,6 +502,15 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
   }, [trimmed, matchedReciters, tracks, matchedBooks]);
 
   const totalResults = tracks.length + matchedReciters.length + matchedBooks.length;
+
+  // Persist Recent Searches ONLY after confirming the query produced real results
+  useEffect(() => {
+    if (loading || trimmed.length < 2 || totalResults === 0) return;
+    const t = setTimeout(() => {
+      saveRecentSearch(trimmed);
+    }, 800);
+    return () => clearTimeout(t);
+  }, [loading, trimmed, totalResults]);
 
   const handlePlayTopResult = () => {
     if (!topResult) return;
@@ -880,14 +958,14 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
               })}
             </div>
 
-            {/* Top Split: Responsive Top Result Card + Top 4 Tracks (stacks cleanly when center stage < 740px) */}
+            {/* Top Split: Responsive Top Result Card + Top 4 Tracks (stacks cleanly below 1024px) */}
             {filter === 'all' && topResult ? (
               <div
                 style={{
                   display: 'grid',
                   gridTemplateColumns:
-                    containerWidth >= 740
-                      ? 'minmax(280px, 340px) minmax(360px, 1fr)'
+                    width >= 1024 && containerWidth >= 760
+                      ? 'minmax(280px, 380px) minmax(0, 1fr)'
                       : 'minmax(0, 1fr)',
                   gap: 24,
                   alignItems: 'start',
@@ -895,7 +973,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                 }}
               >
                 {/* Left: Top Result Card */}
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <h2
                     style={{
                       margin: '0 0 12px',
@@ -1151,9 +1229,53 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
               </div>
             ) : null}
 
-            {/* Scholars Carousel */}
-            {(filter === 'all' || filter === 'scholars') &&
-            matchedReciters.length > 0 ? (
+            {/* Empty Tab Guard (if a user clicks a 0-count tab manually) */}
+            {filter !== 'all' &&
+            ((filter === 'tracks' && tracks.length === 0) ||
+              (filter === 'scholars' && matchedReciters.length === 0) ||
+              (filter === 'books' && matchedBooks.length === 0)) ? (
+              <div
+                style={{
+                  padding: '44px 20px',
+                  borderRadius: 12,
+                  backgroundColor: LAWAIH_TOKENS.bgSurface,
+                  border: `1px solid ${LAWAIH_TOKENS.borderSubtle}`,
+                  textAlign: 'center',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 10,
+                }}
+              >
+                <div style={{ color: LAWAIH_TOKENS.textHeading, fontSize: 17, fontWeight: 700 }}>
+                  No {filter} match &ldquo;{trimmed}&rdquo;
+                </div>
+                <div style={{ color: LAWAIH_TOKENS.textSubdued, fontSize: 13.5 }}>
+                  Try checking the All results tab or refining your query.
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFilter('all')}
+                  style={{
+                    marginTop: 4,
+                    height: 34,
+                    padding: '0 16px',
+                    borderRadius: 9999,
+                    border: 'none',
+                    backgroundColor: LAWAIH_TOKENS.accentPrimary,
+                    color: '#FFFFFF',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  View all results
+                </button>
+              </div>
+            ) : null}
+
+            {/* Scholars Carousel (All tab) / Responsive Grid (Scholars tab) */}
+            {filter === 'all' && matchedReciters.length > 0 ? (
               <HorizontalShelf title="Scholars & Qaris">
                 {matchedReciters.slice(0, 16).map((rec) => (
                   <EncoreCard
@@ -1173,9 +1295,42 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
               </HorizontalShelf>
             ) : null}
 
+            {filter === 'scholars' && matchedReciters.length > 0 ? (
+              <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <h2 style={{ margin: 0, color: LAWAIH_TOKENS.textHeading, fontSize: 20, fontWeight: 700 }}>
+                  Scholars &amp; Qaris
+                </h2>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: isDesktop
+                      ? 'repeat(auto-fill, minmax(170px, 1fr))'
+                      : 'repeat(2, minmax(0, 1fr))',
+                    gap: 20,
+                  }}
+                >
+                  {matchedReciters.map((rec) => (
+                    <EncoreCard
+                      key={rec.id}
+                      seedId={rec.id}
+                      variant="scholar"
+                      shape="circle"
+                      title={rec.name}
+                      subtitle="Scholar"
+                      imageUri={getCanonicalScholarAvatar(rec)}
+                      compact={!isDesktop}
+                      onPress={() =>
+                        onNavigate(`/scholar/${encodeURIComponent(rec.slug)}`)
+                      }
+                    />
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
             {/* Books Carousel or Full Grid */}
             {filter === 'all' && matchedBooks.length > 0 ? (
-              <HorizontalShelf title="Sunni Kutub · Books">
+              <HorizontalShelf title="Books">
                 {matchedBooks.slice(0, 16).map((book) => (
                   <EncoreCard
                     key={book.id}

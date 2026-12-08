@@ -12,7 +12,11 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
-import { deduplicateBooksList, searchBooksPaginated } from '../services/catalogService';
+import {
+  deduplicateBooksList,
+  getCachedBooksSearch,
+  searchBooksPaginated,
+} from '../services/catalogService';
 import { getAllBookProgress } from '../services/bookStorage';
 import { Book, BookProgress } from '../types/catalog';
 import { EncoreCard } from '../components/encore/EncoreCard';
@@ -46,23 +50,38 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
 
   const { catalog, isCatalogLoading, offlineBooks } = useLawaih();
 
-  const [subject, setSubject] = useState<string>(
-    initialSubject
-      ? SUBJECT_FILTERS.find(
-          (s) => s.toLowerCase() === initialSubject.toLowerCase()
-        ) || 'All'
-      : 'All'
+  const initialSubjectValue = initialSubject
+    ? SUBJECT_FILTERS.find(
+        (s) => s.toLowerCase() === initialSubject.toLowerCase()
+      ) || 'All'
+    : 'All';
+  const initialCachedBooks = useMemo(
+    () =>
+      getCachedBooksSearch({
+        query: '',
+        subject: initialSubjectValue,
+        language: 'All',
+        limit: PAGE_SIZE,
+        offset: 0,
+      }),
+    [initialSubjectValue]
   );
+
+  const [subject, setSubject] = useState<string>(initialSubjectValue);
   const [language, setLanguage] = useState<string>('All');
   const [query, setQuery] = useState<string>('');
-  const [remoteBooks, setRemoteBooks] = useState<Book[]>([]);
-  const [exactTotalCount, setExactTotalCount] = useState<number | null>(null);
-  const [hasMore, setHasMore] = useState<boolean>(false);
-  const [isFetchingBooks, setIsFetchingBooks] = useState<boolean>(false);
+  const [remoteBooks, setRemoteBooks] = useState<Book[]>(() => initialCachedBooks?.books || []);
+  const [exactTotalCount, setExactTotalCount] = useState<number | null>(() =>
+    typeof initialCachedBooks?.totalCount === 'number' ? initialCachedBooks.totalCount : null
+  );
+  const [hasMore, setHasMore] = useState<boolean>(() => Boolean(initialCachedBooks?.hasMore));
+  const [isFetchingBooks, setIsFetchingBooks] = useState<boolean>(() => !initialCachedBooks);
   const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
-  const [offset, setOffset] = useState<number>(0);
+  const [offset, setOffset] = useState<number>(() => initialCachedBooks?.books.length || 0);
   const [progressMap, setProgressMap] = useState<Record<string, BookProgress>>({});
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const catalogRef = useRef(catalog);
+  catalogRef.current = catalog;
 
   useEffect(() => {
     let active = true;
@@ -91,7 +110,28 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
 
   useEffect(() => {
     let cancelled = false;
+    const cachedHit = getCachedBooksSearch({
+      query: query.trim(),
+      subject,
+      language,
+      limit: PAGE_SIZE,
+      offset: 0,
+    });
+    if (cachedHit) {
+      setRemoteBooks(cachedHit.books);
+      setHasMore(cachedHit.hasMore);
+      setOffset(cachedHit.books.length);
+      setExactTotalCount(typeof cachedHit.totalCount === 'number' ? cachedHit.totalCount : null);
+      setIsFetchingBooks(false);
+      return;
+    }
+
     setIsFetchingBooks(true);
+    setRemoteBooks([]);
+    setExactTotalCount(null);
+    setHasMore(false);
+    setOffset(0);
+
     const timer = setTimeout(() => {
       searchBooksPaginated({
         query: query.trim(),
@@ -99,7 +139,7 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
         language,
         limit: PAGE_SIZE,
         offset: 0,
-        snapshot: catalog,
+        snapshot: catalogRef.current,
       })
         .then((res) => {
           if (cancelled) return;
@@ -125,7 +165,7 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, subject, language, catalog]);
+  }, [query, subject, language]);
 
   const handleLoadMore = async () => {
     if (isLoadingMore || !hasMore) return;
@@ -151,8 +191,14 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
   const languages = ['All', 'Arabic', 'Urdu', 'English'] as const;
 
   const filteredBooks = useMemo(() => {
+    const matchesLang = (book: Book) =>
+      language === 'All' || (book.language || '').trim().toLowerCase() === language.toLowerCase();
+
+    if (isFetchingBooks) {
+      return [];
+    }
     if (remoteBooks.length > 0 || !isFetchingBooks) {
-      return remoteBooks;
+      return remoteBooks.filter(matchesLang);
     }
     const q = query.trim().toLowerCase();
     return books.filter((book) => {
@@ -160,7 +206,7 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
         const hay = `${book.category || ''} ${book.title} ${book.description || ''}`.toLowerCase();
         if (!hay.includes(subject.toLowerCase())) return false;
       }
-      if (language !== 'All' && book.language.toLowerCase() !== language.toLowerCase()) {
+      if (!matchesLang(book)) {
         return false;
       }
       if (q) {
@@ -240,10 +286,10 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
                   letterSpacing: -0.8,
                 }}
               >
-                Sunni Kutub
+                Books
               </h1>
               <div style={{ color: ENCORE.textSecondary, fontSize: 13.5, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>
-                {(isCatalogLoading || isFetchingBooks) && filteredBooks.length === 0 ? (
+                {isFetchingBooks || (isCatalogLoading && filteredBooks.length === 0) ? (
                   <span
                     className="encore-skeleton"
                     style={{
@@ -601,7 +647,7 @@ export const BooksScreen: React.FC<BooksScreenProps> = ({
       contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 140 }}
       keyboardDismissMode="on-drag"
     >
-      <Text style={styles.nativeTitle}>Sunni Kutub</Text>
+      <Text style={styles.nativeTitle}>Books</Text>
       <TextInput
         style={styles.nativeSearch}
         value={query}

@@ -436,8 +436,36 @@ export function extractAudioDurationSec(file: File): Promise<number> {
   });
 }
 
+export function extractVideoMetadata(
+  file: File
+): Promise<{ durationSec: number; width: number; height: number }> {
+  return new Promise((resolve) => {
+    try {
+      const url = URL.createObjectURL(file);
+      const video = document.createElement('video');
+      video.preload = 'metadata';
+      video.muted = true;
+      video.playsInline = true;
+      video.onloadedmetadata = () => {
+        const durationSec = Number.isFinite(video.duration) ? Math.round(video.duration) : 0;
+        const width = video.videoWidth || 0;
+        const height = video.videoHeight || 0;
+        URL.revokeObjectURL(url);
+        resolve({ durationSec, width, height });
+      };
+      video.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve({ durationSec: 0, width: 0, height: 0 });
+      };
+      video.src = url;
+    } catch {
+      resolve({ durationSec: 0, width: 0, height: 0 });
+    }
+  });
+}
+
 export interface UploadMediaPayload {
-  kind: 'audio' | 'book';
+  kind: 'audio' | 'video' | 'book';
   file: File;
   title: string;
   nativeTitle?: string;
@@ -451,6 +479,8 @@ export interface UploadMediaPayload {
   collection?: string;
   description?: string;
   durationSec?: number;
+  uploadAsClip?: boolean;
+  videoPosterUrl?: string;
   surahNumber?: number;
   poetName?: string;
   kalamText?: string;
@@ -481,6 +511,8 @@ export function uploadMediaViaEdgeFunction(
     if (payload.collection) form.append('collection', payload.collection);
     if (payload.description) form.append('description', payload.description);
     if (payload.durationSec) form.append('durationSec', String(payload.durationSec));
+    if (payload.uploadAsClip !== undefined) form.append('uploadAsClip', String(payload.uploadAsClip));
+    if (payload.videoPosterUrl) form.append('videoPosterUrl', payload.videoPosterUrl);
     if (payload.surahNumber) form.append('surahNumber', String(payload.surahNumber));
     if (payload.poetName) form.append('poetName', payload.poetName);
     if (payload.kalamText) form.append('kalamText', payload.kalamText);

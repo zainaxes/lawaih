@@ -18,18 +18,23 @@ const ALLOWED_AUTH_ORIGINS = new Set([
   'https://creator.lawaih.zainaxes.com',
   'https://creators.lawaih.zainaxes.com',
   'https://lawaih.help-zyd.workers.dev',
+  'http://localhost',
+  'https://localhost',
   'http://localhost:3000',
   'http://localhost:8081',
   'http://127.0.0.1:3000',
   'capacitor://localhost',
   'ionic://localhost',
+  'tauri://localhost',
 ]);
 
 export function resolveAuthCorsOrigin(request) {
   const origin = request?.headers?.get?.('Origin') || '';
   if (!origin) return 'https://lawaih.zainaxes.com';
   if (ALLOWED_AUTH_ORIGINS.has(origin)) return origin;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(origin)) return origin;
   if (/^https:\/\/[a-z0-9-]+\.lawaih\.zainaxes\.com$/i.test(origin)) return origin;
+  if (/^https:\/\/[a-z0-9-]+\.lawaih(-creators)?\.pages\.dev$/i.test(origin)) return origin;
   if (/^https:\/\/ais-(dev|pre)-[a-z0-9-]+\.[a-z0-9.-]+\.run\.app$/i.test(origin)) return origin;
   return 'https://lawaih.zainaxes.com';
 }
@@ -41,8 +46,10 @@ export function buildAuthHeaders(request, extra = {}) {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Access-Control-Allow-Origin': resolveAuthCorsOrigin(request),
+    'Access-Control-Allow-Credentials': 'true',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Lawaih-User, Range',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Client-Platform, X-App-Version, Range, X-Lawaih-User, X-Lawaih-Actor',
+    'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges, Content-Type',
     'Vary': 'Origin',
     ...extra,
   };

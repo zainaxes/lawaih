@@ -1,0 +1,30 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "REPLACE_WITH_APPLE_TEAM_ID.com.zainaxes.lawaih"
+        ],
+        "components": [
+          { "/": "/track/*", "comment": "Deep link directly into track player" },
+          { "/": "/scholar/*", "comment": "Deep link to scholar profile" },
+          { "/": "/book/*", "comment": "Deep link to book reader" },
+          { "/": "/playlist/*", "comment": "Deep link to playlist" },
+          { "/": "/collection/*", "comment": "Deep link to collection" },
+          { "/": "/halqah/*", "comment": "Deep link to live Halqah room" },
+          { "/": "/blend/*", "comment": "Deep link to shared Blend" },
+          { "/": "/clips/*", "comment": "Deep link to Lamhat clips" },
+          { "/": "/quran", "comment": "Deep link to Quran Tilawat" },
+          { "/": "/bayans", "comment": "Deep link to Bayans" },
+          { "/": "/naats", "comment": "Deep link to Naats" },
+          { "/": "/books", "comment": "Deep link to Books" }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": [
+      "REPLACE_WITH_APPLE_TEAM_ID.com.zainaxes.lawaih"
+    ]
+  }
+}

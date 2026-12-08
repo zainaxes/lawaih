@@ -42,6 +42,8 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
     offlineBooks,
     bookDownloadProgress,
     startBookDownload,
+    isCollectionItemSaved,
+    toggleSaveCollectionItem,
     showToast,
   } = useLawaih();
 
@@ -586,6 +588,55 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
                 name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
                 size={19}
                 color={isBookmarked ? ENCORE.accentGreen : fgColor}
+              />
+            </button>
+
+            <button
+              type="button"
+              title={
+                isCollectionItemSaved('saved_book', 'book', book.id)
+                  ? 'Remove from Saved Books'
+                  : 'Save Book to Library'
+              }
+              aria-label={
+                isCollectionItemSaved('saved_book', 'book', book.id)
+                  ? 'Remove from Saved Books'
+                  : 'Save Book to Library'
+              }
+              onClick={() => {
+                toggleSaveCollectionItem('saved_book', 'book', book.id, {
+                  title: displayTitle,
+                  cover_url: book.cover_url,
+                  author_name: displayAuthor,
+                });
+              }}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: '50%',
+                border: 'none',
+                background: 'transparent',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                color: isCollectionItemSaved('saved_book', 'book', book.id)
+                  ? LAWAIH_TOKENS.accentPrimaryHover
+                  : ENCORE.textSecondary,
+              }}
+            >
+              <Ionicons
+                name={
+                  isCollectionItemSaved('saved_book', 'book', book.id)
+                    ? 'library'
+                    : 'library-outline'
+                }
+                size={18}
+                color={
+                  isCollectionItemSaved('saved_book', 'book', book.id)
+                    ? LAWAIH_TOKENS.accentPrimaryHover
+                    : ENCORE.textSecondary
+                }
               />
             </button>
 

@@ -3,6 +3,7 @@ import { Image, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ENCORE, Z_INDEX } from '../../constants/encoreTheme';
 import { getPlatform, isTauriDesktop } from '../../platform/detect';
+import { useVoiceSearch } from '../../hooks/useVoiceSearch';
 import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 const LAWAIH_MARK_NATIVE = require('../../assets/images/lawaih-logo.png');
@@ -107,6 +108,20 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
     }
   };
 
+  const voice = useVoiceSearch((transcript) => {
+    onSearchChange(transcript);
+    onNavigate?.(`/search?q=${encodeURIComponent(transcript)}`);
+  });
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (window.location.pathname === '/search' && params.get('voice') === '1') {
+      voice.startVoiceSearch();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const localRef = useRef<HTMLInputElement | null>(null);
   const inputRef = searchInputRef || localRef;
   const [focused, setFocused] = useState(false);
@@ -153,20 +168,20 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        backgroundColor: ENCORE.bgBlack,
+        backgroundColor: LAWAIH_TOKENS.bgSidebar,
         flexShrink: 0,
         gap: 12,
         position: 'relative',
         zIndex: Z_INDEX.STICKY_HEADER,
       }}
     >
-      {/* Left: Logo + History Arrows (280px) */}
+      {/* Left: Logo + History Arrows (220px aligned with TIDAL Sidebar) */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           gap: 8,
-          width: 280,
+          width: 220,
           flexShrink: 0,
         }}
       >
@@ -332,9 +347,9 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
         {onOpenLamhat ? (
           <button
             type="button"
-            aria-label="Lamhat · Vertical Clips"
-            title="Lamhat · Vertical Clips"
-            data-tooltip="Lamhat · Vertical Clips"
+            aria-label="Clips"
+            title="Clips"
+            data-tooltip="Clips"
             onClick={() => {
               closeProfileMenu();
               onOpenLamhat();
@@ -406,6 +421,31 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
               fontWeight: 400,
             }}
           />
+          <button
+            type="button"
+            aria-label={voice.listening ? 'Stop voice search' : 'Voice search'}
+            title={voice.listening ? 'Listening… tap to stop' : voice.processing ? 'Transcribing…' : 'Voice search'}
+            onClick={() => (voice.listening ? voice.stopVoiceSearch() : voice.startVoiceSearch())}
+            className="encore-icon-hover"
+            style={{
+              background: voice.listening ? 'rgba(52, 136, 136, 0.22)' : 'transparent',
+              border: 'none',
+              borderRadius: '50%',
+              padding: 5,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              color: voice.listening || voice.processing ? '#6FB3B3' : ENCORE.textSecondary,
+              flexShrink: 0,
+            }}
+          >
+            <Ionicons
+              name={voice.listening ? 'mic' : 'mic-outline'}
+              size={19}
+              color="currentColor"
+            />
+          </button>
           <div
             style={{
               width: 1,
@@ -613,70 +653,36 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
                 </div>
               </button>
 
-              {isProdMainHost ? (
-                <a
-                  href="https://creator.lawaih.zainaxes.com/dashboard"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  role="menuitem"
-                  onClick={closeProfileMenu}
-                  className="encore-sidebar-row"
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: 4,
-                    border: 'none',
-                    background: 'transparent',
-                    color: ENCORE.textPrimary,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    textAlign: 'left',
-                    textDecoration: 'none',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Ionicons name="analytics-outline" size={17} color="#B3B3B3" />
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700 }}>Lawaih for Creators</div>
-                    <div style={{ fontSize: 11, color: ENCORE.textSecondary }}>
-                      Creator portal &amp; uploads
-                    </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeProfileMenu();
+                  onNavigate?.('/profile');
+                }}
+                className="encore-sidebar-row"
+                style={{
+                  width: '100%',
+                  padding: '10px 12px',
+                  borderRadius: 4,
+                  border: 'none',
+                  background: 'transparent',
+                  color: ENCORE.textPrimary,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                }}
+              >
+                <Ionicons name="person-circle-outline" size={17} color="#B3B3B3" />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700 }}>Studio &amp; My Profile</div>
+                  <div style={{ fontSize: 11, color: ENCORE.textSecondary }}>
+                    Upload audio/clips &amp; manage profile
                   </div>
-                  <Ionicons name="open-outline" size={14} color={ENCORE.textSubdued} />
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    closeProfileMenu();
-                    onNavigate?.('/creators/dashboard');
-                  }}
-                  className="encore-sidebar-row"
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: 4,
-                    border: 'none',
-                    background: 'transparent',
-                    color: ENCORE.textPrimary,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Ionicons name="analytics-outline" size={17} color="#B3B3B3" />
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700 }}>Lawaih for Creators</div>
-                    <div style={{ fontSize: 11, color: ENCORE.textSecondary }}>
-                      Creator portal &amp; uploads
-                    </div>
-                  </div>
-                </button>
-              )}
+                </div>
+              </button>
 
               {onOpenLawaihPlus ? (
                 <button

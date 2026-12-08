@@ -1,0 +1,182 @@
+name: Multi-Platform Release (Android + Windows + macOS + Linux)
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: false
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Android (Signed APK + Play Store AAB)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies & build web dist
+        run: |
+          npm install --legacy-peer-deps
+          npm run build
+          npx cap sync android
+
+      - name: Decode persistent release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/lawaih-release.jks
+          chmod 600 /tmp/lawaih-release.jks
+          keytool -list -v -keystore /tmp/lawaih-release.jks \
+            -storepass "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" \
+            -alias "${{ secrets.ANDROID_KEY_ALIAS }}" | grep "SHA256:"
+
+      - name: Build Signed Direct APK & Play Store AAB
+        env:
+          ANDROID_KEYSTORE_PATH: /tmp/lawaih-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_VERSION_NAME: ${{ github.ref_name }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDirectRelease bundlePlaystoreRelease --no-daemon
+          cp app/build/outputs/apk/direct/release/app-direct-release.apk ../Lawaih-Android.apk
+          cp app/build/outputs/bundle/playstore/release/app-playstore-release.aab ../Lawaih-PlayStore.aab
+
+      - name: Cleanup keystore
+        if: always()
+        run: rm -f /tmp/lawaih-release.jks
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lawaih-android
+          path: |
+            Lawaih-Android.apk
+            Lawaih-PlayStore.aab
+
+  desktop-matrix:
+    name: Desktop (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ''
+          - platform: macos-latest
+            args: '--target universal-apple-darwin'
+          - platform: ubuntu-22.04
+            args: ''
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Install Linux Tauri dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libayatana-appindicator3-dev
+
+      - name: Install npm dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build Tauri App & Updater Bundles
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: 'Lawaih ${{ github.ref_name }}'
+          releaseBody: 'Multi-platform signed release for Android, Windows, macOS, and Linux.'
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}
+
+  publish-manifest:
+    name: Publish Unified Release Manifest
+    needs: [android, desktop-matrix]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Android artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: lawaih-android
+
+      - name: Upload Android binaries to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          gh release upload "$TAG" Lawaih-Android.apk Lawaih-PlayStore.aab --clobber
+
+      - name: Build & Upload unified releases/latest.json to R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          VER="${TAG#v}"
+          cat > latest.json <<EOF
+          {
+            "version": "${VER}",
+            "notes": "Lawaih ${TAG} multi-platform release",
+            "pub_date": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "android": {
+              "version_code": ${VERSION_CODE},
+              "apk_url": "https://github.com/${{ github.repository }}/releases/download/${TAG}/Lawaih-Android.apk"
+            },
+            "platforms": {
+              "windows-x86_64": {
+                "url": "https://github.com/${{ github.repository }}/releases/download/${TAG}/Lawaih_${VER}_x64-setup.exe"
+              },
+              "darwin-universal": {
+                "url": "https://github.com/${{ github.repository }}/releases/download/${TAG}/Lawaih_${VER}_universal.dmg"
+              },
+              "linux-x86_64": {
+                "url": "https://github.com/${{ github.repository }}/releases/download/${TAG}/Lawaih_${VER}_amd64.AppImage"
+              }
+            }
+          }
+          EOF
+          npx wrangler r2 object put lawaih-updates/releases/latest.json --remote --file latest.json --content-type application/json
+          npx wrangler r2 object put lawaih/releases/latest.json --remote --file latest.json --content-type application/json

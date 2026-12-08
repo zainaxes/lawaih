@@ -61,7 +61,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
   if (Platform.OS === 'web') {
     return (
       <div
-        className="encore-card"
+        className="encore-card lawaih-borderless-card"
         role="button"
         tabIndex={0}
         onClick={onPress}
@@ -80,11 +80,11 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
         style={{
           width: cardWidth,
           flexShrink: 0,
-          padding: 12,
+          padding: 0,
           borderRadius: 8,
-          backgroundColor: LAWAIH_TOKENS.bgSurface,
-          border: '1px solid rgba(229, 229, 231, 0.08)',
-          transition: 'background-color 160ms ease, border-color 160ms ease',
+          backgroundColor: 'transparent',
+          border: 'none',
+          transition: 'opacity 160ms ease',
           cursor: 'pointer',
           display: 'flex',
           flexDirection: 'column',
@@ -257,7 +257,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
 
         {subtitle ? (
           <div
-            dir="auto"
+            dir="ltr"
             className="bidi-text"
             style={{
               ...TABULAR_NUMS_STYLE,
@@ -267,7 +267,7 @@ export const EncoreCard: React.FC<EncoreCardProps> = ({
               fontWeight: 400,
               lineHeight: 1.4,
               marginTop: 4,
-              textAlign: isRtlText(subtitle) ? 'right' : 'left',
+              textAlign: 'left',
               unicodeBidi: 'plaintext',
               ...bilingualClampStyle(2),
             }}
