@@ -39,6 +39,7 @@
     "@capgo/capacitor-updater": "^8.54.2",
     "@expo/metro-runtime": "~58.0.18",
     "@expo/vector-icons": "^15.0.2",
+    "@google/genai": "^3.8.0",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/netinfo": "^12.0.1",
     "@react-native-community/slider": "5.2.1",

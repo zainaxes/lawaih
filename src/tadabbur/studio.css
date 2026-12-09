@@ -1,0 +1,230 @@
+.td-studio {
+  --bg: #0d0e0e;
+  --surface: #141515;
+  --ink: #eeefed;
+  --line: rgba(255, 255, 255, 0.07);
+  --mute: #a1a5a3;
+  background: var(--bg);
+  color: var(--ink);
+  color-scheme: dark;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  font: 15px/1.5 system-ui, sans-serif;
+}
+.td-light {
+  --bg: #faf9f6;
+  --surface: #fff;
+  --ink: #111212;
+  --line: rgba(17, 18, 18, 0.12);
+  --mute: #585e5b;
+  color-scheme: light;
+}
+.td-studio header,
+.td-studio > nav,
+.td-tools,
+.td-pages,
+.td-actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.5vw, 20px);
+}
+.td-studio > header {
+  padding: 12px clamp(12px, 4vw, 64px);
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.td-studio strong,
+.td-library h1,
+.td-chat h2,
+.td-studio dialog h2 {
+  font-family: Georgia, serif;
+  font-weight: normal;
+}
+.td-studio strong {
+  font-size: 24px;
+}
+.td-studio button,
+.td-studio select,
+.td-studio input {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 8px;
+  cursor: pointer;
+}
+.td-studio select option {
+  background: var(--surface);
+}
+.td-studio button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.td-studio > nav {
+  justify-content: center;
+  border-bottom: 1px solid var(--line);
+}
+.td-studio > nav button {
+  padding: 14px 12px;
+  border-bottom: 2px solid transparent;
+}
+.td-studio [aria-current='page'] {
+  border-bottom-color: #14b8a6;
+}
+.td-tools {
+  align-self: flex-end;
+  padding: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  font-size: 13px;
+}
+.td-tools [aria-pressed='true']:before {
+  content: '•';
+  color: #14b8a6;
+  margin-right: 4px;
+}
+.td-mushaf {
+  margin: auto;
+  width: min(85%, 860px);
+  text-align: center;
+  direction: rtl;
+  font: clamp(26px, 4vw, 48px) / 2.35 serif;
+  padding: 32px 0;
+}
+.td-mushaf span[role='button'] {
+  cursor: pointer;
+}
+.td-spoken {
+  color: #14b8a6;
+}
+.td-mushaf button,
+.td-mushaf small,
+.td-empty {
+  font: 15px/1.6 system-ui;
+  color: var(--mute);
+}
+.td-mushaf small {
+  display: block;
+  margin: 8px 0 24px;
+}
+.td-pages {
+  justify-content: center;
+  padding: 16px 0 30px;
+}
+.td-library,
+.td-full {
+  width: min(88%, 850px);
+  margin: clamp(24px, 6vh, 70px) auto;
+}
+.td-library h1 {
+  font-size: clamp(42px, 7vw, 80px);
+  margin: 0;
+}
+.td-library input {
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+}
+.td-library section {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.td-actions,
+.td-chat,
+.td-launch,
+.td-studio dialog {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.td-actions {
+  position: fixed;
+  max-width: calc(100vw - 16px);
+  flex-wrap: wrap;
+  gap: 0;
+  font-size: 12px;
+  z-index: 3;
+  border-radius: 8px;
+}
+.td-studio .td-launch {
+  position: fixed;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  right: 16px;
+  border-radius: 99px;
+  font-size: clamp(12px, 1.2vw, 15px);
+  padding: 9px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.td-chat {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.td-chat:not(.td-full) {
+  position: fixed;
+  bottom: 64px;
+  right: 12px;
+  width: min(360px, calc(100vw - 24px));
+  height: min(470px, 65dvh);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.td-chat header,
+.td-chat form,
+.td-chat small {
+  padding: 10px 16px;
+}
+.td-chat header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.td-chat h2 {
+  margin: 0;
+}
+.td-chat small {
+  color: var(--mute);
+  font-size: 11px;
+}
+.td-chat form div {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+.td-chat input {
+  flex: 1;
+  min-width: 0;
+}
+.td-log {
+  flex: 1;
+  overflow: auto;
+  padding: 12px 16px;
+}
+.td-log p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.td-log p[data-role='user'] {
+  margin-left: auto;
+  width: fit-content;
+  max-width: 85%;
+  background: var(--bg);
+  padding: 7px 12px;
+  border-radius: 12px;
+}
+.td-chat.td-full {
+  background: transparent;
+  border: 0;
+  flex: 1;
+}
+.td-studio dialog {
+  max-width: min(90vw, 520px);
+  padding: 28px;
+  border-radius: 12px;
+}
+.td-studio dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(20px);
+}
