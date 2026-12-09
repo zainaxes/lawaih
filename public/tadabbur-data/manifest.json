@@ -1,0 +1,59 @@
+{
+  "schema_version": "lawaih-real-corpus/v1",
+  "generated_at": "2026-12-09T14:21:12.555Z",
+  "verified_against": "scripts/tadabbur/checker/quran_counts.json",
+  "total_surahs": 114,
+  "total_ayahs": 6236,
+  "hanafi_sajdah_count": 14,
+  "sources": [
+    {
+      "id": "quran-uthmani",
+      "label": "Quran Uthmani Script (Tanzil)",
+      "url": "https://tanzil.net/docs/Text_License"
+    },
+    {
+      "id": "ur.kanzuliman",
+      "label": "Kanzul Iman (Urdu) — Imam Ahmad Raza Khan Barelvi",
+      "url": "https://tanzil.net/trans/ur.kanzuliman"
+    },
+    {
+      "id": "en.ahmedraza",
+      "label": "Kanzul Iman (English) — en.ahmedraza",
+      "url": "https://tanzil.net/trans/en.ahmedraza"
+    },
+    {
+      "id": "wbw-quran-com",
+      "label": "Word-by-Word Uthmani/IndoPak & Lexical Glosses",
+      "url": "https://api.quran.com/api/v4"
+    },
+    {
+      "id": "classical-sunni-tafsir",
+      "label": "Classical Sunni Tafsir (Jalalayn, Nasafi Hanafi/Maturidi, Baydawi, Qurtubi, Razi)",
+      "url": "https://github.com/spa5k/tafsir_api"
+    },
+    {
+      "id": "everyayah-audio",
+      "label": "EveryAyah Per-Ayah Recitation (Alafasy, Al-Husary, Abdul Basit)",
+      "url": "https://everyayah.com/recitations_ayat.html"
+    },
+    {
+      "id": "sihah-sittah-arabic",
+      "label": "Six Authentic Sunni Hadith Collections (Arabic Matn/Isnad, pinned v1.2.0)",
+      "url": "https://github.com/AhmedBaset/hadith-json/tree/v1.2.0"
+    }
+  ],
+  "files": {
+    "surahs-meta.json": {
+      "sha256": "2df910e2c98237dc5eecc1adda08d8647e244c91baa254915931e80b970859c3",
+      "bytes": 30646
+    },
+    "quran-kanzuliman-all.json": {
+      "sha256": "4b5dfbb35af22411f04933d4d0cdccb561cc147cda1fbe4103841c2b4f02a2d0",
+      "bytes": 3742154
+    },
+    "surah-001-enriched.json": {
+      "sha256": "f007891915bf76c3003280471df9b875b5621e9b5164be00456966f06a828ff9",
+      "bytes": 321139
+    }
+  }
+}

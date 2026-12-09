@@ -33,6 +33,7 @@ import {
   resolveScholarRole,
 } from '../utils/catalogHygiene';
 import { LAWAIH_TOKENS } from '../theme/tokens';
+import { isTadabburEnabled } from '../modules/tadabbur/bridge';
 
 export type ExploreMode = 'home' | 'new-releases' | 'charts' | 'moods' | 'mood-detail';
 
@@ -384,16 +385,28 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
             Explore
           </h1>
 
-          {/* 4 Clean Unboxed Top Entry Cards */}
+          {/* Clean Unboxed Top Entry Cards */}
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: isDesktop ? 'repeat(4, minmax(0, 1fr))' : '1fr',
+              gridTemplateColumns: isDesktop
+                ? `repeat(${isTadabburEnabled() ? 5 : 4}, minmax(0, 1fr))`
+                : '1fr',
               gap: 14,
               marginBottom: 32,
             }}
           >
             {[
+              ...(isTadabburEnabled()
+                ? [
+                    {
+                      icon: 'book-outline' as const,
+                      title: 'Tadabbur & Guide',
+                      path: '/tadabbur/1/1',
+                      soon: false,
+                    },
+                  ]
+                : []),
               {
                 icon: 'disc-outline' as const,
                 title: 'New releases',

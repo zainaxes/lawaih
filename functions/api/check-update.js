@@ -52,8 +52,8 @@ export async function onRequestGet(context) {
     fetchOriginJson(reqUrl, env, '/releases/latest.json'),
   ]);
 
-  const latestVersionName = String(releaseManifest?.version || '1.0.31').replace(/^v/i, '');
-  const latestVersionCode = Number(releaseManifest?.android?.version_code || 10031);
+  const latestVersionName = String(releaseManifest?.version || '1.0.32').replace(/^v/i, '');
+  const latestVersionCode = Number(releaseManifest?.android?.version_code || 10032);
   const latestOtaVersion = otaManifest?.version ? String(otaManifest.version) : null;
 
   const nativeUpdateAvailable = Boolean(

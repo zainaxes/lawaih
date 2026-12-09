@@ -2,21 +2,131 @@ name: Multi-Platform Release (Android + Windows + macOS + Linux)
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*.*.*'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.0.0)'
+        description: 'Optional release tag (e.g. v1.0.32). Leave blank to auto-bump from latest release.'
         required: false
-        default: 'v1.0.0'
+        default: ''
+
+concurrency:
+  group: release-multiplatform
+  cancel-in-progress: true
 
 permissions:
   contents: write
 
 jobs:
+  prepare:
+    name: Resolve Release Version & Tag
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
+      version: ${{ steps.ver.outputs.version }}
+      version_code: ${{ steps.ver.outputs.version_code }}
+      should_release: ${{ steps.ver.outputs.should_release }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Compute next release version and ensure tag/release exist
+        id: ver
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          COMMIT_MSG=$(git log -1 --pretty=%B)
+          if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" != "tag" ] && echo "$COMMIT_MSG" | grep -qE '\[skip release\]|\[skip ci\]'; then
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping multi-platform release due to commit message directive."
+            exit 0
+          fi
+
+          node -e '
+            const fs = require("fs");
+            const { execSync } = require("child_process");
+
+            const parseSemver = (v) => {
+              const clean = String(v || "").trim().replace(/^v/i, "").split("-")[0];
+              const m = clean.match(/^(\d+)\.(\d+)\.(\d+)$/);
+              if (!m) return null;
+              return [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)];
+            };
+            const cmpSemver = (a, b) => {
+              for (let i = 0; i < 3; i++) {
+                if (a[i] !== b[i]) return a[i] - b[i];
+              }
+              return 0;
+            };
+
+            let targetVer = "";
+            if (process.env.REF_TYPE === "tag" && parseSemver(process.env.REF_NAME)) {
+              targetVer = process.env.REF_NAME.replace(/^v/i, "");
+            } else if (process.env.INPUT_TAG && parseSemver(process.env.INPUT_TAG)) {
+              targetVer = process.env.INPUT_TAG.trim().replace(/^v/i, "");
+            } else {
+              const tauriConf = JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json", "utf8"));
+              const confParsed = parseSemver(tauriConf.version) || [1, 0, 0];
+
+              let maxTag = [0, 0, 0];
+              try {
+                const rawTags = execSync("git tag -l \"v*.*.*\"", { encoding: "utf8" });
+                for (const line of rawTags.split(/\r?\n/)) {
+                  const p = parseSemver(line);
+                  if (p && cmpSemver(p, maxTag) > 0) maxTag = p;
+                }
+              } catch {}
+
+              try {
+                const rawRels = execSync("gh release list --limit 25 --json tagName", { encoding: "utf8" });
+                for (const rel of JSON.parse(rawRels || "[]")) {
+                  const p = parseSemver(rel && rel.tagName);
+                  if (p && cmpSemver(p, maxTag) > 0) maxTag = p;
+                }
+              } catch {}
+
+              if (cmpSemver(confParsed, maxTag) > 0) {
+                targetVer = confParsed.join(".");
+              } else {
+                targetVer = `${maxTag[0]}.${maxTag[1]}.${maxTag[2] + 1}`;
+              }
+            }
+
+            const parts = parseSemver(targetVer) || [1, 0, 1];
+            const versionCode = parts[0] * 10000 + parts[1] * 100 + parts[2];
+            const tag = `v${targetVer}`;
+
+            const out = process.env.GITHUB_OUTPUT;
+            fs.appendFileSync(out, `tag=${tag}\n`);
+            fs.appendFileSync(out, `version=${targetVer}\n`);
+            fs.appendFileSync(out, `version_code=${versionCode}\n`);
+            fs.appendFileSync(out, `should_release=true\n`);
+            console.log(`Resolved release: tag=${tag} version=${targetVer} version_code=${versionCode}`);
+          '
+
+          TAG=$(grep '^tag=' "$GITHUB_OUTPUT" | cut -d= -f2)
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --target "$COMMIT_SHA" \
+              --title "Lawaih $TAG" \
+              --notes "Multi-platform signed release for Android, Windows, macOS, and Linux."
+          fi
+
   android:
     name: Android (Signed APK + Play Store AAB)
+    needs: [prepare]
+    if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -33,6 +143,9 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+
+      - name: Sync app version metadata
+        run: node scripts/sync-release-version.js "${{ needs.prepare.outputs.version }}"
 
       - name: Install dependencies & build web dist
         run: |
@@ -56,8 +169,8 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_VERSION_CODE: ${{ github.run_number }}
-          ANDROID_VERSION_NAME: ${{ github.ref_name }}
+          ANDROID_VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+          ANDROID_VERSION_NAME: ${{ needs.prepare.outputs.version }}
         run: |
           cd android
           chmod +x gradlew
@@ -81,6 +194,8 @@ jobs:
 
   desktop-matrix:
     name: Desktop (${{ matrix.platform }})
+    needs: [prepare]
+    if: needs.prepare.outputs.should_release == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -113,6 +228,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf libayatana-appindicator3-dev
 
+      - name: Sync Tauri & app version to release tag
+        run: node scripts/sync-release-version.js "${{ needs.prepare.outputs.version }}"
+
       - name: Install npm dependencies
         run: npm install --legacy-peer-deps
 
@@ -124,8 +242,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tauriScript: npx tauri
-          tagName: ${{ github.ref_name }}
-          releaseName: 'Lawaih ${{ github.ref_name }}'
+          tagName: ${{ needs.prepare.outputs.tag }}
+          releaseName: 'Lawaih ${{ needs.prepare.outputs.tag }}'
           releaseBody: 'Multi-platform signed release for Android, Windows, macOS, and Linux.'
           releaseDraft: false
           prerelease: false
@@ -133,7 +251,8 @@ jobs:
 
   publish-manifest:
     name: Publish Unified Release Manifest
-    needs: [android, desktop-matrix]
+    needs: [prepare, android, desktop-matrix]
+    if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -147,8 +266,8 @@ jobs:
       - name: Upload Android binaries to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
-          TAG="${{ github.ref_name }}"
           gh release upload "$TAG" Lawaih-Android.apk Lawaih-PlayStore.aab --clobber
 
       - name: Build & Upload signed unified releases/latest.json to GitHub & R2
@@ -156,11 +275,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          VERSION_CODE: ${{ github.run_number }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VER: ${{ needs.prepare.outputs.version }}
+          VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
           REPO: ${{ github.repository }}
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          VER="${TAG#v}"
           mkdir -p /tmp/release-sigs
           gh release download "$TAG" --pattern "*.sig" --dir /tmp/release-sigs || true
 
@@ -177,8 +296,7 @@ jobs:
               const f = fs.readdirSync(sigDir).find((n) => re.test(n));
               return f ? fs.readFileSync(path.join(sigDir, f), "utf8").trim() : "";
             };
-            const parts = ver.split(".").map((n) => parseInt(n, 10) || 0);
-            const semverCode = parts.length >= 3 ? parts[0] * 10000 + parts[1] * 100 + parts[2] : Number(process.env.VERSION_CODE || 100);
+            const versionCode = Number(process.env.VERSION_CODE || 10032);
             const macSig = readSig(/universal\.app\.tar\.gz\.sig$/i) || readSig(/\.app\.tar\.gz\.sig$/i);
             const winSig = readSig(/setup\.exe\.sig$/i) || readSig(/\.nsis\.zip\.sig$/i);
             const linuxSig = readSig(/AppImage(?:\.tar\.gz)?\.sig$/i);
@@ -193,7 +311,7 @@ jobs:
               notes: `Lawaih ${tag} multi-platform release`,
               pub_date: new Date().toISOString(),
               android: {
-                version_code: Math.max(semverCode, Number(process.env.VERSION_CODE || 100)),
+                version_code: versionCode,
                 version_name: ver,
                 apk_url: `${base}/Lawaih-Android.apk`,
               },
@@ -218,9 +336,10 @@ jobs:
               },
             };
             fs.writeFileSync("latest.json", JSON.stringify(manifest, null, 2));
-          ' TAG="$TAG" VER="$VER"
+          '
 
           gh release upload "$TAG" latest.json --clobber
+          gh release edit "$TAG" --latest || true
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
             npx wrangler r2 object put lawaih-updates/releases/latest.json --remote --file latest.json --content-type application/json
             npx wrangler r2 object put lawaih/releases/latest.json --remote --file latest.json --content-type application/json

@@ -18,8 +18,8 @@ android {
         applicationId "com.zainaxes.lawaih"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode ((System.getenv("ANDROID_VERSION_CODE") ?: "100").toInteger())
-        versionName ((System.getenv("ANDROID_VERSION_NAME") ?: "1.0.0").toString())
+        versionCode ((System.getenv("ANDROID_VERSION_CODE") ?: "10032").toInteger())
+        versionName ((System.getenv("ANDROID_VERSION_NAME") ?: "1.0.32").toString())
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'

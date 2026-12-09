@@ -1,0 +1,62 @@
+{
+  "generated_at": "2026-12-09T14:26:19.365Z",
+  "revision": "1.0.32-local-sandbox",
+  "engineering_status": "ENGINEERING PASS (tested local sandbox scope)",
+  "content_status": "CONTENT INCOMPLETE (all real religious editions remain CONTENT_HOLD)",
+  "deployment_status": "NOT AUTHORIZED",
+  "summary_counts": {
+    "PASS": 49,
+    "CONTENT_HOLD": 5,
+    "BLOCKED": 2,
+    "UNTESTED": 4,
+    "FAIL": 0
+  },
+  "total_checks": 60,
+  "unresolved_denominators": {
+    "quran_surahs_real_approved": "0 / 114",
+    "quran_anchors_real_approved": "0 / 6236",
+    "hadith_books_real_approved": "0 / 6",
+    "masail_real_approved": "0 / 2000",
+    "live_postgres_migration_run": "BLOCKED (no local psql/Supabase instance)",
+    "physical_android_talkback_and_media_qa": "UNTESTED",
+    "desktop_tauri_windows_macos_qa": "UNTESTED"
+  },
+  "static_scans": {
+    "files_scanned": 37,
+    "retired_groq_models": [],
+    "payment_or_ad_sdks": [],
+    "dangerous_html_injection": [],
+    "hardcoded_secrets": [],
+    "host_isolation_leaks": []
+  },
+  "automated_suites": {
+    "checker": {
+      "ok": true,
+      "exit_code": 0
+    },
+    "phase0": {
+      "ok": true,
+      "exit_code": 0
+    },
+    "phase1": {
+      "ok": true,
+      "exit_code": 0
+    },
+    "phase2": {
+      "ok": true,
+      "exit_code": 0
+    },
+    "phase3": {
+      "ok": true,
+      "exit_code": 0
+    },
+    "phase4": {
+      "ok": true,
+      "exit_code": 0
+    },
+    "phase5": {
+      "ok": true,
+      "exit_code": 0
+    }
+  }
+}

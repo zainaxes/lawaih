@@ -213,9 +213,9 @@ export async function onRequest(context) {
 
   return new Response(
     JSON.stringify({
-      version: '1.0.31',
+      version: '1.0.32',
       notes: 'Lawaih multi-platform release',
-      android: { version_code: 10031, apk_url: 'https://github.com/zainaxes/lawaih/releases/latest/download/Lawaih-Android.apk' },
+      android: { version_code: 10032, apk_url: 'https://github.com/zainaxes/lawaih/releases/latest/download/Lawaih-Android.apk' },
       platforms: {},
     }),
     {

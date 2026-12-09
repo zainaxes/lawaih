@@ -109,6 +109,10 @@ const CreatorPortalApp = React.lazy(() =>
 const CreatorLandingScreen = React.lazy(() =>
   import('../screens/creators/CreatorLandingScreen').then((m) => ({ default: m.CreatorLandingScreen }))
 );
+const LawaihTadabburRoute = React.lazy(() =>
+  import('../adapters/LawaihTadabburRoute').then((m) => ({ default: m.LawaihTadabburRoute }))
+);
+import { isTadabburEnabled } from '../modules/tadabbur/bridge';
 import { App as CapApp } from '@capacitor/app';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { SplashScreen } from '@capacitor/splash-screen';
@@ -1335,6 +1339,22 @@ export const AppShell: React.FC = () => {
         return <DownloadPage onNavigate={router.navigate} />;
       case 'admin_mlops':
         return <AdminMLOpsDashboard onNavigate={router.navigate} />;
+      case 'tadabbur':
+        if (!isTadabburEnabled()) {
+          return (
+            <NotFoundScreen
+              attemptedPath={router.path}
+              onNavigate={router.navigate}
+            />
+          );
+        }
+        return (
+          <LawaihTadabburRoute
+            subPath={route.subPath}
+            onNavigate={router.navigate}
+            onGoBack={router.goBack}
+          />
+        );
       case 'legal':
         if (route.page === 'about') {
           return <AboutPage onNavigate={router.navigate} />;

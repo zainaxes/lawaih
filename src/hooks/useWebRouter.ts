@@ -45,6 +45,7 @@ export type ParsedRoute =
   | { name: 'import' }
   | { name: 'settings' }
   | { name: 'creators'; subPath: string }
+  | { name: 'tadabbur'; subPath: string }
   | { name: 'notfound'; path: string };
 
 const KNOWN_CATEGORY_SLUGS = new Set([
@@ -211,6 +212,13 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   }
   if (normalized === '/studio') return { name: 'studio' };
   if (normalized === '/admin/mlops') return { name: 'admin_mlops' };
+  if (normalized === '/tadabbur' || normalized.startsWith('/tadabbur/')) {
+    const sub = normalized.slice('/tadabbur'.length) || '/';
+    return { name: 'tadabbur', subPath: sub };
+  }
+  if (normalized === '/masail' || normalized.startsWith('/masail/')) {
+    return { name: 'tadabbur', subPath: normalized };
+  }
   if (normalized === '/download') return { name: 'download' };
   if (normalized === '/import') return { name: 'import' };
   if (normalized.startsWith('/embed/track/')) {

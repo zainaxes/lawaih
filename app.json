@@ -5,7 +5,7 @@
     "scheme": "lawaih",
     "slug": "lawaih",
     "privacy": "public",
-    "version": "1.0.0",
+    "version": "1.0.32",
     "platforms": [
       "android",
       "ios",
@@ -32,7 +32,7 @@
     ],
     "android": {
       "package": "com.zainaxes.lawaih",
-      "versionCode": 1,
+      "versionCode": 10032,
       "adaptiveIcon": {
         "foregroundImage": "src/assets/adaptive-icon.png",
         "backgroundColor": "#121212"

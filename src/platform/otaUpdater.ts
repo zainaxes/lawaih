@@ -112,7 +112,7 @@ let currentSnapshot: UpdateSnapshot = {
   status: 'idle',
   platform: getPlatform(),
   channel: resolveChannel(),
-  currentVersion: '1.0.31',
+  currentVersion: '1.0.32',
   message: 'Tap to check for the latest update',
   readyToApply: false,
 };

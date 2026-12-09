@@ -1,0 +1,72 @@
+label,url,instructions,status
+Tanzil v1.1,https://tanzil.net/download/,00_READ_FIRST.md,discovery_only
+its conditions,https://tanzil.net/docs/Text_License,00_READ_FIRST.md,discovery_only
+QUL's specific word dataset,https://qul.tarteel.ai/resources/quran-script/indopak-word-by-word,00_READ_FIRST.md,discovery_only
+Tanzil's translation page,https://tanzil.net/trans/,00_READ_FIRST.md,discovery_only
+Groq's shutdown table,https://console.groq.com/docs/deprecations,00_READ_FIRST.md,discovery_only
+Groq free limits,https://console.groq.com/docs/rate-limits,00_READ_FIRST.md,discovery_only
+Workers AI,https://developers.cloudflare.com/workers-ai/platform/pricing/,00_READ_FIRST.md,discovery_only
+R2,https://developers.cloudflare.com/r2/pricing/,00_READ_FIRST.md,discovery_only
+Workers KV,https://developers.cloudflare.com/kv/concepts/how-kv-works/,00_READ_FIRST.md,discovery_only
+Supabase service keys can bypass row security,https://supabase.com/docs/guides/database/postgres/row-level-security,00_READ_FIRST.md,discovery_only
+IndoPak layout guide,https://qul.tarteel.ai/docs/indopak,00_READ_FIRST.md,discovery_only
+Kristories translation mirror,https://github.com/Kristories/quran,00_READ_FIRST.md,discovery_only
+Khazain-ul-Irfan scan,https://archive.org/details/KhazainUlIrfan,00_READ_FIRST.md,discovery_only
+Dawat-e-Islami combined edition,https://www.dawateislami.net/bookslibrary/ur/al-quran-ul-kareem-kanzul-iman-ma-khazain-ul-irfan,00_READ_FIRST.md,discovery_only
+Nasafi,https://qul.tarteel.ai/resources/tafsir/514/docs,00_READ_FIRST.md,discovery_only
+Baydawi,https://qul.tarteel.ai/resources/tafsir/518,00_READ_FIRST.md,discovery_only
+English Jalalayn,https://qul.tarteel.ai/resources/tafsir/english-tafsir-al-jalalayn/docs,00_READ_FIRST.md,discovery_only
+Razi,https://qul.tarteel.ai/resources/tafsir/488,00_READ_FIRST.md,discovery_only
+Ibn Juzayy,https://qul.tarteel.ai/resources/tafsir/491,00_READ_FIRST.md,discovery_only
+Community tafsir API,https://github.com/spa5k/tafsir_api,00_READ_FIRST.md,discovery_only
+Yousuf dataset,https://huggingface.co/datasets/Ahm20/yousuf-tafsir,00_READ_FIRST.md,discovery_only
+Islamic data assets,https://github.com/abdalrhmanreda/islamic-data-assets,00_READ_FIRST.md,discovery_only
+quran-align,https://github.com/cpfair/quran-align,00_READ_FIRST.md,discovery_only
+EveryAyah,https://everyayah.com/recitations_ayat.html,00_READ_FIRST.md,discovery_only
+Hadith JSON,https://github.com/AhmedBaset/hadith-json,00_READ_FIRST.md,discovery_only
+Itqan,https://github.com/R3GENESI5/Itqan,00_READ_FIRST.md,discovery_only
+Bahar-e-Shariat vol. 1,https://www.dawateislami.net/bookslibrary/ur/bahar-e-shariat-jild-1,00_READ_FIRST.md,discovery_only
+BGE-M3,https://developers.cloudflare.com/workers-ai/models/bge-m3/,00_READ_FIRST.md,discovery_only
+Noto Nastaliq Urdu,https://fonts.google.com/noto/specimen/Noto+Nastaliq+Urdu,00_READ_FIRST.md,discovery_only
+Structure and metadata,https://tanzil.net/docs/quran_metadata,RESOURCES.md,discovery_only
+XML linked by Tanzil,https://tanzil.net/res/text/metadata/quran-data.xml,RESOURCES.md,discovery_only
+AlQuran Cloud structure,https://api.alquran.cloud/v1/surah,RESOURCES.md,discovery_only
+Quranic Arabic Corpus,https://corpus.quran.com/java/orthographymodel.jsp,RESOURCES.md,discovery_only
+publisher’s Surah 114 reader,https://www.dawateislami.net/quran/surah-an-nas/translation-1,RESOURCES.md,discovery_only
+"Dawat-e-Islami English Kanz-ul-Iman, publication page 3",https://data2.dawateislami.net/Data/Books/Download/en/pdf/2019/612-1.pdf?fn=english-translation-kanz-ul-iman#page=3,RESOURCES.md,discovery_only
+Sirat-ul-Jinan volume 10,https://www.dawateislami.net/bookslibrary/ur/sirat-ul-jinan-jild-10,RESOURCES.md,discovery_only
+README and schema,https://github.com/AhmedBaset/hadith-json/blob/main/README.md,RESOURCES.md,discovery_only
+path mapping,https://github.com/AhmedBaset/hadith-json/blob/main/src/books.ts,RESOURCES.md,discovery_only
+release history,https://github.com/AhmedBaset/hadith-json/releases,RESOURCES.md,discovery_only
+upstream access limits,https://sunnah.com/developers,RESOURCES.md,discovery_only
+bukhari.json,https://raw.githubusercontent.com/AhmedBaset/hadith-json/v1.2.0/db/by_book/the_9_books/bukhari.json,RESOURCES.md,discovery_only
+Collection,https://sunnah.com/bukhari,RESOURCES.md,discovery_only
+muslim.json,https://raw.githubusercontent.com/AhmedBaset/hadith-json/v1.2.0/db/by_book/the_9_books/muslim.json,RESOURCES.md,discovery_only
+Collection,https://sunnah.com/muslim,RESOURCES.md,discovery_only
+abudawud.json,https://raw.githubusercontent.com/AhmedBaset/hadith-json/v1.2.0/db/by_book/the_9_books/abudawud.json,RESOURCES.md,discovery_only
+Collection,https://sunnah.com/abudawud,RESOURCES.md,discovery_only
+tirmidhi.json,https://raw.githubusercontent.com/AhmedBaset/hadith-json/v1.2.0/db/by_book/the_9_books/tirmidhi.json,RESOURCES.md,discovery_only
+Collection,https://sunnah.com/tirmidhi,RESOURCES.md,discovery_only
+nasai.json,https://raw.githubusercontent.com/AhmedBaset/hadith-json/v1.2.0/db/by_book/the_9_books/nasai.json,RESOURCES.md,discovery_only
+Collection,https://sunnah.com/nasai,RESOURCES.md,discovery_only
+ibnmajah.json,https://raw.githubusercontent.com/AhmedBaset/hadith-json/v1.2.0/db/by_book/the_9_books/ibnmajah.json,RESOURCES.md,discovery_only
+Collection,https://sunnah.com/ibnmajah,RESOURCES.md,discovery_only
+Dar-ul-Ifta Ahlesunnat written rulings,https://daruliftaahlesunnat.net/ur/fatawa_list,RESOURCES.md,discovery_only
+Urdu categories,https://daruliftaahlesunnat.net/home/ur,RESOURCES.md,discovery_only
+prayer,https://www.daruliftaahlesunnat.net/ur/fatawa/sub_category/Namaz,RESOURCES.md,discovery_only
+fasting,https://daruliftaahlesunnat.net/ur/fatawa/sub_category/roze-se-mutaliq-masail,RESOURCES.md,discovery_only
+English index,https://daruliftaahlesunnat.net/en/fatawa_list,RESOURCES.md,discovery_only
+volume 2,https://www.dawateislami.net/bookslibrary/ur/bahar-e-shariat-jild-2,RESOURCES.md,discovery_only
+volume 3,https://www.dawateislami.net/bookslibrary/ur/bahar-e-shariat-jild-3,RESOURCES.md,discovery_only
+"Fatawa Razawiyya, 30-volume collection",https://www.dawateislami.net/bookslibrary/ur/fatawa-razawiyya-mukammal-30-jildain,RESOURCES.md,discovery_only
+Written insulin and fasting example,https://www.dawateislami.net/magazine/ur/darul-ifta-ahle-sunnat/safar-mein-roza-ka-hukam,RESOURCES.md,discovery_only
+related media listing,https://daruliftaahlesunnat.net/ur/mediadetails/kya-injection-lagane-se-roza-toot-jata-hai,RESOURCES.md,discovery_only
+fasting,https://data2.dawateislami.net/download/special/static/pdf/fatawa/v144-Rozay-Mein-Surma-Tail-Aur-Mehndi-Laganay-Ka-Hukum.pdf,RESOURCES.md,discovery_only
+missed prayer,https://data2.dawateislami.net/download/special/static/pdf/fatawa/v828-behoshi-me-qaza-namazon-ka-hukum.pdf,RESOURCES.md,discovery_only
+multiple fasting questions,https://data2.dawateislami.net/download/special/static/pdf/fatawa/v1052-roze-ki-mutalliq-awam-me-pai-jane-wali-19-ghalat-fehmiyan.pdf,RESOURCES.md,discovery_only
+Workers,https://developers.cloudflare.com/workers/,RELEASE.md,discovery_only
+Pages,https://developers.cloudflare.com/pages/,RELEASE.md,discovery_only
+R2,https://developers.cloudflare.com/r2/,RELEASE.md,discovery_only
+Supabase migrations,https://supabase.com/docs/guides/deployment/database-migrations,RELEASE.md,discovery_only
+Android signing,https://developer.android.com/studio/publish/app-signing,RELEASE.md,discovery_only
+Tauri distribution,https://v2.tauri.app/distribute/,RELEASE.md,discovery_only

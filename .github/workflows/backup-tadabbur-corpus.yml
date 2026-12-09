@@ -1,0 +1,38 @@
+name: Lawaih Tadabbur Private Corpus Backup (Disabled Until Authorized)
+
+# Governance:
+# - Scheduled weekly cron is DISABLED until the owner explicitly authorizes production deployment
+#   and configures private backup bucket credentials.
+# - Retention policy: 12 weekly snapshots + 12 monthly snapshots (private encrypted bucket).
+# - Estimated cost: ~$0.015/GB-month on Cloudflare R2 private bucket (< $0.10/month for full text + manifests).
+# - Scope: rights records, review history, signed manifests, and restorable permitted content ONLY.
+# - Strictly excludes personal user data (notes, bookmarks, folders, emails) and signing private keys.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_authorized:
+        description: 'Type AUTHORIZED to run manual dry-run verification'
+        required: true
+        default: 'DRY_RUN_ONLY'
+  # schedule:
+  #   - cron: '0 3 * * 0' # Weekly Sunday 03:00 UTC — intentionally disabled until authorized
+
+permissions:
+  contents: read
+
+jobs:
+  verify-backup-pipeline:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run local isolated backup and restore verification
+        run: node scripts/tadabbur/test-phase1.mjs --backup-only
