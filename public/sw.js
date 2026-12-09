@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'lawaih-shell-v7';
+const SHELL_CACHE = 'lawaih-shell-v8';
 const FONT_CACHE = 'lawaih-fonts-v2';
 const ASSETS_CACHE = 'lawaih-assets-v1';
 const MAX_ASSET_ENTRIES = 40;
@@ -25,6 +25,12 @@ async function trimCache(cacheName, maxEntries) {
     // ignore storage eviction errors
   }
 }
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

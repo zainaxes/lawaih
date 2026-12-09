@@ -473,7 +473,13 @@ config.server = {
         req.url &&
         (req.url.startsWith('/api/clips/') ||
           req.url.startsWith('/api/lamhat/') ||
-          req.url.startsWith('/api/stream/'))
+          req.url.startsWith('/api/stream/') ||
+          req.url === '/api/check-update' ||
+          req.url.startsWith('/api/check-update?') ||
+          req.url === '/releases/latest.json' ||
+          req.url.startsWith('/releases/latest.json?') ||
+          req.url === '/ota/manifest.json' ||
+          req.url.startsWith('/ota/manifest.json?'))
       ) {
         handleDevLiveApiProxy(req, res)
           .then((ok) => {

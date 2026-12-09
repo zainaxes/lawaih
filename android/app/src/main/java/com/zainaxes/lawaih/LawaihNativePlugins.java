@@ -104,17 +104,64 @@ public class LawaihNativePlugins {
     @CapacitorPlugin(name = "LawaihUpdater")
     public static class LawaihUpdaterPlugin extends Plugin {
         @PluginMethod
+        public void getAppBuildInfo(PluginCall call) {
+            call.resolve(
+                new JSObject()
+                    .put("versionCode", BuildConfig.VERSION_CODE)
+                    .put("versionName", BuildConfig.VERSION_NAME)
+                    .put("allowInAppApkUpdate", BuildConfig.ALLOW_IN_APP_APK_UPDATE)
+            );
+        }
+
+        private HttpURLConnection openHttpsWithRedirects(String initialUrl, int timeoutMs) throws Exception {
+            String currentUrl = initialUrl;
+            for (int hop = 0; hop < 6; hop++) {
+                URL parsed = new URL(currentUrl);
+                if (!"https".equalsIgnoreCase(parsed.getProtocol())) {
+                    throw new SecurityException("Only HTTPS update URLs are allowed");
+                }
+                HttpURLConnection conn = (HttpURLConnection) parsed.openConnection();
+                conn.setInstanceFollowRedirects(false);
+                conn.setConnectTimeout(timeoutMs);
+                conn.setReadTimeout(timeoutMs * 2);
+                conn.setRequestProperty("User-Agent", "LawaihAndroidUpdater/1.0");
+                int code = conn.getResponseCode();
+                if (code == HttpURLConnection.HTTP_MOVED_TEMP
+                    || code == HttpURLConnection.HTTP_MOVED_PERM
+                    || code == HttpURLConnection.HTTP_SEE_OTHER
+                    || code == 307
+                    || code == 308) {
+                    String location = conn.getHeaderField("Location");
+                    conn.disconnect();
+                    if (location == null || location.isEmpty()) {
+                        throw new IllegalStateException("Empty redirect location");
+                    }
+                    currentUrl = new URL(parsed, location).toString();
+                    continue;
+                }
+                return conn;
+            }
+            throw new IllegalStateException("Too many redirects");
+        }
+
+        @PluginMethod
         public void checkAndInstallApk(PluginCall call) {
             if (!BuildConfig.ALLOW_IN_APP_APK_UPDATE) {
                 call.resolve(new JSObject().put("available", false).put("playstore", true));
                 return;
             }
+            boolean force = Boolean.TRUE.equals(call.getBoolean("force", false));
             new Thread(() -> {
                 try {
-                    URL manifestUrl = new URL("https://lawaih.zainaxes.com/releases/latest.json");
-                    HttpURLConnection conn = (HttpURLConnection) manifestUrl.openConnection();
-                    conn.setConnectTimeout(6000);
-                    conn.setReadTimeout(8000);
+                    HttpURLConnection conn = openHttpsWithRedirects(
+                        "https://lawaih.zainaxes.com/releases/latest.json?t=" + System.currentTimeMillis(),
+                        8000
+                    );
+                    if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                        conn.disconnect();
+                        call.resolve(new JSObject().put("available", false));
+                        return;
+                    }
                     StringBuilder sb = new StringBuilder();
                     try (InputStream is = new BufferedInputStream(conn.getInputStream())) {
                         byte[] buf = new byte[4096];
@@ -122,6 +169,8 @@ public class LawaihNativePlugins {
                         while ((n = is.read(buf)) > 0) {
                             sb.append(new String(buf, 0, n));
                         }
+                    } finally {
+                        conn.disconnect();
                     }
                     JSONObject json = new JSONObject(sb.toString());
                     JSONObject androidObj = json.optJSONObject("android");
@@ -130,17 +179,26 @@ public class LawaihNativePlugins {
                         return;
                     }
                     int remoteCode = androidObj.optInt("version_code", 0);
+                    String remoteName = json.optString("version", "");
                     String apkUrl = androidObj.optString("apk_url", "");
-                    if (remoteCode <= BuildConfig.VERSION_CODE || apkUrl.isEmpty()) {
+                    if ((!force && remoteCode <= BuildConfig.VERSION_CODE) || apkUrl.isEmpty()) {
                         call.resolve(new JSObject().put("available", false));
                         return;
                     }
                     File apkFile = new File(getContext().getCacheDir(), "lawaih-update.apk");
-                    HttpURLConnection dl = (HttpURLConnection) new URL(apkUrl).openConnection();
-                    try (InputStream in = dl.getInputStream(); FileOutputStream out = new FileOutputStream(apkFile)) {
-                        byte[] buf = new byte[8192];
+                    HttpURLConnection dl = openHttpsWithRedirects(apkUrl, 15000);
+                    if (dl.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                        dl.disconnect();
+                        call.reject("APK download returned HTTP " + dl.getResponseCode());
+                        return;
+                    }
+                    try (InputStream in = new BufferedInputStream(dl.getInputStream());
+                         FileOutputStream out = new FileOutputStream(apkFile)) {
+                        byte[] buf = new byte[16384];
                         int n;
                         while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    } finally {
+                        dl.disconnect();
                     }
                     Uri apkUri = FileProvider.getUriForFile(
                         getContext(), getContext().getPackageName() + ".fileprovider", apkFile
@@ -149,7 +207,12 @@ public class LawaihNativePlugins {
                     install.setDataAndType(apkUri, "application/vnd.android.package-archive");
                     install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                     getContext().startActivity(install);
-                    call.resolve(new JSObject().put("available", true).put("versionCode", remoteCode));
+                    call.resolve(
+                        new JSObject()
+                            .put("available", true)
+                            .put("versionCode", remoteCode)
+                            .put("versionName", remoteName)
+                    );
                 } catch (Exception e) {
                     call.reject("Update check failed: " + e.getMessage());
                 }

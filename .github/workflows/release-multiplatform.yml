@@ -151,37 +151,75 @@ jobs:
           TAG="${{ github.ref_name }}"
           gh release upload "$TAG" Lawaih-Android.apk Lawaih-PlayStore.aab --clobber
 
-      - name: Build & Upload unified releases/latest.json to R2
+      - name: Build & Upload signed unified releases/latest.json to GitHub & R2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           VERSION_CODE: ${{ github.run_number }}
+          REPO: ${{ github.repository }}
         run: |
-          TAG="${{ github.ref_name }}"
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
           VER="${TAG#v}"
-          cat > latest.json <<EOF
-          {
-            "version": "${VER}",
-            "notes": "Lawaih ${TAG} multi-platform release",
-            "pub_date": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-            "android": {
-              "version_code": ${VERSION_CODE},
-              "apk_url": "https://github.com/${{ github.repository }}/releases/download/${TAG}/Lawaih-Android.apk"
-            },
-            "platforms": {
-              "windows-x86_64": {
-                "url": "https://github.com/${{ github.repository }}/releases/download/${TAG}/Lawaih_${VER}_x64-setup.exe"
+          mkdir -p /tmp/release-sigs
+          gh release download "$TAG" --pattern "*.sig" --dir /tmp/release-sigs || true
+
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const tag = process.env.TAG;
+            const ver = process.env.VER;
+            const repo = process.env.REPO;
+            const base = `https://github.com/${repo}/releases/download/${tag}`;
+            const sigDir = "/tmp/release-sigs";
+            const readSig = (re) => {
+              if (!fs.existsSync(sigDir)) return "";
+              const f = fs.readdirSync(sigDir).find((n) => re.test(n));
+              return f ? fs.readFileSync(path.join(sigDir, f), "utf8").trim() : "";
+            };
+            const parts = ver.split(".").map((n) => parseInt(n, 10) || 0);
+            const semverCode = parts.length >= 3 ? parts[0] * 10000 + parts[1] * 100 + parts[2] : Number(process.env.VERSION_CODE || 100);
+            const macSig = readSig(/universal\.app\.tar\.gz\.sig$/i) || readSig(/\.app\.tar\.gz\.sig$/i);
+            const winSig = readSig(/setup\.exe\.sig$/i) || readSig(/\.nsis\.zip\.sig$/i);
+            const linuxSig = readSig(/AppImage(?:\.tar\.gz)?\.sig$/i);
+
+            const macEntry = {
+              url: `${base}/Lawaih_universal.app.tar.gz`,
+              installer_url: `${base}/Lawaih_${ver}_universal.dmg`,
+              ...(macSig ? { signature: macSig } : {}),
+            };
+            const manifest = {
+              version: ver,
+              notes: `Lawaih ${tag} multi-platform release`,
+              pub_date: new Date().toISOString(),
+              android: {
+                version_code: Math.max(semverCode, Number(process.env.VERSION_CODE || 100)),
+                version_name: ver,
+                apk_url: `${base}/Lawaih-Android.apk`,
               },
-              "darwin-universal": {
-                "url": "https://github.com/${{ github.repository }}/releases/download/${TAG}/Lawaih_${VER}_universal.dmg"
+              ios: {
+                version: ver,
+                download_url: "https://lawaih.zainaxes.com/download",
               },
-              "linux-x86_64": {
-                "url": "https://github.com/${{ github.repository }}/releases/download/${TAG}/Lawaih_${VER}_amd64.AppImage"
-              }
-            }
-          }
-          EOF
+              platforms: {
+                "darwin-universal": macEntry,
+                "darwin-aarch64": macEntry,
+                "darwin-x86_64": macEntry,
+                "windows-x86_64": {
+                  url: `${base}/Lawaih_${ver}_x64-setup.exe`,
+                  installer_url: `${base}/Lawaih_${ver}_x64-setup.exe`,
+                  ...(winSig ? { signature: winSig } : {}),
+                },
+                "linux-x86_64": {
+                  url: `${base}/Lawaih_${ver}_amd64.AppImage`,
+                  installer_url: `${base}/Lawaih_${ver}_amd64.AppImage`,
+                  ...(linuxSig ? { signature: linuxSig } : {}),
+                },
+              },
+            };
+            fs.writeFileSync("latest.json", JSON.stringify(manifest, null, 2));
+          ' TAG="$TAG" VER="$VER"
+
           gh release upload "$TAG" latest.json --clobber
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
             npx wrangler r2 object put lawaih-updates/releases/latest.json --remote --file latest.json --content-type application/json

@@ -18,8 +18,26 @@ import { Z_INDEX } from '../theme/zIndex';
 import { useLawaih } from '../context/LawaihContext';
 import { LAWAIH_TOKENS } from '../theme/tokens';
 import { RestoreBackupModal } from './RestoreBackupModal';
+import {
+  checkForAppUpdates,
+  forceRefreshAppBundle,
+  getUpdateSnapshot,
+  subscribeUpdateSnapshot,
+  UpdateSnapshot,
+} from '../platform/otaUpdater';
+import { LawaihPlatform } from '../platform/detect';
 
 const LAWAIH_LOGO = require('../assets/images/lawaih-logo.png');
+
+const PLATFORM_LABELS: Record<LawaihPlatform, string> = {
+  android: 'Android App',
+  ios: 'iPhone (iOS)',
+  ipados: 'iPad (iPadOS)',
+  macos: 'macOS Desktop',
+  windows: 'Windows Desktop',
+  linux: 'Linux Desktop',
+  web: 'Web / Installed PWA',
+};
 
 interface SettingsModalProps {
   onNavigate?: (path: string) => void;
@@ -47,13 +65,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const [restoreModalOpen, setRestoreModalOpen] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
-  const [updateInfo, setUpdateInfo] = useState<string | null>(null);
+  const [updateSnap, setUpdateSnap] = useState<UpdateSnapshot>(() => getUpdateSnapshot());
   const [refreshing, setRefreshing] = useState(false);
+  const [applyingUpdate, setApplyingUpdate] = useState(false);
 
   const handleClose = () => {
     closeSettings();
     onAfterClose?.();
   };
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    return subscribeUpdateSnapshot((snap) => setUpdateSnap(snap));
+  }, [settingsOpen]);
 
   useEffect(() => {
     if (!settingsOpen || Platform.OS !== 'web') return;
@@ -94,22 +118,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleCheckUpdate = async () => {
+    if (updateSnap.status === 'checking' || updateSnap.status === 'downloading') return;
+    const snap = await checkForAppUpdates({ manual: true });
+    if (snap.status === 'ready') {
+      showToast('Update ready to install');
+    } else if (snap.status === 'native_available') {
+      showToast(`New version v${snap.latestVersion || ''} available`);
+    } else if (snap.status === 'up_to_date') {
+      showToast('Lawaih is up to date');
+    }
+  };
+
+  const handleApplyOrForceSync = async () => {
+    if (applyingUpdate) return;
+    setApplyingUpdate(true);
     try {
-      const url =
-        Platform.OS === 'web'
-          ? '/api/check-update'
-          : catalog?.appConfig?.store_update_url ||
-            'https://lawaih.zainaxes.com/api/check-update';
-      const resp = await fetch(url);
-      if (!resp.ok) throw new Error('status');
-      const data = await resp.json();
-      if (data.updateAvailable) {
-        setUpdateInfo(`v${data.latestVersionName} available`);
-      } else {
-        setUpdateInfo(`Up to date (v${data.latestVersionName || '1.0.0'})`);
-      }
+      await forceRefreshAppBundle();
     } catch {
-      setUpdateInfo('v1.0.0');
+      setStatusMsg({ text: 'Could not apply update. Please try again.', tone: 'error' });
+    } finally {
+      setApplyingUpdate(false);
     }
   };
 
@@ -232,11 +260,67 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <Ionicons name="chevron-forward" size={16} color={ENCORE.textSubdued} />
               </TouchableOpacity>
 
-              <TouchableOpacity style={[styles.row, styles.rowLast]} onPress={handleCheckUpdate}>
+              <TouchableOpacity
+                style={[styles.row, styles.rowLast]}
+                onPress={handleCheckUpdate}
+                disabled={updateSnap.status === 'checking' || updateSnap.status === 'downloading'}
+              >
                 <Ionicons name="arrow-up-circle-outline" size={18} color={ENCORE.textSecondary} />
-                <Text style={styles.rowTitle}>App updates</Text>
-                <Text style={styles.rowMeta}>{updateInfo || 'Check'}</Text>
+                <View style={styles.updateTextCol}>
+                  <Text style={styles.rowTitle}>App updates</Text>
+                  <Text style={styles.updateSubText}>
+                    {PLATFORM_LABELS[updateSnap.platform]} · {updateSnap.message}
+                  </Text>
+                  {typeof updateSnap.progressPct === 'number' &&
+                  updateSnap.status === 'downloading' ? (
+                    <View style={styles.progressTrack}>
+                      <View
+                        style={[
+                          styles.progressFill,
+                          { width: `${Math.max(4, Math.min(100, updateSnap.progressPct))}%` },
+                        ]}
+                      />
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={styles.rowMeta}>
+                  {updateSnap.status === 'checking'
+                    ? 'Checking…'
+                    : updateSnap.status === 'downloading'
+                    ? `${updateSnap.progressPct ?? 0}%`
+                    : 'Check'}
+                </Text>
               </TouchableOpacity>
+            </View>
+
+            <View style={styles.updateActionsRow}>
+              {updateSnap.readyToApply ? (
+                <TouchableOpacity
+                  style={styles.updatePrimaryBtn}
+                  onPress={handleApplyOrForceSync}
+                  disabled={applyingUpdate}
+                >
+                  <Ionicons name="refresh-circle-outline" size={16} color="#FFFFFF" />
+                  <Text style={styles.updatePrimaryBtnText}>
+                    {applyingUpdate
+                      ? 'Applying…'
+                      : updateSnap.status === 'native_available'
+                      ? `Install v${(updateSnap.latestVersion || '').replace(/^v/i, '')}`
+                      : 'Restart & apply update'}
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={styles.updateSecondaryBtn}
+                  onPress={handleApplyOrForceSync}
+                  disabled={applyingUpdate || updateSnap.status === 'checking' || updateSnap.status === 'downloading'}
+                >
+                  <Ionicons name="cloud-download-outline" size={15} color={ENCORE.textPrimary} />
+                  <Text style={styles.updateSecondaryBtnText}>
+                    {applyingUpdate ? 'Syncing…' : 'Force sync latest build'}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
 
             <Text style={styles.sectionLabel}>More</Text>
@@ -415,6 +499,62 @@ const styles = StyleSheet.create({
     color: ENCORE.textSecondary,
     fontSize: 12.5,
     fontWeight: '500',
+  },
+  updateTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  updateSubText: {
+    color: ENCORE.textSecondary,
+    fontSize: 11.5,
+  },
+  progressTrack: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    overflow: 'hidden',
+    marginTop: 5,
+  },
+  progressFill: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: ENCORE.accentPrimary,
+  },
+  updateActionsRow: {
+    marginTop: -4,
+    marginBottom: 12,
+  },
+  updatePrimaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    backgroundColor: ENCORE.accentPrimary,
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
+  updatePrimaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  updateSecondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    backgroundColor: ENCORE.bgCharcoal,
+    borderWidth: 1,
+    borderColor: ENCORE.borderSubtle,
+    borderRadius: 8,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+  },
+  updateSecondaryBtnText: {
+    color: ENCORE.textPrimary,
+    fontSize: 12.5,
+    fontWeight: '600',
   },
   importBox: {
     backgroundColor: ENCORE.bgCharcoal,

@@ -115,7 +115,11 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style as StatusBarStyle } from '@capacitor/status-bar';
 import { bindNativeOAuthListeners } from '../platform/authAdapter';
 import { isCapacitorNative, isTauriDesktop } from '../platform/detect';
-import { initPlatformUpdater, PendingUpdateState } from '../platform/otaUpdater';
+import {
+  initPlatformUpdater,
+  PendingUpdateState,
+  subscribeUpdateSnapshot,
+} from '../platform/otaUpdater';
 import {
   creatorSupabase,
   fetchUserModerationAlerts,
@@ -268,16 +272,24 @@ export const AppShell: React.FC = () => {
     injectEncoreStyles();
   }, []);
 
-  // Native mobile & desktop bootstrap: status bar, splash screen, OTA/Tauri updater, OAuth deep links, hardware back
+  // Dedicated mount-once cross-platform remote updater (Android, Apple iOS/iPadOS, macOS, Windows, Linux, PWA)
   useEffect(() => {
     let cleanupUpdater: (() => void) | undefined;
     let active = true;
 
-    if (isCapacitorNative()) {
-      StatusBar.setStyle({ style: StatusBarStyle.Dark }).catch(() => {});
-      StatusBar.setBackgroundColor({ color: LAWAIH_TOKENS.bgBase }).catch(() => {});
-      SplashScreen.hide().catch(() => {});
-    }
+    const unsubSnap = subscribeUpdateSnapshot((snap) => {
+      if (!active) return;
+      if (snap.readyToApply && snap.applyNow) {
+        setPendingNativeUpdate({
+          ready: true,
+          version: snap.latestVersion,
+          notes: snap.releaseNotes,
+          downloadUrl: snap.downloadUrl,
+          isNativeInstaller: snap.status === 'native_available',
+          applyNow: snap.applyNow,
+        });
+      }
+    });
 
     initPlatformUpdater((next) => {
       if (active) setPendingNativeUpdate(next);
@@ -285,6 +297,23 @@ export const AppShell: React.FC = () => {
       if (active) cleanupUpdater = fn;
       else fn?.();
     });
+
+    return () => {
+      active = false;
+      unsubSnap();
+      cleanupUpdater?.();
+    };
+  }, []);
+
+  // Native mobile & desktop bootstrap: status bar, splash screen, OAuth deep links, hardware back
+  useEffect(() => {
+    let active = true;
+
+    if (isCapacitorNative()) {
+      StatusBar.setStyle({ style: StatusBarStyle.Dark }).catch(() => {});
+      StatusBar.setBackgroundColor({ color: LAWAIH_TOKENS.bgBase }).catch(() => {});
+      SplashScreen.hide().catch(() => {});
+    }
 
     const unbindOAuth = bindNativeOAuthListeners(creatorSupabase, () => {
       router.navigate('/profile');
@@ -336,7 +365,6 @@ export const AppShell: React.FC = () => {
 
     return () => {
       active = false;
-      cleanupUpdater?.();
       unbindOAuth();
       if (modChannel) creatorSupabase.removeChannel(modChannel);
       backSub?.then((s) => s.remove()).catch(() => {});
@@ -2437,29 +2465,68 @@ export const AppShell: React.FC = () => {
           </div>
         ) : null}
 
-        {/* Native OTA / Tauri Desktop Update Ready Pill */}
+        {/* Cross-Platform OTA / Desktop / PWA Update Ready Banner */}
         {pendingNativeUpdate?.ready ? (
-          <button
-            type="button"
-            onClick={() => void pendingNativeUpdate.applyNow()}
+          <div
+            role="status"
+            aria-live="polite"
             style={{
               position: 'fixed',
               right: isDesktop && rightPanelOpen ? 344 : 20,
               bottom: isDesktop ? 92 : 132,
               backgroundColor: ENCORE.accentPrimary,
               color: '#FFFFFF',
-              border: 'none',
-              padding: '9px 16px',
-              borderRadius: 9999,
+              padding: '6px 8px 6px 14px',
+              borderRadius: 10,
               fontSize: 13,
-              fontWeight: 800,
+              fontWeight: 700,
               zIndex: Z_INDEX.TOAST,
-              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
               boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
             }}
           >
-            Update ready {pendingNativeUpdate.version ? `(v${pendingNativeUpdate.version})` : ''} · Restart
-          </button>
+            <button
+              type="button"
+              onClick={() => void pendingNativeUpdate.applyNow()}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#FFFFFF',
+                fontSize: 13,
+                fontWeight: 800,
+                cursor: 'pointer',
+                padding: '3px 2px',
+              }}
+            >
+              {pendingNativeUpdate.isNativeInstaller ? 'Install update' : 'Update ready'}
+              {pendingNativeUpdate.version ? ` (v${pendingNativeUpdate.version.replace(/^v/i, '')})` : ''}
+              {' · '}
+              {pendingNativeUpdate.isNativeInstaller ? 'Download' : 'Restart'}
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss update notice"
+              onClick={() => setPendingNativeUpdate(null)}
+              style={{
+                background: 'rgba(0, 0, 0, 0.2)',
+                border: 'none',
+                color: '#FFFFFF',
+                width: 24,
+                height: 24,
+                borderRadius: 6,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 14,
+                lineHeight: 1,
+              }}
+            >
+              ×
+            </button>
+          </div>
         ) : null}
 
         {/* Global Toast Pill (Always above modals & drawers via Z_INDEX.TOAST) */}
