@@ -1,112 +1,140 @@
-export interface Category {
-  id: string;
-  name: string;
-  slug: string;
-  gradient_colors: string[];
-  cover_icon_url?: string | null;
-  sort_order: number;
-  is_active: boolean;
-}
-
 export interface BadgeTier {
   id: string;
   slug: string;
   name: string;
   color_hex: string;
   label_text?: string | null;
-  tooltip_text: string;
-  is_admin_only?: boolean;
-  is_active?: boolean;
-  sort_priority?: number;
+  tooltip_text?: string | null;
 }
 
-export type ScholarRole = 'scholar' | 'qari' | 'naat_khwan' | 'author' | 'institution';
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  gradient_colors: string[];
+  cover_icon_url?: string | null;
+  sort_order?: number;
+  is_active?: boolean;
+}
 
 export interface Reciter {
   id: string;
   name: string;
   slug: string;
-  role?: ScholarRole | null;
-  creator_role?: ScholarRole | null;
-  country_code?: string | null;
-  monthly_listeners?: number | null;
   bio?: string | null;
   avatar_url?: string | null;
   banner_url?: string | null;
-  verified_badge: boolean;
-  is_verified_sunni?: boolean;
-  is_creator?: boolean;
-  is_official?: boolean;
-  badge_tier_id?: string | null;
-  badge_tier?: BadgeTier | null;
-  monthly_listeners_display: string;
-}
-
-export interface Track {
-  id: string;
-  title: string;
-  reciter_id: string;
-  category_id: string;
-  category_slug?: string | null;
-  surah_number?: number | null;
-  release_id?: string | null;
-  track_number?: number | null;
-  mood_tags?: string[];
-  quran_com_reciter_id?: number | null;
-  ayah_timestamps?: any;
-  status?: string | null;
-  genre_tags: string[];
-  album_or_collection: string;
-  cover_url?: string | null;
-  audio_64k_url?: string | null;
-  audio_320k_url?: string | null;
-  video_480p_url?: string | null;
-  video_720p_url?: string | null;
-  media_type?: 'audio' | 'video' | null;
-  clip_source?: 'virtual_extract' | 'native_clip' | null;
-  source_track_id?: string | null;
-  video_url?: string | null;
-  video_poster_url?: string | null;
-  duration_sec: number;
-  lyrics_or_translation?: string | null;
-  is_featured: boolean;
-  play_count?: number | null;
+  role?: string | null;
+  creator_role?: string | null;
+  language?: string | null;
+  country?: string | null;
   is_verified_sunni?: boolean;
   is_verified_partner?: boolean;
-  related_book_id?: string | null;
-  is_live_stream?: boolean;
-  published_at?: string | null;
+  is_verified?: boolean;
+  verified_badge?: boolean;
+  badge_tier?: BadgeTier | null;
+  badge_tier_id?: string | null;
+  followers_count?: number;
+  monthly_listeners?: number;
+  monthly_listeners_display?: string | null;
+  track_count?: number;
   created_at?: string;
-  reciter?: Reciter | null;
-  category?: Category | null;
 }
 
 export interface Author {
   id: string;
   name: string;
   slug: string;
-  era: 'Classical' | 'Modern';
+  era?: 'Classical' | 'Modern' | string;
   bio?: string | null;
   avatar_url?: string | null;
-  is_verified_sunni: boolean;
+  is_verified_sunni?: boolean;
+}
+
+export interface AyahSegment {
+  numberInSurah: number;
+  startMillis: number;
+  endMillis: number;
+  arabic?: string;
+  urduKanz?: string;
+  englishKanz?: string;
+  ayah_number?: number;
+  verse_key?: string;
+  start_sec?: number;
+  end_sec?: number;
+  start_ms?: number;
+  end_ms?: number;
+  timestamp_from?: number;
+  timestamp_to?: number;
+  text?: string;
+  words?: Array<{
+    text: string;
+    start_ms?: number;
+    end_ms?: number;
+    start_sec?: number;
+    end_sec?: number;
+  }>;
+}
+
+export interface Track {
+  id: string;
+  title: string;
+  native_title?: string | null;
+  reciter_id: string;
+  category_id: string;
+  category_slug?: string | null;
+  surah_number?: number | null;
+  track_number?: number | null;
+  quran_com_reciter_id?: number | null;
+  ayah_timestamps?: AyahSegment[] | Record<string, any> | null;
+  status?: string;
+  genre_tags?: string[];
+  album_or_collection: string;
+  cover_url?: string | null;
+  audio_64k_url?: string | null;
+  audio_320k_url?: string | null;
+  video_480p_url?: string | null;
+  video_720p_url?: string | null;
+  media_type?: 'audio' | 'video';
+  clip_source?: 'native_clip' | 'virtual_extract' | string;
+  source_track_id?: string | null;
+  video_url?: string | null;
+  video_poster_url?: string | null;
+  duration_sec: number;
+  lyrics_or_translation?: string | null;
+  is_featured?: boolean;
+  is_verified_sunni?: boolean;
+  is_verified_partner?: boolean;
+  related_book_id?: string | null;
+  is_live_stream?: boolean;
+  language?: string | null;
+  play_count?: number;
+  plays_count?: number;
+  published_at?: string;
+  created_at?: string;
+  reciter?: Reciter | null;
+  category?: Category | null;
 }
 
 export interface Book {
   id: string;
   title: string;
-  author_id: string;
-  language: string;
-  category: string;
+  native_title?: string | null;
+  author_id?: string | null;
+  language: 'Arabic' | 'Urdu' | 'English' | string;
+  category?: string;
   cover_url?: string | null;
   pdf_url: string;
   epub_or_text_url?: string | null;
   page_count: number;
   file_size_mb: number;
   description?: string | null;
-  is_featured: boolean;
-  is_verified_sunni: boolean;
+  publisher?: string | null;
+  is_featured?: boolean;
+  is_verified_sunni?: boolean;
   is_verified_partner?: boolean;
   related_track_id?: string | null;
+  created_at?: string;
   author?: Author | null;
 }
 
@@ -116,190 +144,80 @@ export interface LiveStream {
   title: string;
   subtitle?: string | null;
   stream_url: string;
+  backup_stream_url?: string | null;
   cover_url?: string | null;
+  location?: string | null;
+  language?: string | null;
   category: string;
-  is_verified_sunni: boolean;
-  sort_order: number;
-}
-
-export interface HomeSectionFilterQuery {
-  featured?: boolean;
-  category_slug?: string;
-  category_slugs?: string[];
-  limit?: number;
+  category_slug?: string | null;
+  is_active?: boolean;
+  is_live?: boolean;
+  sort_order?: number;
 }
 
 export interface HomeSection {
   id: string;
   title: string;
   subtitle?: string | null;
-  section_type: 'carousel' | 'grid' | 'hero_banner';
-  filter_query: HomeSectionFilterQuery;
-  sort_order: number;
-  is_active: boolean;
+  section_type: string;
+  filter_query?: Record<string, any> | null;
+  sort_order?: number;
+  is_active?: boolean;
 }
 
 export interface ResolvedHomeSection extends HomeSection {
-  tracks: Track[];
+  tracks?: Track[];
+  books?: Book[];
+  reciters?: Reciter[];
+  liveStreams?: LiveStream[];
 }
 
 export interface ModerationRule {
-  id?: string;
-  rule_type: 'BLOCK_SPEAKER' | 'BLOCK_KEYWORD' | 'BLOCK_SOURCE_TAG' | 'ALLOW_SPEAKER';
+  id: string;
+  rule_type: string;
   pattern: string;
   notes?: string | null;
+  is_active?: boolean;
 }
 
 export interface RemoteAppConfig {
   id: string;
   announcement_banner?: string | null;
-  seasonal_theme: string;
+  seasonal_theme?: string | null;
   featured_collection_id?: string | null;
-  contact_email: string;
+  contact_email?: string | null;
   r2_manifest_url?: string | null;
   store_update_url?: string | null;
 }
 
-export type PlaylistVisibility = 'private' | 'public' | 'unlisted';
-
-export interface CustomPlaylist {
-  id: string;
+export interface ArticleCategory {
+  id?: string;
+  slug: string;
   name: string;
-  description?: string;
-  visibility?: PlaylistVisibility;
-  coverUrl?: string | null;
-  artworkUrls?: string[];
-  isSynced?: boolean;
-  trackIds: string[];
-  createdAt: number;
-  updatedAt?: number;
+  count?: number;
 }
 
-export type ReleaseType = 'album' | 'series' | 'mushaf' | 'kitab_audio';
-
-export interface Release {
+export interface Article {
   id: string;
-  slug: string;
-  creator_id?: string | null;
-  release_type: ReleaseType;
+  slug?: string;
   title: string;
-  description?: string | null;
+  excerpt?: string | null;
+  content?: string | null;
+  content_html?: string | null;
+  body_markdown?: string | null;
   cover_url?: string | null;
-  release_year?: number | null;
+  author_name?: string | null;
+  author_slug?: string | null;
   language?: string | null;
+  reading_time_min?: number | null;
+  category_slugs: string[];
+  category_names: string[];
   published_at?: string | null;
-  track_count?: number;
-  creator?: Reciter | null;
-}
-
-export interface ExploreTag {
-  slug: string;
-  label: string;
-  group_type: 'mood' | 'occasion' | 'genre' | 'language';
-  accent_hex: string;
-  sort_order: number;
-}
-
-export interface ChartCountryOption {
-  code: string;
-  label: string;
-}
-
-export interface ChartTrackEntry {
-  rank: number;
-  prev_rank?: number | null;
-  rank_delta: number;
-  plays_count: number;
-  score: number;
-  track: Track;
-}
-
-export interface ChartCreatorEntry {
-  rank: number;
-  prev_rank?: number | null;
-  rank_delta: number;
-  plays_count: number;
-  score: number;
-  creator: Reciter;
-}
-
-export interface BookProgress {
-  bookId: string;
-  lastPage: number;
-  totalPages: number;
-  bookmarks: number[];
-  updatedAt: number;
-}
-
-export interface OfflineBookRecord {
-  bookId: string;
-  localUri: string;
-  fileSizeBytes: number;
-  downloadedAt: number;
-  book: Book;
-}
-
-export interface TasbihState {
-  zikr: string;
-  count: number;
-  target: number; // 0 = Unlimited
-  dailyTotal: number;
-  dailyDate: string;
-}
-
-export type PrayerCalculationMethod =
-  | 'karachi'
-  | 'mwl'
-  | 'isna'
-  | 'umm_al_qura'
-  | 'egyptian';
-
-export type HijriOffsetDays = -2 | -1 | 0 | 1 | 2;
-
-export interface SalahSettings {
-  madhab: 'hanafi' | 'shafii';
-  autoPauseOnAdhan: boolean;
-  hijriOffsetDays: HijriOffsetDays;
-  calculationMethod?: PrayerCalculationMethod;
-  latitude?: number;
-  longitude?: number;
-  cityLabel?: string;
-}
-
-export interface UserBackupPayload {
-  version: number;
-  exportedAt: string;
-  likedTrackIds: string[];
-  playlists: CustomPlaylist[];
-  queueTrackIds: string[];
-  resumeTrackId: string | null;
-  resumePositionMillis: number;
-  bookProgress?: Record<string, BookProgress>;
-  tasbih?: TasbihState;
-}
-
-export type DownloadQuality =
-  | 'audio_64k'
-  | 'audio_320k'
-  | 'video_480p'
-  | 'video_720p';
-
-export interface OfflineTrackRecord {
-  trackId: string;
-  quality: DownloadQuality;
-  localUri: string;
-  isVideo: boolean;
-  fileSizeBytes: number;
-  downloadedAt: number;
-  track: Track;
+  created_at?: string | null;
+  source_url?: string | null;
 }
 
 export type PlaybackMode = 'audio' | 'video';
-
-export interface ABLoopState {
-  aMillis: number | null;
-  bMillis: number | null;
-}
 
 export interface PlaybackState {
   currentTrack: Track | null;
@@ -318,37 +236,142 @@ export interface PlaybackState {
   isOfflinePlayback: boolean;
   sleepTimerEndsAt: number | null;
   sleepTimerEndOfTrack: boolean;
-  abLoop: ABLoopState;
+  abLoop: {
+    aMillis: number | null;
+    bMillis: number | null;
+  };
   sourceLabel?: string;
   error?: string | null;
 }
 
-export interface AyahSegment {
-  numberInSurah: number;
-  arabic: string;
-  urduKanz: string;
-  englishKanz: string;
-  startMillis: number;
-  endMillis: number;
+export type DownloadQuality = 'audio_64k' | 'audio_320k' | 'video_480p' | 'video_720p';
+
+export interface OfflineTrackRecord {
+  trackId: string;
+  quality: DownloadQuality;
+  localUri: string;
+  isVideo: boolean;
+  fileSizeBytes: number;
+  downloadedAt: number;
+  track: Track;
 }
 
-export interface ArticleCategory {
+export interface OfflineBookRecord {
+  bookId: string;
+  localUri: string;
+  fileSizeBytes: number;
+  downloadedAt: number;
+  book: Book;
+}
+
+export interface BookProgress {
+  bookId: string;
+  lastPage: number;
+  currentPage?: number;
+  totalPages?: number;
+  bookmarks?: number[];
+  updatedAt: number;
+}
+
+export type PlaylistVisibility = 'private' | 'unlisted' | 'public';
+
+export interface CustomPlaylist {
+  id: string;
+  name: string;
+  description?: string;
+  visibility?: PlaylistVisibility;
+  coverUrl?: string | null;
+  artworkUrls?: string[];
+  trackIds: string[];
+  isSynced?: boolean;
+  createdAt: number;
+  updatedAt?: number;
+}
+
+export interface TasbihState {
+  zikr: string;
+  count: number;
+  target: number;
+  dailyTotal: number;
+  dailyDate: string;
+}
+
+export type PrayerCalculationMethod =
+  | 'karachi'
+  | 'mwl'
+  | 'isna'
+  | 'umm_al_qura'
+  | 'egyptian';
+
+export type HijriOffsetDays = -2 | -1 | 0 | 1 | 2 | number;
+
+export interface SalahSettings {
+  madhab: 'hanafi' | 'shafi' | 'shafii';
+  calculationMethod?: PrayerCalculationMethod;
+  autoPauseOnAdhan: boolean;
+  hijriOffsetDays?: HijriOffsetDays;
+  cityLabel?: string;
+  cityName?: string;
+  countryName?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface UserBackupPayload {
+  version: number;
+  exportedAt: string;
+  likedTrackIds: string[];
+  playlists: CustomPlaylist[];
+  queueTrackIds: string[];
+  resumeTrackId: string | null;
+  resumePositionMillis: number;
+  bookProgress?: Record<string, BookProgress>;
+  tasbih?: TasbihState;
+}
+
+export interface ExploreTag {
+  slug: string;
+  label: string;
+  group_type: 'mood' | 'occasion' | 'genre' | 'language' | string;
+  accent_hex: string;
+  sort_order: number;
+  description?: string | null;
+}
+
+export interface Release {
   id: string;
   slug: string;
-  name: string;
-  sort_order?: number;
-}
-
-export interface Article {
-  id: string;
-  slug?: string;
+  creator_id: string;
+  release_type: 'album' | 'mushaf' | 'series' | 'single' | 'ep' | string;
   title: string;
-  excerpt?: string | null;
-  content?: string | null;
-  author_name?: string | null;
-  source_url?: string | null;
-  category_slugs: string[];
-  category_names: string[];
+  description?: string | null;
+  cover_url?: string | null;
+  release_year?: number | null;
+  language?: string | null;
   published_at?: string | null;
+  track_count?: number;
+  creator?: Reciter | null;
 }
 
+export interface ChartCountryOption {
+  code: string;
+  label: string;
+}
+
+export interface ChartTrackEntry {
+  rank: number;
+  prev_rank: number;
+  rank_delta: number;
+  plays_count: number;
+  score: number;
+  track: Track;
+}
+
+export interface ChartCreatorEntry {
+  rank: number;
+  prev_rank: number;
+  rank_delta: number;
+  plays_count: number;
+  score: number;
+  creator: Reciter;
+}
