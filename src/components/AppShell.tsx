@@ -1412,27 +1412,12 @@ export const AppShell: React.FC = () => {
       );
     }
 
-    if (router.route.name === 'tadabbur' && isTadabburEnabled()) {
-      const subClean = (router.route.subPath || '/').replace(/^\/+|\/+$/g, '').toLowerCase();
-      const isGuideWorkspace = subClean === 'guide' || subClean.startsWith('guide/');
-      return (
-        <div style={{ height: '100dvh', width: '100%', overflow: 'hidden', backgroundColor: '#0D0E0E' }}>
-          <React.Suspense
-            fallback={<div style={{ height: '100dvh', backgroundColor: '#0D0E0E' }} />}
-          >
-            <LawaihTadabburRoute
-              subPath={router.route.subPath}
-              onNavigate={router.navigate}
-              onGoBack={router.goBack}
-            />
-          </React.Suspense>
-          <FloatingGuideChat isTadabburRoute={true} hideLauncher={isGuideWorkspace} />
-        </div>
-      );
-    }
+    const isTadabburRoute = router.route.name === 'tadabbur' && isTadabburEnabled();
     const mobileTabActive = (tab: 'home' | 'explore' | 'lamhat' | 'search' | 'library') => {
       if (tab === 'home') return router.route.name === 'home';
-      if (tab === 'explore') return router.route.name === 'explore' || router.route.name === 'release';
+      if (tab === 'explore') {
+        return router.route.name === 'explore' || router.route.name === 'release' || isTadabburRoute;
+      }
       if (tab === 'lamhat') return router.route.name === 'lamhat';
       if (tab === 'search') return router.route.name === 'search';
       return (
@@ -1748,11 +1733,19 @@ export const AppShell: React.FC = () => {
               minHeight: 0,
               backgroundColor: LAWAIH_TOKENS.bgCanvas,
               borderRadius: 0,
-              overflowY: isDesktop && lyricsOpen && playback.currentTrack ? 'hidden' : 'auto',
+              overflowY:
+                isTadabburRoute || (isDesktop && lyricsOpen && playback.currentTrack)
+                  ? 'hidden'
+                  : 'auto',
               overflowX: 'hidden',
               position: 'relative',
-              display: isDesktop && lyricsOpen && playback.currentTrack ? 'flex' : 'block',
+              display:
+                isTadabburRoute || (isDesktop && lyricsOpen && playback.currentTrack)
+                  ? 'flex'
+                  : 'block',
               flexDirection: 'column',
+              paddingBottom: isTadabburRoute && !isDesktop ? 'calc(60px + var(--sab, 0px))' : 0,
+              boxSizing: 'border-box',
             }}
           >
             {isDesktop && lyricsOpen && playback.currentTrack ? (
@@ -1775,7 +1768,9 @@ export const AppShell: React.FC = () => {
                 >
                   {renderMainRoute()}
                 </React.Suspense>
-                {router.route.name !== 'lamhat' && router.route.name !== 'book' ? (
+                {router.route.name !== 'lamhat' &&
+                router.route.name !== 'book' &&
+                router.route.name !== 'tadabbur' ? (
                   <AppFooter onNavigate={router.navigate} />
                 ) : null}
               </>

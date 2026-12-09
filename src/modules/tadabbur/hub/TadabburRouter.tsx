@@ -99,7 +99,9 @@ export const TadabburRouter: React.FC<TadabburRouterProps> = ({
       data-theme={theme}
       data-route-kind={route.kind}
       style={{
-        height: '100dvh',
+        height: isEmbedded ? '100%' : '100dvh',
+        flex: 1,
+        minHeight: 0,
         width: '100%',
         backgroundColor: palette.bg,
         color: palette.text,
