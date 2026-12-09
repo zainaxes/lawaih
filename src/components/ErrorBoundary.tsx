@@ -3,6 +3,7 @@ import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ENCORE } from '../constants/encoreTheme';
 import { LawaihMarkSvg } from './encore/GlobalTopBar';
+import { isChunkFetchError, triggerGuardedChunkReload } from '../utils/lazyWithRetry';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -29,6 +30,9 @@ export class ErrorBoundary extends React.Component<
     if (typeof console !== 'undefined') {
       console.error('[Lawaih ErrorBoundary]', error);
     }
+    if (Platform.OS === 'web' && isChunkFetchError(error)) {
+      triggerGuardedChunkReload();
+    }
   }
 
   handleReload = () => {
@@ -45,6 +49,10 @@ export class ErrorBoundary extends React.Component<
         'lawaih_remote_catalog_v5',
         'lawaih_remote_catalog_v4',
       ]);
+      if (Platform.OS === 'web' && typeof caches !== 'undefined') {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
     } catch {
       // ignore
     }

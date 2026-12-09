@@ -34,26 +34,27 @@ import { SaveToPlaylistModal } from './SaveToPlaylistModal';
 import { SettingsModal } from './SettingsModal';
 import { SyncedMushafSheet } from './SyncedMushafSheet';
 import { OnboardingFlow } from './onboarding/OnboardingFlow';
-const LamhatPlayer = React.lazy(() =>
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+const LamhatPlayer = lazyWithRetry(() =>
   import('./LamhatPlayer').then((m) => ({ default: m.LamhatPlayer }))
 );
-const HalqahRoom = React.lazy(() =>
+const HalqahRoom = lazyWithRetry(() =>
   import('./HalqahRoom').then((m) => ({ default: m.HalqahRoom }))
 );
-const BlendView = React.lazy(() =>
+const BlendView = lazyWithRetry(() =>
   import('./BlendView').then((m) => ({ default: m.BlendView }))
 );
-const RecapStories = React.lazy(() =>
+const RecapStories = lazyWithRetry(() =>
   import('./RecapStories').then((m) => ({ default: m.RecapStories }))
 );
-const CreatorStudio = React.lazy(() =>
+const CreatorStudio = lazyWithRetry(() =>
   import('./CreatorStudio').then((m) => ({ default: m.CreatorStudio }))
 );
 import { LawaihPlusModal } from './LawaihPlusModal';
-const MigrationImporter = React.lazy(() =>
+const MigrationImporter = lazyWithRetry(() =>
   import('./MigrationImporter').then((m) => ({ default: m.MigrationImporter }))
 );
-const AdminMLOpsDashboard = React.lazy(() =>
+const AdminMLOpsDashboard = lazyWithRetry(() =>
   import('./AdminMLOpsDashboard').then((m) => ({ default: m.AdminMLOpsDashboard }))
 );
 import { DevicePickerPopover } from './DevicePickerPopover';
@@ -72,10 +73,10 @@ import { ExploreScreen } from '../screens/ExploreScreen';
 import { ReleaseScreen } from '../screens/ReleaseScreen';
 import { CategoryScreen } from '../screens/CategoryScreen';
 import { SearchScreen } from '../screens/SearchScreen';
-const BooksScreen = React.lazy(() =>
+const BooksScreen = lazyWithRetry(() =>
   import('../screens/BooksScreen').then((m) => ({ default: m.BooksScreen }))
 );
-const BookReaderScreen = React.lazy(() =>
+const BookReaderScreen = lazyWithRetry(() =>
   import('../screens/BookReaderScreen').then((m) => ({ default: m.BookReaderScreen }))
 );
 import { LibraryScreen } from '../screens/LibraryScreen';
@@ -91,10 +92,10 @@ import { AboutPage } from '../pages/AboutPage';
 import { DownloadPage } from '../pages/DownloadPage';
 import { EmbedTrackPage } from '../pages/EmbedTrackPage';
 import { UserCollectionScreen } from '../screens/UserCollectionScreen';
-const ProfilePage = React.lazy(() =>
+const ProfilePage = lazyWithRetry(() =>
   import('../pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
 );
-const UploadPage = React.lazy(() =>
+const UploadPage = lazyWithRetry(() =>
   import('../pages/UploadPage').then((m) => ({ default: m.UploadPage }))
 );
 import { MobileAuthReturnPage } from '../pages/MobileAuthReturnPage';
@@ -103,13 +104,13 @@ import { CreatorGuidelinesScreen } from '../screens/CreatorGuidelinesScreen';
 import { UserProfileScreen } from '../screens/UserProfileScreen';
 import { NotFoundScreen } from '../screens/NotFoundScreen';
 import { DownloadScreen } from '../screens/DownloadScreen';
-const CreatorPortalApp = React.lazy(() =>
+const CreatorPortalApp = lazyWithRetry(() =>
   import('../screens/creators/CreatorPortalApp').then((m) => ({ default: m.CreatorPortalApp }))
 );
-const CreatorLandingScreen = React.lazy(() =>
+const CreatorLandingScreen = lazyWithRetry(() =>
   import('../screens/creators/CreatorLandingScreen').then((m) => ({ default: m.CreatorLandingScreen }))
 );
-const LawaihTadabburRoute = React.lazy(() =>
+const LawaihTadabburRoute = lazyWithRetry(() =>
   import('../adapters/LawaihTadabburRoute').then((m) => ({ default: m.LawaihTadabburRoute }))
 );
 import { isTadabburEnabled } from '../modules/tadabbur/bridge';
