@@ -1,7 +1,6 @@
 import { Platform } from 'react-native';
 import scholarPortraitsData from '../data/scholarPortraits.json';
 import dedupRulesData from '../data/dedupRules.json';
-import bookCoversData from '../data/bookCovers.json';
 
 const LIVE_ORIGIN = 'https://lawaih.zainaxes.com';
 
@@ -11,7 +10,24 @@ const portraitRegistry = scholarPortraitsData as {
   archiveRealAudioCovers?: Record<string, string>;
 };
 
-const bookCoverRegistry = (bookCoversData as { byId?: Record<string, string> }).byId || {};
+let bookCoverRegistry: Record<string, string> = {};
+let bookCoversLoadPromise: Promise<void> | null = null;
+
+export function ensureBookCoversLoaded(): Promise<void> {
+  if (bookCoversLoadPromise) return bookCoversLoadPromise;
+  const url = Platform.OS === 'web' ? '/data/bookCovers.json' : `${LIVE_ORIGIN}/data/bookCovers.json`;
+  bookCoversLoadPromise = fetch(url)
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data: { byId?: Record<string, string> } | null) => {
+      if (data && data.byId && typeof data.byId === 'object') {
+        bookCoverRegistry = data.byId;
+      }
+    })
+    .catch(() => {
+      // Non-fatal: fallback to DB cover_url and /api/book-cover
+    });
+  return bookCoversLoadPromise;
+}
 
 const KNOWN_DUPLICATE_COVER_URLS = new Set<string>(
   ((dedupRulesData as { duplicateCoverUrls?: string[] }).duplicateCoverUrls || []).map((u) =>

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { fetchTrackByIdOrSlug } from '../services/catalogService';
 import { useLawaih } from '../context/LawaihContext';
 import { Track } from '../types/catalog';

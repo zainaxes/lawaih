@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Track } from '../../types/catalog';
 import { LAWAIH_TOKENS, TABULAR_NUMS_STYLE } from '../../theme/tokens';
 import { useLawaih } from '../../context/LawaihContext';

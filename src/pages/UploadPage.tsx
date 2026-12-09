@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { creatorSupabase } from '../services/creatorService';
 import { signInWithGooglePlatform } from '../platform/authAdapter';
 import { LAWAIH_TOKENS } from '../theme/tokens';

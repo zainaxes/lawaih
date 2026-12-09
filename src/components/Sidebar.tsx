@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLawaih } from '../context/LawaihContext';
 import { LAWAIH_TOKENS } from '../theme/tokens';
 import { Z_INDEX } from '../theme/zIndex';

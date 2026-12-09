@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import Svg, { Circle, Line, Polygon } from 'react-native-svg';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQiblaCompass } from 'react-native-qibla-compass';
 import { colors } from '../../constants';
 import { ENCORE } from '../../constants/encoreTheme';

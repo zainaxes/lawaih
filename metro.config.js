@@ -314,6 +314,7 @@ const STATIC_MIME_TYPES = {
   '.svg': 'image/svg+xml',
   '.json': 'application/json; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.woff2': 'font/woff2',
@@ -431,6 +432,23 @@ config.server = {
       if (req.url && (req.url === '/api/feed/personalized' || req.url.startsWith('/api/feed/personalized?'))) {
         handleDevPersonalizedFeed(req, res).catch(() => {
           if (!res.headersSent) sendJson(res, 500, { error: 'Personalized feed error' });
+        });
+        return;
+      }
+      if (req.url && (req.url === '/api/search/trending' || req.url.startsWith('/api/search/trending?'))) {
+        sendJson(res, 200, {
+          top_searches: [
+            { term: 'Surah Al-Kahf', velocity_score: 98, source: 'global_trending' },
+            { term: 'Surah Ar-Rahman', velocity_score: 95, source: 'global_trending' },
+            { term: 'Surah Yaseen', velocity_score: 93, source: 'global_trending' },
+            { term: 'Owais Raza Qadri', velocity_score: 90, source: 'global_trending' },
+            { term: 'Mufti Akmal', velocity_score: 88, source: 'global_trending' },
+            { term: 'Durood Shareef', velocity_score: 86, source: 'global_trending' },
+            { term: 'Bahar-e-Shariat', velocity_score: 84, source: 'global_trending' },
+            { term: 'Subah Sham Azkar', velocity_score: 82, source: 'global_trending' },
+          ],
+          recommended_for_you: [],
+          source: 'global_fallback',
         });
         return;
       }

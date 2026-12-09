@@ -51,6 +51,7 @@ export interface LamhatClip {
       start: number;
       end: number;
       text: string;
+      tr?: string | null;
       translation?: string;
       translationEn?: string;
       words?: Array<{ word: string; start: number; end: number }>;

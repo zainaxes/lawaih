@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ENCORE } from '../constants/encoreTheme';
 import { Z_INDEX } from '../theme/zIndex';
 import { useLawaih } from '../context/LawaihContext';

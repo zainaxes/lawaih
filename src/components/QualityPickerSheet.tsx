@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors } from '../constants';
 import { ENCORE } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';

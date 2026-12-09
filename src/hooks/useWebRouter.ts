@@ -60,6 +60,7 @@ const KNOWN_CATEGORY_SLUGS = new Set([
   'nasheed',
   'azkar',
   'dua',
+  'radio',
   'radios',
   'live',
   'sunni-kutub',
@@ -251,17 +252,17 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   if (normalized.startsWith('/category/')) {
     const catSlug = decodeURIComponent(normalized.slice(10)).toLowerCase();
     if (KNOWN_CATEGORY_SLUGS.has(catSlug)) {
-      return { name: 'category', slug: catSlug };
+      return { name: 'category', slug: catSlug === 'radio' ? 'radios' : catSlug };
     }
     return { name: 'notfound', path: normalized };
   }
 
-  // Clean top-level whitelisted category routes: /quran, /bayans, /naats, /nasheeds, /radios, /azkar
+  // Clean top-level whitelisted category routes: /quran, /bayans, /naats, /nasheeds, /radios, /radio, /azkar
   const segments = normalized.slice(1).split('/').filter(Boolean);
   if (segments.length === 1) {
     const firstSegment = decodeURIComponent(segments[0]).toLowerCase();
     if (KNOWN_CATEGORY_SLUGS.has(firstSegment)) {
-      return { name: 'category', slug: firstSegment };
+      return { name: 'category', slug: firstSegment === 'radio' ? 'radios' : firstSegment };
     }
   }
 

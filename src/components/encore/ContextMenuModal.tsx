@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { TABULAR_NUMS_STYLE, Z_INDEX, formatPosition, slugifyLabel } from '../../constants/encoreTheme';
 import { useLawaih } from '../../context/LawaihContext';
 import { Track } from '../../types/catalog';

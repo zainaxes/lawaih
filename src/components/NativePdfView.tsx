@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ENCORE, isRtlText } from '../constants/encoreTheme';
 import { LAWAIH_TOKENS } from '../theme/tokens';
 
@@ -169,15 +169,17 @@ export const NativePdfView: React.FC<NativePdfViewProps> = ({
     (async () => {
       try {
         const pdfjsLib: any = await import('pdfjs-dist');
-        const version = pdfjsLib.version || '5.0.0';
-        if (pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
-          pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${version}/build/pdf.worker.min.mjs`;
+        if (pdfjsLib.GlobalWorkerOptions) {
+          pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdfjs/6.5.438/pdf.worker.min.mjs';
         }
 
         // Attempt 1: HTTP 206 byte-range streaming (256 KB chunks, 45s budget for slow Archive.org mirrors)
         try {
           const rangeTask = pdfjsLib.getDocument({
             url: proxiedPdfUrl,
+            cMapUrl: '/pdfjs/6.5.438/cmaps/',
+            cMapPacked: true,
+            standardFontDataUrl: '/pdfjs/6.5.438/standard_fonts/',
             disableAutoFetch: true,
             disableStream: false,
             disableRange: false,

@@ -7,7 +7,7 @@ import {
   View,
 } from 'react-native';
 import Slider from '@react-native-community/slider';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors } from '../constants';
 import { useLawaih } from '../context/LawaihContext';
 import { formatDuration } from './TrackRow';

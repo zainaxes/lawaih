@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors } from '../constants';
 import { isRtlText } from '../constants/encoreTheme';
 import { LAWAIH_TOKENS } from '../theme/tokens';

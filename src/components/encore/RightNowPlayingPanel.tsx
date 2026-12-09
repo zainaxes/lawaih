@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ENCORE, isRtlText } from '../../constants/encoreTheme';
 import { useLawaih } from '../../context/LawaihContext';
 import { detectSurahNumber, loadSyncedSurahAyahs } from '../../services/quranSyncService';

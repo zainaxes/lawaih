@@ -15,6 +15,8 @@ Lawaih is an Islamic knowledge and media platform founded in 2026 by Zain Ul Abi
 - Bayans & Lectures: https://lawaih.zainaxes.com/bayans
 - Naats & Nasheeds: https://lawaih.zainaxes.com/naats
 - Islamic Books: https://lawaih.zainaxes.com/books
+- Short Reflection Clips: https://lawaih.zainaxes.com/clips
+- 24/7 Live Radios: https://lawaih.zainaxes.com/radios
 - Download Lawaih App: https://lawaih.zainaxes.com/download
 - About Lawaih: https://lawaih.zainaxes.com/about
 - Lawaih for Creators: https://creator.lawaih.zainaxes.com/

@@ -1,5 +1,8 @@
-const SHELL_CACHE = 'lawaih-shell-v6';
+const SHELL_CACHE = 'lawaih-shell-v7';
 const FONT_CACHE = 'lawaih-fonts-v2';
+const ASSETS_CACHE = 'lawaih-assets-v1';
+const MAX_ASSET_ENTRIES = 40;
+
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -10,6 +13,18 @@ const STATIC_ASSETS = [
   '/pwa-192x192.png',
   '/pwa-512x512.png',
 ];
+
+async function trimCache(cacheName, maxEntries) {
+  try {
+    const cache = await caches.open(cacheName);
+    const keys = await cache.keys();
+    if (keys.length <= maxEntries) return;
+    const excess = keys.length - maxEntries;
+    await Promise.all(keys.slice(0, excess).map((key) => cache.delete(key)));
+  } catch {
+    // ignore storage eviction errors
+  }
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -22,13 +37,14 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  const activeCaches = new Set([SHELL_CACHE, FONT_CACHE, ASSETS_CACHE]);
   event.waitUntil(
     caches
       .keys()
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k !== SHELL_CACHE && k !== FONT_CACHE)
+            .filter((k) => !activeCaches.has(k))
             .map((k) => caches.delete(k))
         )
       )
@@ -71,12 +87,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first with offline app-shell fallback for page navigations
+  // Network-first with offline app-shell fallback for page navigations.
+  // Only update the cached '/' entry when the user navigates to '/' itself
+  // so route-specific SSR HTML (/about, /clips, /track/...) never poisons '/'.
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((resp) => {
-          if (resp && resp.ok) {
+          const ct = (resp.headers.get('content-type') || '').toLowerCase();
+          if (resp && resp.ok && url.pathname === '/' && ct.includes('text/html')) {
             const copy = resp.clone();
             caches.open(SHELL_CACHE).then((c) => c.put('/', copy)).catch(() => {});
           }
@@ -90,7 +109,30 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-while-revalidate for same-origin static assets (JS, CSS, fonts, icons)
+  // Cache-first with bounded pruning for immutable hashed build chunks (/_expo/static/)
+  if (
+    url.origin === self.location.origin &&
+    url.pathname.startsWith('/_expo/static/')
+  ) {
+    event.respondWith(
+      caches.open(ASSETS_CACHE).then(async (cache) => {
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        const fresh = await fetch(request);
+        const ct = (fresh.headers.get('content-type') || '').toLowerCase();
+        if (fresh && fresh.ok && !ct.includes('text/html')) {
+          cache
+            .put(request, fresh.clone())
+            .then(() => trimCache(ASSETS_CACHE, MAX_ASSET_ENTRIES))
+            .catch(() => {});
+        }
+        return fresh;
+      })
+    );
+    return;
+  }
+
+  // Stale-while-revalidate for remaining same-origin static assets (fonts, icons, images)
   if (
     url.origin === self.location.origin &&
     /\.(?:js|css|png|ico|woff2?|ttf|svg)$/i.test(url.pathname)

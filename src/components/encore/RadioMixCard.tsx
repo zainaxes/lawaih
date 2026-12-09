@@ -1,6 +1,6 @@
 import React from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ENCORE, isRtlText } from '../../constants/encoreTheme';
 import { SmartArtwork } from '../SmartArtwork';
 import { LAWAIH_TOKENS } from '../../theme/tokens';

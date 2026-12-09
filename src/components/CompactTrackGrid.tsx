@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { Platform, useWindowDimensions, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Track } from '../types/catalog';
 import { LAWAIH_TOKENS, TABULAR_NUMS_STYLE } from '../theme/tokens';
 import { formatDuration } from '../utils/formatDuration';

@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   ENCORE,
   isRtlText,
@@ -698,8 +698,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           style={{
             position: 'relative',
             zIndex: 1,
-            padding: containerPadding,
             paddingTop: 0,
+            paddingRight: containerPadding,
+            paddingBottom: containerPadding,
+            paddingLeft: containerPadding,
             display: 'flex',
             flexDirection: 'column',
             gap: isDesktop ? 36 : 28,

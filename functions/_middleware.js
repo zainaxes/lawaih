@@ -20,6 +20,8 @@ const CANONICAL_REDIRECTS = new Map([
   ['/terms-and-conditions', '/terms'],
   ['/copyright', '/dmca'],
   ['/license', '/dmca'],
+  ['/radio', '/radios'],
+  ['/category/radio', '/radios'],
 ]);
 
 const VALID_CATEGORY_SLUGS = new Set([
@@ -291,13 +293,13 @@ function escHtml(s) {
 function buildSecurityHeaders(allowFrameEmbed = false) {
   const csp = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://static.cloudflareinsights.com https://challenges.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://static.cloudflareinsights.com https://challenges.cloudflare.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https://lawaihmedia.zainaxes.com https:",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.quran.com https://api.alquran.cloud https://lawaihmedia.zainaxes.com https://challenges.cloudflare.com https://archive.org https://*.archive.org https://lawaih.zainaxes.com https://creator.lawaih.zainaxes.com https://unpkg.com https://cdn.jsdelivr.net https://www.google-analytics.com https://www.google.com https://geocoding-api.open-meteo.com https://nominatim.openstreetmap.org",
-    "worker-src 'self' blob: https://unpkg.com https://cdn.jsdelivr.net",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.quran.com https://api.alquran.cloud https://lawaihmedia.zainaxes.com https://challenges.cloudflare.com https://archive.org https://*.archive.org https://lawaih.zainaxes.com https://creator.lawaih.zainaxes.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.google.com https://geocoding-api.open-meteo.com https://nominatim.openstreetmap.org",
+    "worker-src 'self' blob:",
     "frame-src 'self' https://challenges.cloudflare.com",
     allowFrameEmbed ? 'frame-ancestors *' : "frame-ancestors 'self'",
     "object-src 'none'",

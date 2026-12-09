@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ENCORE, formatDuration, formatPosition, Z_INDEX } from '../../constants/encoreTheme';
 import { useLawaih } from '../../context/LawaihContext';
 import { mediaEngine } from '../../services/mediaEngine';

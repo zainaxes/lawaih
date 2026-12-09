@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { creatorSupabase } from '../services/creatorService';
 import { LAWAIH_TOKENS } from '../theme/tokens';
 

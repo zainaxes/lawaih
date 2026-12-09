@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ENCORE, slugifyLabel } from '../constants/encoreTheme';
 import { Z_INDEX } from '../theme/zIndex';
 import { useLawaih } from '../context/LawaihContext';
@@ -37,13 +37,25 @@ import { OnboardingFlow } from './onboarding/OnboardingFlow';
 const LamhatPlayer = React.lazy(() =>
   import('./LamhatPlayer').then((m) => ({ default: m.LamhatPlayer }))
 );
-import { HalqahRoom } from './HalqahRoom';
-import { BlendView } from './BlendView';
-import { RecapStories } from './RecapStories';
-import { CreatorStudio } from './CreatorStudio';
+const HalqahRoom = React.lazy(() =>
+  import('./HalqahRoom').then((m) => ({ default: m.HalqahRoom }))
+);
+const BlendView = React.lazy(() =>
+  import('./BlendView').then((m) => ({ default: m.BlendView }))
+);
+const RecapStories = React.lazy(() =>
+  import('./RecapStories').then((m) => ({ default: m.RecapStories }))
+);
+const CreatorStudio = React.lazy(() =>
+  import('./CreatorStudio').then((m) => ({ default: m.CreatorStudio }))
+);
 import { LawaihPlusModal } from './LawaihPlusModal';
-import { MigrationImporter } from './MigrationImporter';
-import { AdminMLOpsDashboard } from './AdminMLOpsDashboard';
+const MigrationImporter = React.lazy(() =>
+  import('./MigrationImporter').then((m) => ({ default: m.MigrationImporter }))
+);
+const AdminMLOpsDashboard = React.lazy(() =>
+  import('./AdminMLOpsDashboard').then((m) => ({ default: m.AdminMLOpsDashboard }))
+);
 import { DevicePickerPopover } from './DevicePickerPopover';
 import { DriveModeOverlay } from './DriveModeOverlay';
 import { connectService } from '../services/connectService';
@@ -58,8 +70,12 @@ import { ExploreScreen } from '../screens/ExploreScreen';
 import { ReleaseScreen } from '../screens/ReleaseScreen';
 import { CategoryScreen } from '../screens/CategoryScreen';
 import { SearchScreen } from '../screens/SearchScreen';
-import { BooksScreen } from '../screens/BooksScreen';
-import { BookReaderScreen } from '../screens/BookReaderScreen';
+const BooksScreen = React.lazy(() =>
+  import('../screens/BooksScreen').then((m) => ({ default: m.BooksScreen }))
+);
+const BookReaderScreen = React.lazy(() =>
+  import('../screens/BookReaderScreen').then((m) => ({ default: m.BookReaderScreen }))
+);
 import { LibraryScreen } from '../screens/LibraryScreen';
 import { ReciterScreen } from '../screens/ReciterScreen';
 import { ScholarsScreen } from '../screens/ScholarsScreen';
@@ -73,17 +89,24 @@ import { AboutPage } from '../pages/AboutPage';
 import { DownloadPage } from '../pages/DownloadPage';
 import { EmbedTrackPage } from '../pages/EmbedTrackPage';
 import { UserCollectionScreen } from '../screens/UserCollectionScreen';
-import { UploadScreen } from '../screens/UploadScreen';
-import { ProfilePage } from '../pages/ProfilePage';
-import { UploadPage } from '../pages/UploadPage';
+const ProfilePage = React.lazy(() =>
+  import('../pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
+const UploadPage = React.lazy(() =>
+  import('../pages/UploadPage').then((m) => ({ default: m.UploadPage }))
+);
 import { MobileAuthReturnPage } from '../pages/MobileAuthReturnPage';
 import { CoursesComingSoonPage } from '../pages/CoursesComingSoonPage';
 import { CreatorGuidelinesScreen } from '../screens/CreatorGuidelinesScreen';
 import { UserProfileScreen } from '../screens/UserProfileScreen';
 import { NotFoundScreen } from '../screens/NotFoundScreen';
 import { DownloadScreen } from '../screens/DownloadScreen';
-import { CreatorPortalApp } from '../screens/creators/CreatorPortalApp';
-import { CreatorLandingScreen } from '../screens/creators/CreatorLandingScreen';
+const CreatorPortalApp = React.lazy(() =>
+  import('../screens/creators/CreatorPortalApp').then((m) => ({ default: m.CreatorPortalApp }))
+);
+const CreatorLandingScreen = React.lazy(() =>
+  import('../screens/creators/CreatorLandingScreen').then((m) => ({ default: m.CreatorLandingScreen }))
+);
 import { App as CapApp } from '@capacitor/app';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { SplashScreen } from '@capacitor/splash-screen';
@@ -1262,11 +1285,15 @@ export const AppShell: React.FC = () => {
 
     if (router.route.name === 'landing') {
       return (
-        <CreatorLandingScreen
-          isSignedIn={false}
-          page={router.route.page}
-          onNavigateCreator={router.navigate}
-        />
+        <React.Suspense
+          fallback={<div style={{ minHeight: '100dvh', backgroundColor: ENCORE.bgBlack }} />}
+        >
+          <CreatorLandingScreen
+            isSignedIn={false}
+            page={router.route.page}
+            onNavigateCreator={router.navigate}
+          />
+        </React.Suspense>
       );
     }
 
@@ -1280,10 +1307,14 @@ export const AppShell: React.FC = () => {
 
     if (router.route.name === 'creators') {
       return (
-        <CreatorPortalApp
-          subPath={router.route.subPath}
-          onNavigateAppPath={router.navigate}
-        />
+        <React.Suspense
+          fallback={<div style={{ minHeight: '100dvh', backgroundColor: ENCORE.bgBlack }} />}
+        >
+          <CreatorPortalApp
+            subPath={router.route.subPath}
+            onNavigateAppPath={router.navigate}
+          />
+        </React.Suspense>
       );
     }
     const mobileTabActive = (tab: 'home' | 'explore' | 'lamhat' | 'search' | 'library') => {
@@ -1558,7 +1589,22 @@ export const AppShell: React.FC = () => {
               <LyricsView onClose={() => setLyricsOpen(false)} />
             ) : (
               <>
-                {renderMainRoute()}
+                <React.Suspense
+                  fallback={
+                    <div
+                      style={{
+                        minHeight: '60vh',
+                        backgroundColor: ENCORE.bgBase,
+                        padding: isDesktop ? 24 : 16,
+                      }}
+                    >
+                      <div className="encore-skeleton" style={{ width: 180, height: 20, borderRadius: 4, marginBottom: 16 }} />
+                      <div className="encore-skeleton" style={{ width: '100%', height: 220, borderRadius: 8 }} />
+                    </div>
+                  }
+                >
+                  {renderMainRoute()}
+                </React.Suspense>
                 {router.route.name !== 'lamhat' && router.route.name !== 'book' ? (
                   <AppFooter onNavigate={router.navigate} />
                 ) : null}
@@ -2046,20 +2092,24 @@ export const AppShell: React.FC = () => {
           onClose={() => setPlusModalOpen(false)}
           onShowToast={showToast}
         />
-        <MigrationImporter
-          visible={router.route.name === 'import'}
-          onClose={() => {
-            if (router.canGoBack) router.goBack();
-            else router.replace('/');
-          }}
-          onComplete={({ playlistId }) => {
-            if (playlistId) {
-              router.navigate(`/playlist/${encodeURIComponent(playlistId)}`);
-            } else {
-              router.navigate('/library');
-            }
-          }}
-        />
+        {router.route.name === 'import' ? (
+          <React.Suspense fallback={null}>
+            <MigrationImporter
+              visible
+              onClose={() => {
+                if (router.canGoBack) router.goBack();
+                else router.replace('/');
+              }}
+              onComplete={({ playlistId }) => {
+                if (playlistId) {
+                  router.navigate(`/playlist/${encodeURIComponent(playlistId)}`);
+                } else {
+                  router.navigate('/library');
+                }
+              }}
+            />
+          </React.Suspense>
+        ) : null}
 
         {/* Desktop Keyboard Shortcuts Overlay (?) */}
         {shortcutsModalVisible ? (
@@ -2477,7 +2527,11 @@ export const AppShell: React.FC = () => {
   // NATIVE SHELL
   return (
     <SafeAreaView style={styles.nativeRoot}>
-      <View style={styles.nativeMain}>{renderMainRoute()}</View>
+      <View style={styles.nativeMain}>
+        <React.Suspense fallback={<View style={{ flex: 1, backgroundColor: ENCORE.bgBase }} />}>
+          {renderMainRoute()}
+        </React.Suspense>
+      </View>
 
       <EncorePlayerBar
         rightPanelOpen={false}

@@ -918,7 +918,7 @@ async function fetchEdgeV2Lyrics(
         version: 2,
         source: 'r2_whisper',
         status: 'processing',
-        retry_after_sec: Number(body?.retry_after_sec || 8),
+        retry_after_sec: Number(body?.retry_after_sec || 6),
         is_rtl: /[\u0600-\u06FF]/.test(track.title || ''),
         lines: [],
       };
@@ -926,6 +926,16 @@ async function fetchEdgeV2Lyrics(
 
     if (!res.ok) return null;
     const raw = await res.json().catch(() => null);
+    if (raw && (raw.status === 'processing' || raw.status === 'generating')) {
+      return {
+        version: 2,
+        source: raw.source || 'r2_whisper',
+        status: 'processing',
+        retry_after_sec: Number(raw.retry_after_sec || 6),
+        is_rtl: Boolean(raw.is_rtl) || /[\u0600-\u06FF]/.test(track.title || ''),
+        lines: [],
+      };
+    }
     if (!raw || raw.status === 'unavailable' || !Array.isArray(raw.lines) || raw.lines.length === 0) {
       return null;
     }

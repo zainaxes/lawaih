@@ -6,6 +6,7 @@ import {
   toImageCorsUrl,
   toSameOriginOrCorsUrl,
 } from '../lib/clipFrameRenderer';
+import { buildShortClipFilename, formatShortClipTitle } from './clipTitleFormat';
 
 export interface LamhatExportOptions {
   clip: LamhatClip;
@@ -29,13 +30,23 @@ export interface LamhatExportResult {
   isImageFallback?: boolean;
 }
 
-function sanitizeFilename(title: string, ext: string): string {
-  const base = String(title || 'lawaih-clip')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
-  return `${base || 'lawaih-clip'}.${ext}`;
+export type NativeShareOutcome = 'shared' | 'aborted' | 'unsupported';
+
+/**
+ * Strips `;codecs=...` parameters so Android Web Share API, intent resolvers,
+ * Gallery, WhatsApp, and Instagram always receive a bare standard MIME type.
+ */
+export function normalizeShareMimeType(
+  mime?: string | null,
+  fallback: 'video/mp4' | 'image/png' = 'video/mp4'
+): 'video/mp4' | 'image/png' {
+  const base = String(mime || '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+  if (base === 'image/png') return 'image/png';
+  if (base === 'video/mp4') return 'video/mp4';
+  return fallback;
 }
 
 export function createUnlockedAudioContext(): AudioContext | null {
@@ -57,10 +68,13 @@ export function createUnlockedAudioContext(): AudioContext | null {
 
 export function triggerVideoDownload(blob: Blob, filename: string): void {
   if (typeof document === 'undefined' || typeof URL === 'undefined') return;
-  const url = URL.createObjectURL(blob);
+  const isPng = filename.toLowerCase().endsWith('.png') || blob.type.toLowerCase().includes('png');
+  const cleanMime = normalizeShareMimeType(blob.type, isPng ? 'image/png' : 'video/mp4');
+  const cleanBlob = blob.type === cleanMime ? blob : new Blob([blob], { type: cleanMime });
+  const url = URL.createObjectURL(cleanBlob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = filename || 'lawaih-clip.mp4';
+  a.download = filename || (isPng ? 'lawaih-clip.png' : 'lawaih-clip.mp4');
   a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
@@ -70,6 +84,47 @@ export function triggerVideoDownload(blob: Blob, filename: string): void {
   }, 1500);
 }
 
+/**
+ * Shares a rendered MP4 video or PNG quote card via the OS share sheet.
+ * Always passes a bare MIME type (`video/mp4` or `image/png`) and omits `url`
+ * alongside `files` so Android Chrome / WhatsApp / Instagram accept the file share cleanly.
+ */
+export async function tryNativeVideoShareDetailed(opts: {
+  blob: Blob;
+  filename: string;
+  title?: string;
+}): Promise<NativeShareOutcome> {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
+    return 'unsupported';
+  }
+  try {
+    const isPng =
+      opts.filename.toLowerCase().endsWith('.png') ||
+      opts.blob.type.toLowerCase().includes('png');
+    const cleanMime = normalizeShareMimeType(
+      opts.blob.type,
+      isPng ? 'image/png' : 'video/mp4'
+    );
+    const file = new File([opts.blob], opts.filename, { type: cleanMime });
+    const shareTitle = formatShortClipTitle(opts.title || 'Lawaih Clip', null, 50);
+    // Deliberately omit `url` when sharing `files` for maximum Android & iOS Web Share compatibility
+    const shareData: ShareData = {
+      files: [file],
+      title: shareTitle,
+    };
+    if (typeof navigator.canShare === 'function' && !navigator.canShare(shareData)) {
+      return 'unsupported';
+    }
+    await navigator.share(shareData);
+    return 'shared';
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      return 'aborted';
+    }
+    return 'unsupported';
+  }
+}
+
 export async function tryNativeVideoShare(opts: {
   blob: Blob;
   filename: string;
@@ -77,27 +132,12 @@ export async function tryNativeVideoShare(opts: {
   text?: string;
   url?: string;
 }): Promise<boolean> {
-  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
-    return false;
-  }
-  try {
-    const file = new File([opts.blob], opts.filename, {
-      type: opts.blob.type || 'video/mp4',
-    });
-    const shareData: ShareData = {
-      title: opts.title || 'Lawaih Reflection Clip',
-      text: opts.text || opts.title || 'Listen on Lawaih',
-      files: [file],
-    };
-    if (opts.url) shareData.url = opts.url;
-    if (typeof navigator.canShare === 'function' && !navigator.canShare(shareData)) {
-      return false;
-    }
-    await navigator.share(shareData);
-    return true;
-  } catch {
-    return false;
-  }
+  const outcome = await tryNativeVideoShareDetailed({
+    blob: opts.blob,
+    filename: opts.filename,
+    title: opts.title,
+  });
+  return outcome === 'shared' || outcome === 'aborted';
 }
 
 async function loadImageSafe(url?: string | null): Promise<HTMLImageElement | null> {
@@ -173,19 +213,43 @@ export async function exportQuoteCardPng(opts: {
 
   return {
     blob,
-    filename: sanitizeFilename(opts.clip.title, 'png'),
+    filename: buildShortClipFilename(opts.clip.title, 'png', opts.clip.reciter_name),
     mimeType: 'image/png',
     isImageFallback: true,
+    isWebmFallback: false,
   };
 }
 
+/**
+ * Fallback streaming exporter.
+ * Strictly requires native MediaRecorder H.264 + AAC (`mp4a.40.2`) inside `.mp4`.
+ * NEVER outputs `.webm` or MP4+Opus; if the browser cannot natively record H.264+AAC MP4,
+ * cleanly falls back to the 1080x1920 PNG Quote Card (`image/png`).
+ */
 export async function exportLamhatClipVideo(
   opts: LamhatExportOptions
 ): Promise<LamhatExportResult> {
-  if (
-    typeof document === 'undefined' ||
-    typeof MediaRecorder === 'undefined'
-  ) {
+  if (typeof document === 'undefined' || typeof MediaRecorder === 'undefined') {
+    return exportQuoteCardPng(opts);
+  }
+
+  // Only accept true H.264 + AAC-LC MP4 MIME strings (never WebM or Opus-in-MP4)
+  const strictMp4Mimes = [
+    'video/mp4;codecs=avc1.42E01F,mp4a.40.2',
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    'video/mp4;codecs=avc1.4D001F,mp4a.40.2',
+    'video/mp4;codecs=avc1,mp4a.40.2',
+  ];
+  const recorderMime =
+    strictMp4Mimes.find((m) => {
+      try {
+        return MediaRecorder.isTypeSupported(m);
+      } catch {
+        return false;
+      }
+    }) || '';
+
+  if (!recorderMime) {
     return exportQuoteCardPng(opts);
   }
 
@@ -205,28 +269,49 @@ export async function exportLamhatClipVideo(
     loadImageSafe(opts.clip.artwork_url),
   ]);
 
-  const startSec = Number(opts.clip.clip_start_sec || 0);
+  const startSec = Math.max(0, Number(opts.clip.clip_start_sec || 0));
   const endSec = Number(opts.clip.clip_end_sec || startSec + 15);
-  const durationSec = Math.max(3, Math.min(30, endSec - startSec));
+  const durationSec = Math.max(3, Math.min(25, endSec - startSec));
 
-  const preferredMimes = [
-    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-    'video/mp4',
-    'video/webm;codecs=vp9,opus',
-    'video/webm;codecs=vp8,opus',
-    'video/webm',
-  ];
-  const mimeType =
-    preferredMimes.find((m) => MediaRecorder.isTypeSupported(m)) || '';
-  if (!mimeType) {
-    return exportQuoteCardPng(opts);
-  }
-
-  const stream = canvas.captureStream(24);
+  const stream = canvas.captureStream(30);
   const audioEl = new Audio();
   audioEl.crossOrigin = 'anonymous';
+  audioEl.preload = 'auto';
   audioEl.src = toSameOriginOrCorsUrl(opts.audioUrl);
-  audioEl.currentTime = startSec;
+
+  // Wait for metadata & seek to startSec before recording so audio stays synced with burned-in lyrics
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(done, 4500);
+    audioEl.addEventListener(
+      'loadedmetadata',
+      () => {
+        if (startSec > 0.25) {
+          audioEl.addEventListener('seeked', done, { once: true });
+          try {
+            audioEl.currentTime = startSec;
+          } catch {
+            done();
+          }
+        } else {
+          done();
+        }
+      },
+      { once: true }
+    );
+    audioEl.addEventListener('error', done, { once: true });
+    audioEl.load();
+  });
+
+  if (opts.signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
 
   const audioCtx = opts.audioCtx || createUnlockedAudioContext();
   if (audioCtx) {
@@ -236,12 +321,12 @@ export async function exportLamhatClipVideo(
       source.connect(dest);
       dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
     } catch {
-      // proceed with video-only stream if audio capture fails
+      // proceed with video track if audio capture fails
     }
   }
 
   const chunks: BlobPart[] = [];
-  const recorder = new MediaRecorder(stream, { mimeType });
+  const recorder = new MediaRecorder(stream, { mimeType: recorderMime });
   recorder.ondataavailable = (ev) => {
     if (ev.data && ev.data.size > 0) chunks.push(ev.data);
   };
@@ -254,6 +339,8 @@ export async function exportLamhatClipVideo(
     const cleanup = () => {
       if (rafId) cancelAnimationFrame(rafId);
       audioEl.pause();
+      audioEl.removeAttribute('src');
+      audioEl.load();
       stream.getTracks().forEach((t) => t.stop());
     };
 
@@ -271,13 +358,13 @@ export async function exportLamhatClipVideo(
       if (finished) return;
       finished = true;
       cleanup();
-      const isWebm = mimeType.includes('webm');
-      const blob = new Blob(chunks, { type: mimeType });
+      // Always strip `;codecs=...` parameters from the final Blob MIME type
+      const blob = new Blob(chunks, { type: 'video/mp4' });
       resolve({
         blob,
-        filename: sanitizeFilename(opts.clip.title, isWebm ? 'webm' : 'mp4'),
-        mimeType,
-        isWebmFallback: isWebm,
+        filename: buildShortClipFilename(opts.clip.title, 'mp4', opts.clip.reciter_name),
+        mimeType: 'video/mp4',
+        isWebmFallback: false,
       });
     };
 
@@ -285,7 +372,7 @@ export async function exportLamhatClipVideo(
       if (finished) return;
       finished = true;
       cleanup();
-      reject(new Error('MediaRecorder export failed'));
+      reject(new Error('MediaRecorder MP4 export failed'));
     };
 
     recorder.start(250);

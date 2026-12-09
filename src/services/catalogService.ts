@@ -1,9 +1,11 @@
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabaseClient';
 import { sendReportViaFormSubmit } from './formSubmitService';
 import {
   cleanTrackTitle,
   enforceUniqueCovers,
+  ensureBookCoversLoaded,
   resolveBookCoverUrl,
   resolveTrackCoverUrl,
   sanitizeAvatarUrl,
@@ -29,7 +31,6 @@ import {
   normalizeRouteCategorySlug,
 } from '../constants/canonicalCategories';
 import dedupRulesData from '../data/dedupRules.json';
-import bookMetadataFixesData from '../data/bookMetadataFixes.json';
 import {
   Article,
   ArticleCategory,
@@ -93,12 +94,40 @@ type BookMetadataFixEntry = {
   publisher?: string;
 };
 
-const BOOK_METADATA_FIXES = bookMetadataFixesData as {
-  excludedBookIds?: string[];
-  byId?: Record<string, BookMetadataFixEntry>;
-};
-const EXCLUDED_BOOK_IDS = new Set<string>(BOOK_METADATA_FIXES.excludedBookIds || []);
-const BOOK_FIX_BY_ID: Record<string, BookMetadataFixEntry> = BOOK_METADATA_FIXES.byId || {};
+let EXCLUDED_BOOK_IDS = new Set<string>();
+let BOOK_FIX_BY_ID: Record<string, BookMetadataFixEntry> = {};
+let bookDatasetsLoadPromise: Promise<void> | null = null;
+
+export function ensureBookDatasetsLoaded(): Promise<void> {
+  if (bookDatasetsLoadPromise) return bookDatasetsLoadPromise;
+  const fixesUrl =
+    Platform.OS === 'web'
+      ? '/data/bookMetadataFixes.json'
+      : 'https://lawaih.zainaxes.com/data/bookMetadataFixes.json';
+  const loadFixes = fetch(fixesUrl)
+    .then((res) => (res.ok ? res.json() : null))
+    .then(
+      (
+        data: {
+          excludedBookIds?: string[];
+          byId?: Record<string, BookMetadataFixEntry>;
+        } | null
+      ) => {
+        if (!data) return;
+        if (Array.isArray(data.excludedBookIds)) {
+          EXCLUDED_BOOK_IDS = new Set<string>(data.excludedBookIds);
+        }
+        if (data.byId && typeof data.byId === 'object') {
+          BOOK_FIX_BY_ID = data.byId;
+        }
+      }
+    )
+    .catch(() => {
+      // Non-fatal fallback
+    });
+  bookDatasetsLoadPromise = Promise.all([ensureBookCoversLoaded(), loadFixes]).then(() => undefined);
+  return bookDatasetsLoadPromise;
+}
 
 function cleanBookTitle(val?: string | null, fallback = 'Sunni Manuscript'): string {
   return normalizeBookTitle(val, fallback);
@@ -1335,7 +1364,8 @@ export async function searchBooksPaginated(params: {
       }
     }
 
-    const { data, error, count } = await withTimeout(qb, 8000);
+    const [qbRes] = await Promise.all([withTimeout(qb, 8000), ensureBookDatasetsLoaded()]);
+    const { data, error, count } = qbRes;
     if (!error && Array.isArray(data) && (data.length > 0 || !cleanQuery)) {
       const books = filterLanguageStrict(
         deduplicateBooksList(data.map((b: any) => sanitizeBook(b, authorsById)))
@@ -1523,11 +1553,15 @@ export async function fetchBookByIdOrSlug(
 
   if (UUID_REGEX.test(clean)) {
     try {
-      const { data, error } = await supabase
-        .from('public_verified_books')
-        .select('*')
-        .eq('id', clean)
-        .maybeSingle();
+      const [bookRes] = await Promise.all([
+        supabase
+          .from('public_verified_books')
+          .select('*')
+          .eq('id', clean)
+          .maybeSingle(),
+        ensureBookDatasetsLoaded(),
+      ]);
+      const { data, error } = bookRes;
       if (!error && data) {
         return sanitizeBook(data, authorsById);
       }

@@ -6,10 +6,51 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "background_color": "#121212",
   "theme_color": "#162424",
   "categories": ["education", "books", "music"],
+  "shortcuts": [
+    {
+      "name": "Quran Tilawat",
+      "short_name": "Quran",
+      "description": "Listen to Quran Tilawat with synced Mushaf and Kanz-ul-Iman translation",
+      "url": "/quran",
+      "icons": [
+        {
+          "src": "/pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Clips",
+      "short_name": "Clips",
+      "description": "Watch and listen to short Quran, Naat, and scholarly reflection clips",
+      "url": "/clips",
+      "icons": [
+        {
+          "src": "/pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Search",
+      "short_name": "Search",
+      "description": "Search Quran reciters, Naat Khawans, Sunni scholars, and classical books",
+      "url": "/search",
+      "icons": [
+        {
+          "src": "/pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
   "icons": [
     {
       "src": "/pwa-192x192.png",

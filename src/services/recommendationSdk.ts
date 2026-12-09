@@ -271,18 +271,42 @@ export async function logSmartSearch(
   }).catch(() => {});
 }
 
+const FALLBACK_TRENDING_SEARCHES = [
+  { term: 'Surah Al-Kahf', velocity_score: 98, source: 'global_trending' },
+  { term: 'Surah Ar-Rahman', velocity_score: 95, source: 'global_trending' },
+  { term: 'Surah Yaseen', velocity_score: 93, source: 'global_trending' },
+  { term: 'Owais Raza Qadri', velocity_score: 90, source: 'global_trending' },
+  { term: 'Mufti Akmal', velocity_score: 88, source: 'global_trending' },
+  { term: 'Durood Shareef', velocity_score: 86, source: 'global_trending' },
+  { term: 'Bahar-e-Shariat', velocity_score: 84, source: 'global_trending' },
+  { term: 'Subah Sham Azkar', velocity_score: 82, source: 'global_trending' },
+];
+
 export async function fetchTrendingSearchTopics(): Promise<{
   top_searches: Array<{ term: string; velocity_score: number; source: string }>;
   recommended_for_you: Array<{ track_id: string; term: string; reason: string }>;
 }> {
-  const actorId = await recommendationSdk.getActorId();
-  const res = await fetch(`/api/search/trending?actor_id=${encodeURIComponent(actorId)}`);
-  if (!res.ok) return { top_searches: [], recommended_for_you: [] };
-  const data = await res.json().catch(() => null);
-  return {
-    top_searches: Array.isArray(data?.top_searches) ? data.top_searches : [],
-    recommended_for_you: Array.isArray(data?.recommended_for_you) ? data.recommended_for_you : [],
-  };
+  try {
+    const actorId = await recommendationSdk.getActorId();
+    const res = await fetch(`/api/search/trending?actor_id=${encodeURIComponent(actorId)}`);
+    if (!res.ok) {
+      return { top_searches: FALLBACK_TRENDING_SEARCHES, recommended_for_you: [] };
+    }
+    const data = await res.json().catch(() => null);
+    const topSearches =
+      Array.isArray(data?.top_searches) && data.top_searches.length > 0
+        ? data.top_searches
+        : FALLBACK_TRENDING_SEARCHES;
+    const recommendedForYou = Array.isArray(data?.recommended_for_you)
+      ? data.recommended_for_you
+      : [];
+    return {
+      top_searches: topSearches,
+      recommended_for_you: recommendedForYou,
+    };
+  } catch {
+    return { top_searches: FALLBACK_TRENDING_SEARCHES, recommended_for_you: [] };
+  }
 }
 
 export async function fetchTrackHeatmap(trackId: string): Promise<number[]> {

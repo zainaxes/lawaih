@@ -1,5 +1,6 @@
 import type { LyricsPayload, SyncedLyricLine, SyncedWord } from '../services/lyricsService';
 import type { LamhatClip } from '../services/phase2Service';
+import { formatShortClipTitle } from '../utils/clipTitleFormat';
 
 export type Any2DContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -400,7 +401,7 @@ export function drawClipFrame(opts: DrawClipFrameOptions): void {
 
     const transText =
       showTranslation && translationLang !== 'off'
-        ? activeLine?.translationEn || activeLine?.translation || ''
+        ? activeLine?.tr || activeLine?.translationEn || activeLine?.translation || ''
         : '';
     const transIsUrdu = transText
       ? isUrduText(transText, translationLang, lyrics?.translation_script)
@@ -559,7 +560,8 @@ export function drawClipFrame(opts: DrawClipFrameOptions): void {
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = `700 ${Math.round(33 * scale)}px "Plus Jakarta Sans", system-ui, sans-serif`;
-  const bottomTitle = wrapLines(ctx, clip.title, safeWidth, 1)[0] || clip.title;
+  const shortTitle = formatShortClipTitle(clip.title, clip.reciter_name, 45);
+  const bottomTitle = wrapLines(ctx, shortTitle, safeWidth, 1)[0] || shortTitle;
   ctx.fillText(bottomTitle, metaX, metaY);
 
   ctx.fillStyle = 'rgba(229, 229, 231, 0.78)';

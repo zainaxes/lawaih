@@ -13,7 +13,7 @@ const SUPABASE_PAGE_LIMIT = 1000;
 
 const EDGE_CACHE_HEADERS = {
   'Content-Type': 'application/xml; charset=utf-8',
-  'Cache-Control': 'public, max-age=10800, s-maxage=10800',
+  'Cache-Control': 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400',
   'X-Content-Type-Options': 'nosniff',
 };
 
@@ -26,9 +26,11 @@ function escapeXml(str) {
     .replace(/'/g, '&apos;');
 }
 
-async function fetchSupabaseJson(env, restPath) {
+async function fetchSupabaseJson(env, restPath, timeoutMs = 5000) {
   const base = (env && env.SUPABASE_URL) || DEFAULT_SUPABASE_URL;
   const key = (env && env.SUPABASE_ANON_KEY) || DEFAULT_SUPABASE_ANON_KEY;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(`${base}/rest/v1/${restPath}`, {
       headers: {
@@ -36,12 +38,15 @@ async function fetchSupabaseJson(env, restPath) {
         Authorization: `Bearer ${key}`,
         Accept: 'application/json',
       },
+      signal: controller.signal,
     });
     if (!res.ok) return { ok: false, data: [] };
     const data = await res.json();
     return { ok: true, data: Array.isArray(data) ? data : [] };
   } catch {
     return { ok: false, data: [] };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -53,7 +58,7 @@ async function fetchPaginatedSlice(env, baseQuery, shardIndex) {
   }
 
   const rows = [];
-  const batchSize = baseQuery.includes('tracks') ? 1 : 5;
+  const batchSize = 5;
   for (let i = 0; i < offsets.length; i += batchSize) {
     const batch = offsets.slice(i, i + batchSize);
     const results = await Promise.all(
@@ -264,6 +269,59 @@ export async function onRequestGet(context) {
 }
 
 export async function onRequestHead(context) {
-  const res = await onRequestGet(context);
-  return new Response(null, { status: res.status, headers: res.headers });
+  const { request, env, params } = context;
+  const reqUrl = new URL(request.url);
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  const cacheKey = new Request(`${reqUrl.origin}/__sitemap_v4${reqUrl.pathname}`, { method: 'GET' });
+
+  if (cache) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) {
+        return new Response(null, { status: hit.status, headers: hit.headers });
+      }
+    } catch {
+      // ignore cache errors
+    }
+  }
+
+  const rawPart = String(params?.part || '').replace(/\.xml$/i, '').toLowerCase();
+  const isStaticOrScholars = rawPart === 'static' || rawPart === 'core' || rawPart === 'scholars';
+  const booksMatch = rawPart.match(/^books-(\d+)$/);
+  const tracksMatch = rawPart.match(/^tracks-(\d+)$/);
+
+  if (!isStaticOrScholars && !booksMatch && !tracksMatch) {
+    return new Response(null, {
+      status: 404,
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Robots-Tag': 'noindex, follow',
+      },
+    });
+  }
+
+  if (booksMatch || tracksMatch) {
+    const shard = Math.max(1, Number.parseInt((booksMatch || tracksMatch)[1], 10));
+    if (shard > 1) {
+      const table = booksMatch ? 'public_verified_books' : 'public_verified_tracks';
+      const offset = (shard - 1) * SHARD_SIZE;
+      const probe = await fetchSupabaseJson(env, `${table}?select=id&limit=1&offset=${offset}`, 2500);
+      if (probe.ok && probe.data.length === 0) {
+        return new Response(null, {
+          status: 404,
+          headers: {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'Cache-Control': 'no-store',
+            'X-Robots-Tag': 'noindex, follow',
+          },
+        });
+      }
+    }
+  }
+
+  if (typeof context.waitUntil === 'function') {
+    context.waitUntil(onRequestGet(context).catch(() => {}));
+  }
+  return new Response(null, { status: 200, headers: EDGE_CACHE_HEADERS });
 }

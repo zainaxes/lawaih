@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ENCORE } from '../../constants/encoreTheme';
 import { LawaihMarkSvg } from '../../components/encore/GlobalTopBar';
 import {

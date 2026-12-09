@@ -1,6 +1,7 @@
 import type { LyricsPayload } from '../services/lyricsService';
 import type { LamhatClip } from '../services/phase2Service';
 import { isCapacitorNative, isTauriDesktop } from '../platform/detect';
+import { buildShortShareMeta } from '../utils/clipTitleFormat';
 
 export type ExportJobStatus =
   | 'queued'
@@ -107,15 +108,18 @@ export async function enqueueBackgroundClipExport(opts: EnqueueExportOptions): P
   const ctrl = new AbortController();
   controllers.set(clipId, ctrl);
 
-  const shareTitle = `${opts.clip.title} — ${opts.clip.reciter_name || 'Lawaih'}`;
   const shareUrl =
     opts.clip.deep_link || `https://lawaih.zainaxes.com/clips/${encodeURIComponent(opts.clip.track_id)}`;
-  const shareText = `${opts.clip.title} on Lawaih\n${shareUrl}`;
+  const { shortTitle, shareTitle, shareText } = buildShortShareMeta(
+    opts.clip.title,
+    opts.clip.reciter_name,
+    shareUrl
+  );
 
   const updateJob = (patch: Partial<ExportJob>) => {
     const prev = jobs.get(clipId) || {
       clipId,
-      title: opts.clip.title,
+      title: shortTitle,
       mode: opts.mode,
       status: 'queued' as ExportJobStatus,
       progress: 0,
@@ -145,7 +149,7 @@ export async function enqueueBackgroundClipExport(opts: EnqueueExportOptions): P
   }).Capacitor?.Plugins;
 
   if (isCapacitorNative() && capPlugins?.LawaihExport?.startForeground) {
-    capPlugins.LawaihExport.startForeground({ title: opts.clip.title, progress: 5 }).catch(() => {});
+    capPlugins.LawaihExport.startForeground({ title: shortTitle, progress: 5 }).catch(() => {});
   }
 
   try {
@@ -163,7 +167,7 @@ export async function enqueueBackgroundClipExport(opts: EnqueueExportOptions): P
       const pct = Math.round(ratio * 100);
       updateJob({ status: 'rendering', progress: ratio });
       if (isCapacitorNative() && capPlugins?.LawaihExport?.updateProgress) {
-        capPlugins.LawaihExport.updateProgress({ title: opts.clip.title, progress: pct }).catch(() => {});
+        capPlugins.LawaihExport.updateProgress({ title: shortTitle, progress: pct }).catch(() => {});
       }
     };
 
@@ -226,23 +230,30 @@ export async function enqueueBackgroundClipExport(opts: EnqueueExportOptions): P
 
     updateJob({ status: 'saving', progress: 0.98 });
 
+    const cleanMime = legacyMod.normalizeShareMimeType(
+      result.mimeType || result.blob.type,
+      result.isImageFallback ? 'image/png' : 'video/mp4'
+    );
+    const cleanBlob =
+      result.blob.type === cleanMime ? result.blob : new Blob([result.blob], { type: cleanMime });
+
     // Platform-specific background save guarantees
-    if (isCapacitorNative() && capPlugins?.LawaihExport?.saveToMovies) {
-      const base64 = await blobToBase64(result.blob);
+    if (isCapacitorNative() && capPlugins?.LawaihExport?.saveToMovies && !result.isImageFallback) {
+      const base64 = await blobToBase64(cleanBlob);
       const saved = await capPlugins.LawaihExport.saveToMovies({
         base64,
         filename: result.filename,
-        title: opts.clip.title,
+        title: shortTitle,
       });
       const savedUri = saved?.uri || 'Movies/Lawaih';
       updateJob({
         status: 'ready',
         progress: 1,
-        blob: result.blob,
+        blob: cleanBlob,
         filename: result.filename,
-        mimeType: result.mimeType,
+        mimeType: cleanMime,
         isImageFallback: result.isImageFallback,
-        isWebmFallback: result.isWebmFallback,
+        isWebmFallback: false,
         savedNativePath: savedUri,
       });
       if (opts.mode === 'share' && capPlugins.LawaihExport.shareVideo && saved?.uri) {
@@ -258,7 +269,7 @@ export async function enqueueBackgroundClipExport(opts: EnqueueExportOptions): P
     if (isTauriDesktop()) {
       try {
         const fsMod = await import('@tauri-apps/plugin-fs');
-        const bytes = new Uint8Array(await result.blob.arrayBuffer());
+        const bytes = new Uint8Array(await cleanBlob.arrayBuffer());
         await fsMod.mkdir('Lawaih', { baseDir: fsMod.BaseDirectory.Download, recursive: true }).catch(() => {});
         await fsMod.writeFile(`Lawaih/${result.filename}`, bytes, {
           baseDir: fsMod.BaseDirectory.Download,
@@ -266,11 +277,11 @@ export async function enqueueBackgroundClipExport(opts: EnqueueExportOptions): P
         updateJob({
           status: 'ready',
           progress: 1,
-          blob: result.blob,
+          blob: cleanBlob,
           filename: result.filename,
-          mimeType: result.mimeType,
+          mimeType: cleanMime,
           isImageFallback: result.isImageFallback,
-          isWebmFallback: result.isWebmFallback,
+          isWebmFallback: false,
           savedNativePath: `Downloads/Lawaih/${result.filename}`,
         });
         return;
@@ -282,18 +293,18 @@ export async function enqueueBackgroundClipExport(opts: EnqueueExportOptions): P
     updateJob({
       status: 'ready',
       progress: 1,
-      blob: result.blob,
+      blob: cleanBlob,
       filename: result.filename,
-      mimeType: result.mimeType,
+      mimeType: cleanMime,
       isImageFallback: result.isImageFallback,
-      isWebmFallback: result.isWebmFallback,
+      isWebmFallback: false,
     });
 
     // On Web: download mode can trigger <a download> immediately;
     // share mode intentionally waits for a fresh synchronous tap in the Ready pill
     // to avoid navigator.share() NotAllowedError after async video encoding.
     if (opts.mode === 'download' && opts.autoTriggerIfOnClips?.()) {
-      legacyMod.triggerVideoDownload(result.blob, result.filename);
+      legacyMod.triggerVideoDownload(cleanBlob, result.filename);
       window.setTimeout(() => dismissExportJob(clipId), 4000);
     }
   } catch (err: any) {

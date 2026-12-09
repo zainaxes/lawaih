@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ENCORE, Z_INDEX, slugifyLabel } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
 import { SmartArtwork } from './SmartArtwork';
@@ -49,6 +49,7 @@ import {
   subscribeExportJobs,
   type ExportJob,
 } from '../lib/backgroundExportQueue';
+import { buildShortShareMeta, formatShortClipTitle } from '../utils/clipTitleFormat';
 
 interface LamhatPlayerProps {
   seedTrackId?: string;
@@ -578,7 +579,7 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
 
     const translationText =
       !isNativeClip && translationLang !== 'off' && activeLine
-        ? activeLine.translationEn || activeLine.translation || ''
+        ? activeLine.tr || activeLine.translationEn || activeLine.translation || ''
         : '';
     const transScriptClass = detectScriptClass(
       lyrics?.translation_script,
@@ -594,6 +595,7 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
         : translationLang.toUpperCase().slice(0, 2);
 
     const creatorSubtitle = clip.reciter_name || 'Verified Sunni Scholar';
+    const shortDisplayTitle = formatShortClipTitle(clip.title, clip.reciter_name, 52);
 
     return (
       <section
@@ -1051,7 +1053,7 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                 position: 'absolute',
                 left: 16,
                 right: 76,
-                bottom: 22,
+                bottom: isDesktop ? 22 : 'calc(22px + env(safe-area-inset-bottom, 0px))',
                 zIndex: Z_LOCAL.CHROME,
                 display: 'flex',
                 flexDirection: 'column',
@@ -1068,13 +1070,13 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                   lineHeight: 1.28,
                   textShadow: '0 1px 10px rgba(0, 0, 0, 0.8)',
                   display: '-webkit-box',
-                  WebkitLineClamp: 1,
+                  WebkitLineClamp: 2,
                   WebkitBoxOrient: 'vertical',
                   overflow: 'hidden',
                   maxWidth: '100%',
                 }}
               >
-                {clip.title}
+                {shortDisplayTitle}
               </div>
 
               <button
@@ -1134,7 +1136,7 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
               style={{
                 position: 'absolute',
                 right: 12,
-                bottom: 22,
+                bottom: isDesktop ? 22 : 'calc(22px + env(safe-area-inset-bottom, 0px))',
                 zIndex: Z_LOCAL.CHROME,
                 display: 'flex',
                 flexDirection: 'column',
@@ -1246,7 +1248,7 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                 style={{
                   position: 'absolute',
                   left: '50%',
-                  bottom: 22,
+                  bottom: isDesktop ? 22 : 'calc(22px + env(safe-area-inset-bottom, 0px))',
                   transform: 'translateX(-50%)',
                   zIndex: Z_LOCAL.CHROME,
                   padding: '4px 10px',
@@ -1313,7 +1315,7 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                 position: 'absolute',
                 left: 0,
                 right: 0,
-                bottom: 0,
+                bottom: isDesktop ? 0 : 'env(safe-area-inset-bottom, 0px)',
                 height: 16,
                 zIndex: Z_LOCAL.CHROME,
                 display: 'flex',
@@ -1446,14 +1448,20 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
 
   const activeClipRef = useRef<LamhatClip | null>(null);
   const activeIndexRef = useRef<number>(0);
+  const clipsRef = useRef<LamhatClip[]>([]);
   const clipsLengthRef = useRef<number>(0);
+  const lyricsByKeyRef = useRef<Record<string, LyricsPayload>>({});
+  const lyricsPrefetchInFlightRef = useRef<Set<string>>(new Set());
+  const lyricsRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTapRef = useRef<{ time: number; x: number; y: number }>({ time: 0, x: 0, y: 0 });
   const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suppressClickUntilRef = useRef<number>(0);
 
   activeIndexRef.current = activeIndex;
+  clipsRef.current = clips;
   clipsLengthRef.current = clips.length;
+  lyricsByKeyRef.current = lyricsByKey;
 
   const likedSet = useMemo(() => new Set(likedTrackIds), [likedTrackIds]);
   const activeClip = clips[activeIndex] || null;
@@ -1639,57 +1647,101 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
 
   const effectiveLyricsLang = translationLang === 'off' ? 'en' : translationLang;
 
-  // Fetch synced lyrics & translations for `virtual_extract` clips + prebuffer N+1 / N+2
+  // Fetch synced lyrics & translations for active `virtual_extract` clip with HTTP 202 retry polling.
+  // Deliberately excludes `clips` and `lyricsByKey` from deps so pagination and prefetch hydration
+  // never cancel an in-flight lyrics request for the active slide.
+  const activeTrackId = activeClip?.track_id || null;
+  const activeClipSource = activeClip?.clip_source || null;
+
   useEffect(() => {
-    if (!activeClip) return;
+    const clip = activeClipRef.current;
+    if (!clip || !activeTrackId || activeClipSource === 'native_clip') return;
+
     let alive = true;
-
-    if (activeClip.clip_source !== 'native_clip') {
-      const activeTrack = lamhatClipToTrack(activeClip);
-      const lKey = `${activeClip.track_id}::${effectiveLyricsLang}`;
-      if (!lyricsByKey[lKey]) {
-        const inlineSlice = activeClip.lyrics_slice;
-        const canUseInline =
-          inlineSlice &&
-          Array.isArray(inlineSlice.lines) &&
-          inlineSlice.lines.length > 0 &&
-          (translationLang === 'off' ||
-            inlineSlice.language === effectiveLyricsLang ||
-            (effectiveLyricsLang === 'en' &&
-              inlineSlice.lines.some((ln) => Boolean(ln.translationEn || ln.translation))));
-
-        if (canUseInline && inlineSlice) {
-          setLyricsByKey((prev) => ({
-            ...prev,
-            [lKey]: {
-              status: 'ready',
-              source: 'track_lyrics',
-              track_id: activeClip.track_id,
-              language: inlineSlice.language || effectiveLyricsLang,
-              script: inlineSlice.script || undefined,
-              is_rtl: Boolean(inlineSlice.is_rtl),
-              sync_type: inlineSlice.sync_type || 'word',
-              lines: inlineSlice.lines,
-            } as LyricsPayload,
-          }));
-        } else {
-          fetchSyncedLyrics(
-            activeTrack,
-            activeClip.duration_sec,
-            effectiveLyricsLang,
-            Math.round((activeClip.clip_start_sec || 0) * 1000)
-          )
-            .then((payload) => {
-              if (alive && payload) {
-                setLyricsByKey((prev) => ({ ...prev, [lKey]: payload }));
-              }
-            })
-            .catch(() => {});
-        }
-      }
+    const lKey = `${activeTrackId}::${effectiveLyricsLang}`;
+    const existing = lyricsByKeyRef.current[lKey];
+    if (existing && existing.status !== 'processing' && existing.status !== 'generating') {
+      return;
     }
 
-    const upcoming = [clips[activeIndex + 1], clips[activeIndex + 2]].filter(Boolean) as LamhatClip[];
+    const inlineSlice = clip.lyrics_slice;
+    const canUseInline =
+      inlineSlice &&
+      Array.isArray(inlineSlice.lines) &&
+      inlineSlice.lines.length > 0 &&
+      (translationLang === 'off' ||
+        inlineSlice.language === effectiveLyricsLang ||
+        (effectiveLyricsLang === 'en' &&
+          inlineSlice.lines.some((ln) => Boolean(ln.tr || ln.translationEn || ln.translation))));
+
+    if (canUseInline && inlineSlice) {
+      const hydrated: LyricsPayload = {
+        status: 'ready',
+        source: 'track_lyrics',
+        track_id: activeTrackId,
+        language: inlineSlice.language || effectiveLyricsLang,
+        script: inlineSlice.script || undefined,
+        is_rtl: Boolean(inlineSlice.is_rtl),
+        sync_type: inlineSlice.sync_type || 'word',
+        lines: inlineSlice.lines,
+      } as LyricsPayload;
+      lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [lKey]: hydrated };
+      setLyricsByKey((prev) => ({ ...prev, [lKey]: hydrated }));
+      return;
+    }
+
+    const activeTrack = lamhatClipToTrack(clip);
+    const startMs = Math.round((clip.clip_start_sec || 0) * 1000);
+    const MAX_PROCESSING_RETRIES = 4;
+
+    const clearPendingRetry = () => {
+      if (lyricsRetryTimerRef.current) {
+        clearTimeout(lyricsRetryTimerRef.current);
+        lyricsRetryTimerRef.current = null;
+      }
+    };
+
+    const loadActiveLyrics = (attempt: number) => {
+      if (!alive) return;
+      fetchSyncedLyrics(activeTrack, clip.duration_sec, effectiveLyricsLang, startMs)
+        .then((payload) => {
+          if (!alive || !payload) return;
+          if (payload.status === 'processing' || payload.status === 'generating') {
+            // Never cache `processing` as terminal; retry with clamped retry_after_sec while slide stays active
+            if (attempt < MAX_PROCESSING_RETRIES) {
+              const rawRetry = Number(payload.retry_after_sec) || 6;
+              const delayMs = Math.min(10, Math.max(3, rawRetry)) * 1000;
+              clearPendingRetry();
+              lyricsRetryTimerRef.current = setTimeout(() => {
+                lyricsRetryTimerRef.current = null;
+                loadActiveLyrics(attempt + 1);
+              }, delayMs);
+            }
+            return;
+          }
+          lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [lKey]: payload };
+          setLyricsByKey((prev) => ({ ...prev, [lKey]: payload }));
+        })
+        .catch(() => {});
+    };
+
+    loadActiveLyrics(0);
+
+    return () => {
+      alive = false;
+      clearPendingRetry();
+    };
+  }, [activeTrackId, activeClipSource, effectiveLyricsLang, translationLang]);
+
+  // Prebuffer audio + prefetch & hydrate lyrics for upcoming N+1 and N+2 slides without cancelling active fetch
+  useEffect(() => {
+    const currentClips = clipsRef.current;
+    if (currentClips.length === 0) return;
+
+    let alive = true;
+    const upcoming = [currentClips[activeIndex + 1], currentClips[activeIndex + 2]].filter(
+      Boolean
+    ) as LamhatClip[];
     const upcomingAudio = upcoming.filter((c) => c.clip_source !== 'native_clip');
     if (upcomingAudio.length > 0) {
       audioPhysics.speculativePrefetchUpcoming(upcomingAudio.map(lamhatClipToTrack), 0);
@@ -1697,23 +1749,61 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
 
     for (const nextClip of upcoming) {
       if (nextClip.clip_source === 'native_clip') continue;
-      if (
-        nextClip.lyrics_slice?.lines?.length &&
-        (translationLang === 'off' || nextClip.lyrics_slice.language === effectiveLyricsLang)
-      ) {
+      const nextKey = `${nextClip.track_id}::${effectiveLyricsLang}`;
+      const alreadyLoaded = lyricsByKeyRef.current[nextKey];
+      if (alreadyLoaded && alreadyLoaded.status !== 'processing' && alreadyLoaded.status !== 'generating') {
         continue;
       }
-      try {
-        fetchSyncedLyrics(lamhatClipToTrack(nextClip), nextClip.duration_sec, effectiveLyricsLang).catch(() => {});
-      } catch {
-        // ignore prefetch error
+
+      const inlineSlice = nextClip.lyrics_slice;
+      if (
+        inlineSlice?.lines?.length &&
+        (translationLang === 'off' ||
+          inlineSlice.language === effectiveLyricsLang ||
+          (effectiveLyricsLang === 'en' &&
+            inlineSlice.lines.some((ln) => Boolean(ln.tr || ln.translationEn || ln.translation))))
+      ) {
+        const hydrated: LyricsPayload = {
+          status: 'ready',
+          source: 'track_lyrics',
+          track_id: nextClip.track_id,
+          language: inlineSlice.language || effectiveLyricsLang,
+          script: inlineSlice.script || undefined,
+          is_rtl: Boolean(inlineSlice.is_rtl),
+          sync_type: inlineSlice.sync_type || 'word',
+          lines: inlineSlice.lines,
+        } as LyricsPayload;
+        lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [nextKey]: hydrated };
+        setLyricsByKey((prev) => (prev[nextKey] ? prev : { ...prev, [nextKey]: hydrated }));
+        continue;
       }
+
+      if (lyricsPrefetchInFlightRef.current.has(nextKey)) continue;
+      lyricsPrefetchInFlightRef.current.add(nextKey);
+      fetchSyncedLyrics(
+        lamhatClipToTrack(nextClip),
+        nextClip.duration_sec,
+        effectiveLyricsLang,
+        Math.round((nextClip.clip_start_sec || 0) * 1000)
+      )
+        .then((payload) => {
+          if (!alive || !payload) return;
+          if (payload.status === 'processing' || payload.status === 'generating') return;
+          if (payload.lines && payload.lines.length > 0) {
+            lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [nextKey]: payload };
+            setLyricsByKey((prev) => (prev[nextKey] ? prev : { ...prev, [nextKey]: payload }));
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          lyricsPrefetchInFlightRef.current.delete(nextKey);
+        });
     }
 
     return () => {
       alive = false;
     };
-  }, [activeClip, activeIndex, clips, effectiveLyricsLang, lyricsByKey]);
+  }, [activeIndex, clips.length, effectiveLyricsLang, translationLang]);
 
   // Compute deterministic resolved backdrops for all loaded slides (skipping immediately previous URL)
   const resolvedBackdrops = useMemo(() => {
@@ -1889,12 +1979,10 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
         retried = true;
         const retrySrc = resolveClipStreamUrl(activeClip, 1);
         if (retrySrc) {
+          hasStartedPlayback = false;
           el.src = retrySrc;
           el.load();
           startStallTimer();
-          if (!isPaused && !isHiddenDoc) {
-            el.play().catch(() => {});
-          }
           return;
         }
       }
@@ -1935,31 +2023,62 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
       animateAudioVolume(el, 0.05, 1.0, 250);
     };
 
-    const seekAndPlay = () => {
-      if (disposed) return;
-      const win = activeWindowRef.current;
-      try {
-        if (Math.abs(el.currentTime - win.startSec) > 0.75) {
-          el.currentTime = win.startSec;
+    let hasStartedPlayback = false;
+
+    const startPlaybackWithFallback = () => {
+      if (disposed || isPaused || isHiddenDoc) return;
+      if (hasStartedPlayback && !el.paused) return;
+      hasStartedPlayback = true;
+      triggerFadeIn();
+      el.play().catch((err: any) => {
+        hasStartedPlayback = false;
+        if (err?.name === 'NotAllowedError') {
+          el.muted = true;
+          setIsMuted(true);
+          setAutoplayMutedNotice(true);
+          hasStartedPlayback = true;
+          el.play().catch(() => {
+            hasStartedPlayback = false;
+          });
         }
-      } catch {
-        // ignore seek before metadata
+      });
+    };
+
+    const ensureSeekedToStart = (): boolean => {
+      const win = activeWindowRef.current;
+      if (win.startSec <= 0.25) return true;
+      if (Math.abs(el.currentTime - win.startSec) > 0.75) {
+        try {
+          el.currentTime = win.startSec;
+          return false;
+        } catch {
+          return false;
+        }
       }
-      if (!isPaused && !isHiddenDoc) {
-        triggerFadeIn();
-        el.play().catch((err: any) => {
-          if (err?.name === 'NotAllowedError') {
-            el.muted = true;
-            setIsMuted(true);
-            setAutoplayMutedNotice(true);
-            el.play().catch(() => {});
-          }
-        });
+      return true;
+    };
+
+    const onLoadedMetadata = () => {
+      if (disposed) return;
+      const alreadyAtStart = ensureSeekedToStart();
+      if (alreadyAtStart && el.readyState >= 3) {
+        startPlaybackWithFallback();
       }
     };
 
-    const onLoadedMetadata = () => seekAndPlay();
-    const onPlayingOrCanPlay = () => clearStallTimer();
+    const onCanPlayOrSeeked = () => {
+      if (disposed) return;
+      clearStallTimer();
+      if (!hasStartedPlayback) {
+        // Re-verify seek position before starting audio so we never play a 0:00 blip
+        if (!ensureSeekedToStart()) return;
+        startPlaybackWithFallback();
+      }
+    };
+
+    const onPlaying = () => {
+      clearStallTimer();
+    };
     const onWaitingOrStalled = () => startStallTimer();
     const onError = () => handleStreamFailure();
 
@@ -2027,33 +2146,25 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     };
 
     el.addEventListener('loadedmetadata', onLoadedMetadata);
-    el.addEventListener('playing', onPlayingOrCanPlay);
-    el.addEventListener('canplay', onPlayingOrCanPlay);
+    el.addEventListener('seeked', onCanPlayOrSeeked);
+    el.addEventListener('canplay', onCanPlayOrSeeked);
+    el.addEventListener('playing', onPlaying);
     el.addEventListener('waiting', onWaitingOrStalled);
     el.addEventListener('stalled', onWaitingOrStalled);
     el.addEventListener('error', onError);
     el.addEventListener('timeupdate', onTimeUpdate);
 
     startStallTimer();
+    // Do NOT call el.play() before loadedmetadata + seek to startSec completes (prevents 0:00 audio blip)
     el.load();
-    if (!isPaused && !isHiddenDoc && src) {
-      triggerFadeIn();
-      el.play().catch((err: any) => {
-        if (err?.name === 'NotAllowedError') {
-          el.muted = true;
-          setIsMuted(true);
-          setAutoplayMutedNotice(true);
-          el.play().catch(() => {});
-        }
-      });
-    }
 
     return () => {
       disposed = true;
       clearStallTimer();
       el.removeEventListener('loadedmetadata', onLoadedMetadata);
-      el.removeEventListener('playing', onPlayingOrCanPlay);
-      el.removeEventListener('canplay', onPlayingOrCanPlay);
+      el.removeEventListener('seeked', onCanPlayOrSeeked);
+      el.removeEventListener('canplay', onCanPlayOrSeeked);
+      el.removeEventListener('playing', onPlaying);
       el.removeEventListener('waiting', onWaitingOrStalled);
       el.removeEventListener('stalled', onWaitingOrStalled);
       el.removeEventListener('error', onError);
@@ -2077,7 +2188,15 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     }
     if (isPaused || isHiddenDoc) {
       el.pause();
-    } else {
+    } else if (el.readyState >= 2) {
+      const win = activeWindowRef.current;
+      if (win.startSec > 0.25 && el.currentTime < win.startSec - 0.75) {
+        try {
+          el.currentTime = win.startSec;
+        } catch {
+          // ignore
+        }
+      }
       el.play().catch(() => {});
     }
   }, [isPaused, isMuted, isHiddenDoc]);
@@ -2087,6 +2206,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     return () => {
       if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
       if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+      if (lyricsRetryTimerRef.current) clearTimeout(lyricsRetryTimerRef.current);
       if (volumeFadeRafRef.current) window.cancelAnimationFrame(volumeFadeRafRef.current);
       exportAbortRef.current?.abort();
       if (persistentAudioRef.current) {
@@ -2107,18 +2227,20 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
 
   const commitActiveIndex = useCallback(
     (nextIdx: number) => {
-      if (nextIdx < 0 || nextIdx >= clips.length) return;
+      const currentClips = clipsRef.current;
+      if (nextIdx < 0 || nextIdx >= currentClips.length) return;
       if (nextIdx !== activeIndexRef.current) {
-        flushPreviousClipSignal(clips[activeIndexRef.current] || null);
+        flushPreviousClipSignal(currentClips[activeIndexRef.current] || null);
         activeIndexRef.current = nextIdx;
         setActiveIndex(nextIdx);
         setIsPaused(false);
       }
     },
-    [clips, flushPreviousClipSignal]
+    [flushPreviousClipSignal]
   );
 
-  // Commit activeIndex only after scroll-snap settles (IntersectionObserver + scrollend / 120ms debounce fallback)
+  // Commit activeIndex only after scroll-snap settles (IntersectionObserver + scrollend / 120ms debounce fallback).
+  // Deliberately omits `activeIndex` from deps so observers are not torn down and rebuilt on every swipe.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const container = feedContainerRef.current;
@@ -2127,7 +2249,10 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     const settleFromScrollTop = () => {
       const h = container.clientHeight || window.innerHeight;
       if (h <= 0) return;
-      const nextIdx = Math.max(0, Math.min(clips.length - 1, Math.round(container.scrollTop / h)));
+      const nextIdx = Math.max(
+        0,
+        Math.min(clipsLengthRef.current - 1, Math.round(container.scrollTop / h))
+      );
       commitActiveIndex(nextIdx);
     };
 
@@ -2178,7 +2303,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
       container.removeEventListener('scrollend', onScrollEnd);
       container.removeEventListener('scroll', onScrollDebounced);
     };
-  }, [clips.length, activeIndex, commitActiveIndex]);
+  }, [clips.length, commitActiveIndex]);
 
   const jumpToClip = useCallback(
     (targetIdx: number) => {
@@ -2268,7 +2393,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     }
   }, []);
 
-  // Snappy 0ms single-tap Play/Pause; Double tap (<220ms) -> Like + heart burst (reverts first tap toggle cleanly)
+  // Deferred single-tap (~220ms) Play/Pause; Double tap cancels pending toggle and triggers Like without audio stutter
   const handleStageClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (Date.now() < suppressClickUntilRef.current) return;
@@ -2282,8 +2407,11 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
 
       const now = Date.now();
       if (now - lastTapRef.current.time < 220) {
+        if (singleTapTimerRef.current) {
+          clearTimeout(singleTapTimerRef.current);
+          singleTapTimerRef.current = null;
+        }
         lastTapRef.current = { time: 0, x: 0, y: 0 };
-        setIsPaused((prev) => !prev);
         setTapPulse(null);
         setHeartPulse({ id: now, x: e.clientX, y: e.clientY });
         window.setTimeout(() => {
@@ -2294,15 +2422,21 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
       }
 
       lastTapRef.current = { time: now, x: e.clientX, y: e.clientY };
-      setIsPaused((prev) => {
-        const next = !prev;
-        const pid = Date.now();
-        setTapPulse({ id: pid, mode: next ? 'pause' : 'play' });
-        window.setTimeout(() => {
-          setTapPulse((cur) => (cur?.id === pid ? null : cur));
-        }, 380);
-        return next;
-      });
+      if (singleTapTimerRef.current) {
+        clearTimeout(singleTapTimerRef.current);
+      }
+      singleTapTimerRef.current = setTimeout(() => {
+        singleTapTimerRef.current = null;
+        setIsPaused((prev) => {
+          const next = !prev;
+          const pid = Date.now();
+          setTapPulse({ id: pid, mode: next ? 'pause' : 'play' });
+          window.setTimeout(() => {
+            setTapPulse((cur) => (cur?.id === pid ? null : cur));
+          }, 380);
+          return next;
+        });
+      }, 220);
     },
     [autoplayMutedNotice, handleUnmuteTap, isMuted, triggerLikeOnly]
   );
@@ -2473,41 +2607,31 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     ]
   );
 
-  const handleShareClip = useCallback(
-    async (clip: LamhatClip) => {
-      if (Platform.OS !== 'web') return;
+  const handleShareClip = useCallback(async (clip: LamhatClip) => {
+    if (Platform.OS !== 'web') return;
+    const shareUrl =
+      clip.deep_link || `https://lawaih.zainaxes.com/clips/${encodeURIComponent(clip.track_id)}`;
+    const { shareTitle, shareText } = buildShortShareMeta(
+      clip.title,
+      clip.reciter_name,
+      shareUrl
+    );
 
-      if (clip.clip_source === 'native_clip') {
-        const shareUrl = clip.deep_link || `https://lawaih.zainaxes.com/clips/${encodeURIComponent(clip.track_id)}`;
-        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-          try {
-            await navigator.share({
-              title: `${clip.title} — ${clip.reciter_name}`,
-              text: 'Watch on Lawaih Clips',
-              url: shareUrl,
-            });
-            return;
-          } catch (err: any) {
-            if (err?.name === 'AbortError') return;
-          }
-        }
-        setShareSheetClip(clip);
+    // Invoke native OS share sheet synchronously within the user tap gesture (never auto-downloads or blocks on video render)
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: shareTitle,
+          text: shareText,
+          url: shareUrl,
+        });
         return;
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
       }
-
-      const canNativeFileShare =
-        typeof navigator !== 'undefined' &&
-        typeof navigator.share === 'function' &&
-        typeof navigator.canShare === 'function';
-
-      if (isCapacitorNative() || canNativeFileShare) {
-        await runVirtualClipExport(clip, 'share');
-        return;
-      }
-      setShareSheetClip(clip);
-    },
-    [runVirtualClipExport]
-  );
+    }
+    setShareSheetClip(clip);
+  }, []);
 
   const handleDislikeOrNotInterested = useCallback(
     (clip: LamhatClip) => {
@@ -2606,7 +2730,9 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
         </View>
         {activeClip ? (
           <View style={nativeStyles.card}>
-            <Text style={nativeStyles.clipTitle}>{activeClip.title}</Text>
+            <Text style={nativeStyles.clipTitle}>
+              {formatShortClipTitle(activeClip.title, activeClip.reciter_name, 52)}
+            </Text>
             <Text style={nativeStyles.clipSub}>{activeClip.reciter_name}</Text>
             {activeClip.clip_source !== 'native_clip' ? (
               <TouchableOpacity
@@ -2974,7 +3100,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
           role="status"
           style={{
             position: 'fixed',
-            bottom: 24,
+            bottom: isDesktop ? 24 : 'calc(24px + env(safe-area-inset-bottom, 0px))',
             left: '50%',
             transform: 'translateX(-50%)',
             zIndex: Z_INDEX.TOAST,
@@ -3011,17 +3137,21 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                     type="button"
                     onClick={async () => {
                       const expMod = await import('../utils/lamhatVideoExporter');
-                      const ok = await expMod.tryNativeVideoShare({
+                      const outcome = await expMod.tryNativeVideoShareDetailed({
                         blob: activeExportJob.blob!,
                         filename: activeExportJob.filename!,
                         title: activeExportJob.shareTitle || activeExportJob.title,
-                        text: activeExportJob.shareText || activeExportJob.title,
-                        url: activeExportJob.shareUrl,
                       });
-                      if (!ok) {
-                        expMod.triggerVideoDownload(activeExportJob.blob!, activeExportJob.filename!);
+                      if (outcome === 'shared') {
+                        dismissExportJob(activeExportJob.clipId);
+                      } else if (outcome === 'unsupported') {
+                        // Never silently trigger a download when Share is tapped
+                        showToast(
+                          activeExportJob.isImageFallback
+                            ? 'Direct file share unavailable — tap Save PNG'
+                            : 'Direct video share unavailable — tap Save MP4'
+                        );
                       }
-                      dismissExportJob(activeExportJob.clipId);
                     }}
                     style={{
                       background: '#348888',
@@ -3035,7 +3165,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    Share Video
+                    {activeExportJob.isImageFallback ? 'Share Card' : 'Share Video'}
                   </button>
                   <button
                     type="button"
@@ -3387,35 +3517,74 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
               const link =
                 shareSheetClip.deep_link ||
                 `https://lawaih.zainaxes.com/clips/${encodeURIComponent(shareSheetClip.track_id)}`;
-              const urls = buildSocialLinksFallback(link, shareSheetClip.title);
+              const { shareTitle } = buildShortShareMeta(
+                shareSheetClip.title,
+                shareSheetClip.reciter_name,
+                link
+              );
+              const urls = buildSocialLinksFallback(link, shareTitle);
+              const canFileShare =
+                isCapacitorNative() ||
+                (typeof navigator !== 'undefined' &&
+                  typeof navigator.share === 'function' &&
+                  typeof navigator.canShare === 'function');
               return (
                 <>
                   {shareSheetClip.clip_source !== 'native_clip' ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const c = shareSheetClip;
-                        setShareSheetClip(null);
-                        void runVirtualClipExport(c, 'download');
-                      }}
-                      style={{
-                        height: 40,
-                        borderRadius: 8,
-                        border: 'none',
-                        backgroundColor: '#348888',
-                        color: '#FFFFFF',
-                        fontSize: 13.5,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 8,
-                      }}
-                    >
-                      <Ionicons name="download-outline" size={16} color="#FFFFFF" />
-                      <span>Download 9:16 Video</span>
-                    </button>
+                    <>
+                      {canFileShare ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const c = shareSheetClip;
+                            setShareSheetClip(null);
+                            void runVirtualClipExport(c, 'share');
+                          }}
+                          style={{
+                            height: 40,
+                            borderRadius: 8,
+                            border: 'none',
+                            backgroundColor: '#348888',
+                            color: '#FFFFFF',
+                            fontSize: 13.5,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 8,
+                          }}
+                        >
+                          <Ionicons name="share-social-outline" size={16} color="#FFFFFF" />
+                          <span>Share 9:16 Video</span>
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const c = shareSheetClip;
+                          setShareSheetClip(null);
+                          void runVirtualClipExport(c, 'download');
+                        }}
+                        style={{
+                          height: 40,
+                          borderRadius: 8,
+                          border: canFileShare ? `1px solid ${LAWAIH_TOKENS.borderSubtle}` : 'none',
+                          backgroundColor: canFileShare ? LAWAIH_TOKENS.bgSurface : '#348888',
+                          color: '#FFFFFF',
+                          fontSize: 13.5,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 8,
+                        }}
+                      >
+                        <Ionicons name="download-outline" size={16} color="#FFFFFF" />
+                        <span>Download 9:16 Video</span>
+                      </button>
+                    </>
                   ) : shareSheetClip.video_url ? (
                     <a
                       href={resolveClipAudioUrl(shareSheetClip.video_url)}
@@ -3554,6 +3723,18 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                       onPress: () => {
                         setMoreMenuClip(null);
                         setBackdropSheetOpen(true);
+                      },
+                    },
+                    {
+                      icon: 'share-social-outline' as const,
+                      label:
+                        exportState?.trackId === moreMenuClip.track_id
+                          ? `Preparing (${Math.round((exportState.progress || 0) * 100)}%)`
+                          : 'Share 9:16 Video',
+                      onPress: () => {
+                        const c = moreMenuClip;
+                        setMoreMenuClip(null);
+                        void runVirtualClipExport(c, 'share');
                       },
                     },
                     {

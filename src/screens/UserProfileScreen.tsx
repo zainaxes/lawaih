@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Platform, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LAWAIH_TOKENS } from '../theme/tokens';
 import { useLawaih } from '../context/LawaihContext';
 import { SmartArtwork } from '../components/SmartArtwork';
