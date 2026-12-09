@@ -9,12 +9,30 @@ export type QuranScriptMode = 'uthmani' | 'indopak';
 
 export type ShanENuzulDisposition = 'verified_present' | 'confirmed_absent' | 'incomplete_review';
 
+export interface ReciterWordSegment {
+  /** Canonical 1-based Quranic word position (excludes Waqf/pause/Rub-el-Hizb/Ayah markers) */
+  word_position: number;
+  start_ms: number;
+  end_ms: number;
+}
+
+export interface AyahAudioTimingTrack {
+  verse_key: string;
+  audio_url: string;
+  segments: ReciterWordSegment[];
+}
+
 export interface WordToken {
   /** Stable canonical word ID (e.g. "1:5:2") — guarantees repeated words resolve uniquely */
   id: string;
+  /** Canonical 1-based word position matching reciter_audio_timings.word_position strictly */
   position: number;
   text_uthmani: string;
   text_indopak?: string;
+  /** Non-clickable Quranic marker immediately before this word (e.g., Rub-el-Hizb ۞) */
+  waqf_before?: string;
+  /** Non-clickable Quranic Waqf/pause mark immediately after this word (e.g., ۖ ۗ ۘ ۙ ۚ ۛ ۜ ۩) */
+  waqf_after?: string;
   meaning_ur?: string;
   meaning_en?: string;
   transliteration?: string;

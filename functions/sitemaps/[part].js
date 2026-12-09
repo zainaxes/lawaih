@@ -129,7 +129,7 @@ export async function onRequestGet(context) {
   const { request, env, params } = context;
   const reqUrl = new URL(request.url);
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const cacheKey = new Request(`${reqUrl.origin}/__sitemap_v4${reqUrl.pathname}`, { method: 'GET' });
+  const cacheKey = new Request(`${reqUrl.origin}/__sitemap_v5${reqUrl.pathname}`, { method: 'GET' });
   if (cache) {
     try {
       const hit = await cache.match(cacheKey);
@@ -272,7 +272,7 @@ export async function onRequestHead(context) {
   const { request, env, params } = context;
   const reqUrl = new URL(request.url);
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const cacheKey = new Request(`${reqUrl.origin}/__sitemap_v4${reqUrl.pathname}`, { method: 'GET' });
+  const cacheKey = new Request(`${reqUrl.origin}/__sitemap_v5${reqUrl.pathname}`, { method: 'GET' });
 
   if (cache) {
     try {

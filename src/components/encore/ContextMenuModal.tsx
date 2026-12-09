@@ -7,6 +7,7 @@ import { Track } from '../../types/catalog';
 import { SmartArtwork } from '../SmartArtwork';
 import { getScholarRoleLabel, resolveScholarRole } from '../../utils/catalogHygiene';
 import { LAWAIH_TOKENS } from '../../theme/tokens';
+import { StatsForNerdsModal } from '../StatsForNerdsModal';
 
 export interface ContextMenuModalProps {
   track: Track | null;
@@ -18,6 +19,7 @@ export interface ContextMenuModalProps {
   onOpenFullPlayer?: () => void;
   onOpenCarMode?: () => void;
   onOpenConnect?: () => void;
+  onOpenStatsForNerds?: (track: Track) => void;
 }
 
 const SLEEP_OPTIONS: { label: string; value: number | 'end_of_track' | null }[] = [
@@ -39,7 +41,9 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
   onOpenFullPlayer,
   onOpenCarMode,
   onOpenConnect,
+  onOpenStatsForNerds,
 }) => {
+  const [statsTrack, setStatsTrack] = useState<Track | null>(null);
   const {
     playback,
     likedTrackIds,
@@ -101,7 +105,18 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [track, onClose]);
 
-  if (!track || Platform.OS !== 'web') return null;
+  if ((!track && !statsTrack) || Platform.OS !== 'web') return null;
+
+  if (!track && statsTrack) {
+    return (
+      <StatsForNerdsModal
+        track={statsTrack}
+        onClose={() => setStatsTrack(null)}
+      />
+    );
+  }
+
+  if (!track) return null;
 
   const isLiked = likedTrackIds.includes(track.id);
   const isDownloaded = downloads.some((d) => d.trackId === track.id);
@@ -696,11 +711,26 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
             </label>
           ) : null}
         </div>
+        {renderRow('analytics-outline', 'Stats for Nerds', () => {
+          const target = track;
+          onClose();
+          if (onOpenStatsForNerds) {
+            onOpenStatsForNerds(target);
+          } else {
+            setStatsTrack(target);
+          }
+        })}
         {renderRow('flag-outline', 'Report', () => {
           onClose();
           openReportModal(track);
         })}
       </div>
+      {statsTrack ? (
+        <StatsForNerdsModal
+          track={statsTrack}
+          onClose={() => setStatsTrack(null)}
+        />
+      ) : null}
     </div>
   );
 };

@@ -19,6 +19,7 @@ import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useSilentAutoUpdate } from '../hooks/useSilentAutoUpdate';
 import { Book, Track } from '../types/catalog';
 import { fetchBookByIdOrSlug } from '../services/catalogService';
+import { resolvePlaybackShortcut } from '../utils/keyboardShortcuts';
 
 import { GlobalTopBar, LawaihMarkSvg } from './encore/GlobalTopBar';
 import { Sidebar } from './Sidebar';
@@ -114,6 +115,7 @@ const LawaihTadabburRoute = lazyWithRetry(() =>
   import('../adapters/LawaihTadabburRoute').then((m) => ({ default: m.LawaihTadabburRoute }))
 );
 import { isTadabburEnabled } from '../modules/tadabbur/bridge';
+import { FloatingGuideChat } from './FloatingGuideChat';
 import { App as CapApp } from '@capacitor/app';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { SplashScreen } from '@capacitor/splash-screen';
@@ -680,101 +682,78 @@ export const AppShell: React.FC = () => {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (activePopover) setActivePopover(null);
-        else if (companionDrawerOpen) setCompanionDrawerOpen(false);
-        else if (driveModeOpen) setDriveModeOpen(false);
-        else if (connectOpen) setConnectOpen(false);
-        else if (shortcutsModalVisible) setShortcutsModalVisible(false);
-        else if (iosInstallModalOpen) setIosInstallModalOpen(false);
-        else if (contextMenu) setContextMenu(null);
-        else if (mushafModalVisible) setMushafModalVisible(false);
-        else if (lyricsOpen) setLyricsOpen(false);
-        else if (fullPlayerVisible) setFullPlayerVisible(false);
-        return;
-      }
+      const action = resolvePlaybackShortcut(
+        e,
+        document.activeElement as HTMLElement | null,
+        {
+          hasCurrentTrack: Boolean(playback.currentTrack),
+          isLiveStream: Boolean(playback.currentTrack?.is_live_stream),
+          isBookRoute: router.route.name === 'book',
+        }
+      );
+      if (!action) return;
 
-      if ((e.metaKey || e.ctrlKey) && e.key === ',') {
-        e.preventDefault();
-        openSettings();
-        return;
-      }
-
-      const activeEl = document.activeElement as HTMLElement | null;
-      const tag = (activeEl?.tagName || '').toUpperCase();
-      if (
-        tag === 'INPUT' ||
-        tag === 'TEXTAREA' ||
-        tag === 'SELECT' ||
-        activeEl?.isContentEditable
-      ) {
-        return;
-      }
-
-      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-        return;
-      }
-
-      if (e.key === '?') {
-        e.preventDefault();
-        setShortcutsModalVisible((v) => !v);
-        return;
-      }
-
-      if (e.code === 'Space' && playback.currentTrack) {
-        e.preventDefault();
-        e.stopPropagation();
-        togglePlayPause();
-      } else if (e.shiftKey && e.key === 'ArrowRight' && playback.currentTrack) {
-        e.preventDefault();
-        playNext();
-      } else if (e.shiftKey && e.key === 'ArrowLeft' && playback.currentTrack) {
-        e.preventDefault();
-        playPrevious();
-      } else if (
-        !e.shiftKey &&
-        router.route.name !== 'book' &&
-        e.key === 'ArrowRight' &&
-        playback.currentTrack &&
-        !playback.currentTrack.is_live_stream
-      ) {
-        e.preventDefault();
-        seekTo(playback.positionMillis + 10000);
-      } else if (
-        !e.shiftKey &&
-        router.route.name !== 'book' &&
-        e.key === 'ArrowLeft' &&
-        playback.currentTrack &&
-        !playback.currentTrack.is_live_stream
-      ) {
-        e.preventDefault();
-        seekTo(Math.max(0, playback.positionMillis - 10000));
-      } else if (
-        !e.shiftKey &&
-        router.route.name !== 'book' &&
-        e.key === 'ArrowUp' &&
-        playback.currentTrack
-      ) {
-        e.preventDefault();
-        const nextVol = Math.min(1, Math.round((playback.volume + 0.05) * 100) / 100);
-        setVolume(nextVol);
-      } else if (
-        !e.shiftKey &&
-        router.route.name !== 'book' &&
-        e.key === 'ArrowDown' &&
-        playback.currentTrack
-      ) {
-        e.preventDefault();
-        const nextVol = Math.max(0, Math.round((playback.volume - 0.05) * 100) / 100);
-        setVolume(nextVol);
-      } else if (e.key.toLowerCase() === 'm') {
-        e.preventDefault();
-        toggleMute();
-      } else if (e.key.toLowerCase() === 'l' && playback.currentTrack) {
-        e.preventDefault();
-        toggleLike(playback.currentTrack.id);
+      switch (action.type) {
+        case 'escape':
+          if (activePopover) setActivePopover(null);
+          else if (companionDrawerOpen) setCompanionDrawerOpen(false);
+          else if (driveModeOpen) setDriveModeOpen(false);
+          else if (connectOpen) setConnectOpen(false);
+          else if (shortcutsModalVisible) setShortcutsModalVisible(false);
+          else if (iosInstallModalOpen) setIosInstallModalOpen(false);
+          else if (contextMenu) setContextMenu(null);
+          else if (mushafModalVisible) setMushafModalVisible(false);
+          else if (lyricsOpen) setLyricsOpen(false);
+          else if (fullPlayerVisible) setFullPlayerVisible(false);
+          return;
+        case 'open_settings':
+          e.preventDefault();
+          openSettings();
+          return;
+        case 'focus_search':
+          e.preventDefault();
+          searchInputRef.current?.focus();
+          return;
+        case 'toggle_shortcuts_help':
+          e.preventDefault();
+          setShortcutsModalVisible((v) => !v);
+          return;
+        case 'toggle_play_pause':
+          e.preventDefault();
+          e.stopPropagation();
+          togglePlayPause();
+          return;
+        case 'play_next':
+          e.preventDefault();
+          playNext();
+          return;
+        case 'play_previous':
+          e.preventDefault();
+          playPrevious();
+          return;
+        case 'seek_relative':
+          e.preventDefault();
+          seekTo(Math.max(0, playback.positionMillis + action.deltaMillis));
+          return;
+        case 'volume_relative': {
+          e.preventDefault();
+          const nextVol = Math.max(
+            0,
+            Math.min(1, Math.round((playback.volume + action.deltaVolume) * 100) / 100)
+          );
+          setVolume(nextVol);
+          return;
+        }
+        case 'toggle_mute':
+          e.preventDefault();
+          toggleMute();
+          return;
+        case 'toggle_like':
+          if (playback.currentTrack) {
+            e.preventDefault();
+            toggleLike(playback.currentTrack.id);
+          }
+          return;
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
@@ -1430,6 +1409,25 @@ export const AppShell: React.FC = () => {
             onNavigateAppPath={router.navigate}
           />
         </React.Suspense>
+      );
+    }
+
+    if (router.route.name === 'tadabbur' && isTadabburEnabled()) {
+      const subClean = (router.route.subPath || '/').replace(/^\/+|\/+$/g, '').toLowerCase();
+      const isGuideWorkspace = subClean === 'guide' || subClean.startsWith('guide/');
+      return (
+        <div style={{ height: '100dvh', width: '100%', overflow: 'hidden', backgroundColor: '#0D0E0E' }}>
+          <React.Suspense
+            fallback={<div style={{ height: '100dvh', backgroundColor: '#0D0E0E' }} />}
+          >
+            <LawaihTadabburRoute
+              subPath={router.route.subPath}
+              onNavigate={router.navigate}
+              onGoBack={router.goBack}
+            />
+          </React.Suspense>
+          <FloatingGuideChat isTadabburRoute={true} hideLauncher={isGuideWorkspace} />
+        </div>
       );
     }
     const mobileTabActive = (tab: 'home' | 'explore' | 'lamhat' | 'search' | 'library') => {
@@ -2731,6 +2729,9 @@ export const AppShell: React.FC = () => {
             ) : null}
           </div>
         ) : null}
+
+        {/* Persistent WhatsApp-Style Floating Guide Chat across all app screens */}
+        <FloatingGuideChat isTadabburRoute={false} />
       </div>
     );
   }

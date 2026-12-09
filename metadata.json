@@ -1,0 +1,8 @@
+{
+  "name": "Lawaih",
+  "description": "Free, zero-ads Ahl-us-Sunnah wal-Jama'ah Islamic Audio, Quran Tadabbur, Hadith, Masail, and Islamic Books platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

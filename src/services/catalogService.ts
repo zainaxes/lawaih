@@ -996,17 +996,17 @@ function sanitizePostgrestPattern(val: string): string {
 }
 
 const SURAH_SEARCH_ALIAS_GROUPS: string[][] = [
-  ['fatiha', 'fatihah', 'fateha', 'al-fatihah', 'al-fatiha', 'الفاتحة'],
-  ['baqarah', 'baqara', 'al-baqarah', 'البقرة'],
+  ['fatiha', 'fatihah', 'fateha', 'al-fatihah', 'al-fatiha', 'الفاتحة', 'فاتحہ'],
+  ['baqarah', 'baqara', 'al-baqarah', 'البقرة', 'بقرہ'],
   ['imran', 'ali imran', 'aal imran', 'al-imran', 'آل عمران'],
-  ['kahf', 'kahaf', 'al-kahf', 'الكهف'],
-  ['maryam', 'mariam', 'مريم'],
+  ['kahf', 'kahaf', 'al-kahf', 'الكهف', 'کہف'],
+  ['maryam', 'mariam', 'مريم', 'مریم'],
   ['taha', 'ta-ha', 'ta ha', 'طه'],
   ['yusuf', 'yousuf', 'يوسف'],
-  ['yasin', 'yaseen', 'ya-sin', 'ya sin', 'ya-seen', 'يس'],
+  ['yasin', 'yaseen', 'ya-sin', 'ya sin', 'ya-seen', 'يس', 'یسین'],
   ['rahman', 'rehman', 'ar-rahman', 'الرحمن'],
-  ['waqiah', 'waqia', 'al-waqiah', "al-waqi'ah", 'الواقعة'],
-  ['mulk', 'al-mulk', 'الملك'],
+  ['waqiah', 'waqia', 'al-waqiah', "al-waqi'ah", 'الواقعة', 'واقعہ'],
+  ['mulk', 'al-mulk', 'الملك', 'ملک'],
   ['muzzammil', 'muzammil', 'al-muzzammil', 'المزمل'],
   ['muddaththir', 'mudassir', 'al-muddaththir', 'المدثر'],
   ['naba', 'an-naba', 'النبأ'],
@@ -1031,15 +1031,31 @@ export function expandCategorySearchVariants(query: string): string[] {
     .replace(/^al[-\s]+/i, '')
     .replace(/['’`]/g, '')
     .trim();
-  const variants = new Set<string>([clean, ...expandIslamicQueryVariants(clean)]);
+  const islamicNorm = normalizeIslamicText(clean);
+
+  // Put canonical normalized & transliterated variants FIRST so PostgREST slice always includes them
+  const variants = new Set<string>();
+  if (islamicNorm) variants.add(islamicNorm);
+  for (const v of expandIslamicQueryVariants(clean)) {
+    if (v) variants.add(v);
+  }
   for (const group of SURAH_SEARCH_ALIAS_GROUPS) {
-    if (group.some((alias) => alias === norm || alias.replace(/[-\s]/g, '') === norm.replace(/[-\s]/g, ''))) {
+    const matched = group.some((alias) => {
+      const aNorm = normalizeIslamicText(alias);
+      return (
+        alias === norm ||
+        alias.replace(/[-\s]/g, '') === norm.replace(/[-\s]/g, '') ||
+        (islamicNorm && aNorm === islamicNorm)
+      );
+    });
+    if (matched) {
       for (const alias of group) {
         variants.add(alias);
       }
       break;
     }
   }
+  variants.add(clean);
   return Array.from(variants);
 }
 
@@ -1076,8 +1092,14 @@ export async function searchTracksPaginated(params: {
   };
 
   // Tier 1: Fast PostgreSQL RPC (strict category_slug lock)
-  // If a Quran/Surah alias query (e.g. "Yasin" vs "Ya-Sin" / "Yaseen") returns 0 rows from RPC,
-  // fall through cleanly to Tier 2 multi-variant PostgREST lookup.
+  // If a Quran/Surah/Urdu alias or typo query (e.g. "فاتحہ", "Quraan", "Yasin") returns 0 or sparse
+  // literal rows from an older RPC, supplement via Tier 2 multi-variant PostgREST lookup.
+  let tier1Tracks: Track[] = [];
+  const normalizedClean = normalizeIslamicText(cleanQuery);
+  const hasExpandedAliases =
+    Boolean(cleanQuery) &&
+    queryVariants.some((v) => v.toLowerCase() !== cleanQuery.toLowerCase());
+
   try {
     const { data, error } = await withTimeout(
       supabase.rpc('search_tracks_paginated', {
@@ -1099,15 +1121,21 @@ export async function searchTracksPaginated(params: {
         recitersById
       )
     );
-    if (tracks.length > 0 || !cleanQuery) {
+    tier1Tracks = tracks;
+    const isSparseAliasHit =
+      offset === 0 &&
+      hasExpandedAliases &&
+      tracks.length < Math.min(limit, 12);
+
+    if ((!isSparseAliasHit && tracks.length > 0) || !cleanQuery) {
       return {
         tracks,
         hasMore: rows.length >= limit,
       };
     }
-    throw new Error('Retry with normalized/transliteration variants');
+    throw new Error('Supplement with normalized/transliteration variants');
   } catch {
-    // Tier 2: Direct indexed PostgREST query with strict category_slug equality + Surah alias variants
+    // Tier 2: Direct indexed PostgREST query with strict category_slug equality + Surah/Urdu/typo variants
     try {
       let qb = supabase
         .from('public_verified_tracks')
@@ -1126,15 +1154,18 @@ export async function searchTracksPaginated(params: {
         const orClauses: string[] = [];
         const uniqueVariants = Array.from(
           new Set(queryVariants.map((v) => sanitizePostgrestPattern(v)).filter(Boolean))
-        ).slice(0, 6);
+        ).slice(0, 8);
         for (const safe of uniqueVariants) {
-          orClauses.push(`title.ilike.%${safe}%`);
+          orClauses.push(
+            `title.ilike.%${safe}%`,
+            `album_or_collection.ilike.%${safe}%`
+          );
         }
-        const primarySafe = sanitizePostgrestPattern(cleanQuery);
+        const primarySafe = sanitizePostgrestPattern(normalizedClean || cleanQuery);
         if (primarySafe) {
           orClauses.push(
             `reciter_name.ilike.%${primarySafe}%`,
-            `album_or_collection.ilike.%${primarySafe}%`
+            `category_slug.ilike.%${primarySafe}%`
           );
         }
         if (orClauses.length > 0) {
@@ -1143,8 +1174,8 @@ export async function searchTracksPaginated(params: {
       }
 
       const { data, error } = await withTimeout(qb, 4500);
-      if (!error && Array.isArray(data) && (data.length > 0 || !cleanQuery)) {
-        const tracks = enforceExactCategory(
+      if (!error && Array.isArray(data) && (data.length > 0 || tier1Tracks.length > 0 || !cleanQuery)) {
+        const tier2Tracks = enforceExactCategory(
           deduplicateTracksList(
             data
               .map((r: any) => sanitizeTrack(r, recitersById, categoriesById))
@@ -1152,11 +1183,24 @@ export async function searchTracksPaginated(params: {
             recitersById
           )
         );
-        if (tracks.length > 0 || !cleanQuery) {
-          return { tracks, hasMore: data.length >= limit };
+        const merged = deduplicateTracksList(
+          [...tier1Tracks, ...tier2Tracks],
+          recitersById
+        );
+        if (cleanQuery && merged.length > 1) {
+          merged.sort((a, b) => rankTrackForSearch(b, cleanQuery) - rankTrackForSearch(a, cleanQuery));
+        }
+        if (merged.length > 0 || !cleanQuery) {
+          return {
+            tracks: merged.slice(0, limit),
+            hasMore: data.length >= limit,
+          };
         }
       }
     } catch {
+      if (tier1Tracks.length > 0) {
+        return { tracks: tier1Tracks, hasMore: tier1Tracks.length >= limit };
+      }
       // fall through to local snapshot
     }
 
@@ -1354,7 +1398,7 @@ export async function searchBooksPaginated(params: {
             .map((v) => sanitizePostgrestPattern(v))
             .filter(Boolean)
         )
-      ).slice(0, 6);
+      ).slice(0, 8);
       const orClauses: string[] = [];
       for (const v of bookVariants) {
         orClauses.push(`title.ilike.%${v}%`, `author_name.ilike.%${v}%`, `category.ilike.%${v}%`);
@@ -1634,15 +1678,17 @@ export function rankTrackForSearch(track: Track, rawQuery: string): number {
 
   const normQ = normalizeIslamicText(cleanQ);
   const wantsNaat = /\b(naat|nat|hamd|manqabat|kalam|salam|nasheed|naats)\b/i.test(cleanQ) || normQ === 'nat';
-  const wantsQuran = /\b(quran|qur'an|surah|sura|tilawat|parah|juz|mushaf|fatihah|yasin|rahman|kahf|mulk|baqarah)\b/i.test(cleanQ);
-  const wantsBayan = /\b(bayan|bayans|taqreer|lecture|lectures|waaz|dars|tafsir)\b/i.test(cleanQ);
+  const wantsQuran =
+    /\b(quran|quraan|qur'an|koran|surah|sura|tilawat|parah|juz|mushaf|fatiha|fatihah|fateha|yasin|rahman|kahf|mulk|baqarah)\b/i.test(cleanQ) ||
+    /\b(quran|fatiha|fatihah|فاتحه|قران)\b/i.test(normQ);
+  const wantsBayan = /\b(bayan|bayans|bayaan|taqreer|lecture|lectures|waaz|dars|tafsir)\b/i.test(cleanQ);
   const wantsAzkar = /\b(azkar|adhkar|dua|duas|tasbih|zikr|dhikr)\b/i.test(cleanQ);
 
   let categoryBoost = 0;
-  if (wantsNaat && (catSlug === 'naats' || catSlug === 'nasheeds')) categoryBoost += 3.0;
-  if (wantsQuran && catSlug === 'quran') categoryBoost += 3.0;
-  if (wantsBayan && (catSlug === 'bayans' || catSlug === 'tafsir-dars')) categoryBoost += 3.0;
-  if (wantsAzkar && catSlug === 'azkar') categoryBoost += 3.0;
+  if (wantsNaat && (catSlug === 'naats' || catSlug === 'nasheeds')) categoryBoost += 22;
+  if (wantsQuran && catSlug === 'quran') categoryBoost += 22;
+  if (wantsBayan && (catSlug === 'bayans' || catSlug === 'tafsir-dars')) categoryBoost += 22;
+  if (wantsAzkar && catSlug === 'azkar') categoryBoost += 22;
 
   const baseField = Math.max(
     titleScore * 2.2,
@@ -1651,14 +1697,16 @@ export function rankTrackForSearch(track: Track, rawQuery: string): number {
     metaScore * 1.15
   );
   const boundaryBonus =
-    titleScore >= 0.94 ? 1.8 : titleScore >= 0.9 ? 1.2 : reciterScore >= 0.9 ? 1.0 : 0;
+    titleScore >= 90 ? 18 : titleScore >= 82 ? 12 : reciterScore >= 90 ? 10 : 0;
 
   // Demote off-category mid-word false positives (e.g., "Sunnat" / "Jannat" when searching "Naat")
-  if (wantsNaat && catSlug !== 'naats' && catSlug !== 'nasheeds' && titleScore < 0.88 && reciterScore < 0.88) {
+  if (wantsNaat && catSlug !== 'naats' && catSlug !== 'nasheeds' && titleScore < 82 && reciterScore < 82) {
     return -1;
   }
 
-  return categoryBoost + baseField + boundaryBonus + (track.is_featured ? 0.15 : 0);
+  if (baseField <= 0 && categoryBoost <= 0) return 0;
+
+  return categoryBoost + baseField + boundaryBonus + (track.is_featured ? 1.5 : 0);
 }
 
 export function searchCatalogLocal(

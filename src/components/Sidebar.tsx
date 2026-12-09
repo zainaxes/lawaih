@@ -279,6 +279,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPath, onNavigate }) => 
         {renderPrimaryItem('Home', '/', 'home-outline', 'home', isHomeActive)}
         {renderPrimaryItem('Clips', '/clips', 'play-circle-outline', 'play-circle', isClipsActive)}
         {renderPrimaryItem('Explore', '/explore', 'compass-outline', 'compass', isExploreActive)}
+        {renderPrimaryItem(
+          'Tadabbur',
+          '/tadabbur',
+          'book-outline',
+          'book',
+          currentPath === '/tadabbur' || currentPath.startsWith('/tadabbur/') || currentPath.startsWith('/masail')
+        )}
 
         {/* Collection > Trigger + Floating Flyout */}
         <div

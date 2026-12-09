@@ -381,11 +381,15 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
     const qAlias = normAlias(trimmed);
     const scored = new Map<string, { reciter: Reciter; score: number }>();
 
+    const isDomainUploader = (name?: string | null) =>
+      /\.(com|org|net|info|tv|pk|in|uk)\b/i.test(String(name || ''));
+
     const evaluateReciter = (r: Reciter) => {
+      if (isDomainUploader(r.name)) return;
       const hay = `${r.name} ${(r.slug || '').replace(/-/g, ' ')} ${r.bio || ''}`;
       let score = scoreIslamicMatch(hay, trimmed);
       if (score === 0 && normAlias(hay).includes(qAlias)) {
-        score = 0.8;
+        score = 60;
       }
       if (score > 0) {
         const existing = scored.get(r.id);
@@ -397,21 +401,36 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
 
     for (const r of catalog?.reciters || []) evaluateReciter(r);
     for (const t of tracks) {
-      if (t.reciter) {
+      if (t.reciter && !isDomainUploader(t.reciter.name)) {
         if (!scored.has(t.reciter.id)) {
           const recHay = `${t.reciter.name} ${(t.reciter.slug || '').replace(/-/g, ' ')} ${t.title}`;
           const recScore = Math.max(
             scoreIslamicMatch(recHay, trimmed),
-            normAlias(recHay).includes(qAlias) ? 0.7 : 0
+            normAlias(recHay).includes(qAlias) ? 55 : 0
           );
           if (recScore > 0) scored.set(t.reciter.id, { reciter: t.reciter, score: recScore });
         }
       }
     }
 
-    return Array.from(scored.values())
-      .sort((a, b) => b.score - a.score)
-      .map((x) => x.reciter);
+    // Deduplicate scholars sharing the same normalized display name (prefer one with a real avatar)
+    const sorted = Array.from(scored.values()).sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      const aHasAvatar = getCanonicalScholarAvatar(a.reciter) ? 1 : 0;
+      const bHasAvatar = getCanonicalScholarAvatar(b.reciter) ? 1 : 0;
+      return bHasAvatar - aHasAvatar;
+    });
+    const dedupedByName = new Map<string, Reciter>();
+    for (const entry of sorted) {
+      const key = normalizeIslamicText(entry.reciter.name) || entry.reciter.id;
+      const prev = dedupedByName.get(key);
+      if (!prev) {
+        dedupedByName.set(key, entry.reciter);
+      } else if (!getCanonicalScholarAvatar(prev) && getCanonicalScholarAvatar(entry.reciter)) {
+        dedupedByName.set(key, entry.reciter);
+      }
+    }
+    return Array.from(dedupedByName.values());
   }, [trimmed, catalog, tracks]);
 
   const matchedBooks = useMemo<Book[]>(() => {
@@ -1132,12 +1151,18 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                       height={topResult.kind === 'book' ? 132 : 92}
                       borderRadius={topResult.kind === 'reciter' ? 46 : 6}
                     />
-                    <div style={{ marginTop: 16 }}>
+                    <div
+                      style={{
+                        marginTop: 16,
+                        paddingRight: topResult.kind !== 'book' ? 64 : 0,
+                        minWidth: 0,
+                      }}
+                    >
                       <div
                         dir="auto"
                         style={{
                           color: ENCORE.textPrimary,
-                          fontSize: 28,
+                          fontSize: 26,
                           fontWeight: 800,
                           lineHeight: isRtlText(
                             topResult.kind === 'reciter'
@@ -1162,6 +1187,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                         style={{
                           display: 'flex',
                           alignItems: 'center',
+                          flexWrap: 'wrap',
                           gap: 8,
                           marginTop: 6,
                           color: ENCORE.textSecondary,
@@ -1176,6 +1202,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                             borderRadius: 9999,
                             fontSize: 12,
                             fontWeight: 600,
+                            flexShrink: 0,
                           }}
                         >
                           {topResult.kind === 'reciter'
@@ -1185,7 +1212,16 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                             : topResult.item.category?.name || 'Audio'}
                         </span>
                         {topResult.kind === 'track' && topResult.item.reciter ? (
-                          <span>{topResult.item.reciter.name}</span>
+                          <span
+                            style={{
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              minWidth: 0,
+                            }}
+                          >
+                            {topResult.item.reciter.name}
+                          </span>
                         ) : null}
                       </div>
                     </div>

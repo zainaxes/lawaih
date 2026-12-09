@@ -12,6 +12,7 @@ const {
   handleDevPersonalizedFeed,
 } = require('./scripts/onboardingEngine');
 const { handleDevBookCover } = require('./scripts/bookCoverProxy');
+const { handleDevGuideChat } = require('./scripts/guideChatServer');
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
@@ -472,6 +473,12 @@ config.server = {
       if (req.url && (req.url === '/api/book-cover' || req.url.startsWith('/api/book-cover?'))) {
         handleDevBookCover(req, res).catch(() => {
           if (!res.headersSent) sendJson(res, 500, { error: 'Book cover proxy error' });
+        });
+        return;
+      }
+      if (req.url && (req.url === '/api/guide/chat' || req.url.startsWith('/api/guide/chat?'))) {
+        handleDevGuideChat(req, res).catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'Guide chat service error' });
         });
         return;
       }

@@ -402,7 +402,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
                     {
                       icon: 'book-outline' as const,
                       title: 'Tadabbur & Guide',
-                      path: '/tadabbur/1/1',
+                      path: '/tadabbur',
                       soon: false,
                     },
                   ]

@@ -1029,7 +1029,19 @@ export async function onRequest(context) {
     url.pathname.startsWith('/marketing/wp-content/') ||
     url.pathname.startsWith('/marketing/wp-includes/')
   ) {
-    return next();
+    const assetRes = await next();
+    const assetCt = (assetRes.headers.get('content-type') || '').toLowerCase();
+    if (assetRes.status === 404 || assetCt.includes('text/html')) {
+      return new Response('Not Found', {
+        status: 404,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    }
+    return assetRes;
   }
 
   // 0d. Permanent 301 redirect for legacy /marketing/listen -> /marketing/events/

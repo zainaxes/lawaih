@@ -221,27 +221,46 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onNavigate }) => {
       }}
     >
       <div style={{ maxWidth: 640, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: '#FFFFFF' }}>
             Upload to Lawaih
           </h1>
-          <button
-            type="button"
-            onClick={() => onNavigate('/profile')}
-            style={{
-              height: 36,
-              padding: '0 14px',
-              borderRadius: 9999,
-              border: '1px solid rgba(255,255,255,0.14)',
-              backgroundColor: '#141416',
-              color: '#E5E5E7',
-              fontSize: 12.5,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            My Uploads
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              onClick={() => onNavigate('/creator-guidelines')}
+              style={{
+                height: 36,
+                padding: '0 14px',
+                borderRadius: 9999,
+                border: '1px solid rgba(111,179,179,0.3)',
+                backgroundColor: 'rgba(52,136,136,0.14)',
+                color: '#6FB3B3',
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Creator Guidelines
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('/profile')}
+              style={{
+                height: 36,
+                padding: '0 14px',
+                borderRadius: 9999,
+                border: '1px solid rgba(255,255,255,0.14)',
+                backgroundColor: '#141416',
+                color: '#E5E5E7',
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              My Uploads
+            </button>
+          </div>
         </div>
 
         {!session ? (

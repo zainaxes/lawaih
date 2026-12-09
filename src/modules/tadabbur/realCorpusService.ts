@@ -18,11 +18,14 @@
 
 import type { TadabburBridge } from './bridge';
 import type {
+  AyahAudioTimingTrack,
   AyahRecord,
   CommentaryLayerEntry,
+  ReciterWordSegment,
   SurahPackContent,
   WordToken,
 } from './types';
+import { isNonWordQuranMarker, tokenizeArabicWordsClean } from './mushafPagination';
 import {
   normalizeDigits,
   normalizeRomanUrdu,
@@ -74,6 +77,7 @@ export interface ReciterOption {
   label: string;
   style: string;
   baseUrl: string;
+  quranComReciterId: number;
 }
 
 export const EVERYAYAH_RECITERS: ReadonlyArray<ReciterOption> = [
@@ -82,18 +86,21 @@ export const EVERYAYAH_RECITERS: ReadonlyArray<ReciterOption> = [
     label: 'Mishary Rashid Alafasy',
     style: 'Murattal (128 kbps)',
     baseUrl: 'https://everyayah.com/data/Alafasy_128kbps',
+    quranComReciterId: 7,
   },
   {
     id: 'Husary_128kbps',
     label: 'Mahmoud Khalil Al-Husary',
     style: 'Murattal (128 kbps)',
     baseUrl: 'https://everyayah.com/data/Husary_128kbps',
+    quranComReciterId: 6,
   },
   {
     id: 'Abdul_Basit_Murattal_192kbps',
     label: 'Abdul Basit Abdus Samad',
     style: 'Murattal (192 kbps)',
     baseUrl: 'https://everyayah.com/data/Abdul_Basit_Murattal_192kbps',
+    quranComReciterId: 2,
   },
 ];
 
@@ -218,8 +225,256 @@ let cachedFullQuran: FullQuranBundle | null = null;
 let fullQuranPromise: Promise<FullQuranBundle> | null = null;
 const enrichmentCache = new Map<number, SurahEnrichment>();
 const hadithBookCache = new Map<string, LoadedHadithBook>();
+const surahTimingsCache = new Map<string, Map<string, AyahAudioTimingTrack>>();
+const ayahTimingsCache = new Map<string, AyahAudioTimingTrack>();
+
+/**
+ * Pre-verified Alafasy word-level segments for Surah Al-Fatihah (1:1..1:7) from Quran.com v4
+ * so Surah 1 scoped word playback has 0ms latency and works even before network hydration.
+ */
+const SURAH_1_ALAFASY_VERIFIED_TIMINGS: Record<string, AyahAudioTimingTrack> = {
+  '1:1': {
+    verse_key: '1:1',
+    audio_url: 'https://verses.quran.com/Alafasy/mp3/001001.mp3',
+    segments: [
+      { word_position: 1, start_ms: 60, end_ms: 610 },
+      { word_position: 2, start_ms: 620, end_ms: 1310 },
+      { word_position: 3, start_ms: 1320, end_ms: 2450 },
+      { word_position: 4, start_ms: 2460, end_ms: 5970 },
+    ],
+  },
+  '1:2': {
+    verse_key: '1:2',
+    audio_url: 'https://verses.quran.com/Alafasy/mp3/001002.mp3',
+    segments: [
+      { word_position: 1, start_ms: 80, end_ms: 960 },
+      { word_position: 2, start_ms: 970, end_ms: 1800 },
+      { word_position: 3, start_ms: 1810, end_ms: 2460 },
+      { word_position: 4, start_ms: 2470, end_ms: 5140 },
+    ],
+  },
+  '1:3': {
+    verse_key: '1:3',
+    audio_url: 'https://verses.quran.com/Alafasy/mp3/001003.mp3',
+    segments: [
+      { word_position: 1, start_ms: 40, end_ms: 1230 },
+      { word_position: 2, start_ms: 1240, end_ms: 4160 },
+    ],
+  },
+  '1:4': {
+    verse_key: '1:4',
+    audio_url: 'https://verses.quran.com/Alafasy/mp3/001004.mp3',
+    segments: [
+      { word_position: 1, start_ms: 60, end_ms: 840 },
+      { word_position: 2, start_ms: 850, end_ms: 1400 },
+      { word_position: 3, start_ms: 1410, end_ms: 4280 },
+    ],
+  },
+  '1:5': {
+    verse_key: '1:5',
+    audio_url: 'https://verses.quran.com/Alafasy/mp3/001005.mp3',
+    segments: [
+      { word_position: 1, start_ms: 30, end_ms: 970 },
+      { word_position: 2, start_ms: 980, end_ms: 1710 },
+      { word_position: 3, start_ms: 1720, end_ms: 2870 },
+      { word_position: 4, start_ms: 2880, end_ms: 6290 },
+    ],
+  },
+  '1:6': {
+    verse_key: '1:6',
+    audio_url: 'https://verses.quran.com/Alafasy/mp3/001006.mp3',
+    segments: [
+      { word_position: 1, start_ms: 30, end_ms: 670 },
+      { word_position: 2, start_ms: 680, end_ms: 1630 },
+      { word_position: 3, start_ms: 1640, end_ms: 5120 },
+    ],
+  },
+  '1:7': {
+    verse_key: '1:7',
+    audio_url: 'https://verses.quran.com/Alafasy/mp3/001007.mp3',
+    segments: [
+      { word_position: 1, start_ms: 30, end_ms: 740 },
+      { word_position: 2, start_ms: 750, end_ms: 1700 },
+      { word_position: 3, start_ms: 1710, end_ms: 2620 },
+      { word_position: 4, start_ms: 2630, end_ms: 3590 },
+      { word_position: 5, start_ms: 3600, end_ms: 4210 },
+      { word_position: 6, start_ms: 4220, end_ms: 5290 },
+      { word_position: 7, start_ms: 5300, end_ms: 6320 },
+      { word_position: 8, start_ms: 6330, end_ms: 6630 },
+      { word_position: 9, start_ms: 6640, end_ms: 12320 },
+    ],
+  },
+};
+
+export function parseQuranComSegments(rawSegments: unknown): ReciterWordSegment[] {
+  if (!Array.isArray(rawSegments)) return [];
+  const byPos = new Map<number, ReciterWordSegment>();
+
+  for (const row of rawSegments) {
+    if (!Array.isArray(row)) continue;
+    let wordPos = 0;
+    let startMs = 0;
+    let endMs = 0;
+
+    if (row.length >= 4) {
+      // Format from /recitations/{id}/by_chapter & /by_ayah: [idx0, wordPosition1Based, startMs, endMs]
+      wordPos = Number(row[1]);
+      startMs = Number(row[2]);
+      endMs = Number(row[3]);
+    } else if (row.length === 3) {
+      // Format from /chapter_recitations: [wordPosition1Based, startMs, endMs]
+      wordPos = Number(row[0]);
+      startMs = Number(row[1]);
+      endMs = Number(row[2]);
+    } else {
+      continue;
+    }
+
+    if (
+      Number.isInteger(wordPos) &&
+      wordPos >= 1 &&
+      Number.isFinite(startMs) &&
+      Number.isFinite(endMs) &&
+      endMs > startMs
+    ) {
+      const existing = byPos.get(wordPos);
+      if (!existing) {
+        byPos.set(wordPos, { word_position: wordPos, start_ms: startMs, end_ms: endMs });
+      } else {
+        byPos.set(wordPos, {
+          word_position: wordPos,
+          start_ms: Math.min(existing.start_ms, startMs),
+          end_ms: Math.max(existing.end_ms, endMs),
+        });
+      }
+    }
+  }
+
+  return Array.from(byPos.values()).sort((a, b) => a.word_position - b.word_position);
+}
+
+function resolveTimingAudioUrl(rawUrl: string | undefined, reciterId: string, surah: number, ayah: number): string {
+  if (rawUrl && rawUrl.trim()) {
+    const trimmed = rawUrl.trim();
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    return `https://verses.quran.com/${trimmed.replace(/^\/+/, '')}`;
+  }
+  return getAyahAudioUrl(reciterId, surah, ayah);
+}
+
+export function getCachedAyahTimingTrack(
+  reciterId: string,
+  ayahKey: string
+): AyahAudioTimingTrack | null {
+  const direct = ayahTimingsCache.get(`${reciterId}:${ayahKey}`);
+  if (direct) return direct;
+  if (reciterId === 'Alafasy_128kbps' && SURAH_1_ALAFASY_VERIFIED_TIMINGS[ayahKey]) {
+    return SURAH_1_ALAFASY_VERIFIED_TIMINGS[ayahKey];
+  }
+  return null;
+}
+
+/**
+ * Loads exact reciter word-level timestamp segments for a single Ayah.
+ * Uses memory cache + Surah 1 verified bundle first, then Quran.com v4 `/recitations/{id}/by_ayah/{key}`.
+ */
+export async function loadAyahWordTimings(
+  reciterId: string,
+  surah: number,
+  ayah: number
+): Promise<AyahAudioTimingTrack | null> {
+  const ayahKey = `${surah}:${ayah}`;
+  const cached = getCachedAyahTimingTrack(reciterId, ayahKey);
+  if (cached) return cached;
+
+  const reciter = EVERYAYAH_RECITERS.find((r) => r.id === reciterId) || EVERYAYAH_RECITERS[0];
+  try {
+    const data = await fetchJsonSafe<any>(
+      `https://api.quran.com/api/v4/recitations/${reciter.quranComReciterId}/by_ayah/${ayahKey}?fields=segments`
+    );
+    const file = Array.isArray(data?.audio_files) ? data.audio_files[0] : null;
+    if (!file) return null;
+    const segments = parseQuranComSegments(file.segments);
+    if (segments.length === 0) return null;
+    const track: AyahAudioTimingTrack = {
+      verse_key: ayahKey,
+      audio_url: resolveTimingAudioUrl(file.url, reciterId, surah, ayah),
+      segments,
+    };
+    ayahTimingsCache.set(`${reciterId}:${ayahKey}`, track);
+    return track;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Prefetches exact reciter word-level timestamp segments for an entire Surah (paginated 50/page).
+ */
+export async function loadSurahWordTimings(
+  reciterId: string,
+  surah: number,
+  ayahCount?: number
+): Promise<Map<string, AyahAudioTimingTrack>> {
+  const cacheKey = `${reciterId}:${surah}`;
+  const existing = surahTimingsCache.get(cacheKey);
+  if (existing) return existing;
+
+  if (surah === 1 && reciterId === 'Alafasy_128kbps') {
+    const map = new Map<string, AyahAudioTimingTrack>(
+      Object.entries(SURAH_1_ALAFASY_VERIFIED_TIMINGS)
+    );
+    for (const [k, v] of map.entries()) {
+      ayahTimingsCache.set(`${reciterId}:${k}`, v);
+    }
+    surahTimingsCache.set(cacheKey, map);
+    return map;
+  }
+
+  const reciter = EVERYAYAH_RECITERS.find((r) => r.id === reciterId) || EVERYAYAH_RECITERS[0];
+  const map = new Map<string, AyahAudioTimingTrack>();
+  const totalPages = Math.max(1, Math.ceil((ayahCount || 50) / 50));
+
+  try {
+    const pages = await Promise.all(
+      Array.from({ length: totalPages }, (_, idx) =>
+        fetchJsonSafe<any>(
+          `https://api.quran.com/api/v4/recitations/${reciter.quranComReciterId}/by_chapter/${surah}?fields=segments&per_page=50&page=${idx + 1}`
+        ).catch(() => null)
+      )
+    );
+
+    for (const res of pages) {
+      const files = Array.isArray(res?.audio_files) ? res.audio_files : [];
+      for (const file of files) {
+        const key = String(file?.verse_key || '');
+        if (!key) continue;
+        const segments = parseQuranComSegments(file.segments);
+        if (segments.length === 0) continue;
+        const [, aStr] = key.split(':');
+        const track: AyahAudioTimingTrack = {
+          verse_key: key,
+          audio_url: resolveTimingAudioUrl(file.url, reciterId, surah, Number(aStr) || 1),
+          segments,
+        };
+        map.set(key, track);
+        ayahTimingsCache.set(`${reciterId}:${key}`, track);
+      }
+    }
+
+    if (map.size > 0) {
+      surahTimingsCache.set(cacheKey, map);
+    }
+  } catch {
+    // Graceful fallback if offline
+  }
+
+  return map;
+}
 
 export function getAyahAudioUrl(reciterId: string, surah: number, ayah: number): string {
+  const cached = getCachedAyahTimingTrack(reciterId, `${surah}:${ayah}`);
+  if (cached?.audio_url) return cached.audio_url;
   const reciter = EVERYAYAH_RECITERS.find((r) => r.id === reciterId) || EVERYAYAH_RECITERS[0];
   const sss = String(surah).padStart(3, '0');
   const aaa = String(ayah).padStart(3, '0');
@@ -258,12 +513,7 @@ export async function loadFullQuranBundle(): Promise<FullQuranBundle> {
 }
 
 function tokenizeArabicFallback(ayahKey: string, arabicText: string): WordToken[] {
-  const tokens = arabicText.trim().split(/\s+/).filter(Boolean);
-  return tokens.map((tok, idx) => ({
-    id: `${ayahKey}:${idx + 1}`,
-    position: idx + 1,
-    text_uthmani: tok,
-  }));
+  return tokenizeArabicWordsClean(ayahKey, arabicText);
 }
 
 function buildCommentariesForAyah(
@@ -300,11 +550,36 @@ export function composeSurahPack(
 
   const ayahs: AyahRecord[] = rows.map((row) => {
     const key = `${meta.surah}:${row.a}`;
+    const fallbackWords = tokenizeArabicFallback(key, row.ar);
     const enrichedWords = enrichment?.words_by_ayah?.[key];
-    const words =
+    const words: WordToken[] =
       enrichedWords && enrichedWords.length > 0
         ? enrichedWords
-        : tokenizeArabicFallback(key, row.ar);
+            .filter((w) => !isNonWordQuranMarker(w.text_uthmani))
+            .map((w, idx) => {
+              const trimmed = w.text_uthmani.trim();
+              const fbBefore = fallbackWords[idx]?.waqf_before;
+              const fbAfter = fallbackWords[idx]?.waqf_after;
+              const hasLeadingMarker = /^[\u06D6-\u06DC\u06DE\u06E9]/.test(trimmed);
+              const hasTrailingMarker = /[\u06D6-\u06DC\u06DE\u06E9]$/.test(trimmed);
+              return {
+                ...w,
+                position: idx + 1,
+                id: `${key}:${idx + 1}`,
+                // Preserve authentic Tanzil Waqf/Rub-el-Hizb annotations only when not already embedded
+                waqf_before:
+                  w.waqf_before ??
+                  (fbBefore && !hasLeadingMarker && !trimmed.includes(fbBefore)
+                    ? fbBefore
+                    : undefined),
+                waqf_after:
+                  w.waqf_after ??
+                  (fbAfter && !hasTrailingMarker && !trimmed.includes(fbAfter)
+                    ? fbAfter
+                    : undefined),
+              };
+            })
+        : fallbackWords;
 
     return {
       key,
@@ -520,8 +795,14 @@ export async function enrichRealSurah(
       const vUr = urVerses[i];
       const key = String(vEn.verse_key || '');
       if (!key) continue;
-      const wEn = (vEn.words || []).filter((w: any) => w.char_type_name === 'word');
-      const wUr = (vUr?.words || []).filter((w: any) => w.char_type_name === 'word');
+      const wEn = (vEn.words || []).filter(
+        (w: any) =>
+          w.char_type_name === 'word' && !isNonWordQuranMarker(String(w.text_uthmani || w.text || ''))
+      );
+      const wUr = (vUr?.words || []).filter(
+        (w: any) =>
+          w.char_type_name === 'word' && !isNonWordQuranMarker(String(w.text_uthmani || w.text || ''))
+      );
       wordsByAyah[key] = wEn.map((w: any, idx: number) => ({
         id: `${key}:${idx + 1}`,
         position: idx + 1,

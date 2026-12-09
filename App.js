@@ -3,6 +3,7 @@ import { StatusBar } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { func } from './src/constants';
 import { LawaihProvider } from './src/context/LawaihContext';
+import { LawaihGuideProvider } from './src/context/LawaihGuideContext';
 import { AppShell } from './src/components/AppShell';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 
@@ -36,8 +37,10 @@ export default function App() {
   return (
     <ErrorBoundary>
       <LawaihProvider>
-        <StatusBar barStyle="light-content" backgroundColor="#000000" />
-        <AppShell />
+        <LawaihGuideProvider>
+          <StatusBar barStyle="light-content" backgroundColor="#000000" />
+          <AppShell />
+        </LawaihGuideProvider>
       </LawaihProvider>
     </ErrorBoundary>
   );
