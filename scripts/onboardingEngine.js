@@ -300,6 +300,25 @@ async function handleDevPersonalizedFeed(req, res) {
       .map((s) => s.trim())
       .filter(Boolean)
       .slice(0, 12);
+    const excludeSet = new Set(
+      (reqUrl.searchParams.get('exclude') || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 60)
+    );
+    const seed =
+      (reqUrl.searchParams.get('seed') || '').trim() ||
+      `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+    const seededHash = (id) => {
+      const str = `${seed}:${id}`;
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i += 1) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0) / 4294967295;
+    };
 
     const uuidScholars = rawScholarIds.filter(isUuid);
     const localScholarSet = new Set(rawScholarIds);
@@ -424,18 +443,29 @@ async function handleDevPersonalizedFeed(req, res) {
       }
     }
 
-    // Round-robin interleave across selected scholars so "Picked For You" has max visual diversity
+    // Round-robin interleave across selected scholars with seeded rotation & seen demotion
     const byScholar = new Map();
     for (const t of combinedTracks) {
       const k = t.reciter_id || t.id;
       if (!byScholar.has(k)) byScholar.set(k, []);
       byScholar.get(k).push(t);
     }
+    for (const list of byScholar.values()) {
+      list.sort((a, b) => {
+        const aSeen = excludeSet.has(String(a.id)) ? -1 : 0;
+        const bSeen = excludeSet.has(String(b.id)) ? -1 : 0;
+        if (aSeen !== bSeen) return bSeen - aSeen;
+        return seededHash(b.id) - seededHash(a.id);
+      });
+    }
+    const scholarBuckets = Array.from(byScholar.entries()).sort(
+      (a, b) => seededHash(b[0]) - seededHash(a[0])
+    );
     const interleavedTracks = [];
     let round = 0;
     while (interleavedTracks.length < 24) {
       let added = false;
-      for (const list of byScholar.values()) {
+      for (const [, list] of scholarBuckets) {
         if (list[round]) {
           interleavedTracks.push(list[round]);
           added = true;
@@ -480,6 +510,7 @@ async function handleDevPersonalizedFeed(req, res) {
     }
     const finalBooks = cleanBooks
       .map((b) => (b.cover_url && (coverCounts.get(b.cover_url) || 0) > 1 ? { ...b, cover_url: null } : b))
+      .sort((a, b) => seededHash(b.id) - seededHash(a.id))
       .slice(0, 16);
 
     const selectedScholars = rawScholarIds
@@ -490,6 +521,7 @@ async function handleDevPersonalizedFeed(req, res) {
       res,
       200,
       {
+        seed,
         scholarIds: rawScholarIds,
         languages: rawLanguages,
         scholars: selectedScholars,
@@ -497,7 +529,7 @@ async function handleDevPersonalizedFeed(req, res) {
         pickedForYouBooks: finalBooks,
         languageMatchCount: langSetLower.size,
       },
-      120
+      0
     );
   } catch {
     sendJson(res, 500, { error: 'Failed to build personalized feed' }, 0);

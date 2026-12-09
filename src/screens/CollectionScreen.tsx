@@ -202,7 +202,10 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
       return {
         kicker: target.category?.name || 'Single Recording',
         title: target.title,
-        subtitle: `${target.reciter?.name || 'Lawaih'} · ${rawCollection || 'Verified Ahl-us-Sunnah'}`,
+        subtitle: `${target.reciter?.name || 'Lawaih'} · ${
+          rawCollection ||
+          (target.reciter?.is_verified_sunni === true ? 'Verified Ahl-us-Sunnah' : 'Lawaih')
+        }`,
         tracks: [target],
         fromCollectionTracks,
         moreFromCreatorTracks,

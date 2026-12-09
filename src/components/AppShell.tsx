@@ -115,6 +115,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style as StatusBarStyle } from '@capacitor/status-bar';
 import { bindNativeOAuthListeners } from '../platform/authAdapter';
 import { isCapacitorNative, isTauriDesktop } from '../platform/detect';
+import { LawaihMediaBridge } from '../platform/mediaAdapter';
 import {
   initPlatformUpdater,
   PendingUpdateState,
@@ -345,6 +346,60 @@ export const AppShell: React.FC = () => {
         .subscribe();
     });
 
+    const normalizeDeepLinkPath = (raw: string): string | null => {
+      if (!raw) return null;
+      const trimmed = raw.trim();
+      if (!trimmed) return null;
+      if (trimmed.startsWith('/')) {
+        if (trimmed.startsWith('/auth/callback')) return null;
+        return trimmed;
+      }
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol === 'com.zainaxes.lawaih:') return null;
+        if (parsed.protocol === 'lawaih:') {
+          const hostPart = parsed.hostname ? `/${parsed.hostname}` : '';
+          const pathPart = parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : '';
+          const next = `${hostPart}${pathPart}${parsed.search}` || '/';
+          return next;
+        }
+        if (parsed.hostname.toLowerCase() === 'lawaih.zainaxes.com') {
+          return `${parsed.pathname || '/'}${parsed.search}`;
+        }
+      } catch {
+        // ignore malformed URL
+      }
+      return null;
+    };
+
+    let bridgeDeepLinkHandle: { remove: () => Promise<void> } | null = null;
+    const appUrlOpenSub = isCapacitorNative()
+      ? CapApp.addListener('appUrlOpen', ({ url }) => {
+          const target = normalizeDeepLinkPath(url || '');
+          if (target) router.navigate(target);
+        })
+      : null;
+
+    if (isCapacitorNative()) {
+      // Cold-start queued deep link from Android Quick Search / Now Playing widgets
+      LawaihMediaBridge.getPendingDeepLink()
+        .then((res) => {
+          const target = normalizeDeepLinkPath(res?.path || '');
+          if (target && active) router.navigate(target);
+        })
+        .catch(() => {});
+
+      LawaihMediaBridge.addListener('deepLink', (payload) => {
+        const target = normalizeDeepLinkPath(payload?.path || '');
+        if (target && active) router.navigate(target);
+      })
+        .then((handle) => {
+          if (active) bridgeDeepLinkHandle = handle;
+          else void handle.remove().catch(() => {});
+        })
+        .catch(() => {});
+    }
+
     const backSub = isCapacitorNative()
       ? CapApp.addListener('backButton', ({ canGoBack }) => {
           if (fullPlayerVisible) {
@@ -368,6 +423,8 @@ export const AppShell: React.FC = () => {
       unbindOAuth();
       if (modChannel) creatorSupabase.removeChannel(modChannel);
       backSub?.then((s) => s.remove()).catch(() => {});
+      appUrlOpenSub?.then((s) => s.remove()).catch(() => {});
+      void bridgeDeepLinkHandle?.remove().catch(() => {});
     };
   }, [
     contextMenu,
@@ -1491,46 +1548,125 @@ export const AppShell: React.FC = () => {
         ) : (
           <header
             style={{
-              minHeight: 'calc(56px + var(--sat))',
-              paddingTop: 'var(--sat)',
-              paddingLeft: 'max(12px, env(safe-area-inset-left))',
-              paddingRight: 'max(12px, env(safe-area-inset-right))',
-              backgroundColor: 'rgba(18, 18, 18, 0.96)',
+              paddingTop: 'env(safe-area-inset-top, var(--sat))',
+              backgroundColor: 'rgba(20, 20, 22, 0.96)',
               backdropFilter: 'blur(12px)',
               WebkitBackdropFilter: 'blur(12px)',
               display: 'flex',
-              alignItems: 'center',
-              gap: 10,
+              flexDirection: 'column',
               flexShrink: 0,
+              borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
             }}
           >
-            <button
-              type="button"
-              aria-label="Lawaih Home"
-              onClick={() => router.navigate('/')}
+            {/* Compact Top Row: Brand left, Search + Voice + Settings right */}
+            <div
               style={{
-                background: 'transparent',
-                border: 'none',
-                padding: 0,
+                height: 48,
+                paddingLeft: 'max(14px, env(safe-area-inset-left))',
+                paddingRight: 'max(8px, env(safe-area-inset-right))',
                 display: 'flex',
                 alignItems: 'center',
-                flexShrink: 0,
-                cursor: 'pointer',
+                justifyContent: 'space-between',
+                gap: 8,
               }}
             >
-              <LawaihMarkSvg size={34} />
-            </button>
+              <button
+                type="button"
+                aria-label="Lawaih Home"
+                onClick={() => router.navigate('/')}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexShrink: 0,
+                  cursor: 'pointer',
+                }}
+              >
+                <LawaihMarkSvg size={30} />
+                <span
+                  style={{
+                    color: ENCORE.textPrimary,
+                    fontSize: 18,
+                    fontWeight: 800,
+                    letterSpacing: '-0.02em',
+                  }}
+                >
+                  Lawaih
+                </span>
+              </button>
 
-            {router.route.name !== 'home' ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <button
+                  type="button"
+                  aria-label="Search"
+                  onClick={() => router.navigate('/search?focus=1')}
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: '50%',
+                    border: 'none',
+                    background: 'transparent',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Ionicons name="search-outline" size={21} color={ENCORE.textPrimary} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Voice Search"
+                  onClick={() => router.navigate('/search?voice=1')}
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: '50%',
+                    border: 'none',
+                    background: 'transparent',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Ionicons name="mic-outline" size={20} color={ENCORE.textPrimary} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Settings"
+                  onClick={openSettings}
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: '50%',
+                    border: 'none',
+                    background: 'transparent',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Ionicons name="settings-outline" size={20} color={ENCORE.textPrimary} />
+                </button>
+              </div>
+            </div>
+
+            {/* Full-Width Edge-to-Edge Category Strip on Category / Books pages (Home renders its own sticky strip directly below) */}
+            {router.route.name === 'category' || router.route.name === 'books' ? (
               <div
                 className="encore-no-scrollbar"
                 style={{
-                  flex: 1,
                   display: 'flex',
+                  flexWrap: 'nowrap',
                   alignItems: 'center',
-                  gap: 6,
+                  gap: 8,
                   overflowX: 'auto',
-                  minWidth: 0,
+                  padding: '4px 16px 10px',
                 }}
               >
                 {MOBILE_TOP_CHIPS.map((chip) => {
@@ -1542,15 +1678,15 @@ export const AppShell: React.FC = () => {
                       type="button"
                       onClick={() => router.navigate(targetPath)}
                       style={{
-                        height: 30,
-                        padding: '0 12px',
+                        height: 36,
+                        padding: '0 14px',
                         borderRadius: 9999,
                         border: active
                           ? '1px solid #E5E5E7'
-                          : '1px solid rgba(229, 229, 231, 0.10)',
+                          : '1px solid rgba(229, 229, 231, 0.12)',
                         backgroundColor: active ? '#E5E5E7' : '#1C1D20',
                         color: active ? LAWAIH_TOKENS.bgVoid : '#E5E5E7',
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: 600,
                         whiteSpace: 'nowrap',
                         flexShrink: 0,
@@ -1562,29 +1698,7 @@ export const AppShell: React.FC = () => {
                   );
                 })}
               </div>
-            ) : (
-              <div style={{ flex: 1 }} />
-            )}
-
-            <button
-              type="button"
-              aria-label="Settings"
-              onClick={openSettings}
-              style={{
-                minWidth: 40,
-                minHeight: 40,
-                borderRadius: '50%',
-                border: 'none',
-                background: 'transparent',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                cursor: 'pointer',
-              }}
-            >
-              <Ionicons name="settings-outline" size={20} color={ENCORE.textPrimary} />
-            </button>
+            ) : null}
           </header>
         )}
 

@@ -596,7 +596,7 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
             </button>
           </div>
 
-          {/* Utility Row: Speed · Sleep · A-B · Share */}
+          {/* Utility Row: Lyrics · Speed · Sleep · A-B · Share */}
           <div
             style={{
               display: 'flex',
@@ -605,14 +605,38 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
               padding: '8px 0',
               borderTop: '1px solid rgba(255,255,255,0.1)',
               borderBottom: '1px solid rgba(255,255,255,0.1)',
+              gap: 4,
             }}
           >
+            {!isLive ? (
+              <button
+                type="button"
+                aria-label="Open Lyrics"
+                onClick={() => setFullscreenLyricsOpen(true)}
+                style={{
+                  minHeight: 44,
+                  padding: '0 8px',
+                  background: 'transparent',
+                  border: 'none',
+                  color: fullscreenLyricsOpen ? ENCORE.accentGreen : ENCORE.textPrimary,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <Ionicons name="document-text-outline" size={16} color="currentColor" />
+                <span>Lyrics</span>
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={cycleSpeed}
               style={{
                 minHeight: 44,
-                padding: '0 10px',
+                padding: '0 8px',
                 background: 'transparent',
                 border: 'none',
                 color:
@@ -629,7 +653,7 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
               onClick={cycleSleep}
               style={{
                 minHeight: 44,
-                padding: '0 10px',
+                padding: '0 8px',
                 background: 'transparent',
                 border: 'none',
                 color:
@@ -652,7 +676,7 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
               onClick={cycleAB}
               style={{
                 minHeight: 44,
-                padding: '0 10px',
+                padding: '0 8px',
                 background: 'transparent',
                 border: 'none',
                 color:
@@ -664,14 +688,14 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
                 cursor: 'pointer',
               }}
             >
-              A–B Loop
+              A–B
             </button>
             <button
               type="button"
               onClick={handleShare}
               style={{
                 minHeight: 44,
-                padding: '0 10px',
+                padding: '0 8px',
                 background: 'transparent',
                 border: 'none',
                 color: ENCORE.textSecondary,
@@ -853,7 +877,9 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
                       {track.reciter.name}
                     </div>
                     <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>
-                      Verified Ahl-us-Sunnah
+                      {track.reciter.is_verified_sunni === true
+                        ? 'Verified Ahl-us-Sunnah'
+                        : 'Creator on Lawaih'}
                     </div>
                   </div>
                 </div>

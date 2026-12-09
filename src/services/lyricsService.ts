@@ -1016,6 +1016,46 @@ export async function fetchSyncedLyrics(
         return normalized;
       }
 
+      // OFFLINE / LOCAL BACKUP PATH 3: NON-QURAN INLINE `track.lyrics_or_translation`
+      const inlineRaw = String(track.lyrics_or_translation || '').trim();
+      if (inlineRaw.length > 0) {
+        const inlineLines = inlineRaw
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (inlineLines.length > 0) {
+          const totalDur = Math.max(
+            inlineLines.length * 4,
+            durationSec > 1000 ? Math.round(durationSec / 1000) : Math.round(durationSec || track.duration_sec || 0)
+          );
+          const stepSec = totalDur / inlineLines.length;
+          const isRtlInline = /[\u0600-\u06FF]/.test(inlineRaw);
+          const inlinePayload: LyricsPayload = {
+            version: 2,
+            source: 'track_lyrics',
+            status: 'ready',
+            is_rtl: isRtlInline,
+            language: isRtlInline ? 'ur' : 'en',
+            syncType: 'static',
+            isStaticKalam: true,
+            lines: inlineLines.map((text, idx) => {
+              const start = Number((idx * stepSec).toFixed(2));
+              const end = Number(((idx + 1) * stepSec).toFixed(2));
+              return {
+                id: idx,
+                text,
+                start,
+                end,
+                startMs: Math.round(start * 1000),
+                endMs: Math.round(end * 1000),
+              };
+            }),
+          };
+          MEMORY_CACHE.set(key, inlinePayload);
+          return inlinePayload;
+        }
+      }
+
       return {
         source: 'track_lyrics',
         status: 'unavailable',

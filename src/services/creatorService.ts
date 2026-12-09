@@ -1,6 +1,6 @@
 import { createClient, Session, SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
-import { isCapacitorNative, isTauriDesktop } from '../platform/detect';
+import { getApiOrigin, isCapacitorNative, isTauriDesktop } from '../platform/detect';
 import { signInWithGooglePlatform } from '../platform/authAdapter';
 import { sendReportViaFormSubmit } from './formSubmitService';
 
@@ -490,11 +490,200 @@ export interface UploadMediaPayload {
   pageCount?: number;
 }
 
-export function uploadMediaViaEdgeFunction(
+async function computeUploadSha256(file: File): Promise<string> {
+  try {
+    if (typeof crypto !== 'undefined' && crypto.subtle) {
+      const buf = await file.arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+  } catch {
+    // Fallback below if WebCrypto unavailable
+  }
+  return `${file.name}-${file.size}-${file.lastModified}`;
+}
+
+function resolveUploadApiBase(): string {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    if (host.startsWith('creator.') || host.startsWith('creators.')) {
+      return 'https://lawaih.zainaxes.com';
+    }
+  }
+  return getApiOrigin() || 'https://lawaih.zainaxes.com';
+}
+
+async function uploadMediaViaR2Pipeline(
+  accessToken: string,
+  payload: UploadMediaPayload,
+  onProgress?: (pct: number) => void
+): Promise<{ ok: boolean; item?: any; publicUrl?: string; propagationNotice?: string; error?: string; fallbackToEdge?: boolean }> {
+  const apiBase = resolveUploadApiBase();
+  const mimeType =
+    payload.file.type ||
+    (payload.kind === 'video'
+      ? 'video/mp4'
+      : payload.kind === 'book'
+      ? 'application/pdf'
+      : 'audio/mpeg');
+
+  try {
+    onProgress?.(5);
+    const sha256 = await computeUploadSha256(payload.file);
+
+    const initRes = await fetch(`${apiBase}/api/uploads/init`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        mime_type: mimeType,
+        size_bytes: payload.file.size,
+        sha256,
+        filename: payload.file.name,
+        kind: payload.kind,
+      }),
+    });
+
+    const initJson = await initRes.json().catch(() => ({}));
+    if (!initRes.ok || !initJson?.ok || !initJson?.data?.upload_url) {
+      // If R2 init explicitly rejects PDF/book MIME, allow fallback to book Edge Function
+      if (payload.kind === 'book') {
+        return { ok: false, fallbackToEdge: true, error: initJson?.error };
+      }
+      return {
+        ok: false,
+        error:
+          initJson?.error ||
+          `Could not start upload (HTTP ${initRes.status}). Please sign in again and retry.`,
+      };
+    }
+
+    const { r2_key, upload_url, media_type } = initJson.data;
+    const resolvedPutUrl = /^https?:\/\//i.test(upload_url)
+      ? upload_url
+      : `${apiBase}${upload_url.startsWith('/') ? '' : '/'}${upload_url}`;
+
+    const sendPut = () =>
+      new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PUT', resolvedPutUrl);
+        xhr.timeout = 180000;
+        if (resolvedPutUrl.startsWith(apiBase)) {
+          xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+        }
+        xhr.setRequestHeader('Content-Type', mimeType);
+        xhr.upload.onprogress = (evt) => {
+          if (evt.lengthComputable && onProgress) {
+            const pct = Math.min(92, Math.max(8, Math.round((evt.loaded / evt.total) * 92)));
+            onProgress(pct);
+          }
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve();
+          } else {
+            let detail = '';
+            try {
+              const parsed = JSON.parse(xhr.responseText || '{}');
+              detail = parsed?.error || '';
+            } catch {
+              // ignore
+            }
+            reject(new Error(detail || `Storage upload failed (HTTP ${xhr.status}).`));
+          }
+        };
+        xhr.ontimeout = () => reject(new Error('Upload timed out. Check your connection and retry.'));
+        xhr.onerror = () => reject(new Error('Connection interrupted during file transfer.'));
+        xhr.send(payload.file);
+      });
+
+    try {
+      await sendPut();
+    } catch (firstErr) {
+      // One automatic retry for transient network hiccups
+      await new Promise((r) => setTimeout(r, 800));
+      try {
+        await sendPut();
+      } catch {
+        throw firstErr;
+      }
+    }
+
+    onProgress?.(96);
+    const commitRes = await fetch(`${apiBase}/api/uploads/commit`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        r2_key,
+        title: payload.title,
+        native_title: payload.nativeTitle || undefined,
+        category_slug: payload.categorySlug || 'bayans',
+        language: payload.language,
+        attribution_mode: payload.attributionMode,
+        reciter_id: payload.reciterId || undefined,
+        cover_url: payload.coverUrl || undefined,
+        video_poster_url: payload.videoPosterUrl || undefined,
+        album_or_collection: payload.collection || undefined,
+        description: payload.description || undefined,
+        duration_sec: payload.durationSec || 30,
+        media_type: media_type || (payload.kind === 'video' ? 'video' : 'audio'),
+        upload_as_clip: Boolean(payload.uploadAsClip),
+        surah_number: payload.surahNumber || undefined,
+        poet_name: payload.poetName || undefined,
+        kalam_text: payload.kalamText || undefined,
+        kalam_lang: payload.kalamLang || undefined,
+        sha256,
+      }),
+    });
+
+    const commitJson = await commitRes.json().catch(() => ({}));
+    if (!commitRes.ok || !commitJson?.ok) {
+      return {
+        ok: false,
+        error: commitJson?.error || `Failed to finalize upload (HTTP ${commitRes.status}).`,
+      };
+    }
+
+    onProgress?.(100);
+    const trackItem = commitJson.data?.track || commitJson.data?.item || commitJson.item;
+    const trackId = trackItem?.id;
+    return {
+      ok: true,
+      item: trackItem,
+      publicUrl:
+        commitJson.data?.publicUrl ||
+        (trackId ? `https://lawaih.zainaxes.com/track/${encodeURIComponent(trackId)}` : undefined),
+      propagationNotice: 'Uploaded to Lawaih storage. Archiving runs in the background.',
+    };
+  } catch (err: any) {
+    return {
+      ok: false,
+      error: err?.message || 'Upload failed. Please check your connection and try again.',
+    };
+  }
+}
+
+export async function uploadMediaViaEdgeFunction(
   accessToken: string,
   payload: UploadMediaPayload,
   onProgress?: (pct: number) => void
 ): Promise<{ ok: boolean; item?: any; publicUrl?: string; propagationNotice?: string; error?: string }> {
+  // Primary R2-first direct upload for audio & video (fast, CORS-safe, decoupled from Internet Archive)
+  if (payload.kind === 'audio' || payload.kind === 'video') {
+    const r2Res = await uploadMediaViaR2Pipeline(accessToken, payload, onProgress);
+    if (r2Res.ok || !r2Res.fallbackToEdge) {
+      return r2Res;
+    }
+  }
+
+  // Book PDFs (or explicit fallback): Edge Function with timeout & clear diagnostics
   return new Promise((resolve) => {
     const form = new FormData();
     form.append('kind', payload.kind);
@@ -523,6 +712,7 @@ export function uploadMediaViaEdgeFunction(
 
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${SUPABASE_URL}/functions/v1/upload-media`);
+    xhr.timeout = 180000;
     xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
     xhr.setRequestHeader('apikey', SUPABASE_ANON_KEY);
 
@@ -551,8 +741,12 @@ export function uploadMediaViaEdgeFunction(
       }
     };
 
+    xhr.ontimeout = () => {
+      resolve({ ok: false, error: 'Upload timed out. Try a smaller file or retry.' });
+    };
+
     xhr.onerror = () => {
-      resolve({ ok: false, error: 'Network error while streaming upload to Lawaih Archive.' });
+      resolve({ ok: false, error: 'Upload connection failed. Please retry in a moment.' });
     };
 
     xhr.send(form);

@@ -1,8 +1,29 @@
+import { registerPlugin } from '@capacitor/core';
 import { MediaSession as CapMediaSession } from '@capgo/capacitor-media-session';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import { Track } from '../types/catalog';
-import { isCapacitorNative, isTauriDesktop } from './detect';
+import { getApiOrigin, isCapacitorNative, isTauriDesktop } from './detect';
+
+export interface LawaihMediaBridgePluginApi {
+  updateState(options: {
+    title: string;
+    creator: string;
+    coverUrl?: string;
+    isPlaying: boolean;
+  }): Promise<void>;
+  getPendingDeepLink(): Promise<{ path?: string }>;
+  addListener(
+    eventName: 'mediaCommand',
+    listenerFunc: (data: { command?: string }) => void
+  ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
+    eventName: 'deepLink',
+    listenerFunc: (data: { path?: string }) => void
+  ): Promise<{ remove: () => Promise<void> }>;
+}
+
+export const LawaihMediaBridge = registerPlugin<LawaihMediaBridgePluginApi>('LawaihMediaBridge');
 
 export interface PlatformMediaHandlers {
   onPlay: () => void;
@@ -12,9 +33,26 @@ export interface PlatformMediaHandlers {
   onSeekTo: (positionMs: number) => void;
 }
 
+function resolveHttpsArtwork(track: Track | null): string {
+  const raw = track?.cover_url || track?.reciter?.avatar_url || '';
+  if (!raw) return 'https://lawaih.zainaxes.com/logo-mark.png';
+  if (raw.startsWith('https://')) return raw;
+  if (raw.startsWith('/')) return `${getApiOrigin() || 'https://lawaih.zainaxes.com'}${raw}`;
+  if (raw.startsWith('http://')) {
+    return `${getApiOrigin() || 'https://lawaih.zainaxes.com'}/api/img?url=${encodeURIComponent(raw)}`;
+  }
+  return 'https://lawaih.zainaxes.com/logo-mark.png';
+}
+
 class PlatformMediaAdapter {
   private unlistenTauri: UnlistenFn | null = null;
+  private bridgeListenerHandle: { remove: () => Promise<void> } | null = null;
   private boundMobile = false;
+
+  private lastTitle = 'Lawaih Audio';
+  private lastCreator = 'Lawaih';
+  private lastCoverUrl = '';
+  private lastIsPlaying = false;
 
   public async bindHandlers(handlers: PlatformMediaHandlers): Promise<() => void> {
     if (isCapacitorNative() && !this.boundMobile) {
@@ -40,8 +78,34 @@ class PlatformMediaAdapter {
         }
       });
 
+      // Listen for direct native widget & notification media commands via LawaihMediaBridge
+      try {
+        this.bridgeListenerHandle = await LawaihMediaBridge.addListener('mediaCommand', (data) => {
+          const cmd = String(data?.command || '').toLowerCase();
+          if (cmd === 'play') {
+            handlers.onPlay();
+          } else if (cmd === 'pause') {
+            handlers.onPause();
+          } else if (cmd === 'toggle' || cmd === 'play_pause') {
+            if (this.lastIsPlaying) {
+              handlers.onPause();
+            } else {
+              handlers.onPlay();
+            }
+          } else if (cmd === 'next') {
+            handlers.onNext();
+          } else if (cmd === 'previous' || cmd === 'prev') {
+            handlers.onPrevious();
+          }
+        });
+      } catch {
+        // Ignore if native bridge plugin is unavailable
+      }
+
       return () => {
         this.boundMobile = false;
+        void this.bridgeListenerHandle?.remove().catch(() => {});
+        this.bridgeListenerHandle = null;
       };
     }
 
@@ -88,17 +152,31 @@ class PlatformMediaAdapter {
 
   public async syncMetadata(track: Track | null): Promise<void> {
     if (!track) return;
-    const artwork = track.cover_url || 'https://lawaih.zainaxes.com/logo-mark.png';
+    const artwork = resolveHttpsArtwork(track);
     const artist = track.reciter?.name || track.album_or_collection || 'Lawaih';
     const album = track.album_or_collection || track.category?.name || 'Lawaih';
+
+    this.lastTitle = track.title || 'Lawaih Audio';
+    this.lastCreator = artist;
+    this.lastCoverUrl = artwork;
 
     if (isCapacitorNative()) {
       try {
         await CapMediaSession.setMetadata({
-          title: track.title,
+          title: this.lastTitle,
           artist,
           album,
           artwork: [{ src: artwork, sizes: '512x512', type: 'image/png' }],
+        });
+      } catch {
+        // Fallback silently
+      }
+      try {
+        await LawaihMediaBridge.updateState({
+          title: this.lastTitle,
+          creator: this.lastCreator,
+          coverUrl: this.lastCoverUrl,
+          isPlaying: this.lastIsPlaying,
         });
       } catch {
         // Fallback silently
@@ -109,7 +187,7 @@ class PlatformMediaAdapter {
     if (isTauriDesktop()) {
       try {
         await invoke('update_media_metadata', {
-          title: track.title,
+          title: this.lastTitle,
           artist,
           album,
           coverUrl: artwork,
@@ -127,6 +205,8 @@ class PlatformMediaAdapter {
     durationMs: number,
     playbackRate: number
   ): Promise<void> {
+    this.lastIsPlaying = isPlaying;
+
     if (isCapacitorNative()) {
       try {
         await CapMediaSession.setPlaybackState({
@@ -139,6 +219,16 @@ class PlatformMediaAdapter {
             position: Math.min(durationMs / 1000, Math.max(0, positionMs / 1000)),
           });
         }
+      } catch {
+        // Ignore
+      }
+      try {
+        await LawaihMediaBridge.updateState({
+          title: this.lastTitle,
+          creator: this.lastCreator,
+          coverUrl: this.lastCoverUrl,
+          isPlaying,
+        });
       } catch {
         // Ignore
       }

@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -25,7 +26,7 @@ import { EncoreCard } from '../components/encore/EncoreCard';
 import { HorizontalShelf } from '../components/encore/HorizontalShelf';
 import { RadioMixCard } from '../components/encore/RadioMixCard';
 import { TrendingNowShelf } from '../components/encore/TrendingNowShelf';
-import { CategoryBrowseView } from '../components/CategoryBrowseView';
+import { BooksCategoryBrowseView, CategoryBrowseView } from '../components/CategoryBrowseView';
 import { observeShelfImpression, telemetryService } from '../services/telemetryService';
 import {
   buildLocalTrendingNowFeed,
@@ -167,14 +168,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     onboarding,
     personalizedFeed,
     homeRecFeed,
+    feedSeed,
+    recordSeenHomeTracks,
+    refreshHomeFeed,
   } = useLawaih();
 
   const [activePill, setActivePill] = useState<string>('all');
-  const freshSessionSeed = useMemo(
-    () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    []
-  );
+  const [refreshing, setRefreshing] = useState(false);
+  const [pullDistance, setPullDistance] = useState(0);
+  const pullStartYRef = useRef<number | null>(null);
+  const homeRootRef = useRef<HTMLDivElement | null>(null);
   const [apiTrendingTracks, setApiTrendingTracks] = useState<Track[] | null>(null);
+
+  const handlePullRefresh = useCallback(async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    setPullDistance(0);
+    setApiTrendingTracks(null);
+    try {
+      await refreshHomeFeed();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshing, refreshHomeFeed]);
 
   // Filter out any garbage/test filenames ("n1", "Track 2", "Greentech", <= 3 chars) globally on Home
   const allTracks = useMemo(
@@ -191,13 +207,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const localTrendingTracks = useMemo(
     () =>
       buildLocalTrendingNowFeed({
-        seed: freshSessionSeed,
+        seed: feedSeed,
         catalog,
         preferredScholarIds: onboarding.scholarIds,
         preferredLanguages: onboarding.languages,
         limit: 36,
       }),
-    [freshSessionSeed, catalog, onboarding.scholarIds, onboarding.languages]
+    [feedSeed, catalog, onboarding.scholarIds, onboarding.languages]
   );
 
   useEffect(() => {
@@ -205,7 +221,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     if (allTracks.length === 0) return;
     fetchTrendingNowFeed({
       actorId: telemetryService.getUserId(),
-      seed: freshSessionSeed,
+      seed: feedSeed,
       catalog,
       preferredScholarIds: onboarding.scholarIds,
       preferredLanguages: onboarding.languages,
@@ -220,7 +236,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return () => {
       active = false;
     };
-  }, [allTracks.length, freshSessionSeed, catalog, onboarding.scholarIds, onboarding.languages]);
+  }, [allTracks.length, feedSeed, catalog, onboarding.scholarIds, onboarding.languages]);
 
   const trendingNowTracks = useMemo(
     () =>
@@ -229,6 +245,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         : localTrendingTracks,
     [apiTrendingTracks, localTrendingTracks]
   );
+
+  useEffect(() => {
+    if (trendingNowTracks.length > 0) {
+      recordSeenHomeTracks(trendingNowTracks.slice(0, 12).map((t) => t.id));
+    }
+  }, [trendingNowTracks, recordSeenHomeTracks]);
 
   // Prioritize user's chosen onboarding scholars & verified scholars with real portraits
   const featuredReciters = useMemo(() => {
@@ -609,22 +631,68 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   if (Platform.OS === 'web') {
     const minShelfItems = isDesktop ? 5 : 1;
     const hPad = width >= 1024 ? 24 : width >= 768 ? 20 : 16;
-    const containerPadding =
-      width >= 1024
-        ? '16px 24px 120px'
-        : width >= 768
-        ? '14px 20px 120px'
-        : '12px 16px 112px';
+    const bottomPad = width >= 768 ? 120 : 112;
+
+    const getScrollTop = (): number => {
+      const el = homeRootRef.current;
+      let parent = el?.parentElement || null;
+      while (parent) {
+        if (parent.scrollHeight > parent.clientHeight && parent.scrollTop > 0) {
+          return parent.scrollTop;
+        }
+        parent = parent.parentElement;
+      }
+      return typeof window !== 'undefined' ? window.scrollY || 0 : 0;
+    };
+
+    const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+      if (refreshing || e.touches.length !== 1) return;
+      if (getScrollTop() <= 2) {
+        pullStartYRef.current = e.touches[0].clientY;
+      } else {
+        pullStartYRef.current = null;
+      }
+    };
+
+    const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+      if (pullStartYRef.current == null || refreshing) return;
+      if (getScrollTop() > 2) {
+        pullStartYRef.current = null;
+        setPullDistance(0);
+        return;
+      }
+      const dy = e.touches[0].clientY - pullStartYRef.current;
+      if (dy > 6) {
+        setPullDistance(Math.min(84, Math.round(dy * 0.55)));
+      } else {
+        setPullDistance(0);
+      }
+    };
+
+    const handleTouchEnd = () => {
+      if (pullStartYRef.current == null) return;
+      pullStartYRef.current = null;
+      if (pullDistance >= 54 && !refreshing) {
+        void handlePullRefresh();
+      } else {
+        setPullDistance(0);
+      }
+    };
 
     return (
       <div
+        ref={homeRootRef}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
         style={{
           position: 'relative',
           minHeight: '100%',
           backgroundColor: LAWAIH_TOKENS.bgCanvas,
+          overscrollBehaviorY: 'contain',
         }}
       >
-        {/* Whisper-subtle top editorial depth ONLY (zero blue/navy/purple/multicolor wash) */}
+        {/* Whisper-subtle top editorial depth ONLY */}
         <div
           aria-hidden="true"
           style={{
@@ -639,7 +707,38 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           }}
         />
 
-        {/* Sticky Top Filter Pill Bar (All, Quran, Bayans, Naat & Nasheed, Sunni Kutub) */}
+        {/* Smooth Pull-to-Refresh Indicator */}
+        {pullDistance > 0 || refreshing ? (
+          <div
+            style={{
+              height: refreshing ? 40 : Math.min(48, pullDistance),
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              color: '#5EC7C7',
+              fontSize: 12.5,
+              fontWeight: 600,
+              overflow: 'hidden',
+              transition: pullDistance === 0 ? 'height 180ms ease' : undefined,
+            }}
+          >
+            <Ionicons
+              name={refreshing ? 'sync' : pullDistance >= 54 ? 'arrow-up-circle-outline' : 'arrow-down-circle-outline'}
+              size={16}
+              color="#5EC7C7"
+            />
+            <span>
+              {refreshing
+                ? 'Refreshing feed…'
+                : pullDistance >= 54
+                ? 'Release to refresh'
+                : 'Pull to refresh'}
+            </span>
+          </div>
+        ) : null}
+
+        {/* Sticky Top Category Strip (edge-to-edge on mobile, single row, never wraps) */}
         <div
           className="encore-no-scrollbar"
           role="tablist"
@@ -648,12 +747,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             position: 'sticky',
             top: 0,
             zIndex: Z_INDEX.STICKY_HEADER,
-            backgroundColor: 'rgba(20, 20, 22, 0.88)',
+            backgroundColor: 'rgba(20, 20, 22, 0.92)',
             backdropFilter: 'blur(12px)',
             WebkitBackdropFilter: 'blur(12px)',
-            padding: `12px ${hPad}px`,
-            marginBottom: 16,
+            paddingTop: isDesktop ? 12 : 8,
+            paddingBottom: isDesktop ? 12 : 10,
+            paddingLeft: hPad,
+            paddingRight: hPad,
+            marginBottom: isDesktop ? 16 : 12,
             display: 'flex',
+            flexWrap: 'nowrap',
             alignItems: 'center',
             gap: 8,
             overflowX: 'auto',
@@ -671,12 +774,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 className="lawaih-home-pill"
                 onClick={() => setActivePill(chip.key)}
                 style={{
-                  height: 34,
+                  height: 36,
                   padding: '0 14px',
                   borderRadius: 9999,
                   border: active
                     ? '1px solid #E5E5E7'
-                    : '1px solid rgba(229, 229, 231, 0.10)',
+                    : '1px solid rgba(229, 229, 231, 0.12)',
                   backgroundColor: active ? '#E5E5E7' : LAWAIH_TOKENS.bgSurface,
                   color: active ? LAWAIH_TOKENS.bgVoid : LAWAIH_TOKENS.textPrimary,
                   fontSize: 13,
@@ -693,15 +796,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           })}
         </div>
 
-        {/* Main Content Stack */}
+        {/* Main Content Stack (fixed valid per-side padding) */}
         <div
           style={{
             position: 'relative',
             zIndex: 1,
             paddingTop: 0,
-            paddingRight: containerPadding,
-            paddingBottom: containerPadding,
-            paddingLeft: containerPadding,
+            paddingRight: hPad,
+            paddingBottom: bottomPad,
+            paddingLeft: hPad,
             display: 'flex',
             flexDirection: 'column',
             gap: isDesktop ? 36 : 28,
@@ -1023,35 +1126,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           ) : activePill === 'quran' || activePill === 'bayans' || activePill === 'naats' ? (
             <CategoryBrowseView
               category={activePill}
+              refreshNonce={feedSeed}
               onNavigate={onNavigate}
               onPlayTrack={handleTrackPlay}
               onOpenMenu={onOpenMenu}
             />
           ) : (
-            <HorizontalShelf
-              title="Books"
-              onShowAll={() => onNavigate('/books')}
-            >
-              {personalizedBooks.slice(0, 20).map((book) => {
-                const cleanTitle = normalizeBookTitle(book.title);
-                const cleanAuthor = normalizeAuthorName(book.author?.name, 'Sunni Scholar');
-                return (
-                  <EncoreCard
-                    key={book.id}
-                    seedId={book.id}
-                    variant="book"
-                    shape="portrait"
-                    title={cleanTitle}
-                    subtitle={`${cleanAuthor} · ${book.language}`}
-                    subject={book.category}
-                    imageUri={book.cover_url}
-                    categoryHint="books"
-                    compact={!isDesktop}
-                    onPress={() => onNavigate(`/book/${encodeURIComponent(book.id)}`)}
-                  />
-                );
-              })}
-            </HorizontalShelf>
+            <BooksCategoryBrowseView
+              books={personalizedBooks}
+              onNavigate={onNavigate}
+            />
           )}
         </div>
       </div>
@@ -1063,6 +1147,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     <ScrollView
       style={styles.nativeContainer}
       contentContainerStyle={styles.nativeContent}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => {
+            void handlePullRefresh();
+          }}
+          tintColor="#5EC7C7"
+        />
+      }
     >
       {trendingNowTracks.length > 0 ? (
         <TrendingNowShelf

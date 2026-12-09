@@ -50,6 +50,14 @@
                     android:scheme="https"
                     android:host="lawaih.zainaxes.com" />
             </intent-filter>
+
+            <!-- Custom Lawaih Deep Link Scheme (lawaih://*) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="lawaih" />
+            </intent-filter>
         </activity>
 
         <!-- Background Audio & Lock-Screen Media Session Service -->
@@ -61,6 +69,11 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </service>
+
+        <!-- Widget & Notification Media Control Broadcast Receiver (Android 12+ background-safe) -->
+        <receiver
+            android:name=".LawaihMediaActionReceiver"
+            android:exported="false" />
 
         <!-- Background Clip Export Foreground Service -->
         <service

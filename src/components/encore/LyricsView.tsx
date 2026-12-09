@@ -26,6 +26,7 @@ import {
 } from '../../services/shareCardGenerator';
 import { LAWAIH_TOKENS } from '../../theme/tokens';
 import { Z_LOCAL } from '../../theme/zIndex';
+import { getApiOrigin } from '../../platform/detect';
 
 // Curated WCAG AA mid-dark tones (guaranteed >= 7:1 contrast with #FFFFFF)
 const LYRICS_CANVAS_PALETTE = [
@@ -62,7 +63,7 @@ function useDominantLyricsColor(track: Track | null): string {
     if (!rawArt) return;
     const proxied =
       rawArt.startsWith('http://') || rawArt.startsWith('https://')
-        ? `/api/img?url=${encodeURIComponent(rawArt)}`
+        ? `${getApiOrigin()}/api/img?url=${encodeURIComponent(rawArt)}`
         : rawArt;
 
     let cancelled = false;
@@ -888,7 +889,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
         translationText,
         quoteLines,
         title: track.title,
-        subtitle: track.reciter?.name || 'Verified Ahl-us-Sunnah Scholar',
+        subtitle: track.reciter?.name || 'Lawaih',
         surahOrReference: surahRef,
         artworkUrl: track.cover_url || track.reciter?.avatar_url || null,
         trackId: track.id,
@@ -1748,9 +1749,11 @@ export const MobileLyricsPreviewCard: React.FC<{
   onExpand: () => void;
 }> = ({ track, onExpand }) => {
   const bgColor = useDominantLyricsColor(track);
+  const preferredLang = useMemo(() => getSavedLyricsLang(), [track?.id]);
   const { payload, loading, currentTimeSec, activeLineIndex } = useSyncedLyricsEngine(
     track,
-    true
+    true,
+    preferredLang
   );
 
   if (Platform.OS !== 'web') return null;
@@ -1847,7 +1850,7 @@ export const MobileLyricsPreviewCard: React.FC<{
               lineHeight: 1.5,
             }}
           >
-            Tap to view synced Mushaf & lyrics when available for this track.
+            Tap to open synced lyrics & transcript for this track.
           </div>
         ) : (
           previewLines.map((line, i) => {

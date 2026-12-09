@@ -38,6 +38,7 @@ import {
 import { getCanonicalScholarAvatar, normalizeBookTitle } from '../utils/catalogHygiene';
 import { normalizeIslamicText, scoreIslamicMatch } from '../utils/islamicTextNormalize';
 import { LAWAIH_TOKENS } from '../theme/tokens';
+import { useVoiceSearch } from '../hooks/useVoiceSearch';
 
 interface SearchScreenProps {
   query: string;
@@ -104,9 +105,43 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
   });
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
+  const voiceAutoTriggeredRef = useRef(false);
+  const voice = useVoiceSearch((transcript) => {
+    if (transcript) {
+      onQueryChange(transcript);
+    }
+  });
   const [containerWidth, setContainerWidth] = useState<number>(() =>
     isDesktop ? Math.max(560, width - 320) : width
   );
+
+  // Handle deep-link query params: /search?focus=1 or /search?voice=1
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const shouldFocus = params.get('focus') === '1';
+    const shouldVoice = params.get('voice') === '1';
+    if (!shouldFocus && !shouldVoice) return;
+
+    params.delete('focus');
+    params.delete('voice');
+    const cleanSearch = params.toString();
+    const cleanUrl = `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}`;
+    try {
+      window.history.replaceState(window.history.state, '', cleanUrl);
+    } catch {
+      // ignore
+    }
+
+    if (shouldVoice && !voiceAutoTriggeredRef.current) {
+      voiceAutoTriggeredRef.current = true;
+      void voice.startVoiceSearch();
+    } else if (shouldFocus) {
+      window.setTimeout(() => {
+        mobileInputRef.current?.focus();
+      }, 80);
+    }
+  }, [voice.startVoiceSearch]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
@@ -618,7 +653,53 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                   <Ionicons name="close" size={20} color={LAWAIH_TOKENS.bgBase} />
                 </button>
               ) : null}
+              <button
+                type="button"
+                aria-label={voice.listening ? 'Stop voice search' : 'Voice search'}
+                onClick={() => {
+                  if (voice.listening) voice.stopVoiceSearch();
+                  else void voice.startVoiceSearch();
+                }}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: '50%',
+                  border: 'none',
+                  backgroundColor: voice.listening ? '#E11D48' : 'rgba(20, 20, 22, 0.08)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <Ionicons
+                  name={voice.listening ? 'stop' : voice.processing ? 'hourglass-outline' : 'mic'}
+                  size={18}
+                  color={voice.listening ? '#FFFFFF' : LAWAIH_TOKENS.bgBase}
+                />
+              </button>
             </div>
+            {voice.listening || voice.processing || voice.error ? (
+              <div
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  color: voice.error ? '#FCA5A5' : '#5EC7C7',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <span>
+                  {voice.error
+                    ? voice.error
+                    : voice.processing
+                    ? 'Transcribing voice query…'
+                    : 'Listening… speak a Surah, Naat, or scholar name'}
+                </span>
+              </div>
+            ) : null}
           </div>
         ) : null}
 

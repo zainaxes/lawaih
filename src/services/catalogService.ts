@@ -654,8 +654,8 @@ export function sanitizeTrack(
     duration_sec: resolveVerifiedDurationSec(raw.id, raw.duration_sec, cleanedTitle, resolvedSlug),
     lyrics_or_translation: raw.lyrics_or_translation || null,
     is_featured: Boolean(raw.is_featured),
-    is_verified_sunni: Boolean(raw.is_verified_sunni ?? true),
-    is_verified_partner: Boolean(raw.is_verified_partner ?? false),
+    is_verified_sunni: raw.is_verified_sunni === true,
+    is_verified_partner: raw.is_verified_partner === true,
     related_book_id: raw.related_book_id || null,
     is_live_stream: Boolean(raw.is_live_stream ?? resolvedSlug === 'radios'),
     created_at: raw.created_at,
@@ -709,7 +709,7 @@ export function sanitizeBook(raw: any, authorsById: Map<string, Author>): Book {
             | 'Classical'
             | 'Modern',
           avatar_url: sanitizeAvatarUrl(raw.author_avatar_url, raw.author_id, raw.author_slug),
-          is_verified_sunni: true,
+          is_verified_sunni: raw.author_is_verified_sunni === true,
         }
       : null);
 
@@ -746,8 +746,8 @@ export function sanitizeBook(raw: any, authorsById: Map<string, Author>): Book {
     file_size_mb: Number(raw.file_size_mb) || 4.0,
     description: cleanLabel(raw.description || fix?.publisher, ''),
     is_featured: Boolean(raw.is_featured),
-    is_verified_sunni: Boolean(raw.is_verified_sunni ?? true),
-    is_verified_partner: Boolean(raw.is_verified_partner ?? false),
+    is_verified_sunni: raw.is_verified_sunni === true,
+    is_verified_partner: raw.is_verified_partner === true,
     related_track_id: raw.related_track_id || null,
     author,
   };

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
+import { getApiOrigin } from '../platform/detect';
 
 export interface VoiceSearchState {
   listening: boolean;
@@ -11,9 +12,10 @@ export interface VoiceSearchState {
 }
 
 /**
- * Unified $0 Multilingual Voice Search Hook (Urdu, Arabic, English, Islamic terms).
+ * Unified Multilingual Voice Search Hook (Urdu, Arabic, English, Islamic terms).
  * - Uses native Android SpeechRecognizer when bridged, or MediaRecorder + 1.8s silence auto-stop
- *   sending <= 12s audio to `POST /api/search/voice` (Groq whisper-large-v3-turbo + Workers AI fallback).
+ *   sending <= 12s audio to `POST ${getApiOrigin()}/api/search/voice`
+ *   (Groq whisper-large-v3-turbo + Workers AI fallback).
  */
 export function useVoiceSearch(
   onTranscript: (transcript: string, language?: string) => void
@@ -75,8 +77,12 @@ export function useVoiceSearch(
           onTranscript(res.transcript.trim());
           return;
         }
-      } catch {
+      } catch (err) {
         setListening(false);
+        const msg = err instanceof Error ? err.message : String(err || '');
+        if (/cancel/i.test(msg)) {
+          return;
+        }
         // Fall back to MediaRecorder -> POST /api/search/voice
       }
     }
@@ -94,9 +100,13 @@ export function useVoiceSearch(
         ? 'audio/webm;codecs=opus'
         : MediaRecorder.isTypeSupported('audio/mp4')
         ? 'audio/mp4'
-        : 'audio/webm';
+        : MediaRecorder.isTypeSupported('audio/webm')
+        ? 'audio/webm'
+        : '';
 
-      const recorder = new MediaRecorder(stream, { mimeType: mimeCandidate });
+      const recorder = mimeCandidate
+        ? new MediaRecorder(stream, { mimeType: mimeCandidate })
+        : new MediaRecorder(stream);
       recorderRef.current = recorder;
       const chunks: BlobPart[] = [];
 
@@ -105,30 +115,34 @@ export function useVoiceSearch(
       };
 
       recorder.onstop = async () => {
-        const recordedMime = recorder.mimeType || mimeCandidate;
+        const recordedMime = recorder.mimeType || mimeCandidate || 'audio/webm';
         cleanupMedia();
         setListening(false);
         if (chunks.length === 0) return;
 
         const blob = new Blob(chunks, { type: recordedMime });
-        if (blob.size < 400) return;
+        if (blob.size < 400) {
+          setError('No speech detected. Try speaking closer to the mic.');
+          return;
+        }
 
         setProcessing(true);
         try {
           const form = new FormData();
           form.append('file', blob, recordedMime.includes('mp4') ? 'voice.m4a' : 'voice.webm');
-          const res = await fetch('/api/search/voice', {
+          const apiBase = getApiOrigin();
+          const res = await fetch(`${apiBase}/api/search/voice`, {
             method: 'POST',
             body: form,
           });
-          const json = await res.json();
+          const json = await res.json().catch(() => ({}));
           if (res.ok && json?.ok && json?.transcript) {
             onTranscript(String(json.transcript).trim(), json.language);
           } else {
             setError(json?.error || 'Could not recognize voice query.');
           }
         } catch {
-          setError('Voice search request failed.');
+          setError('Voice search could not reach the server. Check your connection.');
         } finally {
           setProcessing(false);
         }
@@ -182,10 +196,17 @@ export function useVoiceSearch(
       recorder.start(250);
       setListening(true);
       maxTimerRef.current = window.setTimeout(() => stopVoiceSearch(), 12000);
-    } catch {
+    } catch (err) {
       cleanupMedia();
       setListening(false);
-      setError('Microphone permission denied.');
+      const name = (err as { name?: string })?.name || '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setError('Microphone permission denied. Please enable mic access.');
+      } else if (name === 'NotFoundError') {
+        setError('No microphone detected on this device.');
+      } else {
+        setError('Could not access microphone.');
+      }
     }
   }, [cleanupMedia, onTranscript, stopVoiceSearch]);
 

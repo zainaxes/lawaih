@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { creatorSupabase } from '../services/creatorService';
+import { creatorSupabase, uploadCreatorImageAsset } from '../services/creatorService';
 import {
   cancelPendingNativeOAuth,
   signInWithGooglePlatform,
 } from '../platform/authAdapter';
+import { getApiOrigin } from '../platform/detect';
+import { ImageCropModal } from '../components/ImageCropModal';
 import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface ProfilePageProps {
@@ -80,9 +82,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
   const [slug, setSlug] = useState('');
   const [bio, setBio] = useState('');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [bannerUrl, setBannerUrl] = useState<string | null>(null);
   const [slugAvailable, setSlugAvailable] = useState<boolean | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [uploadingBanner, setUploadingBanner] = useState(false);
+  const [cropState, setCropState] = useState<{
+    target: 'avatar' | 'banner';
+    file: File;
+  } | null>(null);
 
   const [newPassword, setNewPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
@@ -104,7 +112,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
     const uid = sess.user.id;
     const { data: prof } = await creatorSupabase
       .from('creator_profiles')
-      .select('display_name,slug,bio,avatar_url')
+      .select('display_name,slug,bio,avatar_url,banner_url')
       .eq('id', uid)
       .maybeSingle();
 
@@ -113,6 +121,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
       setSlug(prof.slug || '');
       setBio(prof.bio || '');
       setAvatarUrl(prof.avatar_url || null);
+      setBannerUrl(prof.banner_url || null);
     } else {
       const metaName =
         sess.user.user_metadata?.full_name ||
@@ -121,11 +130,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
         '';
       setDisplayName(metaName);
       setAvatarUrl(sess.user.user_metadata?.avatar_url || null);
+      setBannerUrl(null);
     }
 
     setLoadingUploads(true);
     try {
-      const res = await fetch('/api/uploads/mine', {
+      const res = await fetch(`${getApiOrigin()}/api/uploads/mine`, {
         headers: { Authorization: `Bearer ${sess.access_token}` },
       });
       const json = await res.json();
@@ -198,7 +208,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
     const timer = window.setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/profile/handle-check?slug=${encodeURIComponent(slug.trim())}`,
+          `${getApiOrigin()}/api/profile/handle-check?slug=${encodeURIComponent(slug.trim())}`,
           { headers: { Authorization: `Bearer ${session.access_token}` } }
         );
         const json = await res.json();
@@ -230,30 +240,91 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
     if (error) setAuthError(error.message);
   };
 
-  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file || !session) return;
-    setUploadingAvatar(true);
+    setCropState({ target: 'avatar', file });
+  };
+
+  const handleBannerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !session) return;
+    setCropState({ target: 'banner', file });
+  };
+
+  const handleCropConfirmed = async (croppedFile: File) => {
+    const activeCrop = cropState;
+    setCropState(null);
+    if (!activeCrop || !session) return;
+
+    if (activeCrop.target === 'avatar') {
+      setUploadingAvatar(true);
+      try {
+        const compressed = await compressAvatarImage(croppedFile);
+        const form = new FormData();
+        form.append('file', compressed, 'avatar.webp');
+        const res = await fetch(`${getApiOrigin()}/api/profile/avatar`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          body: form,
+        });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.ok && json.data?.avatar_url) {
+          setAvatarUrl(json.data.avatar_url);
+          showToast('Profile photo updated');
+        } else {
+          // Fallback to direct Supabase storage bucket upload
+          const fallback = await uploadCreatorImageAsset(
+            session.user.id,
+            'creator-avatars',
+            croppedFile
+          );
+          if (fallback.publicUrl) {
+            await creatorSupabase
+              .from('creator_profiles')
+              .update({ avatar_url: fallback.publicUrl, updated_at: new Date().toISOString() })
+              .eq('id', session.user.id);
+            setAvatarUrl(fallback.publicUrl);
+            showToast('Profile photo updated');
+          } else {
+            showToast(json?.error || fallback.error || 'Avatar upload failed');
+          }
+        }
+      } catch {
+        showToast('Avatar upload failed');
+      } finally {
+        setUploadingAvatar(false);
+      }
+      return;
+    }
+
+    setUploadingBanner(true);
     try {
-      const compressed = await compressAvatarImage(file);
-      const form = new FormData();
-      form.append('file', compressed, 'avatar.webp');
-      const res = await fetch('/api/profile/avatar', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${session.access_token}` },
-        body: form,
-      });
-      const json = await res.json();
-      if (!res.ok || !json?.ok) {
-        showToast(json?.error || 'Avatar upload failed');
+      const uploaded = await uploadCreatorImageAsset(
+        session.user.id,
+        'creator-banners',
+        croppedFile
+      );
+      if (uploaded.error || !uploaded.publicUrl) {
+        showToast(uploaded.error || 'Banner upload failed');
+        return;
+      }
+      const { error } = await creatorSupabase
+        .from('creator_profiles')
+        .update({ banner_url: uploaded.publicUrl, updated_at: new Date().toISOString() })
+        .eq('id', session.user.id);
+      if (error) {
+        showToast(error.message);
       } else {
-        setAvatarUrl(json.data.avatar_url);
-        showToast('Avatar updated');
+        setBannerUrl(uploaded.publicUrl);
+        showToast('Cover banner updated');
       }
     } catch {
-      showToast('Avatar upload failed');
+      showToast('Banner upload failed');
     } finally {
-      setUploadingAvatar(false);
+      setUploadingBanner(false);
     }
   };
 
@@ -303,7 +374,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
 
   const handleSaveEditUpload = async () => {
     if (!session || !editingItem) return;
-    const res = await fetch(`/api/uploads/${encodeURIComponent(editingItem.id)}`, {
+    const res = await fetch(`${getApiOrigin()}/api/uploads/${encodeURIComponent(editingItem.id)}`, {
       method: 'PATCH',
       headers: {
         Authorization: `Bearer ${session.access_token}`,
@@ -323,7 +394,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
 
   const handleConfirmDelete = async () => {
     if (!session || !deleteTarget) return;
-    const res = await fetch(`/api/uploads/${encodeURIComponent(deleteTarget.id)}`, {
+    const res = await fetch(`${getApiOrigin()}/api/uploads/${encodeURIComponent(deleteTarget.id)}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${session.access_token}` },
     });
@@ -443,8 +514,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
               Studio & Profile
             </h1>
             <p style={{ margin: 0, fontSize: 14, color: '#8E9696', lineHeight: 1.55 }}>
-              Sign in once to manage your profile, upload audio or short Clips, and track live AI
-              verification inside Lawaih.
+              Sign in to manage your profile and uploads.
             </p>
 
             {authError ? (
@@ -759,16 +829,91 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
                   <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: '#FFFFFF' }}>
                     Public Profile
                   </h2>
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, color: '#8E9696' }}>
-                    <span>Avatar (auto-compressed WebP/JPG, max 2 MB)</span>
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      disabled={uploadingAvatar}
-                      onChange={handleAvatarChange}
-                      style={{ color: '#E5E5E7' }}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+                    <img
+                      src={avatarUrl || '/logo-mark.png'}
+                      alt={displayName || 'Profile'}
+                      style={{
+                        width: 64,
+                        height: 64,
+                        borderRadius: '50%',
+                        objectFit: 'cover',
+                        border: '1px solid rgba(255,255,255,0.14)',
+                        backgroundColor: '#1C1D20',
+                      }}
                     />
-                  </label>
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                      <label
+                        style={{
+                          height: 36,
+                          padding: '0 14px',
+                          borderRadius: 9999,
+                          border: '1px solid rgba(255,255,255,0.18)',
+                          color: '#FFFFFF',
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          cursor: uploadingAvatar ? 'wait' : 'pointer',
+                          opacity: uploadingAvatar ? 0.65 : 1,
+                        }}
+                      >
+                        <span>{uploadingAvatar ? 'Uploading...' : 'Profile Photo'}</span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          disabled={uploadingAvatar}
+                          onChange={handleAvatarChange}
+                          style={{ display: 'none' }}
+                        />
+                      </label>
+                      <label
+                        style={{
+                          height: 36,
+                          padding: '0 14px',
+                          borderRadius: 9999,
+                          border: '1px solid rgba(255,255,255,0.18)',
+                          color: '#FFFFFF',
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          cursor: uploadingBanner ? 'wait' : 'pointer',
+                          opacity: uploadingBanner ? 0.65 : 1,
+                        }}
+                      >
+                        <span>{uploadingBanner ? 'Uploading...' : 'Cover Banner'}</span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          disabled={uploadingBanner}
+                          onChange={handleBannerChange}
+                          style={{ display: 'none' }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                  <div style={{ fontSize: 12, color: '#8E9696' }}>
+                    JPG, PNG, or WebP · Max 2 MB
+                  </div>
+                  {bannerUrl ? (
+                    <div
+                      style={{
+                        width: '100%',
+                        aspectRatio: '4 / 1',
+                        borderRadius: 10,
+                        overflow: 'hidden',
+                        backgroundColor: '#1C1D20',
+                        border: '1px solid rgba(255,255,255,0.08)',
+                      }}
+                    >
+                      <img
+                        src={bannerUrl}
+                        alt="Cover banner"
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                    </div>
+                  ) : null}
 
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, color: '#8E9696' }}>
                     <span>Display Name</span>
@@ -862,12 +1007,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
                   }}
                 >
                   <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: '#FFFFFF' }}>
-                    Optional Password Setup
+                    Email Password
                   </h2>
-                  <p style={{ margin: 0, fontSize: 13, color: '#8E9696' }}>
-                    Set a password if you also want to sign in with your email and password on any
-                    device.
-                  </p>
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                     <input
                       type="password"
@@ -909,6 +1050,18 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
           </>
         )}
       </div>
+
+      <ImageCropModal
+        visible={Boolean(cropState)}
+        file={cropState?.file ?? null}
+        aspect={cropState?.target === 'banner' ? 4 : 1}
+        shape={cropState?.target === 'banner' ? 'rect' : 'circle'}
+        outputWidth={cropState?.target === 'banner' ? 1600 : 512}
+        outputHeight={cropState?.target === 'banner' ? 400 : 512}
+        title={cropState?.target === 'banner' ? 'Adjust Cover Banner' : 'Adjust Profile Photo'}
+        onCancel={() => setCropState(null)}
+        onConfirm={handleCropConfirmed}
+      />
 
       {/* Waiting for Google Sign-In Modal */}
       {waitingGoogle ? (

@@ -5,6 +5,7 @@ import { telemetryService } from './telemetryService';
 import { prefetchSyncedLyrics } from './lyricsService';
 import { getOfflineRankedQueue } from './offlineRanker';
 import { isGarbageTrack } from '../data/categoryThumbnails';
+import { getApiOrigin } from '../platform/detect';
 
 export type MoodSlug =
   | 'all'
@@ -81,7 +82,7 @@ export interface ImportTasteResult {
 }
 
 function getApiBase(): string {
-  return Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
+  return getApiOrigin();
 }
 
 export function resolveLocalTemporalContext(now = new Date()): TemporalContextInfo {
@@ -253,6 +254,8 @@ function localSpddRerank(
     mood: MoodSlug;
     skipGuardRemaining: number;
     limit: number;
+    seed?: string;
+    excludeSet?: Set<string>;
   }
 ): Track[] {
   const scored = candidates.map((t) => {
@@ -265,6 +268,8 @@ function localSpddRerank(
     const temporalScore = matchesTemporalScore(t, opts.temporal);
     const fatigueCount = telemetryService.getIgnoredImpressionCount(t.id);
     const fatiguePenalty = fatigueCount >= 3 ? Math.min(0.45, (fatigueCount - 2) * 0.15) : 0;
+    const seenDemotion = opts.excludeSet?.has(t.id) ? 0.55 : 0;
+    const seedJitter = opts.seed ? seededTrackHash(opts.seed, t.id) * 0.48 : 0;
 
     // Nostalgia Window (Days 0-7 cooldown, Days 21-60 Gaussian resurgence boost)
     let nostalgiaScore = 0;
@@ -294,8 +299,10 @@ function localSpddRerank(
       comfortBonus +
       nostalgiaScore +
       clipBoost +
-      seedBonus -
-      fatiguePenalty;
+      seedBonus +
+      seedJitter -
+      fatiguePenalty -
+      seenDemotion;
 
     return { track: t, score, isFamiliar };
   });
@@ -396,12 +403,16 @@ export async function fetchDynamicHomeFeed(params: {
   likedTrackIds: string[];
   recentTrackIds: string[];
   followedScholarIds: string[];
+  seed?: string;
+  excludeIds?: string[];
 }): Promise<DynamicHomeFeedResponse> {
   const now = new Date();
   const temporal = resolveLocalTemporalContext(now);
   const skipGuardRemaining = telemetryService.getSkipGuardRemaining();
   const allTracks = params.catalog?.tracks || [];
   const surahKahfTrack = findSurahKahfTrack(allTracks);
+  const activeSeed = params.seed || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const excludeSet = new Set(params.excludeIds || []);
 
   const likedSet = new Set(params.likedTrackIds);
   const recentSet = new Set([
@@ -444,14 +455,19 @@ export async function fetchDynamicHomeFeed(params: {
     const qs = new URLSearchParams({
       localHour: String(temporal.localHour),
       dayOfWeek: String(temporal.dayOfWeek),
+      seed: activeSeed,
     });
     if (params.mood && params.mood !== 'all') {
       qs.set('mood', params.mood);
+    }
+    if (excludeSet.size > 0) {
+      qs.set('exclude', Array.from(excludeSet).slice(-40).join(','));
     }
 
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), 3200) : null;
     const res = await fetch(`${getApiBase()}/api/feed/home?${qs.toString()}`, {
+      cache: 'no-store',
       headers: {
         'X-Lawaih-User': telemetryService.getUserId(),
       },
@@ -551,6 +567,8 @@ export async function fetchDynamicHomeFeed(params: {
     mood: params.mood,
     skipGuardRemaining,
     limit: 12,
+    seed: activeSeed,
+    excludeSet,
   });
 
   const moodChip = MOOD_CHIPS.find((m) => m.id === params.mood);
@@ -584,6 +602,8 @@ export async function fetchDynamicHomeFeed(params: {
     mood: params.mood,
     skipGuardRemaining: 0,
     limit: 10,
+    seed: `${activeSeed}:discovery`,
+    excludeSet,
   });
 
   if (discoveryTracks.length > 0) {
@@ -1151,6 +1171,7 @@ export async function fetchTrendingNowFeed(params: {
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timer = controller ? setTimeout(() => controller.abort(), 3000) : null;
       const res = await fetch(`${getApiBase()}/api/feed/trending-now?${qs.toString()}`, {
+        cache: 'no-store',
         headers: { 'X-Lawaih-User': actorId },
         signal: controller?.signal,
       });

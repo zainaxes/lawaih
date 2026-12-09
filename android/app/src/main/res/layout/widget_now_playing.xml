@@ -14,7 +14,6 @@
         android:layout_height="52dp"
         android:background="@drawable/widget_cover_bg"
         android:contentDescription="Track Cover"
-        android:padding="8dp"
         android:scaleType="centerCrop"
         android:src="@drawable/ic_widget_lawaih" />
 

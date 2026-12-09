@@ -726,7 +726,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                 marginBottom: 8,
               }}
             >
-              {reciter.verified_badge !== false ? (
+              {reciter.verified_badge === true ? (
                 <>
                   <Ionicons
                     name="checkmark-circle"
@@ -785,11 +785,13 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
               }}
             >
               {(() => {
+                const sunniSuffix = reciter.is_verified_sunni === true ? ' · Verified Ahl-us-Sunnah' : '';
                 const effectiveTotal = Math.max(tracks.length, exactTrackCount ?? 0);
                 if (effectiveTotal === 0) {
-                  return scholarBooks.length > 0
-                    ? `${scholarBooks.length} ${scholarBooks.length === 1 ? 'book' : 'books'} · Verified Ahl-us-Sunnah`
-                    : 'Verified Ahl-us-Sunnah';
+                  if (scholarBooks.length > 0) {
+                    return `${scholarBooks.length} ${scholarBooks.length === 1 ? 'book' : 'books'}${sunniSuffix}`;
+                  }
+                  return reciter.is_verified_sunni === true ? 'Verified Ahl-us-Sunnah' : 'Lawaih Creator';
                 }
                 const knownDurTracks = tracks.filter((t) => (t.duration_sec || 0) > 0);
                 const hasAllTracksLoaded = effectiveTotal <= tracks.length;
@@ -801,9 +803,9 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                   ? knownDurTracks.reduce((sum, t) => sum + (t.duration_sec || 0), 0)
                   : 0;
                 if (hasReliableTotal && totalSec > 0) {
-                  return `${formatCollectionDuration(effectiveTotal, totalSec)} · Verified Ahl-us-Sunnah`;
+                  return `${formatCollectionDuration(effectiveTotal, totalSec)}${sunniSuffix}`;
                 }
-                return `${effectiveTotal.toLocaleString()} ${effectiveTotal === 1 ? 'track' : 'tracks'} · Verified Ahl-us-Sunnah`;
+                return `${effectiveTotal.toLocaleString()} ${effectiveTotal === 1 ? 'track' : 'tracks'}${sunniSuffix}`;
               })()}
             </div>
           </div>

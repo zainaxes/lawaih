@@ -61,23 +61,30 @@ public class LawaihMediaService extends Service {
         if (intent != null) {
             MediaButtonReceiver.handleIntent(mediaSession, intent);
             String action = intent.getAction();
+            boolean fromReceiver = intent.getBooleanExtra("from_receiver", false);
+
             if (ACTION_PLAY_PAUSE.equals(action)) {
                 SharedPreferences prefs = getSharedPreferences("lawaih_np", Context.MODE_PRIVATE);
-                boolean playing = prefs.getBoolean("is_playing", false);
-                prefs.edit().putBoolean("is_playing", !playing).apply();
-                dispatchMediaCommand(!playing ? "play" : "pause");
+                if (!fromReceiver) {
+                    boolean playing = prefs.getBoolean("is_playing", false);
+                    prefs.edit().putBoolean("is_playing", !playing).apply();
+                    dispatchMediaCommand(!playing ? "play" : "pause");
+                }
                 updateNotificationAndWidget();
             } else if (ACTION_NEXT.equals(action)) {
-                dispatchMediaCommand("next");
+                if (!fromReceiver) dispatchMediaCommand("next");
             } else if (ACTION_PREV.equals(action)) {
-                dispatchMediaCommand("previous");
+                if (!fromReceiver) dispatchMediaCommand("previous");
             } else if (ACTION_UPDATE.equals(action)) {
                 SharedPreferences prefs = getSharedPreferences("lawaih_np", Context.MODE_PRIVATE);
-                prefs.edit()
+                SharedPreferences.Editor editor = prefs.edit()
                     .putString("title", intent.getStringExtra("title"))
                     .putString("creator", intent.getStringExtra("creator"))
-                    .putBoolean("is_playing", intent.getBooleanExtra("is_playing", false))
-                    .apply();
+                    .putBoolean("is_playing", intent.getBooleanExtra("is_playing", false));
+                if (intent.hasExtra("cover_url")) {
+                    editor.putString("cover_url", intent.getStringExtra("cover_url"));
+                }
+                editor.apply();
                 updateNotificationAndWidget();
             }
         }
@@ -85,6 +92,7 @@ public class LawaihMediaService extends Service {
     }
 
     private void dispatchMediaCommand(String cmd) {
+        LawaihNativePlugins.LawaihMediaBridgePlugin.dispatchNativeMediaCommand(cmd);
         Intent b = new Intent("com.zainaxes.lawaih.JS_MEDIA_CMD");
         b.setPackage(getPackageName());
         b.putExtra("command", cmd);
@@ -120,6 +128,7 @@ public class LawaihMediaService extends Service {
         }
 
         Intent openIntent = new Intent(this, MainActivity.class);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent contentPi = PendingIntent.getActivity(
             this, 0, openIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
@@ -131,13 +140,13 @@ public class LawaihMediaService extends Service {
             .setContentIntent(contentPi)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(isPlaying)
-            .addAction(R.drawable.ic_widget_prev, "Previous", serviceActionPi(ACTION_PREV, 1))
+            .addAction(R.drawable.ic_widget_prev, "Previous", broadcastActionPi(ACTION_PREV, 11))
             .addAction(
                 isPlaying ? R.drawable.ic_widget_pause : R.drawable.ic_widget_play,
                 isPlaying ? "Pause" : "Play",
-                serviceActionPi(ACTION_PLAY_PAUSE, 2)
+                broadcastActionPi(ACTION_PLAY_PAUSE, 12)
             )
-            .addAction(R.drawable.ic_widget_next, "Next", serviceActionPi(ACTION_NEXT, 3))
+            .addAction(R.drawable.ic_widget_next, "Next", broadcastActionPi(ACTION_NEXT, 13))
             .setStyle(
                 new androidx.media.app.NotificationCompat.MediaStyle()
                     .setMediaSession(mediaSession.getSessionToken())
@@ -145,14 +154,19 @@ public class LawaihMediaService extends Service {
             )
             .build();
 
-        startForeground(NOTIFICATION_ID, notification);
+        try {
+            startForeground(NOTIFICATION_ID, notification);
+        } catch (Exception ignored) {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null) nm.notify(NOTIFICATION_ID, notification);
+        }
         LawaihNowPlayingWidgetProvider.refreshAllWidgets(this);
     }
 
-    private PendingIntent serviceActionPi(String action, int reqCode) {
-        Intent i = new Intent(this, LawaihMediaService.class);
+    private PendingIntent broadcastActionPi(String action, int reqCode) {
+        Intent i = new Intent(this, LawaihMediaActionReceiver.class);
         i.setAction(action);
-        return PendingIntent.getService(
+        return PendingIntent.getBroadcast(
             this, reqCode, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
     }

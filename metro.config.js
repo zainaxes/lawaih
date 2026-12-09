@@ -351,6 +351,7 @@ function tryServePublicFile(cleanPath, res) {
       'Cache-Control':
         cleanPath === '/sw.js' ? 'no-cache' : 'public, max-age=86400',
       'X-Content-Type-Options': 'nosniff',
+      'Access-Control-Allow-Origin': '*',
     });
     res.end(data);
     return true;
@@ -373,7 +374,7 @@ async function handleDevLiveApiProxy(req, res) {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, HEAD, POST, PATCH, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, HEAD, POST, PUT, PATCH, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Lawaih-User, Range, If-Range',
     });
     res.end();
@@ -451,6 +452,17 @@ config.server = {
       ) {
         return;
       }
+      if (
+        (req.method === 'GET' || req.method === 'HEAD') &&
+        req.url &&
+        req.url.startsWith('/assets/') &&
+        /\.(?:ttf|woff2?)(?:[&#]|$)/i.test(req.url)
+      ) {
+        const fontMatch = req.url.match(/\/([A-Za-z0-9_-]+\.(?:ttf|woff2?))(?:[&#]|$)/i);
+        if (fontMatch && tryServePublicFile(`/fonts/${fontMatch[1]}`, res)) {
+          return;
+        }
+      }
       if (req.url && (req.url === '/api/img' || req.url.startsWith('/api/img?'))) {
         handleDevImageProxy(req, res).catch(() => {
           if (!res.headersSent) sendJson(res, 500, { error: 'Image proxy error' });
@@ -474,6 +486,10 @@ config.server = {
         (req.url.startsWith('/api/clips/') ||
           req.url.startsWith('/api/lamhat/') ||
           req.url.startsWith('/api/stream/') ||
+          req.url.startsWith('/api/search/voice') ||
+          req.url.startsWith('/api/categories/') ||
+          req.url.startsWith('/api/uploads/') ||
+          req.url.startsWith('/api/profile/') ||
           req.url === '/api/check-update' ||
           req.url.startsWith('/api/check-update?') ||
           req.url === '/releases/latest.json' ||

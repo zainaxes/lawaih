@@ -3,7 +3,6 @@ import { Platform, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ENCORE, Z_INDEX, slugifyLabel } from '../constants/encoreTheme';
 import { useLawaih } from '../context/LawaihContext';
-import { SmartArtwork } from './SmartArtwork';
 import { audioPhysics } from '../services/audioPhysics';
 import { toDisplayImageUri } from '../services/artworkResolver';
 import { telemetryService } from '../services/telemetryService';
@@ -397,8 +396,51 @@ function findActiveLyricLineIndex(
     }
   }
 
+  // Pass 3: bounded look-ahead (<= 2.0s strictly ahead) so a brief silence at clip start
+  // or between phrases shows the exact upcoming line softly dimmed (`future`) until spoken.
+  let soonestIdx = -1;
+  let soonestDelta = Infinity;
+  for (let i = 0; i < lines.length; i += 1) {
+    const start = Number(lines[i].start);
+    const delta = start - currentSec;
+    if (delta > 0.15 && delta <= 2.0 && delta < soonestDelta) {
+      soonestDelta = delta;
+      soonestIdx = i;
+    }
+  }
+  if (soonestIdx >= 0) {
+    return soonestIdx;
+  }
+
   // Outside active speech: return -1 (NEVER fall back to line 0!)
   return -1;
+}
+
+function resolveLyricsForTrack(
+  map: Record<string, LyricsPayload>,
+  trackId: string,
+  requestedTransLang: string | null,
+  winStartSec: number,
+  winEndSec: number,
+  trackDurationSec?: number
+): LyricsPayload | undefined {
+  if (requestedTransLang) {
+    const transPayload = map[`${trackId}::${requestedTransLang}`];
+    if (
+      transPayload &&
+      hasReliableSyncedLyricsForWindow(transPayload, winStartSec, winEndSec, trackDurationSec)
+    ) {
+      return transPayload;
+    }
+  }
+  const origPayload = map[`${trackId}::original`];
+  if (
+    origPayload &&
+    hasReliableSyncedLyricsForWindow(origPayload, winStartSec, winEndSec, trackDurationSec)
+  ) {
+    return origPayload;
+  }
+  return (requestedTransLang ? map[`${trackId}::${requestedTransLang}`] : undefined) || origPayload;
 }
 
 function formatCompactCount(n: number): string {
@@ -1276,17 +1318,30 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                       }}
                     >
                       {activeLine.words && activeLine.words.length > 0 ? (
-                        activeLine.words.map((w, wi) => (
-                          <span
-                            key={`${wi}-${w.word}`}
-                            className="lawaih-clip-word"
-                            data-word-start={w.start}
-                            data-word-end={w.end}
-                            data-state="future"
-                          >
-                            {w.word}{' '}
-                          </span>
-                        ))
+                        (() => {
+                          const renderNowSec = isActive ? getMediaTimeSec() : windowStartSec;
+                          return activeLine.words.map((w, wi) => {
+                            const ws = Number(w.start) || 0;
+                            const we = Number(w.end) || ws + 0.35;
+                            let initialState: 'active' | 'past' | 'future' = 'future';
+                            if (renderNowSec >= ws - 0.08 && renderNowSec <= we + 0.12) {
+                              initialState = 'active';
+                            } else if (renderNowSec > we + 0.12) {
+                              initialState = 'past';
+                            }
+                            return (
+                              <span
+                                key={`${wi}-${w.word}`}
+                                className="lawaih-clip-word"
+                                data-word-start={w.start}
+                                data-word-end={w.end}
+                                data-state={initialState}
+                              >
+                                {w.word}{' '}
+                              </span>
+                            );
+                          });
+                        })()
                       ) : (
                         <span className="lawaih-clip-word" data-state="active">
                           {primaryText}
@@ -1338,35 +1393,7 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                     ) : null}
                   </div>
                 ) : hasReliableLyrics ? null : (
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: 14,
-                    }}
-                  >
-                    <div
-                      style={{
-                        borderRadius: 14,
-                        overflow: 'hidden',
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        boxShadow: '0 18px 42px rgba(0,0,0,0.65)',
-                        backgroundColor: '#141416',
-                      }}
-                    >
-                      <SmartArtwork
-                        uri={clip.artwork_url || clip.reciter_avatar_url}
-                        title={clip.title}
-                        subtitle={clip.reciter_name}
-                        categoryHint={clip.category_slug}
-                        seedId={clip.track_id}
-                        size={140}
-                        borderRadius={14}
-                      />
-                    </div>
-                    <MinimalWaveformPulse isPlaying={isPlaying} isActive={isActive} />
-                  </div>
+                  <MinimalWaveformPulse isPlaying={isPlaying} isActive={isActive} />
                 )}
               </div>
             </>
@@ -2088,11 +2115,12 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     }
   }, [activeClip, likesByTrackId]);
 
-  const effectiveLyricsLang = translationLang === 'off' ? 'en' : translationLang;
+  const requestedTransLang = translationLang === 'off' ? null : translationLang;
+  const effectiveLyricsLang = requestedTransLang || 'original';
 
-  // Fetch synced lyrics & translations for active `virtual_extract` clip with HTTP 202 retry polling.
-  // Deliberately excludes `clips` and `lyricsByKey` from deps so pagination and prefetch hydration
-  // never cancel an in-flight lyrics request for the active slide.
+  // Two-stage fast-first synced lyrics loader for active `virtual_extract` clip:
+  // Stage 1 loads `?lang=original` (~60-120ms from R2) so word-by-word lyrics appear almost instantly.
+  // Stage 2 (only when translation is enabled) upgrades in the background without ever blocking or clearing Stage 1.
   const activeTrackId = activeClip?.track_id || null;
   const activeClipSource = activeClip?.clip_source || null;
 
@@ -2101,12 +2129,28 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     if (!clip || !activeTrackId || activeClipSource === 'native_clip') return;
 
     let alive = true;
-    const lKey = `${activeTrackId}::${effectiveLyricsLang}`;
-    const existing = lyricsByKeyRef.current[lKey];
-    if (existing && existing.status !== 'processing' && existing.status !== 'generating') {
-      return;
-    }
+    const origKey = `${activeTrackId}::original`;
+    const transKey = requestedTransLang ? `${activeTrackId}::${requestedTransLang}` : null;
 
+    const existingOrig = lyricsByKeyRef.current[origKey];
+    const hasReadyOrig = Boolean(
+      existingOrig &&
+        existingOrig.status !== 'processing' &&
+        existingOrig.status !== 'generating' &&
+        existingOrig.lines &&
+        existingOrig.lines.length > 0
+    );
+
+    const existingTrans = transKey ? lyricsByKeyRef.current[transKey] : undefined;
+    const hasReadyTrans = Boolean(
+      existingTrans &&
+        existingTrans.status !== 'processing' &&
+        existingTrans.status !== 'generating' &&
+        existingTrans.lines &&
+        existingTrans.lines.length > 0
+    );
+
+    // Hydrate verified inline lyrics_slice immediately on frame 0 if present
     const normalizedInline = normalizeInlineLyricsSlice(
       clip.lyrics_slice,
       activeTrackId,
@@ -2122,26 +2166,35 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
         )
     );
 
+    let origSatisfied = hasReadyOrig;
+    let transSatisfied = !requestedTransLang || hasReadyTrans;
+
     if (hasInlineLines && normalizedInline) {
-      // Always render verified inline lyrics_slice immediately on frame 0 (never block on translation fetch)
-      lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [lKey]: normalizedInline };
-      setLyricsByKey((prev) => ({ ...prev, [lKey]: normalizedInline }));
-
-      const inlineHasRequestedTranslation =
-        translationLang === 'off' ||
-        normalizedInline.language === effectiveLyricsLang ||
-        (effectiveLyricsLang === 'en' &&
-          normalizedInline.lines.some((ln) => Boolean(ln.tr || ln.translationEn || ln.translation)));
-
-      if (inlineHasRequestedTranslation) {
-        return;
+      if (!origSatisfied) {
+        lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [origKey]: normalizedInline };
+        setLyricsByKey((prev) => ({ ...prev, [origKey]: normalizedInline }));
+        origSatisfied = true;
       }
-      // Fall through to fetch translated lines in the background without clearing rendered text
+      if (transKey && !transSatisfied) {
+        const inlineHasRequestedTranslation =
+          normalizedInline.language === requestedTransLang ||
+          (requestedTransLang === 'en' &&
+            normalizedInline.lines.some((ln) => Boolean(ln.tr || ln.translationEn || ln.translation)));
+        if (inlineHasRequestedTranslation) {
+          lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [transKey]: normalizedInline };
+          setLyricsByKey((prev) => ({ ...prev, [transKey]: normalizedInline }));
+          transSatisfied = true;
+        }
+      }
+    }
+
+    if (origSatisfied && transSatisfied) {
+      return;
     }
 
     const activeTrack = lamhatClipToTrack(clip);
     const startMs = Math.round((clip.clip_start_sec || 0) * 1000);
-    const MAX_PROCESSING_RETRIES = 4;
+    const MAX_PROCESSING_RETRIES = 8;
 
     const clearPendingRetry = () => {
       if (lyricsRetryTimerRef.current) {
@@ -2150,43 +2203,61 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
       }
     };
 
-    const loadActiveLyrics = (attempt: number) => {
-      if (!alive) return;
-      fetchSyncedLyrics(activeTrack, clip.duration_sec, effectiveLyricsLang, startMs)
+    const loadTranslationInBackground = () => {
+      if (!alive || !requestedTransLang || !transKey || transSatisfied) return;
+      fetchSyncedLyrics(activeTrack, clip.duration_sec, requestedTransLang, startMs)
         .then((payload) => {
           if (!alive || !payload) return;
-          if (payload.status === 'processing' || payload.status === 'generating') {
-            // Never cache `processing` as terminal; retry with clamped retry_after_sec while slide stays active
-            if (attempt < MAX_PROCESSING_RETRIES) {
-              const rawRetry = Number(payload.retry_after_sec) || 6;
-              const delayMs = Math.min(10, Math.max(3, rawRetry)) * 1000;
-              clearPendingRetry();
-              lyricsRetryTimerRef.current = setTimeout(() => {
-                lyricsRetryTimerRef.current = null;
-                loadActiveLyrics(attempt + 1);
-              }, delayMs);
-            }
-            return;
-          }
-          // Never overwrite already-rendered inline lyrics with an empty payload
-          if (hasInlineLines && (!payload.lines || payload.lines.length === 0)) {
-            return;
-          }
-          lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [lKey]: payload };
-          setLyricsByKey((prev) => ({ ...prev, [lKey]: payload }));
+          if (payload.status === 'processing' || payload.status === 'generating') return;
+          if (!payload.lines || payload.lines.length === 0) return;
+          lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [transKey]: payload };
+          setLyricsByKey((prev) => ({ ...prev, [transKey]: payload }));
         })
         .catch(() => {});
     };
 
-    loadActiveLyrics(0);
+    const loadOriginalFast = (attempt: number) => {
+      if (!alive) return;
+      fetchSyncedLyrics(activeTrack, clip.duration_sec, 'original', startMs)
+        .then((payload) => {
+          if (!alive || !payload) return;
+          if (payload.status === 'processing' || payload.status === 'generating') {
+            if (attempt < MAX_PROCESSING_RETRIES) {
+              const rawRetry = Number(payload.retry_after_sec) || 5;
+              const delayMs = Math.min(10, Math.max(3, rawRetry)) * 1000;
+              clearPendingRetry();
+              lyricsRetryTimerRef.current = setTimeout(() => {
+                lyricsRetryTimerRef.current = null;
+                loadOriginalFast(attempt + 1);
+              }, delayMs);
+            }
+            return;
+          }
+          // Never cache empty/unavailable payloads as terminal
+          if (!payload.lines || payload.lines.length === 0) {
+            return;
+          }
+          lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [origKey]: payload };
+          setLyricsByKey((prev) => ({ ...prev, [origKey]: payload }));
+          // Once fast original is ready, kick off background translation upgrade if needed
+          loadTranslationInBackground();
+        })
+        .catch(() => {});
+    };
+
+    if (!origSatisfied) {
+      loadOriginalFast(0);
+    } else if (!transSatisfied) {
+      loadTranslationInBackground();
+    }
 
     return () => {
       alive = false;
       clearPendingRetry();
     };
-  }, [activeTrackId, activeClipSource, effectiveLyricsLang, translationLang]);
+  }, [activeTrackId, activeClipSource, effectiveLyricsLang, requestedTransLang]);
 
-  // Prebuffer audio + prefetch & hydrate lyrics for upcoming N+1 and N+2 slides without cancelling active fetch
+  // Prebuffer audio + fast-first prefetch (`original` for N+1, N+2; optional translation for N+1)
   useEffect(() => {
     const currentClips = clipsRef.current;
     if (currentClips.length === 0) return;
@@ -2200,70 +2271,91 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
       audioPhysics.speculativePrefetchUpcoming(upcomingAudio.map(lamhatClipToTrack), 0);
     }
 
-    for (const nextClip of upcoming) {
-      if (nextClip.clip_source === 'native_clip') continue;
-      const nextKey = `${nextClip.track_id}::${effectiveLyricsLang}`;
-      const alreadyLoaded = lyricsByKeyRef.current[nextKey];
-      if (alreadyLoaded && alreadyLoaded.status !== 'processing' && alreadyLoaded.status !== 'generating') {
-        continue;
-      }
-
-      const normalizedNextInline = normalizeInlineLyricsSlice(
-        nextClip.lyrics_slice,
-        nextClip.track_id,
-        effectiveLyricsLang
+    upcoming.forEach((nextClip, offsetIdx) => {
+      if (nextClip.clip_source === 'native_clip') return;
+      const startMs = Math.round((nextClip.clip_start_sec || 0) * 1000);
+      const nextTrack = lamhatClipToTrack(nextClip);
+      const origKey = `${nextClip.track_id}::original`;
+      const existingOrig = lyricsByKeyRef.current[origKey];
+      const hasReadyOrig = Boolean(
+        existingOrig &&
+          existingOrig.status !== 'processing' &&
+          existingOrig.status !== 'generating' &&
+          existingOrig.lines &&
+          existingOrig.lines.length > 0
       );
-      if (
-        normalizedNextInline &&
-        hasReliableSyncedLyricsForWindow(
-          normalizedNextInline,
-          nextClip.clip_start_sec,
-          nextClip.clip_end_sec,
-          nextClip.duration_sec
-        )
-      ) {
-        lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [nextKey]: normalizedNextInline };
-        setLyricsByKey((prev) =>
-          prev[nextKey] ? prev : { ...prev, [nextKey]: normalizedNextInline }
+
+      if (!hasReadyOrig) {
+        const normalizedNextInline = normalizeInlineLyricsSlice(
+          nextClip.lyrics_slice,
+          nextClip.track_id,
+          'original'
         );
-        const hasTrans =
-          translationLang === 'off' ||
-          normalizedNextInline.language === effectiveLyricsLang ||
-          (effectiveLyricsLang === 'en' &&
-            normalizedNextInline.lines.some((ln) =>
-              Boolean(ln.tr || ln.translationEn || ln.translation)
-            ));
-        if (hasTrans) {
-          continue;
+        if (
+          normalizedNextInline &&
+          hasReliableSyncedLyricsForWindow(
+            normalizedNextInline,
+            nextClip.clip_start_sec,
+            nextClip.clip_end_sec,
+            nextClip.duration_sec
+          )
+        ) {
+          lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [origKey]: normalizedNextInline };
+          setLyricsByKey((prev) =>
+            prev[origKey] ? prev : { ...prev, [origKey]: normalizedNextInline }
+          );
+        } else if (!lyricsPrefetchInFlightRef.current.has(origKey)) {
+          lyricsPrefetchInFlightRef.current.add(origKey);
+          fetchSyncedLyrics(nextTrack, nextClip.duration_sec, 'original', startMs)
+            .then((payload) => {
+              if (!alive || !payload) return;
+              if (payload.status === 'processing' || payload.status === 'generating') return;
+              if (payload.lines && payload.lines.length > 0) {
+                lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [origKey]: payload };
+                setLyricsByKey((prev) => (prev[origKey] ? prev : { ...prev, [origKey]: payload }));
+              }
+            })
+            .catch(() => {})
+            .finally(() => {
+              lyricsPrefetchInFlightRef.current.delete(origKey);
+            });
         }
       }
 
-      if (lyricsPrefetchInFlightRef.current.has(nextKey)) continue;
-      lyricsPrefetchInFlightRef.current.add(nextKey);
-      fetchSyncedLyrics(
-        lamhatClipToTrack(nextClip),
-        nextClip.duration_sec,
-        effectiveLyricsLang,
-        Math.round((nextClip.clip_start_sec || 0) * 1000)
-      )
-        .then((payload) => {
-          if (!alive || !payload) return;
-          if (payload.status === 'processing' || payload.status === 'generating') return;
-          if (payload.lines && payload.lines.length > 0) {
-            lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [nextKey]: payload };
-            setLyricsByKey((prev) => (prev[nextKey] ? prev : { ...prev, [nextKey]: payload }));
-          }
-        })
-        .catch(() => {})
-        .finally(() => {
-          lyricsPrefetchInFlightRef.current.delete(nextKey);
-        });
-    }
+      // Background-prefetch translation for immediate next slide (N+1) without delaying `original`
+      if (offsetIdx === 0 && requestedTransLang) {
+        const transKey = `${nextClip.track_id}::${requestedTransLang}`;
+        const existingTrans = lyricsByKeyRef.current[transKey];
+        const hasReadyTrans = Boolean(
+          existingTrans &&
+            existingTrans.status !== 'processing' &&
+            existingTrans.status !== 'generating' &&
+            existingTrans.lines &&
+            existingTrans.lines.length > 0
+        );
+        if (!hasReadyTrans && !lyricsPrefetchInFlightRef.current.has(transKey)) {
+          lyricsPrefetchInFlightRef.current.add(transKey);
+          fetchSyncedLyrics(nextTrack, nextClip.duration_sec, requestedTransLang, startMs)
+            .then((payload) => {
+              if (!alive || !payload) return;
+              if (payload.status === 'processing' || payload.status === 'generating') return;
+              if (payload.lines && payload.lines.length > 0) {
+                lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [transKey]: payload };
+                setLyricsByKey((prev) => (prev[transKey] ? prev : { ...prev, [transKey]: payload }));
+              }
+            })
+            .catch(() => {})
+            .finally(() => {
+              lyricsPrefetchInFlightRef.current.delete(transKey);
+            });
+        }
+      }
+    });
 
     return () => {
       alive = false;
     };
-  }, [activeIndex, clips.length, effectiveLyricsLang, translationLang]);
+  }, [activeIndex, clips.length, requestedTransLang]);
 
   // Compute deterministic resolved backdrops for all loaded slides (skipping immediately previous URL)
   const resolvedBackdrops = useMemo(() => {
@@ -2298,8 +2390,14 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
         endSec: Math.max(1, Math.min(45, nativeDurSec || activeClip.duration_sec || 30)),
       };
     }
-    const lKey = `${activeClip.track_id}::${effectiveLyricsLang}`;
-    const payload = lyricsByKey[lKey];
+    const payload = resolveLyricsForTrack(
+      lyricsByKey,
+      activeClip.track_id,
+      requestedTransLang,
+      activeClip.clip_start_sec,
+      activeClip.clip_end_sec,
+      activeClip.duration_sec
+    );
     const safeLines = hasReliableSyncedLyricsForWindow(
       payload,
       activeClip.clip_start_sec,
@@ -2313,7 +2411,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
       activeClip.clip_end_sec,
       safeLines
     );
-  }, [activeClip, effectiveLyricsLang, lyricsByKey, nativeDurSec]);
+  }, [activeClip, requestedTransLang, lyricsByKey, nativeDurSec]);
 
   const activeWindowRef = useRef(activeClipWindow);
   activeWindowRef.current = activeClipWindow;
@@ -3148,8 +3246,15 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
 
       const slideIdx = clips.findIndex((c) => (c.clip_id || c.track_id) === (clip.clip_id || clip.track_id));
       const bd = slideIdx >= 0 ? resolvedBackdrops[slideIdx] : undefined;
-      const lKey = `${clip.track_id}::${effectiveLyricsLang}`;
-      const clipLyrics = lyricsByKey[lKey] || null;
+      const clipLyrics =
+        resolveLyricsForTrack(
+          lyricsByKey,
+          clip.track_id,
+          requestedTransLang,
+          activeClipWindow.startSec,
+          activeClipWindow.endSec,
+          clip.duration_sec
+        ) || null;
       const caption = clipLyrics?.lines?.[0]?.text || clip.caption_preview;
 
       showToast(mode === 'share' ? 'Preparing 9:16 MP4 to share…' : 'Preparing 9:16 MP4…');
@@ -3181,6 +3286,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
       effectiveLyricsLang,
       exportState,
       lyricsByKey,
+      requestedTransLang,
       resolvedBackdrops,
       showToast,
       translationLang,
@@ -3640,7 +3746,6 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                 />
               );
             }
-            const lKey = `${clip.track_id}::${effectiveLyricsLang}`;
             const isActiveSlide = idx === activeIndex;
             const winStart = isActiveSlide
               ? activeClipWindow.startSec
@@ -3648,6 +3753,14 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
             const winEnd = isActiveSlide
               ? activeClipWindow.endSec
               : Math.max(winStart + 15, Number(clip.clip_end_sec) || winStart + 25);
+            const resolvedSlideLyrics = resolveLyricsForTrack(
+              lyricsByKey,
+              clip.track_id,
+              requestedTransLang,
+              winStart,
+              winEnd,
+              clip.duration_sec
+            );
             return (
               <ClipSlide
                 key={slideKey}
@@ -3663,7 +3776,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                 autoplayMutedNotice={autoplayMutedNotice}
                 tapPulse={isActiveSlide ? tapPulse : null}
                 backdrop={resolvedBackdrops[idx] || { scene: 'minimal', item: null, posterOnly: false, isMinimal: true }}
-                lyrics={lyricsByKey[lKey]}
+                lyrics={resolvedSlideLyrics}
                 translationLang={translationLang}
                 isLiked={likedSet.has(clip.track_id)}
                 likeCount={likesByTrackId[clip.track_id] ?? 0}

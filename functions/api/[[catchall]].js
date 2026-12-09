@@ -103,13 +103,35 @@ export async function onRequest({ request }) {
     }
 
     const hasBody = !['GET', 'HEAD'].includes(request.method.toUpperCase());
-    const upstreamRes = await fetch(upstreamUrl, {
-      method: request.method,
-      headers: upstreamHeaders,
-      body: hasBody ? request.body : undefined,
-      redirect: 'manual',
-      ...(hasBody ? { duplex: 'half' } : {}),
-    });
+    let upstreamRes;
+    try {
+      upstreamRes = await fetch(upstreamUrl, {
+        method: request.method,
+        headers: upstreamHeaders,
+        body: hasBody ? request.body : undefined,
+        redirect: 'manual',
+        ...(hasBody ? { duplex: 'half' } : {}),
+      });
+    } catch (err) {
+      return withCors(
+        request,
+        new Response(
+          JSON.stringify({
+            ok: false,
+            error: 'Upstream API temporarily unavailable. Please retry.',
+            detail: err?.message || 'fetch_failed',
+          }),
+          {
+            status: 502,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'no-store',
+              'X-Content-Type-Options': 'nosniff',
+            },
+          }
+        )
+      );
+    }
 
     const upstreamCt = (upstreamRes.headers.get('content-type') || '').toLowerCase();
     if (upstreamCt.includes('text/html')) {

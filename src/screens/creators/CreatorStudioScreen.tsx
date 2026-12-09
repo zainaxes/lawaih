@@ -26,6 +26,7 @@ import {
   uploadCreatorImageAsset,
   uploadMediaViaEdgeFunction,
 } from '../../services/creatorService';
+import { ImageCropModal } from '../../components/ImageCropModal';
 import { LAWAIH_TOKENS } from '../../theme/tokens';
 
 export type StudioSection = 'dashboard' | 'upload' | 'content' | 'profile';
@@ -98,6 +99,10 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
   const [books, setBooks] = useState<CreatorUploadedBook[]>([]);
   const [loadingUploads, setLoadingUploads] = useState(true);
   const [moderationAlerts, setModerationAlerts] = useState<UserModerationNotification[]>([]);
+  const [cropState, setCropState] = useState<{
+    bucket: 'creator-avatars' | 'creator-banners';
+    file: File;
+  } | null>(null);
 
   const loadUploads = useCallback(async () => {
     setLoadingUploads(true);
@@ -546,21 +551,29 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
     setProfileMessage('Profile saved and synced to your public scholar page.');
   };
 
-  const handleProfileImage = async (
+  const handleProfileImage = (
     bucket: 'creator-avatars' | 'creator-banners',
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const picked = e.target.files?.[0];
+    e.target.value = '';
     if (!picked) return;
-    setProfileMessage('Compressing WebP image...');
-    const res = await uploadCreatorImageAsset(profile.id, bucket, picked);
+    setCropState({ bucket, file: picked });
+  };
+
+  const handleCropConfirmed = async (croppedFile: File) => {
+    const activeCrop = cropState;
+    setCropState(null);
+    if (!activeCrop) return;
+    setProfileMessage('Uploading image...');
+    const res = await uploadCreatorImageAsset(profile.id, activeCrop.bucket, croppedFile);
     if (res.error || !res.publicUrl) {
       setProfileMessage(res.error || 'Image upload failed.');
       return;
     }
-    if (bucket === 'creator-avatars') setEditAvatar(res.publicUrl);
+    if (activeCrop.bucket === 'creator-avatars') setEditAvatar(res.publicUrl);
     else setEditBanner(res.publicUrl);
-    setProfileMessage('Image ready — click Save profile changes to publish.');
+    setProfileMessage('Image ready — save profile changes to publish.');
   };
 
   const handleSignOut = async () => {
@@ -1152,8 +1165,8 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
             <h1 style={{ margin: '0 0 8px', fontSize: 32, fontWeight: 800, letterSpacing: '-0.035em' }}>
               Publish to Lawaih
             </h1>
-            <p style={{ margin: '0 0 24px', color: ENCORE.textSecondary, fontSize: 14.5, lineHeight: 1.6 }}>
-              Streamed directly to permanent Internet Archive storage and indexed instantly on lawaih.zainaxes.com. Daily quota remaining: <strong style={{ color: LAWAIH_TOKENS.textPrimary }}>{Math.max(0, profile.daily_upload_limit - todayUploadsCount)}</strong> of {profile.daily_upload_limit}.
+            <p style={{ margin: '0 0 20px', color: ENCORE.textSecondary, fontSize: 13.5 }}>
+              Daily quota remaining: <strong style={{ color: LAWAIH_TOKENS.textPrimary }}>{Math.max(0, profile.daily_upload_limit - todayUploadsCount)}</strong> of {profile.daily_upload_limit}
             </p>
 
             {/* Tab Switcher */}
@@ -1315,8 +1328,10 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                   </div>
                   <div style={{ fontSize: 12.5, color: ENCORE.textSubdued }}>
                     {file
-                      ? `${(file.size / (1024 * 1024)).toFixed(2)} MB${durationSec > 0 ? ` · ${Math.floor(durationSec / 60)}m ${durationSec % 60}s detected` : ''}`
-                      : 'Validated by magic bytes on the server before archiving.'}
+                      ? `${(file.size / (1024 * 1024)).toFixed(2)} MB${durationSec > 0 ? ` · ${Math.floor(durationSec / 60)}m ${durationSec % 60}s` : ''}`
+                      : uploadTab === 'audio'
+                      ? 'MP3, M4A, MP4, WebM, MOV · Max 50 MB'
+                      : 'PDF · Max 50 MB'}
                   </div>
                   <input
                     type="file"
@@ -1356,7 +1371,7 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                         }}
                       >
                         <Ionicons name="film-outline" size={16} color="#6FB3B3" />
-                        <span>Short video detected (&le;45s) — will publish directly to Clips</span>
+                        <span>Short video (&le;45s) · Publishes to Clips</span>
                       </div>
                     ) : null}
 
@@ -1893,7 +1908,7 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                   style={{ marginTop: 3, width: 16, height: 16, accentColor: ENCORE.accentGreen }}
                 />
                 <span>
-                  I confirm I hold the rights or public-preservation permission to publish this work, that it contains <strong style={{ color: LAWAIH_TOKENS.textPrimary }}>zero musical instruments</strong>, and that it aligns strictly with mainstream <strong style={{ color: LAWAIH_TOKENS.textPrimary }}>Ahl-us-Sunnah wal-Jama&apos;ah</strong> scholarship.
+                  I hold rights to publish this work, and it contains <strong style={{ color: LAWAIH_TOKENS.textPrimary }}>no musical instruments</strong>.
                 </span>
               </label>
 
@@ -1901,7 +1916,7 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
               {uploading ? (
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 6 }}>
-                    <span>Streaming to Internet Archive & indexing in Lawaih...</span>
+                    <span>Uploading...</span>
                     <span style={{ fontWeight: 700 }}>{uploadProgress}%</span>
                   </div>
                   <div style={{ height: 6, borderRadius: 9999, backgroundColor: LAWAIH_TOKENS.bgCharcoal, overflow: 'hidden' }}>
@@ -1949,8 +1964,8 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                 <h1 style={{ margin: '0 0 6px', fontSize: 32, fontWeight: 800, letterSpacing: '-0.035em' }}>
                   My Content
                 </h1>
-                <div style={{ fontSize: 14, color: ENCORE.textSecondary }}>
-                  Edit metadata or permanently remove your published tracks and Sunni PDF books.
+                <div style={{ fontSize: 13.5, color: ENCORE.textSecondary }}>
+                  Manage your published audio and books.
                 </div>
               </div>
               <button
@@ -2377,12 +2392,9 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
         {/* ==================== PROFILE SETTINGS ==================== */}
         {section === 'profile' ? (
           <div style={{ maxWidth: 680 }}>
-            <h1 style={{ margin: '0 0 8px', fontSize: 32, fontWeight: 800, letterSpacing: '-0.035em' }}>
+            <h1 style={{ margin: '0 0 20px', fontSize: 32, fontWeight: 800, letterSpacing: '-0.035em' }}>
               Public Profile
             </h1>
-            <p style={{ margin: '0 0 24px', color: ENCORE.textSecondary, fontSize: 14.5 }}>
-              Changes sync immediately to your public scholar page on <strong style={{ color: LAWAIH_TOKENS.textPrimary }}>lawaih.zainaxes.com</strong>.
-            </p>
 
             {/* Shareable Permanent URL */}
             <div
@@ -2692,6 +2704,17 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
           })}
         </nav>
       ) : null}
+      <ImageCropModal
+        visible={Boolean(cropState)}
+        file={cropState?.file ?? null}
+        aspect={cropState?.bucket === 'creator-banners' ? 4 : 1}
+        shape={cropState?.bucket === 'creator-banners' ? 'rect' : 'circle'}
+        outputWidth={cropState?.bucket === 'creator-banners' ? 1600 : 512}
+        outputHeight={cropState?.bucket === 'creator-banners' ? 400 : 512}
+        title={cropState?.bucket === 'creator-banners' ? 'Adjust Cover Banner' : 'Adjust Profile Photo'}
+        onCancel={() => setCropState(null)}
+        onConfirm={handleCropConfirmed}
+      />
     </div>
   );
 };

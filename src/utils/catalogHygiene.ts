@@ -173,7 +173,7 @@ export function getScholarRoleLabel(role?: ScholarRole | string | null): string 
     case 'scholar':
       return 'Sunni Scholar';
     default:
-      return 'Verified Creator';
+      return 'Creator';
   }
 }
 
@@ -190,7 +190,7 @@ export function getScholarVerifiedLabel(role?: ScholarRole | string | null): str
     case 'scholar':
       return 'Verified Sunni Scholar';
     default:
-      return 'Verified Ahl-us-Sunnah';
+      return 'Verified Creator';
   }
 }
 

@@ -12,7 +12,7 @@
 
 import { Platform } from 'react-native';
 import { Track } from '../types/catalog';
-import { isCapacitorNative, isTauriDesktop } from '../platform/detect';
+import { getApiOrigin, isCapacitorNative, isTauriDesktop } from '../platform/detect';
 import { platformMediaAdapter } from '../platform/mediaAdapter';
 import { telemetryService } from './telemetryService';
 
@@ -31,15 +31,18 @@ export interface MediaSessionCallbacks {
 const CURSOR_STORAGE_KEY = 'lawaih_last_cursor_v1';
 
 function toArtworkSources(rawUrl?: string | null): MediaImage[] {
+  const apiOrigin = getApiOrigin();
   const fallback =
-    typeof window !== 'undefined' && window.location?.origin
+    apiOrigin
+      ? `${apiOrigin}/logo-mark.png`
+      : typeof window !== 'undefined' && window.location?.origin
       ? `${window.location.origin}/logo-mark.png`
       : '/logo-mark.png';
   const src =
     rawUrl && (rawUrl.startsWith('http://') || rawUrl.startsWith('https://'))
-      ? `/api/img?url=${encodeURIComponent(rawUrl)}`
+      ? `${apiOrigin}/api/img?url=${encodeURIComponent(rawUrl)}`
       : rawUrl || fallback;
-  const mime = !rawUrl ? 'image/png' : 'image/png';
+  const mime = 'image/png';
   return [
     { src, sizes: '96x96', type: mime },
     { src, sizes: '256x256', type: mime },
@@ -188,7 +191,7 @@ class MediaSessionController {
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: track.title,
-        artist: track.reciter?.name || 'Verified Ahl-us-Sunnah Scholar',
+        artist: track.reciter?.name || 'Lawaih',
         album: track.album_or_collection || track.category?.name || 'Lawaih',
         artwork: toArtworkSources(track.cover_url || track.reciter?.avatar_url),
       });

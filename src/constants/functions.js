@@ -7,7 +7,8 @@ import preloadImages from './preloadImages';
 
 // cache fonts
 // /////////////////////////////////////////////////////////////////////////////
-const cacheFonts = (fonts) => fonts.map((font) => Font.loadAsync(font));
+const cacheFonts = (fonts) =>
+  fonts.map((font) => Font.loadAsync(font).catch(() => {}));
 
 // cache images
 // /////////////////////////////////////////////////////////////////////////////

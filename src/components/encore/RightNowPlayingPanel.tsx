@@ -1076,7 +1076,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                       >
                         {track.reciter.name}
                       </span>
-                      {track.reciter.verified_badge !== false ? (
+                      {track.reciter.verified_badge === true ? (
                         <Ionicons
                           name="checkmark-circle"
                           size={15}
@@ -1086,7 +1086,10 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                       ) : null}
                     </div>
                     <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>
-                      {track.reciter.monthly_listeners_display || 'Verified Ahl-us-Sunnah'}
+                      {track.reciter.monthly_listeners_display ||
+                        (track.reciter.is_verified_sunni === true
+                          ? 'Verified Ahl-us-Sunnah'
+                          : 'Creator on Lawaih')}
                     </div>
                   </div>
                 </div>

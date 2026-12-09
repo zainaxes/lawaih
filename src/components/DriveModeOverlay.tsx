@@ -269,14 +269,18 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
         ) : null}
       </div>
 
-      {/* Bottom: Oversized Thumb Targets */}
+      {/* Bottom: Single Non-Wrapping Row of Thumb Targets (Prev · -15s · Play/Pause · +15s · Next) */}
       <div
         style={{
           display: 'flex',
+          flexWrap: 'nowrap',
           alignItems: 'center',
-          justifyContent: 'center',
-          gap: 'clamp(14px, 3vw, 28px)',
-          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          width: '100%',
+          maxWidth: 420,
+          margin: '0 auto',
+          gap: 'clamp(6px, 2vw, 14px)',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
       >
         <button
@@ -285,8 +289,9 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
           disabled={!track || isLive}
           onClick={() => playPrevious?.()}
           style={{
-            width: 72,
-            height: 72,
+            width: 'clamp(46px, 12vw, 60px)',
+            height: 'clamp(46px, 12vw, 60px)',
+            flexShrink: 0,
             borderRadius: 9999,
             border: '1px solid rgba(111, 179, 179, 0.3)',
             backgroundColor: LAWAIH_TOKENS.bgEditorial,
@@ -298,7 +303,7 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
             cursor: !track || isLive ? 'not-allowed' : 'pointer',
           }}
         >
-          <Ionicons name="play-skip-back" size={30} color="#FFFFFF" />
+          <Ionicons name="play-skip-back" size={24} color="#FFFFFF" />
         </button>
 
         <button
@@ -307,15 +312,19 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
           disabled={!track || isLive}
           onClick={() => seekTo(Math.max(0, posMs - 15000))}
           style={{
-            width: 76,
-            height: 76,
+            width: 'clamp(48px, 13vw, 62px)',
+            height: 'clamp(48px, 13vw, 62px)',
+            flexShrink: 0,
             borderRadius: 9999,
             border: '1px solid rgba(111, 179, 179, 0.3)',
             backgroundColor: LAWAIH_TOKENS.bgEditorial,
             color: LAWAIH_TOKENS.textPrimary,
             opacity: !track || isLive ? 0.4 : 1,
-            fontSize: 18,
+            fontSize: 'clamp(13px, 3.4vw, 16px)',
             fontWeight: 800,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
             cursor: !track || isLive ? 'not-allowed' : 'pointer',
           }}
         >
@@ -328,8 +337,9 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
           disabled={!track}
           onClick={togglePlayPause}
           style={{
-            width: 108,
-            height: 108,
+            width: 'clamp(68px, 19vw, 88px)',
+            height: 'clamp(68px, 19vw, 88px)',
+            flexShrink: 0,
             borderRadius: 9999,
             border: 'none',
             backgroundColor: LAWAIH_TOKENS.accentPrimary,
@@ -343,7 +353,7 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
         >
           <Ionicons
             name={playback.isPlaying ? 'pause' : 'play'}
-            size={48}
+            size={38}
             color="#FFFFFF"
             style={playback.isPlaying ? undefined : { marginLeft: 4 }}
           />
@@ -355,15 +365,19 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
           disabled={!track || isLive}
           onClick={() => seekTo(durMs > 0 ? Math.min(durMs, posMs + 15000) : posMs + 15000)}
           style={{
-            width: 76,
-            height: 76,
+            width: 'clamp(48px, 13vw, 62px)',
+            height: 'clamp(48px, 13vw, 62px)',
+            flexShrink: 0,
             borderRadius: 9999,
             border: '1px solid rgba(111, 179, 179, 0.3)',
             backgroundColor: LAWAIH_TOKENS.bgEditorial,
             color: LAWAIH_TOKENS.textPrimary,
             opacity: !track || isLive ? 0.4 : 1,
-            fontSize: 18,
+            fontSize: 'clamp(13px, 3.4vw, 16px)',
             fontWeight: 800,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
             cursor: !track || isLive ? 'not-allowed' : 'pointer',
           }}
         >
@@ -376,8 +390,9 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
           disabled={!track}
           onClick={() => playNext?.()}
           style={{
-            width: 72,
-            height: 72,
+            width: 'clamp(46px, 12vw, 60px)',
+            height: 'clamp(46px, 12vw, 60px)',
+            flexShrink: 0,
             borderRadius: 9999,
             border: '1px solid rgba(111, 179, 179, 0.3)',
             backgroundColor: LAWAIH_TOKENS.bgEditorial,
@@ -389,7 +404,7 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
             cursor: !track ? 'not-allowed' : 'pointer',
           }}
         >
-          <Ionicons name="play-skip-forward" size={30} color="#FFFFFF" />
+          <Ionicons name="play-skip-forward" size={24} color="#FFFFFF" />
         </button>
       </div>
     </div>

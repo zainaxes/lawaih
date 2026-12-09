@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { creatorSupabase } from '../services/creatorService';
 import { signInWithGooglePlatform } from '../platform/authAdapter';
+import { getApiOrigin } from '../platform/detect';
 import { LAWAIH_TOKENS } from '../theme/tokens';
 
 interface UploadPageProps {
@@ -137,7 +138,8 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onNavigate }) => {
       const mimeType =
         file.type || (isVideo ? 'video/mp4' : 'audio/mpeg');
 
-      const initRes = await fetch('/api/uploads/init', {
+      const apiOrigin = getApiOrigin();
+      const initRes = await fetch(`${apiOrigin}/api/uploads/init`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${session.access_token}`,
@@ -155,10 +157,13 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onNavigate }) => {
       }
 
       const { r2_key, upload_url, media_type } = initJson.data;
+      const resolvedUploadUrl = /^https?:\/\//i.test(String(upload_url || ''))
+        ? upload_url
+        : `${apiOrigin}${upload_url}`;
 
       await new Promise<void>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
-        xhr.open('PUT', upload_url);
+        xhr.open('PUT', resolvedUploadUrl);
         xhr.setRequestHeader('Authorization', `Bearer ${session.access_token}`);
         xhr.setRequestHeader('Content-Type', mimeType);
         xhr.upload.onprogress = (ev) => {
@@ -175,7 +180,7 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onNavigate }) => {
       });
 
       setProgress(98);
-      const commitRes = await fetch('/api/uploads/commit', {
+      const commitRes = await fetch(`${apiOrigin}/api/uploads/commit`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${session.access_token}`,
@@ -252,8 +257,7 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onNavigate }) => {
             }}
           >
             <p style={{ margin: 0, color: '#8E9696', fontSize: 14 }}>
-              Sign in with Google to upload vocals-only Islamic audio or short Clips directly from
-              your device.
+              Sign in with Google to upload vocals-only audio or short Clips.
             </p>
             <button
               type="button"
@@ -300,7 +304,10 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onNavigate }) => {
             >
               <Ionicons name="cloud-upload-outline" size={28} color="#348888" />
               <span style={{ fontSize: 14, fontWeight: 700, color: '#FFFFFF' }}>
-                {file ? file.name : 'Choose Audio (.mp3, .m4a, .ogg, .wav) or Video (.mp4, .mov, .webm)'}
+                {file ? file.name : 'Choose Audio or Video'}
+              </span>
+              <span style={{ fontSize: 12, color: '#8E9696' }}>
+                MP3, M4A, OGG, WAV, MP4, MOV, WebM · Max 50 MB
               </span>
               <input
                 type="file"
@@ -322,7 +329,7 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onNavigate }) => {
                   fontWeight: 600,
                 }}
               >
-                Short video (≤45s) — publishing directly to Clips
+                Short video (≤45s) · Publishes to Clips
               </div>
             ) : null}
 
@@ -407,7 +414,7 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onNavigate }) => {
                   ? 'Live on Lawaih'
                   : committedTrack.moderation_status === 'rejected'
                   ? `Rejected: ${committedTrack.moderation_reason || 'Policy check failed'}`
-                  : 'AI safety & audio check in progress…'}
+                  : 'Review in progress…'}
               </div>
             ) : null}
 

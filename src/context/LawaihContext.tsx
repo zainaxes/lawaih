@@ -80,6 +80,8 @@ import {
   patchRemotePlaylist,
   removeRemotePlaylistItem,
 } from '../services/exploreAndPlaylistService';
+import { getApiOrigin } from '../platform/detect';
+import { clearCategoryFeedCache } from '../components/CategoryBrowseView';
 
 interface SharedPlaylistView {
   name: string;
@@ -246,6 +248,9 @@ interface LawaihContextValue {
   setActiveMood: (mood: MoodSlug) => void;
   homeRecFeed: DynamicHomeFeedResponse | null;
   isHomeRecLoading: boolean;
+  feedSeed: string;
+  recordSeenHomeTracks: (ids: string[]) => void;
+  refreshHomeFeed: () => Promise<void>;
   refreshHomeRecFeed: (overrideMood?: MoodSlug) => Promise<void>;
   injectClipTrackIntoAutoplay: (track: Track, playImmediately?: boolean) => Promise<void>;
 
@@ -317,6 +322,10 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
   const [activeMood, setActiveMoodState] = useState<MoodSlug>('all');
   const [homeRecFeed, setHomeRecFeed] = useState<DynamicHomeFeedResponse | null>(null);
   const [isHomeRecLoading, setIsHomeRecLoading] = useState(false);
+  const [feedSeed, setFeedSeed] = useState<string>(
+    () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  );
+  const seenHomeTrackIdsRef = useRef<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastAction, setToastAction] = useState<{ label: string; onPress: () => void } | null>(null);
   const toastTimerRef = useRef<any>(null);
@@ -480,15 +489,31 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
     [savedCollectionKeys]
   );
 
+  const recordSeenHomeTracks = useCallback((ids: string[]) => {
+    if (!ids || ids.length === 0) return;
+    const merged = Array.from(new Set([...ids, ...seenHomeTrackIdsRef.current])).slice(0, 48);
+    seenHomeTrackIdsRef.current = merged;
+  }, []);
+
   const fetchPersonalizedFeed = useCallback(
-    async (scholarIds: string[], languages: string[]): Promise<PersonalizedFeedData | null> => {
+    async (
+      scholarIds: string[],
+      languages: string[],
+      overrideSeed?: string
+    ): Promise<PersonalizedFeedData | null> => {
       if (scholarIds.length === 0 && languages.length === 0) return null;
       try {
         const params = new URLSearchParams();
         if (scholarIds.length > 0) params.set('scholarIds', scholarIds.join(','));
         if (languages.length > 0) params.set('languages', languages.join(','));
-        const apiBase = Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
-        const res = await fetch(`${apiBase}/api/feed/personalized?${params.toString()}`);
+        params.set('seed', overrideSeed || feedSeed);
+        if (seenHomeTrackIdsRef.current.length > 0) {
+          params.set('exclude', seenHomeTrackIdsRef.current.slice(0, 40).join(','));
+        }
+        const apiBase = getApiOrigin();
+        const res = await fetch(`${apiBase}/api/feed/personalized?${params.toString()}`, {
+          cache: 'no-store',
+        });
         if (!res.ok) return null;
         const data = await res.json();
         const recitersById = new Map((catalog?.reciters || []).map((r) => [r.id, r]));
@@ -512,7 +537,7 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         return null;
       }
     },
-    [catalog]
+    [catalog, feedSeed]
   );
 
   useEffect(() => {
@@ -522,7 +547,7 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [onboarding.completed, onboarding.scholarIds, onboarding.languages, fetchPersonalizedFeed]);
 
   const refreshHomeRecFeed = useCallback(
-    async (overrideMood?: MoodSlug) => {
+    async (overrideMood?: MoodSlug, overrideSeed?: string) => {
       const effectiveMood = overrideMood ?? activeMood;
       setIsHomeRecLoading(true);
       try {
@@ -532,6 +557,8 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
           likedTrackIds,
           recentTrackIds,
           followedScholarIds,
+          seed: overrideSeed || feedSeed,
+          excludeIds: seenHomeTrackIdsRef.current,
         });
         setHomeRecFeed(res);
 
@@ -547,8 +574,25 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         setIsHomeRecLoading(false);
       }
     },
-    [activeMood, catalog, likedTrackIds, recentTrackIds, followedScholarIds, isOnline]
+    [activeMood, catalog, likedTrackIds, recentTrackIds, followedScholarIds, isOnline, feedSeed]
   );
+
+  const refreshHomeFeed = useCallback(async () => {
+    const nextSeed = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    setFeedSeed(nextSeed);
+    clearCategoryFeedCache();
+    await Promise.all([
+      refreshHomeRecFeed(undefined, nextSeed),
+      onboarding.scholarIds.length > 0 || onboarding.languages.length > 0
+        ? fetchPersonalizedFeed(onboarding.scholarIds, onboarding.languages, nextSeed)
+        : Promise.resolve(null),
+    ]);
+  }, [
+    refreshHomeRecFeed,
+    fetchPersonalizedFeed,
+    onboarding.scholarIds,
+    onboarding.languages,
+  ]);
 
   const setActiveMood = useCallback(
     (mood: MoodSlug) => {
@@ -1294,6 +1338,9 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
         setActiveMood,
         homeRecFeed,
         isHomeRecLoading,
+        feedSeed,
+        recordSeenHomeTracks,
+        refreshHomeFeed,
         refreshHomeRecFeed,
         injectClipTrackIntoAutoplay,
 

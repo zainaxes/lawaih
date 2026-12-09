@@ -222,17 +222,81 @@ public class LawaihNativePlugins {
 
     @CapacitorPlugin(name = "LawaihMediaBridge")
     public static class LawaihMediaBridgePlugin extends Plugin {
+        private static volatile LawaihMediaBridgePlugin activeInstance;
+        private static volatile String pendingDeepLink = null;
+
+        @Override
+        public void load() {
+            super.load();
+            activeInstance = this;
+        }
+
+        @Override
+        protected void handleOnDestroy() {
+            if (activeInstance == this) {
+                activeInstance = null;
+            }
+            super.handleOnDestroy();
+        }
+
+        public static void dispatchDeepLink(String path) {
+            if (path == null || path.isEmpty()) return;
+            pendingDeepLink = path;
+            LawaihMediaBridgePlugin inst = activeInstance;
+            if (inst != null) {
+                JSObject payload = new JSObject();
+                payload.put("path", path);
+                inst.notifyListeners("deepLink", payload, true);
+            }
+        }
+
+        public static boolean dispatchNativeMediaCommand(String command) {
+            if (command == null || command.isEmpty()) return false;
+            LawaihMediaBridgePlugin inst = activeInstance;
+            if (inst != null) {
+                JSObject payload = new JSObject();
+                payload.put("command", command);
+                inst.notifyListeners("mediaCommand", payload, false);
+                return true;
+            }
+            return false;
+        }
+
+        @PluginMethod
+        public void getPendingDeepLink(PluginCall call) {
+            String path = pendingDeepLink;
+            pendingDeepLink = null;
+            JSObject out = new JSObject();
+            out.put("path", path != null ? path : "");
+            call.resolve(out);
+        }
+
         @PluginMethod
         public void updateState(PluginCall call) {
-            Intent svc = new Intent(getContext(), LawaihMediaService.class);
-            svc.setAction(LawaihMediaService.ACTION_UPDATE);
-            svc.putExtra("title", call.getString("title", "Lawaih Audio"));
-            svc.putExtra("creator", call.getString("creator", "Lawaih"));
-            svc.putExtra("is_playing", Boolean.TRUE.equals(call.getBoolean("isPlaying", false)));
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                ContextCompat.startForegroundService(getContext(), svc);
-            } else {
-                getContext().startService(svc);
+            String title = call.getString("title", "Lawaih Audio");
+            String creator = call.getString("creator", "Lawaih");
+            String coverUrl = call.getString("coverUrl", "");
+            boolean isPlaying = Boolean.TRUE.equals(call.getBoolean("isPlaying", false));
+
+            // Always update widget immediately (even if app is backgrounded on Android 12+)
+            LawaihNowPlayingWidgetProvider.updateAllWidgets(
+                getContext(), title, creator, coverUrl, isPlaying
+            );
+
+            try {
+                Intent svc = new Intent(getContext(), LawaihMediaService.class);
+                svc.setAction(LawaihMediaService.ACTION_UPDATE);
+                svc.putExtra("title", title);
+                svc.putExtra("creator", creator);
+                svc.putExtra("cover_url", coverUrl);
+                svc.putExtra("is_playing", isPlaying);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    ContextCompat.startForegroundService(getContext(), svc);
+                } else {
+                    getContext().startService(svc);
+                }
+            } catch (Exception ignored) {
+                // Background FGS restriction on Android 12+; widget is already updated above
             }
             call.resolve();
         }

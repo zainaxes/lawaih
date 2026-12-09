@@ -1,6 +1,63 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#242528" android:pathData="M12,12m-11,0a11,11 0,1 1,22 0a11,11 0,1 1,-22 0" />
-    <path android:fillColor="#00000000" android:strokeColor="#348888" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M9,7v10h6.5" />
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Circular Lawaih dark-teal emblem -->
+    <path
+        android:fillColor="#162627"
+        android:pathData="M24,2 A22,22 0 1,1 23.99,2 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#2F7F7F"
+        android:strokeWidth="1.5"
+        android:pathData="M24,3 A21,21 0 1,1 23.99,3 Z" />
+
+    <!-- Open Book base -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#48B2B2"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M11,31.5 C15,29.3 20.2,29.5 24,32.2 C27.8,29.5 33,29.3 37,31.5" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#348888"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M13,34.5 C16.6,32.8 20.8,33.0 24,35.2 C27.2,33.0 31.4,32.8 35,34.5" />
+
+    <!-- 5-Bar Soundwave rising from open book -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#5EC7C7"
+        android:strokeWidth="2.3"
+        android:strokeLineCap="round"
+        android:pathData="M15,24 L15,27" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#48B2B2"
+        android:strokeWidth="2.3"
+        android:strokeLineCap="round"
+        android:pathData="M19.5,19.5 L19.5,27" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#E5F4F4"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M24,14 L24,27.5" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#48B2B2"
+        android:strokeWidth="2.3"
+        android:strokeLineCap="round"
+        android:pathData="M28.5,19.5 L28.5,27" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#5EC7C7"
+        android:strokeWidth="2.3"
+        android:strokeLineCap="round"
+        android:pathData="M33,24 L33,27" />
 </vector>

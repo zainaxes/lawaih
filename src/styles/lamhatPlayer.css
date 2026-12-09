@@ -72,8 +72,83 @@
   will-change: transform;
 }
 
+@keyframes lamhatLineFadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.lawaih-clip-line-enter {
+  animation: lamhatLineFadeIn 180ms ease-out both;
+}
+
+.lawaih-clip-word {
+  display: inline;
+  transition: color 90ms linear, text-shadow 120ms ease;
+}
+
+.lawaih-clip-word[data-state='future'] {
+  color: rgba(255, 255, 255, 0.44);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.72);
+}
+
+.lawaih-clip-word[data-state='past'] {
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.82);
+}
+
+.lawaih-clip-word[data-state='active'] {
+  color: #FFFFFF;
+  text-shadow: 0 0 18px rgba(111, 179, 179, 0.72), 0 2px 14px rgba(0, 0, 0, 0.88);
+}
+
+@keyframes lamhatWavePulse {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 0.95;
+  }
+}
+
+.lawaih-waveform-bar {
+  display: inline-block;
+  width: 3px;
+  height: 22px;
+  border-radius: 999px;
+  transform-origin: center center;
+  animation: lamhatWavePulse 1.05s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes lamhatTapPulse {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.86);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.16);
+  }
+}
+
+.lawaih-clip-tap-pulse {
+  animation: lamhatTapPulse 460ms ease-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .lamhat-poster-kenburns {
+  .lamhat-poster-kenburns,
+  .lawaih-clip-line-enter,
+  .lawaih-waveform-bar,
+  .lawaih-clip-tap-pulse {
     animation: none;
   }
 }
