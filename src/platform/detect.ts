@@ -63,3 +63,18 @@ export function isDesktop(): boolean {
 export function isWeb(): boolean {
   return getPlatform() === 'web';
 }
+
+export const LIVE_API_ORIGIN = 'https://lawaih.zainaxes.com';
+
+export function getApiOrigin(): string {
+  if (typeof window === 'undefined') return LIVE_API_ORIGIN;
+  if (isCapacitorNative() || isTauriDesktop()) return LIVE_API_ORIGIN;
+  if (
+    typeof window.location !== 'undefined' &&
+    /^(capacitor|tauri|file):/i.test(window.location.protocol)
+  ) {
+    return LIVE_API_ORIGIN;
+  }
+  return '';
+}
+

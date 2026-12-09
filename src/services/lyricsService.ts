@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { Track } from '../types/catalog';
 import { supabase } from './supabaseClient';
 import { fetchVerifiedQuranVerses } from './quranSyncService';
+import { getApiOrigin } from '../platform/detect';
 
 export interface SyncedWord {
   start: number;
@@ -885,7 +886,7 @@ async function fetchVerifiedQuranLyrics(track: Track): Promise<LyricsPayload | n
  *      Uses ONLY human-verified (`is_verified = true`) rows from `public.track_lyrics`.
  */
 function getLyricsApiBase(): string {
-  return Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
+  return getApiOrigin();
 }
 
 async function fetchEdgeV2Lyrics(

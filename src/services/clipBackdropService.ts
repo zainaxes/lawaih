@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { adaptiveStreamService } from './adaptiveStreamService';
 import type { SyncedLyricLine } from './lyricsService';
+import { getApiOrigin } from '../platform/detect';
 
 export type BackdropSceneKey =
   | 'madinah'
@@ -12,10 +13,16 @@ export type BackdropSceneKey =
   | 'minimal';
 
 export type BackdropSelection = 'auto' | BackdropSceneKey;
+export type BackdropQualityTier = 'high' | 'medium' | 'low' | 'poster';
 
 export interface BackdropLoopItem {
   id: string;
   url: string;
+  urls?: {
+    low?: string;
+    medium?: string;
+    high?: string;
+  };
   posterUrl: string;
   durationSec: number;
   width: number;
@@ -148,15 +155,31 @@ function normalizeSceneList(raw: unknown): BackdropLoopItem[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((x): x is Record<string, unknown> => Boolean(x && typeof x === 'object'))
-    .map((item, idx) => ({
-      id: String(item.id || `bg-${idx}`),
-      url: String(item.url || ''),
-      posterUrl: String(item.posterUrl || item.poster_url || ''),
-      durationSec: Math.max(5, Number(item.durationSec || item.duration_sec || 18)),
-      width: Number(item.width || 720),
-      height: Number(item.height || 1280),
-    }))
-    .filter((item) => Boolean(item.url || item.posterUrl));
+    .map((item, idx) => {
+      const rawUrls =
+        item.urls && typeof item.urls === 'object'
+          ? (item.urls as Record<string, unknown>)
+          : null;
+      const urls = rawUrls
+        ? {
+            low: typeof rawUrls.low === 'string' && rawUrls.low ? rawUrls.low : undefined,
+            medium:
+              typeof rawUrls.medium === 'string' && rawUrls.medium ? rawUrls.medium : undefined,
+            high: typeof rawUrls.high === 'string' && rawUrls.high ? rawUrls.high : undefined,
+          }
+        : undefined;
+      const primaryUrl = String(item.url || urls?.high || urls?.medium || urls?.low || '');
+      return {
+        id: String(item.id || `bg-${idx}`),
+        url: primaryUrl,
+        urls,
+        posterUrl: String(item.posterUrl || item.poster_url || ''),
+        durationSec: Math.max(5, Number(item.durationSec || item.duration_sec || 18)),
+        width: Number(item.width || 720),
+        height: Number(item.height || 1280),
+      };
+    })
+    .filter((item) => Boolean(item.url || item.urls?.low || item.urls?.medium || item.urls?.high || item.posterUrl));
 }
 
 function normalizeManifest(raw: unknown): BackdropManifest {
@@ -181,14 +204,56 @@ function normalizeManifest(raw: unknown): BackdropManifest {
   };
 }
 
+export function primeBackdropManifest(rawJson: unknown): BackdropManifest {
+  const parsed = normalizeManifest(rawJson);
+  cachedManifest = parsed;
+  return parsed;
+}
+
+export function getCachedBackdropManifest(): BackdropManifest | null {
+  return cachedManifest;
+}
+
+export function selectInitialBackdropTier(): BackdropQualityTier {
+  if (prefersReducedMotion() || isBackdropDataSaverActive()) return 'poster';
+  const net = adaptiveStreamService.getNetworkMetrics();
+  const et = (net.effectiveType || '').toLowerCase();
+  if (net.saveData || et === 'slow-2g' || et === '2g') return 'poster';
+  if (net.stallCountRecent >= 2 || et === '3g' || net.downlinkMbps < 2) return 'low';
+  if (net.stallCountRecent >= 1 || net.downlinkMbps < 5 || !net.isWifi) return 'medium';
+  return 'high';
+}
+
+export function stepDownBackdropTier(tier: BackdropQualityTier): BackdropQualityTier {
+  if (tier === 'high') return 'medium';
+  if (tier === 'medium') return 'low';
+  return 'poster';
+}
+
+export function resolveBackdropVideoUrl(
+  item: BackdropLoopItem | null | undefined,
+  tier: BackdropQualityTier
+): string {
+  if (!item || tier === 'poster') return '';
+  const urls = item.urls;
+  if (tier === 'low') {
+    return urls?.low || urls?.medium || item.url || urls?.high || '';
+  }
+  if (tier === 'medium') {
+    return urls?.medium || urls?.low || item.url || urls?.high || '';
+  }
+  return urls?.high || item.url || urls?.medium || urls?.low || '';
+}
+
 export async function fetchBackdropManifest(): Promise<BackdropManifest> {
   if (cachedManifest) return cachedManifest;
   if (manifestInFlight) return manifestInFlight;
 
   manifestInFlight = (async () => {
+    const fallbackUrl = `${getApiOrigin()}${CLIPS_BG_MANIFEST_FALLBACK}`;
     const urls =
       Platform.OS === 'web'
-        ? [CLIPS_BG_MANIFEST_PRIMARY, CLIPS_BG_MANIFEST_FALLBACK]
+        ? [CLIPS_BG_MANIFEST_PRIMARY, fallbackUrl]
         : [CLIPS_BG_MANIFEST_PRIMARY];
     for (const url of urls) {
       try {
@@ -333,10 +398,13 @@ export function resolveClipBackdrop(params: {
     picked = poolWithScene[(idx + 1) % poolWithScene.length];
   }
 
+  const hasVideoUrl = Boolean(
+    picked.item.url || picked.item.urls?.low || picked.item.urls?.medium || picked.item.urls?.high
+  );
   return {
     scene: picked.scene,
     item: picked.item,
-    posterOnly: posterOnly || !picked.item.url,
+    posterOnly: posterOnly || !hasVideoUrl,
     isMinimal: false,
   };
 }
@@ -367,6 +435,10 @@ export function snapClipWindowToLyricLines(
       bestStartDist = dist;
       startIdx = i;
     }
+  }
+
+  if (bestStartDist > 8) {
+    return { startSec: baseStart, endSec: baseEnd };
   }
 
   const snappedStart = Math.max(0, Number(lines[startIdx].start) || 0);

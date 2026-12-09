@@ -20,27 +20,35 @@ import {
 } from '../services/lyricsService';
 import {
   BACKDROP_SCENE_OPTIONS,
+  BackdropLoopItem,
   BackdropManifest,
+  BackdropQualityTier,
   BackdropSelection,
   ResolvedBackdrop,
   fetchBackdropManifest,
+  getCachedBackdropManifest,
   prefersReducedMotion,
+  resolveBackdropVideoUrl,
   resolveClipBackdrop,
+  selectInitialBackdropTier,
   snapClipWindowToLyricLines,
+  stepDownBackdropTier,
 } from '../services/clipBackdropService';
 import {
   LamhatClip,
+  consumePrewarmedLamhatFeed,
   fetchClipsFeedPage,
   lamhatClipToTrack,
   markSessionClipSeen,
   pinTrackToQuickPicks,
   sendLamhatEvent,
 } from '../services/phase2Service';
+import { adaptiveStreamService } from '../services/adaptiveStreamService';
 import { Track } from '../types/catalog';
 import { LAWAIH_TOKENS, TABULAR_NUMS_STYLE } from '../theme/tokens';
 import { Z_LOCAL } from '../theme/zIndex';
 import '../styles/lamhatPlayer.css';
-import { isCapacitorNative } from '../platform/detect';
+import { getApiOrigin, isCapacitorNative } from '../platform/detect';
 import {
   cancelExportJob,
   dismissExportJob,
@@ -104,22 +112,40 @@ function saveTranslationLangPref(code: string): void {
   }
 }
 
-function resolveClipStreamUrl(clip: LamhatClip, retryCount = 0): string {
+function resolveClipStreamUrl(clip: LamhatClip, attempt = 0): string {
+  const origin = getApiOrigin();
   const directCandidate = clip.r2_audio_url || clip.audio_url || '';
-  if (Platform.OS === 'web' && retryCount === 0 && directCandidate) {
+
+  // Attempt 0: Direct fast CDN / R2 audio when CORS-friendly
+  if (Platform.OS === 'web' && attempt === 0 && directCandidate) {
     try {
       const host = new URL(directCandidate).hostname.toLowerCase();
-      if (host === 'lawaihmedia.zainaxes.com') {
+      if (
+        host === 'lawaihmedia.zainaxes.com' ||
+        host.endsWith('.r2.dev') ||
+        host.endsWith('quranicaudio.com')
+      ) {
         return directCandidate;
       }
     } catch {
-      // fall through to worker stream proxy
+      // fall through to edge stream endpoint
     }
   }
-  if (Platform.OS === 'web' && clip.track_id) {
-    const base = `/api/stream/${encodeURIComponent(clip.track_id)}`;
-    return retryCount > 0 ? `${base}?retry=${retryCount}` : base;
+
+  // Attempt 0 (non-CDN) or Attempt 1: Edge-cached /api/stream/:trackId?tier=low
+  if (Platform.OS === 'web' && attempt <= 1 && clip.track_id) {
+    return `${origin}/api/stream/${encodeURIComponent(clip.track_id)}?tier=low&retry=${attempt}`;
   }
+
+  // Attempt 2: Direct media proxy fallback
+  if (Platform.OS === 'web' && directCandidate && /^https?:\/\//i.test(directCandidate)) {
+    return `${origin}/api/media?url=${encodeURIComponent(directCandidate)}`;
+  }
+
+  if (Platform.OS === 'web' && clip.track_id) {
+    return `${origin}/api/stream/${encodeURIComponent(clip.track_id)}?tier=low&retry=${attempt}`;
+  }
+
   return directCandidate;
 }
 
@@ -139,10 +165,206 @@ function resolveClipAudioUrl(rawUrl: string): string {
     ) {
       return rawUrl;
     }
-    return `/api/media?url=${encodeURIComponent(rawUrl)}`;
+    return `${getApiOrigin()}/api/media?url=${encodeURIComponent(rawUrl)}`;
   } catch {
     return rawUrl;
   }
+}
+
+const DISALLOWED_HALLUCINATION_SCRIPT_RE =
+  /[\u0A00-\u0A7F\u0400-\u04FF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF\u0E00-\u0E7F\u0530-\u058F\u10A0-\u10FF]/g;
+
+function normalizeInlineLyricsSlice(
+  inlineSlice: LamhatClip['lyrics_slice'],
+  trackId: string,
+  fallbackLang: string
+): LyricsPayload | null {
+  if (!inlineSlice || !Array.isArray(inlineSlice.lines) || inlineSlice.lines.length === 0) {
+    return null;
+  }
+
+  const rawLines = inlineSlice.lines as any[];
+  const first = rawLines[0];
+  const isV2Ms =
+    (inlineSlice as any).version === 2 ||
+    (typeof first?.s === 'number' && typeof first?.start !== 'number');
+
+  const lines: SyncedLyricLine[] = [];
+  for (let i = 0; i < rawLines.length; i += 1) {
+    const ln = rawLines[i];
+    if (!ln || typeof ln !== 'object') continue;
+    const text = String(ln.t ?? ln.text ?? '').trim();
+    if (!text) continue;
+    const start = isV2Ms
+      ? Number(ln.s ?? 0) / 1000
+      : Number(ln.start ?? ln.startSec ?? 0);
+    const rawEnd = isV2Ms
+      ? Number(ln.e ?? start * 1000 + 3500) / 1000
+      : Number(ln.end ?? ln.endSec ?? start + 3.5);
+    const end = Math.max(start + 0.2, Number.isFinite(rawEnd) ? rawEnd : start + 3.5);
+    const tr =
+      typeof ln.tr === 'string' && ln.tr.trim()
+        ? ln.tr.trim()
+        : typeof ln.translationEn === 'string' && ln.translationEn.trim()
+        ? ln.translationEn.trim()
+        : typeof ln.translation === 'string' && ln.translation.trim()
+        ? ln.translation.trim()
+        : undefined;
+    const rawWords = Array.isArray(ln.words) ? ln.words : [];
+    const words = rawWords
+      .map((w: any) => {
+        const word = String(w?.w ?? w?.word ?? '').trim();
+        const ws = isV2Ms ? Number(w?.s ?? start * 1000) / 1000 : Number(w?.start ?? start);
+        const we = isV2Ms
+          ? Number(w?.e ?? end * 1000) / 1000
+          : Number(w?.end ?? Math.max(ws + 0.15, end));
+        return { word, start: ws, end: Math.max(ws + 0.05, we) };
+      })
+      .filter((w: { word: string }) => w.word.length > 0);
+
+    lines.push({
+      start,
+      end,
+      text,
+      ...(tr ? { tr, translation: tr } : {}),
+      ...(words.length > 0 ? { words } : {}),
+    });
+  }
+
+  if (lines.length === 0) return null;
+  lines.sort((a, b) => a.start - b.start);
+
+  return {
+    status: 'ready',
+    source: (inlineSlice as any).source || 'track_lyrics',
+    track_id: trackId,
+    language: inlineSlice.language || fallbackLang,
+    script: inlineSlice.script || undefined,
+    is_rtl: Boolean(inlineSlice.is_rtl),
+    syncType: (inlineSlice as any).syncType || inlineSlice.sync_type || (lines.some((l) => l.words?.length) ? 'word' : 'line'),
+    lines,
+  } as LyricsPayload;
+}
+
+function hasReliableSyncedLyricsForWindow(
+  payload: LyricsPayload | null | undefined,
+  winStartSec: number,
+  winEndSec: number,
+  trackDurationSec?: number
+): boolean {
+  if (!payload || !Array.isArray(payload.lines) || payload.lines.length === 0) return false;
+  const status = String(payload.status || '');
+  if (
+    status === 'processing' ||
+    status === 'generating' ||
+    status === 'unavailable' ||
+    status === 'error'
+  ) {
+    return false;
+  }
+
+  // Reject static / unsynced lyrics whose timestamps are synthetic placeholders
+  const syncType = String(payload.syncType || (payload as any).sync_type || '');
+  const source = String(payload.source || '');
+  if (
+    payload.isStaticKalam ||
+    payload.isQuranFollowAlong ||
+    syncType === 'static' ||
+    source === 'supabase_static' ||
+    source === 'static' ||
+    source === 'kalam_static'
+  ) {
+    return false;
+  }
+
+  const lines = payload.lines;
+  const maxEndSec = lines.reduce(
+    (mx, ln) => Math.max(mx, Number(ln.end) || Number(ln.start) || 0),
+    0
+  );
+
+  // Reject mismatched Quran/API durations (e.g. 124s synthetic ayah timings on a 2600s Surah Yaseen file)
+  if (
+    (source === 'qdc_v4' ||
+      source === 'quran_api' ||
+      source === 'quran_verses' ||
+      source === 'quran_text') &&
+    trackDurationSec &&
+    trackDurationSec > 60 &&
+    (maxEndSec < trackDurationSec * 0.45 || maxEndSec > trackDurationSec * 1.45)
+  ) {
+    return false;
+  }
+
+  // Reject synthetic uniform-interval timings (e.g. idx * 4s or idx * 1s with zero word timings)
+  if (lines.length >= 6 && !lines.some((ln) => ln.words && ln.words.length > 0)) {
+    const firstDur = (Number(lines[0].end) || 0) - (Number(lines[0].start) || 0);
+    if (firstDur > 0 && Math.abs(firstDur - Math.round(firstDur)) < 0.001) {
+      let uniformCount = 0;
+      for (let i = 0; i < lines.length; i += 1) {
+        const s = Number(lines[i].start) || 0;
+        const e = Number(lines[i].end) || 0;
+        if (
+          Math.abs(s - Math.round(s)) < 0.001 &&
+          Math.abs(e - s - firstDur) < 0.001
+        ) {
+          uniformCount += 1;
+        }
+      }
+      if (uniformCount / lines.length >= 0.9) {
+        return false;
+      }
+    }
+  }
+
+  const wStart = Math.max(0, Number(winStartSec) || 0);
+  const wEnd = Math.max(wStart + 10, Number(winEndSec) || wStart + 25);
+
+  const windowLines = lines.filter((ln) => {
+    const s = Number(ln.start) || 0;
+    const e = Math.max(s + 0.1, Number(ln.end) || s + 3);
+    return e >= wStart - 2 && s <= wEnd + 2 && Boolean(String(ln.text || '').trim());
+  });
+
+  // Require at least one real synced line overlapping the clip playback window
+  if (windowLines.length === 0) return false;
+
+  // Reject corrupted wrong-script Whisper hallucinations (e.g., Gurmukhi/CJK/Cyrillic on Urdu/Arabic audio)
+  const combinedText = windowLines.map((ln) => ln.text).join(' ');
+  const letterCount = (combinedText.match(/\p{L}/gu) || []).length;
+  if (letterCount > 0) {
+    const badMatches = combinedText.match(DISALLOWED_HALLUCINATION_SCRIPT_RE);
+    if (badMatches && badMatches.length / letterCount >= 0.15) {
+      return false;
+    }
+  }
+
+  // Reject single stretched hallucination spanning >18s with only a handful of words
+  if (windowLines.length === 1) {
+    const only = windowLines[0];
+    const span = (Number(only.end) || 0) - (Number(only.start) || 0);
+    const wordCount = only.text.trim().split(/\s+/).filter(Boolean).length;
+    if (span > 18 && wordCount <= 5) {
+      return false;
+    }
+  }
+
+  // Reject repetitive Whisper hallucination loops (same short phrase repeated 3+ times in a row)
+  if (windowLines.length >= 3) {
+    let repeatRun = 1;
+    for (let i = 1; i < windowLines.length; i += 1) {
+      const prev = windowLines[i - 1].text.trim().toLowerCase();
+      const cur = windowLines[i].text.trim().toLowerCase();
+      if (cur && cur === prev && cur.length <= 40) {
+        repeatRun += 1;
+        if (repeatRun >= 3) return false;
+      } else {
+        repeatRun = 1;
+      }
+    }
+  }
+
+  return true;
 }
 
 function findActiveLyricLineIndex(
@@ -150,12 +372,33 @@ function findActiveLyricLineIndex(
   currentSec: number
 ): number {
   if (!payload || !payload.lines || payload.lines.length === 0) return -1;
-  for (let i = payload.lines.length - 1; i >= 0; i -= 1) {
-    if (currentSec >= payload.lines[i].start - 0.15) {
+  if (!Number.isFinite(currentSec) || currentSec < 0) return -1;
+
+  const lines = payload.lines;
+
+  // Pass 1: exact active timestamp match (iterate backwards so slight overlaps pick the newest started line)
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const start = Number(lines[i].start);
+    const end = Math.max(start + 0.2, Number(lines[i].end) || start + 3.5);
+    if (currentSec >= start - 0.15 && currentSec <= end + 0.15) {
       return i;
     }
   }
-  return 0;
+
+  // Pass 2: brief natural breath hold (<= 1.5s after line end, strictly before next line starts)
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const start = Number(lines[i].start);
+    const end = Math.max(start + 0.2, Number(lines[i].end) || start + 3.5);
+    if (currentSec > end + 0.15 && currentSec <= end + 1.5) {
+      const next = lines[i + 1];
+      if (!next || currentSec < Number(next.start) - 0.15) {
+        return i;
+      }
+    }
+  }
+
+  // Outside active speech: return -1 (NEVER fall back to line 0!)
+  return -1;
 }
 
 function formatCompactCount(n: number): string {
@@ -175,32 +418,90 @@ function buildSocialLinksFallback(shareUrl: string, title: string) {
   };
 }
 
-// Release decoded frames & buffers cleanly on off-window video elements
+// Adaptive multi-tier backdrop player (720p -> 540p -> 360p -> Ken Burns poster)
+// with strict decoder release on off-window slides (max 2 active decoders)
 const WindowedBackdropVideo: React.FC<{
-  src: string;
-  poster?: string;
+  item: BackdropLoopItem;
   isActive: boolean;
   isPlaying: boolean;
   isHiddenDoc: boolean;
-}> = ({ src, poster, isActive, isPlaying, isHiddenDoc }) => {
+  stallEpoch: number;
+}> = ({ item, isActive, isPlaying, isHiddenDoc, stallEpoch }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [tier, setTier] = useState<BackdropQualityTier>(() => selectInitialBackdropTier());
   const [fadingIn, setFadingIn] = useState(false);
+  const lastStallEpochRef = useRef(stallEpoch);
 
   useEffect(() => {
+    setTier(selectInitialBackdropTier());
+  }, [item.id]);
+
+  // Step down backdrop quality tier immediately if audio stalls on the active slide
+  useEffect(() => {
+    if (stallEpoch !== lastStallEpochRef.current) {
+      lastStallEpochRef.current = stallEpoch;
+      if (isActive) {
+        setTier((prev) => stepDownBackdropTier(prev));
+      }
+    }
+  }, [stallEpoch, isActive]);
+
+  const activeSrc = resolveBackdropVideoUrl(item, tier);
+
+  useEffect(() => {
+    if (!activeSrc) return;
     setFadingIn(true);
     const t = window.setTimeout(() => setFadingIn(false), 230);
     return () => window.clearTimeout(t);
-  }, [src]);
+  }, [activeSrc]);
 
   useEffect(() => {
     const el = videoRef.current;
-    if (!el) return;
+    if (!el || !activeSrc) return;
     if (isActive && isPlaying && !isHiddenDoc) {
       el.play().catch(() => {});
     } else {
       el.pause();
     }
-  }, [isActive, isPlaying, isHiddenDoc, src]);
+  }, [isActive, isPlaying, isHiddenDoc, activeSrc]);
+
+  // Downgrade one tier on video decode/network error or >1500ms stall without touching audio/lyrics
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el || !activeSrc || tier === 'poster') return;
+
+    let waitTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearWait = () => {
+      if (waitTimer) {
+        clearTimeout(waitTimer);
+        waitTimer = null;
+      }
+    };
+    const onWaiting = () => {
+      clearWait();
+      if (!isActive || !isPlaying || isHiddenDoc) return;
+      waitTimer = setTimeout(() => {
+        setTier((prev) => stepDownBackdropTier(prev));
+      }, 1500);
+    };
+    const onError = () => {
+      clearWait();
+      setTier((prev) => stepDownBackdropTier(prev));
+    };
+
+    el.addEventListener('waiting', onWaiting);
+    el.addEventListener('playing', clearWait);
+    el.addEventListener('canplay', clearWait);
+    el.addEventListener('error', onError);
+
+    return () => {
+      clearWait();
+      el.removeEventListener('waiting', onWaiting);
+      el.removeEventListener('playing', clearWait);
+      el.removeEventListener('canplay', clearWait);
+      el.removeEventListener('error', onError);
+    };
+  }, [activeSrc, tier, isActive, isPlaying, isHiddenDoc]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -215,14 +516,34 @@ const WindowedBackdropVideo: React.FC<{
         }
       }
     };
-  }, []);
+  }, [activeSrc]);
+
+  if (tier === 'poster' || !activeSrc) {
+    return item.posterUrl ? (
+      <img
+        key={`poster-${item.id}`}
+        src={item.posterUrl}
+        alt=""
+        aria-hidden="true"
+        className="lamhat-poster-kenburns"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          pointerEvents: 'none',
+        }}
+      />
+    ) : null;
+  }
 
   return (
     <video
       ref={videoRef}
-      key={src}
-      src={src}
-      poster={poster || undefined}
+      key={activeSrc}
+      src={activeSrc}
+      poster={item.posterUrl || undefined}
       muted
       loop
       playsInline
@@ -424,6 +745,10 @@ interface ClipSlideProps {
   onListenFullTrack: (clip: LamhatClip) => void;
   onOpenCreator: (clip: LamhatClip) => void;
   onScrub: (clip: LamhatClip, frac: number) => void;
+  isBuffering: boolean;
+  streamFailed: boolean;
+  backdropStallEpoch: number;
+  onRetryStream: () => void;
   onNativeVideoRef: (el: HTMLVideoElement | null) => void;
   onNativeTimeTick: (curSec: number, durSec: number) => void;
   onNativeAutoplayBlocked: () => void;
@@ -463,6 +788,10 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
     onListenFullTrack,
     onOpenCreator,
     onScrub,
+    isBuffering,
+    streamFailed,
+    backdropStallEpoch,
+    onRetryStream,
     onNativeVideoRef,
     onNativeTimeTick,
     onNativeAutoplayBlocked,
@@ -470,8 +799,19 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
   }) => {
     const shouldHydrateVideo = isActive || isNextSlide;
     const isNativeClip = clip.clip_source === 'native_clip';
-    const coverUri = toDisplayImageUri(
-      clip.video_poster_url || clip.artwork_url || clip.reciter_avatar_url
+    // Restrict coverUri strictly to native video clips so virtual audio clips NEVER flash track cover art
+    const coverUri = isNativeClip ? toDisplayImageUri(clip.video_poster_url) : '';
+
+    const hasReliableLyrics = useMemo(
+      () =>
+        !isNativeClip &&
+        hasReliableSyncedLyricsForWindow(
+          lyrics,
+          windowStartSec,
+          windowEndSec,
+          clip.duration_sec
+        ),
+      [isNativeClip, lyrics, windowStartSec, windowEndSec, clip.duration_sec]
     );
 
     const lyricsContainerRef = useRef<HTMLDivElement | null>(null);
@@ -479,7 +819,7 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
     const draggingScrubRef = useRef(false);
     const [scrubbingLabel, setScrubbingLabel] = useState<string | null>(null);
     const [activeLineIdx, setActiveLineIdx] = useState<number>(() =>
-      lyrics?.lines?.length ? 0 : -1
+      hasReliableLyrics ? findActiveLyricLineIndex(lyrics, windowStartSec) : -1
     );
 
     const formatScrubTime = (sec: number) => {
@@ -493,12 +833,18 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
     useEffect(() => {
       if (!isActive) {
         if (scrubberFillRef.current) scrubberFillRef.current.style.width = '0%';
-        setActiveLineIdx(lyrics?.lines?.length ? 0 : -1);
+        setActiveLineIdx(
+          hasReliableLyrics ? findActiveLyricLineIndex(lyrics, windowStartSec) : -1
+        );
         return;
       }
 
+      if (!hasReliableLyrics) {
+        setActiveLineIdx(-1);
+      }
+
       let rafId = 0;
-      let lastLine = -1;
+      let lastLine = -2;
       const span = Math.max(1, windowEndSec - windowStartSec);
 
       const syncFrame = () => {
@@ -511,7 +857,7 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
           scrubberFillRef.current.style.width = `${pct.toFixed(2)}%`;
         }
 
-        if (!isNativeClip && lyrics?.lines?.length) {
+        if (hasReliableLyrics && lyrics?.lines?.length) {
           const nextLine = findActiveLyricLineIndex(lyrics, t);
           if (nextLine !== lastLine) {
             lastLine = nextLine;
@@ -547,6 +893,7 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
       isActive,
       isPlaying,
       isHiddenDoc,
+      hasReliableLyrics,
       lyrics,
       getMediaTimeSec,
       windowStartSec,
@@ -555,15 +902,11 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
     ]);
 
     const activeLine: SyncedLyricLine | null =
-      !isNativeClip && lyrics?.lines?.length
-        ? lyrics.lines[Math.max(0, activeLineIdx)] || lyrics.lines[0]
+      hasReliableLyrics && activeLineIdx >= 0 && lyrics?.lines?.[activeLineIdx]
+        ? lyrics.lines[activeLineIdx]
         : null;
 
-    const hasReadyLyrics =
-      !isNativeClip &&
-      Boolean(activeLine) &&
-      lyrics?.status !== 'processing' &&
-      lyrics?.status !== 'unavailable';
+    const hasReadyLyrics = hasReliableLyrics && Boolean(activeLine);
 
     const primaryText = activeLine?.text || '';
     const primaryScriptClass = detectScriptClass(
@@ -700,30 +1043,13 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                   ) : null
                 ) : (
                   <WindowedBackdropVideo
-                    src={backdrop.item.url}
-                    poster={backdrop.item.posterUrl}
+                    item={backdrop.item}
                     isActive={isActive}
                     isPlaying={isPlaying}
                     isHiddenDoc={isHiddenDoc}
+                    stallEpoch={backdropStallEpoch}
                   />
                 )
-              ) : coverUri ? (
-                <img
-                  src={coverUri}
-                  alt=""
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    inset: -24,
-                    width: 'calc(100% + 48px)',
-                    height: 'calc(100% + 48px)',
-                    objectFit: 'cover',
-                    opacity: 0.22,
-                    filter: 'blur(36px) brightness(0.42)',
-                    transform: 'scale(1.1)',
-                    pointerEvents: 'none',
-                  }}
-                />
               ) : null}
 
               {/* Subtle Full-Frame Dark Cinema Vignette */}
@@ -738,6 +1064,81 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
               />
             </>
           )}
+
+          {/* Subtle 2px Ceramic Teal top buffering bar during slow seeks/stalls */}
+          {isActive && isBuffering && !streamFailed ? (
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 2,
+                backgroundColor: 'rgba(52, 136, 136, 0.22)',
+                overflow: 'hidden',
+                zIndex: Z_LOCAL.CONTENT_RAISED + 2,
+                pointerEvents: 'none',
+              }}
+            >
+              <div className="lamhat-buffer-bar" />
+            </div>
+          ) : null}
+
+          {/* Inline Retry Stream overlay if consecutive-skip circuit breaker trips */}
+          {isActive && streamFailed ? (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: Z_LOCAL.CONTENT_RAISED + 3,
+                pointerEvents: 'none',
+              }}
+            >
+              <div
+                style={{
+                  pointerEvents: 'auto',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '16px 22px',
+                  borderRadius: 14,
+                  backgroundColor: 'rgba(20, 20, 22, 0.9)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  boxShadow: '0 16px 40px rgba(0, 0, 0, 0.6)',
+                }}
+              >
+                <span style={{ fontSize: 13, fontWeight: 600, color: '#E5E5E7' }}>
+                  Audio stream temporarily unavailable
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRetryStream();
+                  }}
+                  style={{
+                    height: 34,
+                    padding: '0 18px',
+                    borderRadius: 9999,
+                    border: 'none',
+                    backgroundColor: '#348888',
+                    color: '#FFFFFF',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Retry Stream
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           {/* Soft bottom-only scrim (<= 22% height) */}
           <div
@@ -757,7 +1158,7 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
           {/* ================= MODE B: MICRO-BRANDING + SAFE-ZONE LYRICS ================= */}
           {!isNativeClip ? (
             <>
-              {/* Subtle Centered Micro-Lockup at top: 11.2% */}
+              {/* Subtle Centered Micro-Lockup at top: 11.2% using official /logo-mark.png */}
               <div
                 data-clips-brand-lockup="1"
                 style={{
@@ -769,28 +1170,27 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 6,
-                  opacity: 0.72,
+                  opacity: 0.78,
                   pointerEvents: 'none',
                   zIndex: Z_LOCAL.CONTENT_RAISED,
                 }}
               >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
+                <img
+                  src="/logo-mark.png"
+                  alt=""
                   aria-hidden="true"
-                  style={{ display: 'block', flexShrink: 0 }}
-                >
-                  <circle cx="12" cy="12" r="11" fill="#141618" stroke="rgba(229,229,231,0.55)" strokeWidth="1.5" />
-                  <path
-                    d="M9 7v10h6.5"
-                    stroke="#348888"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                  width={16}
+                  height={16}
+                  decoding="async"
+                  style={{
+                    width: 16,
+                    height: 16,
+                    objectFit: 'contain',
+                    borderRadius: 3,
+                    display: 'block',
+                    flexShrink: 0,
+                  }}
+                />
                 <span
                   style={{
                     fontSize: 12,
@@ -937,7 +1337,7 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                       </p>
                     ) : null}
                   </div>
-                ) : (
+                ) : hasReliableLyrics ? null : (
                   <div
                     style={{
                       display: 'flex',
@@ -1381,14 +1781,27 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
+  const initialPrewarmClipsRef = useRef<LamhatClip[] | null | undefined>(undefined);
+  if (initialPrewarmClipsRef.current === undefined) {
+    initialPrewarmClipsRef.current = !seedTrackId ? consumePrewarmedLamhatFeed() : null;
+  }
+  const hasInitialPrewarm = Boolean(
+    initialPrewarmClipsRef.current && initialPrewarmClipsRef.current.length > 0
+  );
+  const consumedPrewarmOnMountRef = useRef<boolean>(false);
+
   const [activeMood, setActiveMood] = useState<string>('');
   const [refreshSeed, setRefreshSeed] = useState<string>(makeSeed);
-  const [clips, setClips] = useState<LamhatClip[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [clips, setClips] = useState<LamhatClip[]>(() => initialPrewarmClipsRef.current || []);
+  const [loading, setLoading] = useState<boolean>(() => !hasInitialPrewarm);
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [autoplayMutedNotice, setAutoplayMutedNotice] = useState<boolean>(false);
+  const [isBuffering, setIsBuffering] = useState<boolean>(false);
+  const [streamFailedClipKey, setStreamFailedClipKey] = useState<string | null>(null);
+  const [streamRetryNonce, setStreamRetryNonce] = useState<number>(0);
+  const [backdropStallEpoch, setBackdropStallEpoch] = useState<number>(0);
   const [isHiddenDoc, setIsHiddenDoc] = useState<boolean>(
     typeof document !== 'undefined' ? document.hidden : false
   );
@@ -1398,7 +1811,9 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
   const [nativeDurSec, setNativeDurSec] = useState<number>(30);
   const [likesByTrackId, setLikesByTrackId] = useState<Record<string, number>>({});
   const [lyricsByKey, setLyricsByKey] = useState<Record<string, LyricsPayload>>({});
-  const [backdropManifest, setBackdropManifest] = useState<BackdropManifest | null>(null);
+  const [backdropManifest, setBackdropManifest] = useState<BackdropManifest | null>(() =>
+    getCachedBackdropManifest()
+  );
   const [backdropSelection, setBackdropSelection] = useState<BackdropSelection>('auto');
   const [translationLang, setTranslationLang] = useState<string>(loadInitialTranslationLang);
 
@@ -1430,6 +1845,10 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
   const feedContainerRef = useRef<HTMLDivElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const persistentAudioRef = useRef<HTMLAudioElement | null>(null);
+  const nextAudioRef = useRef<HTMLAudioElement | null>(null);
+  const nextAudioClipKeyRef = useRef<string | null>(null);
+  const audioLoadedClipKeyRef = useRef<string | null>(null);
+  const consecutiveSkipsRef = useRef<number>(0);
   const audioUnlockedRef = useRef<boolean>(false);
   const volumeFadeRafRef = useRef<number>(0);
   const jumpToClipRef = useRef<(idx: number) => void>(() => {});
@@ -1518,6 +1937,30 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     }
     setIsPaused(false);
     if (feedContainerRef.current) feedContainerRef.current.scrollTop = 0;
+
+    // Synchronous 0ms hydration from AppShell idle prewarm on initial mount
+    if (
+      !consumedPrewarmOnMountRef.current &&
+      !activeMood &&
+      !seedTrackId &&
+      initialPrewarmClipsRef.current &&
+      initialPrewarmClipsRef.current.length > 0
+    ) {
+      consumedPrewarmOnMountRef.current = true;
+      const warmed = initialPrewarmClipsRef.current;
+      seenClipIdsRef.current.clear();
+      warmed.forEach((c) => seenClipIdsRef.current.add(c.clip_id || c.track_id));
+      cursorRef.current = 1;
+      prefetchingRef.current = false;
+      categoryFeedCacheRef.current.set(cacheKey, { clips: warmed, nextCursor: 1 });
+      setClips(warmed);
+      setActiveIndex(0);
+      activeIndexRef.current = 0;
+      setLoading(false);
+      return () => {
+        alive = false;
+      };
+    }
 
     if (cached && cached.clips.length > 0) {
       seenClipIdsRef.current.clear();
@@ -1664,30 +2107,36 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
       return;
     }
 
-    const inlineSlice = clip.lyrics_slice;
-    const canUseInline =
-      inlineSlice &&
-      Array.isArray(inlineSlice.lines) &&
-      inlineSlice.lines.length > 0 &&
-      (translationLang === 'off' ||
-        inlineSlice.language === effectiveLyricsLang ||
-        (effectiveLyricsLang === 'en' &&
-          inlineSlice.lines.some((ln) => Boolean(ln.tr || ln.translationEn || ln.translation))));
+    const normalizedInline = normalizeInlineLyricsSlice(
+      clip.lyrics_slice,
+      activeTrackId,
+      effectiveLyricsLang
+    );
+    const hasInlineLines = Boolean(
+      normalizedInline &&
+        hasReliableSyncedLyricsForWindow(
+          normalizedInline,
+          clip.clip_start_sec,
+          clip.clip_end_sec,
+          clip.duration_sec
+        )
+    );
 
-    if (canUseInline && inlineSlice) {
-      const hydrated: LyricsPayload = {
-        status: 'ready',
-        source: 'track_lyrics',
-        track_id: activeTrackId,
-        language: inlineSlice.language || effectiveLyricsLang,
-        script: inlineSlice.script || undefined,
-        is_rtl: Boolean(inlineSlice.is_rtl),
-        sync_type: inlineSlice.sync_type || 'word',
-        lines: inlineSlice.lines,
-      } as LyricsPayload;
-      lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [lKey]: hydrated };
-      setLyricsByKey((prev) => ({ ...prev, [lKey]: hydrated }));
-      return;
+    if (hasInlineLines && normalizedInline) {
+      // Always render verified inline lyrics_slice immediately on frame 0 (never block on translation fetch)
+      lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [lKey]: normalizedInline };
+      setLyricsByKey((prev) => ({ ...prev, [lKey]: normalizedInline }));
+
+      const inlineHasRequestedTranslation =
+        translationLang === 'off' ||
+        normalizedInline.language === effectiveLyricsLang ||
+        (effectiveLyricsLang === 'en' &&
+          normalizedInline.lines.some((ln) => Boolean(ln.tr || ln.translationEn || ln.translation)));
+
+      if (inlineHasRequestedTranslation) {
+        return;
+      }
+      // Fall through to fetch translated lines in the background without clearing rendered text
     }
 
     const activeTrack = lamhatClipToTrack(clip);
@@ -1717,6 +2166,10 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                 loadActiveLyrics(attempt + 1);
               }, delayMs);
             }
+            return;
+          }
+          // Never overwrite already-rendered inline lyrics with an empty payload
+          if (hasInlineLines && (!payload.lines || payload.lines.length === 0)) {
             return;
           }
           lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [lKey]: payload };
@@ -1755,27 +2208,34 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
         continue;
       }
 
-      const inlineSlice = nextClip.lyrics_slice;
+      const normalizedNextInline = normalizeInlineLyricsSlice(
+        nextClip.lyrics_slice,
+        nextClip.track_id,
+        effectiveLyricsLang
+      );
       if (
-        inlineSlice?.lines?.length &&
-        (translationLang === 'off' ||
-          inlineSlice.language === effectiveLyricsLang ||
-          (effectiveLyricsLang === 'en' &&
-            inlineSlice.lines.some((ln) => Boolean(ln.tr || ln.translationEn || ln.translation))))
+        normalizedNextInline &&
+        hasReliableSyncedLyricsForWindow(
+          normalizedNextInline,
+          nextClip.clip_start_sec,
+          nextClip.clip_end_sec,
+          nextClip.duration_sec
+        )
       ) {
-        const hydrated: LyricsPayload = {
-          status: 'ready',
-          source: 'track_lyrics',
-          track_id: nextClip.track_id,
-          language: inlineSlice.language || effectiveLyricsLang,
-          script: inlineSlice.script || undefined,
-          is_rtl: Boolean(inlineSlice.is_rtl),
-          sync_type: inlineSlice.sync_type || 'word',
-          lines: inlineSlice.lines,
-        } as LyricsPayload;
-        lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [nextKey]: hydrated };
-        setLyricsByKey((prev) => (prev[nextKey] ? prev : { ...prev, [nextKey]: hydrated }));
-        continue;
+        lyricsByKeyRef.current = { ...lyricsByKeyRef.current, [nextKey]: normalizedNextInline };
+        setLyricsByKey((prev) =>
+          prev[nextKey] ? prev : { ...prev, [nextKey]: normalizedNextInline }
+        );
+        const hasTrans =
+          translationLang === 'off' ||
+          normalizedNextInline.language === effectiveLyricsLang ||
+          (effectiveLyricsLang === 'en' &&
+            normalizedNextInline.lines.some((ln) =>
+              Boolean(ln.tr || ln.translationEn || ln.translation)
+            ));
+        if (hasTrans) {
+          continue;
+        }
       }
 
       if (lyricsPrefetchInFlightRef.current.has(nextKey)) continue;
@@ -1840,10 +2300,18 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     }
     const lKey = `${activeClip.track_id}::${effectiveLyricsLang}`;
     const payload = lyricsByKey[lKey];
+    const safeLines = hasReliableSyncedLyricsForWindow(
+      payload,
+      activeClip.clip_start_sec,
+      activeClip.clip_end_sec,
+      activeClip.duration_sec
+    )
+      ? payload?.lines
+      : undefined;
     return snapClipWindowToLyricLines(
       activeClip.clip_start_sec,
       activeClip.clip_end_sec,
-      payload?.lines
+      safeLines
     );
   }, [activeClip, effectiveLyricsLang, lyricsByKey, nativeDurSec]);
 
@@ -1931,7 +2399,55 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     []
   );
 
-  // Core audio engine: ONE persistent <audio playsInline preload="auto"> element (zero Web Audio graph)
+  // Pre-seek slot 2 (<audio>) for slide N+1 while slide N plays (0ms swipe-to-audio)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const nextClip = clips[activeIndex + 1];
+    if (!nextClip || nextClip.clip_source === 'native_clip') return;
+
+    const nextKey = nextClip.clip_id || nextClip.track_id;
+    if (nextAudioClipKeyRef.current === nextKey && nextAudioRef.current) return;
+
+    if (!nextAudioRef.current) {
+      const preEl = document.createElement('audio');
+      preEl.setAttribute('playsinline', '');
+      preEl.setAttribute('webkit-playsinline', '');
+      (preEl as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
+      preEl.preload = 'auto';
+      nextAudioRef.current = preEl;
+    }
+
+    const preEl = nextAudioRef.current;
+    const preSrc = resolveClipStreamUrl(nextClip, 0);
+    if (!preSrc) return;
+
+    const targetStart = Math.max(0, Number(nextClip.clip_start_sec) || 0);
+    nextAudioClipKeyRef.current = nextKey;
+
+    const onPreMeta = () => {
+      if (nextAudioClipKeyRef.current !== nextKey) return;
+      if (targetStart > 0.25 && Math.abs(preEl.currentTime - targetStart) > 0.75) {
+        try {
+          preEl.currentTime = targetStart;
+        } catch {
+          // ignore pre-seek error
+        }
+      }
+    };
+
+    preEl.pause();
+    preEl.muted = true;
+    preEl.addEventListener('loadedmetadata', onPreMeta, { once: true });
+    preEl.src = preSrc;
+    preEl.load();
+
+    return () => {
+      preEl.removeEventListener('loadedmetadata', onPreMeta);
+    };
+  }, [activeIndex, clips]);
+
+  // Core 2-slot audio engine: swaps pre-seeked N+1 audio into active slot, never auto-skips on waiting/stalled,
+  // retries 3-step URL ladder (0 -> 1 -> 2), and trips a Retry Stream circuit breaker after 2 hard failures.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !activeClip) return;
 
@@ -1939,6 +2455,9 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
       window.cancelAnimationFrame(volumeFadeRafRef.current);
       volumeFadeRafRef.current = 0;
     }
+
+    setStreamFailedClipKey(null);
+    setIsBuffering(false);
 
     if (activeClip.clip_source === 'native_clip') {
       if (persistentAudioRef.current) {
@@ -1952,64 +2471,89 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
       return;
     }
 
-    const el = getOrCreatePersistentAudio();
+    const clipKey = activeClip.clip_id || activeClip.track_id;
+
+    // Instant 0ms slot swap if nextAudioRef already preloaded & pre-seeked this clip
+    let usedPreseekedSlot = false;
+    let el: HTMLAudioElement | null = null;
+    if (nextAudioRef.current && nextAudioClipKeyRef.current === clipKey) {
+      const oldActive = persistentAudioRef.current;
+      if (oldActive) oldActive.pause();
+      el = nextAudioRef.current;
+      persistentAudioRef.current = el;
+      nextAudioRef.current = oldActive;
+      nextAudioClipKeyRef.current = null;
+      usedPreseekedSlot = true;
+    } else {
+      el = getOrCreatePersistentAudio();
+    }
     if (!el) return;
 
-    const clipKey = activeClip.clip_id || activeClip.track_id;
     activeClipStartWallRef.current = Date.now();
     lastTimeUpdateWallRef.current = Date.now();
     watchAccumSecRef.current = 0;
     loopCountRef.current = 1;
 
-    let retried = false;
+    let retryAttempt = 0;
     let disposed = false;
-    let stallTimer: ReturnType<typeof setTimeout> | null = null;
+    let initialLoadTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const clearStallTimer = () => {
-      if (stallTimer) {
-        clearTimeout(stallTimer);
-        stallTimer = null;
+    const clearInitialLoadTimer = () => {
+      if (initialLoadTimer) {
+        clearTimeout(initialLoadTimer);
+        initialLoadTimer = null;
       }
+    };
+
+    const startInitialLoadTimer = () => {
+      clearInitialLoadTimer();
+      if (isPaused || isHiddenDoc) return;
+      initialLoadTimer = setTimeout(() => {
+        if (!disposed && !isPaused && !isHiddenDoc && el && el.readyState === 0) {
+          handleStreamFailure();
+        }
+      }, 12000);
     };
 
     const handleStreamFailure = () => {
-      if (disposed) return;
-      clearStallTimer();
-      if (!retried) {
-        retried = true;
-        const retrySrc = resolveClipStreamUrl(activeClip, 1);
+      if (disposed || !el) return;
+      clearInitialLoadTimer();
+      if (retryAttempt < 2) {
+        retryAttempt += 1;
+        const retrySrc = resolveClipStreamUrl(activeClip, retryAttempt);
         if (retrySrc) {
           hasStartedPlayback = false;
+          setIsBuffering(true);
           el.src = retrySrc;
           el.load();
-          startStallTimer();
+          startInitialLoadTimer();
           return;
         }
       }
-      showToast('Skipping unavailable stream');
-      if (activeIndexRef.current + 1 < clipsLengthRef.current) {
+      setIsBuffering(false);
+      consecutiveSkipsRef.current += 1;
+      if (
+        consecutiveSkipsRef.current < 2 &&
+        activeIndexRef.current + 1 < clipsLengthRef.current
+      ) {
+        showToast('Skipping unavailable stream');
         jumpToClipRef.current(activeIndexRef.current + 1);
+      } else {
+        setStreamFailedClipKey(clipKey);
       }
     };
 
-    const startStallTimer = () => {
-      clearStallTimer();
-      if (isPaused || isHiddenDoc) return;
-      stallTimer = setTimeout(() => {
-        if (!disposed && !isPaused && !isHiddenDoc) {
-          handleStreamFailure();
-        }
-      }, 6000);
-    };
-
-    const src = resolveClipStreamUrl(activeClip, 0);
-    el.pause();
     el.muted = isMuted;
     el.playbackRate = 1.0;
-    if (src) {
-      el.src = src;
+    if (!usedPreseekedSlot) {
+      const src = resolveClipStreamUrl(activeClip, 0);
+      el.pause();
+      if (src) {
+        el.src = src;
+      }
     }
     audioRef.current = el;
+    audioLoadedClipKeyRef.current = clipKey;
 
     const triggerFadeIn = () => {
       if (isMuted) {
@@ -2060,6 +2604,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
 
     const onLoadedMetadata = () => {
       if (disposed) return;
+      clearInitialLoadTimer();
       const alreadyAtStart = ensureSeekedToStart();
       if (alreadyAtStart && el.readyState >= 3) {
         startPlaybackWithFallback();
@@ -2068,7 +2613,8 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
 
     const onCanPlayOrSeeked = () => {
       if (disposed) return;
-      clearStallTimer();
+      clearInitialLoadTimer();
+      setIsBuffering(false);
       if (!hasStartedPlayback) {
         // Re-verify seek position before starting audio so we never play a 0:00 blip
         if (!ensureSeekedToStart()) return;
@@ -2077,13 +2623,24 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     };
 
     const onPlaying = () => {
-      clearStallTimer();
+      clearInitialLoadTimer();
+      consecutiveSkipsRef.current = 0;
+      setIsBuffering(false);
+      setStreamFailedClipKey(null);
     };
-    const onWaitingOrStalled = () => startStallTimer();
+
+    // Never auto-skip on waiting/stalled: show subtle Ceramic Teal top bar + step down backdrop tier
+    const onWaitingOrStalled = () => {
+      if (disposed || isPaused || isHiddenDoc) return;
+      setIsBuffering(true);
+      adaptiveStreamService.recordStall();
+      setBackdropStallEpoch((n) => n + 1);
+    };
+
     const onError = () => handleStreamFailure();
 
     const onTimeUpdate = () => {
-      clearStallTimer();
+      clearInitialLoadTimer();
       const t = el.currentTime;
       const win = activeWindowRef.current;
       const span = Math.max(15, win.endSec - win.startSec);
@@ -2154,13 +2711,23 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     el.addEventListener('error', onError);
     el.addEventListener('timeupdate', onTimeUpdate);
 
-    startStallTimer();
-    // Do NOT call el.play() before loadedmetadata + seek to startSec completes (prevents 0:00 audio blip)
-    el.load();
+    if (usedPreseekedSlot && el.readyState >= 2) {
+      if (ensureSeekedToStart()) {
+        startPlaybackWithFallback();
+      }
+    } else if (usedPreseekedSlot) {
+      setIsBuffering(true);
+      startInitialLoadTimer();
+    } else {
+      setIsBuffering(true);
+      startInitialLoadTimer();
+      // Do NOT call el.play() before loadedmetadata + seek to startSec completes (prevents 0:00 audio blip)
+      el.load();
+    }
 
     return () => {
       disposed = true;
-      clearStallTimer();
+      clearInitialLoadTimer();
       el.removeEventListener('loadedmetadata', onLoadedMetadata);
       el.removeEventListener('seeked', onCanPlayOrSeeked);
       el.removeEventListener('canplay', onCanPlayOrSeeked);
@@ -2172,7 +2739,13 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
       el.pause();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeClip?.clip_id || activeClip?.track_id]);
+  }, [activeClip?.clip_id || activeClip?.track_id, streamRetryNonce]);
+
+  const handleRetryStream = useCallback(() => {
+    consecutiveSkipsRef.current = 0;
+    setStreamFailedClipKey(null);
+    setStreamRetryNonce((n) => n + 1);
+  }, []);
 
   // Sync play/pause & mute on active persistent audio element
   useEffect(() => {
@@ -2214,6 +2787,13 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
         persistentAudioRef.current.removeAttribute('src');
         persistentAudioRef.current.load();
         persistentAudioRef.current = null;
+      }
+      if (nextAudioRef.current) {
+        nextAudioRef.current.pause();
+        nextAudioRef.current.removeAttribute('src');
+        nextAudioRef.current.load();
+        nextAudioRef.current = null;
+        nextAudioClipKeyRef.current = null;
       }
       audioRef.current = null;
       if (nativeVideoRef.current) {
@@ -2682,10 +3262,28 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
   );
 
   const getMediaTimeSec = useCallback(() => {
-    if (activeClipRef.current?.clip_source === 'native_clip') {
+    const clip = activeClipRef.current;
+    if (clip?.clip_source === 'native_clip') {
       return nativeVideoRef.current?.currentTime ?? 0;
     }
-    return audioRef.current?.currentTime ?? activeWindowRef.current.startSec;
+    const win = activeWindowRef.current;
+    const el = audioRef.current;
+    const activeKey = clip ? clip.clip_id || clip.track_id : null;
+    if (
+      !el ||
+      !activeKey ||
+      audioLoadedClipKeyRef.current !== activeKey ||
+      el.readyState < 2 ||
+      el.seeking
+    ) {
+      return win.startSec;
+    }
+    const cur = el.currentTime;
+    // Never expose pre-seek 0:00 timestamp while audio is still seeking into a mid-track clip window
+    if (win.startSec > 0.5 && cur < win.startSec - 2.0) {
+      return win.startSec;
+    }
+    return cur;
   }, []);
 
   const handleOpenBackdropMenu = useCallback(() => setBackdropSheetOpen(true), []);
@@ -3084,6 +3682,12 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                 onListenFullTrack={handleConvertToFullTrack}
                 onOpenCreator={handleOpenCreator}
                 onScrub={handleScrubClip}
+                isBuffering={isActiveSlide && isBuffering}
+                streamFailed={
+                  isActiveSlide && streamFailedClipKey === (clip.clip_id || clip.track_id)
+                }
+                backdropStallEpoch={backdropStallEpoch}
+                onRetryStream={handleRetryStream}
                 onNativeVideoRef={handleNativeVideoRef}
                 onNativeTimeTick={handleNativeTimeTick}
                 onNativeAutoplayBlocked={handleNativeAutoplayBlocked}

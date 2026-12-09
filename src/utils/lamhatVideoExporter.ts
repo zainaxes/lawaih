@@ -178,9 +178,9 @@ export async function exportQuoteCardPng(opts: {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Could not acquire 2D canvas context');
 
-  const [posterImg, coverImg] = await Promise.all([
+  const [posterImg, logoImg] = await Promise.all([
     loadImageSafe(opts.backdropPosterUrl),
-    loadImageSafe(opts.clip.artwork_url),
+    loadImageSafe('/logo-mark.png'),
   ]);
 
   const startSec = Number(opts.clip.clip_start_sec || 0);
@@ -196,7 +196,7 @@ export async function exportQuoteCardPng(opts: {
     elapsedSec: 0,
     renderDurationSec: durSec,
     backdropPosterImg: posterImg,
-    coverImg,
+    logoImg,
     lyrics: opts.lyrics,
     activeCaption: opts.activeCaption,
     showTranslation: opts.showTranslation ?? true,
@@ -264,9 +264,9 @@ export async function exportLamhatClipVideo(
     return exportQuoteCardPng(opts);
   }
 
-  const [posterImg, coverImg] = await Promise.all([
+  const [posterImg, logoImg] = await Promise.all([
     loadImageSafe(opts.backdropPosterUrl),
-    loadImageSafe(opts.clip.artwork_url),
+    loadImageSafe('/logo-mark.png'),
   ]);
 
   const startSec = Math.max(0, Number(opts.clip.clip_start_sec || 0));
@@ -393,7 +393,7 @@ export async function exportLamhatClipVideo(
         elapsedSec,
         renderDurationSec: durationSec,
         backdropPosterImg: posterImg,
-        coverImg,
+        logoImg,
         lyrics: opts.lyrics,
         activeCaption: opts.activeCaption,
         showTranslation: opts.showTranslation ?? true,

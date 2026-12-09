@@ -564,7 +564,7 @@ export async function exportFastWebCodecsMp4(opts: FastExportInput): Promise<{
 
   onProgress?.(0.05);
 
-  const [videoConfig, audioResult, bgPosterBitmap, coverBitmap] = await Promise.all([
+  const [videoConfig, audioResult, bgPosterBitmap, logoBitmap] = await Promise.all([
     selectSupportedVideoConfig(W, H, FPS, 3_000_000),
     decodeClipAudioSlice({
       audioUrl,
@@ -575,7 +575,7 @@ export async function exportFastWebCodecsMp4(opts: FastExportInput): Promise<{
       signal,
     }),
     fetchImageBitmap(backdropPosterUrl, signal),
-    fetchImageBitmap(clip.artwork_url || clip.reciter_avatar_url, signal),
+    fetchImageBitmap('/logo-mark.png', signal),
     ensureClipFontsLoaded({ clip, lyrics, activeCaption, translationLang }),
   ]);
 
@@ -717,7 +717,7 @@ export async function exportFastWebCodecsMp4(opts: FastExportInput): Promise<{
         renderDurationSec: durationSec,
         backdropVideo: bgVideoEl,
         backdropPosterImg: bgPosterBitmap,
-        coverImg: coverBitmap,
+        logoImg: logoBitmap,
         lyrics,
         activeCaption,
         showTranslation,
@@ -758,7 +758,7 @@ export async function exportFastWebCodecsMp4(opts: FastExportInput): Promise<{
       bgVideoEl.load();
     }
     bgPosterBitmap?.close?.();
-    coverBitmap?.close?.();
+    logoBitmap?.close?.();
   }
 
   const { buffer } = muxer.target;

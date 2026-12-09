@@ -10,6 +10,7 @@
 
 import { Platform } from 'react-native';
 import { telemetryService } from './telemetryService';
+import { getApiOrigin } from '../platform/detect';
 
 export interface ConnectDevice {
   id: string;
@@ -46,7 +47,7 @@ export interface ConnectHandlers {
 }
 
 const DEVICE_ID_KEY = 'lawaih_connect_device_id_v1';
-const API_BASE = Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
+const API_BASE = getApiOrigin();
 
 function detectDeviceMeta(): { id: string; name: string; type: ConnectDevice['type'] } {
   let id = '';

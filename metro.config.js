@@ -359,6 +359,87 @@ function tryServePublicFile(cleanPath, res) {
   }
 }
 
+const LIVE_API_ORIGIN = 'https://lawaih.zainaxes.com';
+
+async function readReqBodyBuffer(req) {
+  const chunks = [];
+  for await (const chunk of req) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return chunks.length > 0 ? Buffer.concat(chunks) : undefined;
+}
+
+async function handleDevLiveApiProxy(req, res) {
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, HEAD, POST, PATCH, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Lawaih-User, Range, If-Range',
+    });
+    res.end();
+    return true;
+  }
+
+  const targetUrl = `${LIVE_API_ORIGIN}${req.url}`;
+  const fwdHeaders = {};
+  for (const key of ['range', 'if-range', 'authorization', 'x-lawaih-user', 'accept', 'content-type']) {
+    if (req.headers[key]) fwdHeaders[key] = req.headers[key];
+  }
+  fwdHeaders['user-agent'] = 'LawaihDevProxy/1.0';
+
+  const method = (req.method || 'GET').toUpperCase();
+  const body = method !== 'GET' && method !== 'HEAD' ? await readReqBodyBuffer(req) : undefined;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const upstream = await fetch(targetUrl, {
+      method,
+      headers: fwdHeaders,
+      body,
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    const outHeaders = {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges',
+    };
+    for (const h of [
+      'content-type',
+      'content-length',
+      'content-range',
+      'accept-ranges',
+      'cache-control',
+      'etag',
+      'last-modified',
+    ]) {
+      const val = upstream.headers.get(h);
+      if (val) outHeaders[h] = val;
+    }
+
+    res.writeHead(upstream.status, outHeaders);
+    if (method === 'HEAD' || upstream.status === 204 || !upstream.body) {
+      res.end();
+      return true;
+    }
+
+    const nodeStream = Readable.fromWeb(upstream.body);
+    nodeStream.on('error', () => {
+      if (!res.writableEnded) res.end();
+    });
+    res.on('close', () => {
+      nodeStream.destroy();
+    });
+    nodeStream.pipe(res);
+    return true;
+  } catch {
+    clearTimeout(timer);
+    return false;
+  }
+}
+
 config.server = {
   ...config.server,
   enhanceMiddleware: (metroMiddleware) => {
@@ -388,20 +469,42 @@ config.server = {
         });
         return;
       }
+      if (
+        req.url &&
+        (req.url.startsWith('/api/clips/') ||
+          req.url.startsWith('/api/lamhat/') ||
+          req.url.startsWith('/api/stream/'))
+      ) {
+        handleDevLiveApiProxy(req, res)
+          .then((ok) => {
+            if (!ok && !res.headersSent) {
+              sendJson(res, 502, { error: 'Live API proxy unavailable' });
+            }
+          })
+          .catch(() => {
+            if (!res.headersSent) sendJson(res, 502, { error: 'Live API proxy error' });
+          });
+        return;
+      }
       if (req.url && req.url.startsWith('/api/lyrics/')) {
-        const parsedReqUrl = new URL(req.url, 'http://localhost:3000');
-        const trackId = decodeURIComponent(
-          parsedReqUrl.pathname.replace(/^\/api\/lyrics\//, '').split('/')[0] || ''
-        );
-        handleDevLyricsRequest(
-          req,
-          res,
-          trackId,
-          parsedReqUrl,
-          (url) => Boolean(parseAllowlistedUrl(url, ALLOWED_MEDIA_HOST_SUFFIXES))
-        ).catch(() => {
-          if (!res.headersSent) sendJson(res, 500, { error: 'Lyrics engine error' });
-        });
+        handleDevLiveApiProxy(req, res)
+          .then((ok) => {
+            if (ok) return;
+            const parsedReqUrl = new URL(req.url, 'http://localhost:3000');
+            const trackId = decodeURIComponent(
+              parsedReqUrl.pathname.replace(/^\/api\/lyrics\//, '').split('/')[0] || ''
+            );
+            return handleDevLyricsRequest(
+              req,
+              res,
+              trackId,
+              parsedReqUrl,
+              (url) => Boolean(parseAllowlistedUrl(url, ALLOWED_MEDIA_HOST_SUFFIXES))
+            );
+          })
+          .catch(() => {
+            if (!res.headersSent) sendJson(res, 500, { error: 'Lyrics engine error' });
+          });
         return;
       }
       if (

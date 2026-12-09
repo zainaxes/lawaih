@@ -11,8 +11,9 @@
 import { Platform } from 'react-native';
 import { Track } from '../types/catalog';
 import { telemetryService } from './telemetryService';
+import { getApiOrigin } from '../platform/detect';
 
-const API_BASE = Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
+const API_BASE = getApiOrigin();
 
 export type HalqahTemplateType =
   | 'custom'

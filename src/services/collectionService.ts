@@ -2,8 +2,9 @@ import { Platform } from 'react-native';
 import { Book, CustomPlaylist, LiveStream, Reciter, Release, Track } from '../types/catalog';
 import { getActorId } from './exploreAndPlaylistService';
 import { cleanTrackTitle } from './artworkResolver';
+import { getApiOrigin } from '../platform/detect';
 
-const API_BASE = Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
+const API_BASE = getApiOrigin();
 
 export type CollectionBucket =
   | 'liked_track'

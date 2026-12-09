@@ -2,8 +2,9 @@ import { Platform } from 'react-native';
 import { Track } from '../types/catalog';
 import { telemetryService } from './telemetryService';
 import { isExcludedScholar, isQuarantinedTrackTitle } from '../utils/catalogHygiene';
+import { getApiOrigin } from '../platform/detect';
 
-const API_BASE = Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
+const API_BASE = getApiOrigin();
 const PINNED_QUICK_PICKS_KEY = 'lawaih_lamhat_pinned_picks_v1';
 
 export interface LamhatClip {
@@ -457,37 +458,7 @@ export async function fetchClipsFeedPage(options: {
       if (typeof data?.next_cursor === 'number') nextCursor = data.next_cursor;
       if (typeof data?.has_more === 'boolean') hasMore = data.has_more;
       if (Array.isArray(data?.clips) && data.clips.length > 0) {
-        serverClips = (data.clips as LamhatClip[])
-          .filter(
-            (c) =>
-              !isQuarantinedTrackTitle(c.title) &&
-              !isExcludedScholar(c.reciter_name, c.reciter_slug)
-          )
-          .map((c) => {
-            const isNative = c.clip_source === 'native_clip' || (c.media_type === 'video' && Boolean(c.video_url));
-            const isLegacyFixed =
-              !isNative && Number(c.clip_start_sec) === 24 && Number(c.clip_end_sec) === 54;
-            const win = isLegacyFixed
-              ? computeClipPeakWindow(c.track_id, c.duration_sec, c.category_slug, cursor % 4)
-              : null;
-            const cleanTitle = cleanClipTitle(c.title);
-            return {
-              ...c,
-              clip_id: c.clip_id || c.track_id,
-              title: cleanTitle,
-              caption_preview: cleanClipTitle(c.caption_preview || cleanTitle),
-              media_type: isNative ? 'video' : (c.media_type || 'audio'),
-              clip_source: isNative ? 'native_clip' : 'virtual_extract',
-              source_track_id: isNative ? null : (c.source_track_id || c.track_id),
-              video_url: c.video_url || null,
-              video_poster_url: c.video_poster_url || c.artwork_url || null,
-              clip_start_sec: isNative ? 0 : (win ? win.start : c.clip_start_sec),
-              clip_end_sec: isNative
-                ? Math.max(1, Math.min(45, Number(c.duration_sec) || 30))
-                : (win ? win.end : c.clip_end_sec),
-              deep_link: `https://lawaih.zainaxes.com/clips/${encodeURIComponent(c.track_id)}`,
-            };
-          });
+        serverClips = normalizeServerClips(data.clips as LamhatClip[], cursor);
       }
     }
   } catch {
@@ -556,6 +527,52 @@ let prewarmedLamhatAt = 0;
 let prewarmInFlight: Promise<void> | null = null;
 const prewarmedAudioByTrackId = new Map<string, HTMLAudioElement>();
 
+function normalizeServerClips(rawClips: LamhatClip[], cursor = 0): LamhatClip[] {
+  return rawClips
+    .filter(
+      (c) =>
+        Boolean(c && c.track_id) &&
+        !isQuarantinedTrackTitle(c.title) &&
+        !isExcludedScholar(c.reciter_name, c.reciter_slug)
+    )
+    .map((c) => {
+      const isNative =
+        c.clip_source === 'native_clip' || (c.media_type === 'video' && Boolean(c.video_url));
+      const isLegacyFixed =
+        !isNative && Number(c.clip_start_sec) === 24 && Number(c.clip_end_sec) === 54;
+      const win = isLegacyFixed
+        ? computeClipPeakWindow(c.track_id, c.duration_sec, c.category_slug, cursor % 4)
+        : null;
+      const cleanTitle = cleanClipTitle(c.title);
+      return {
+        ...c,
+        clip_id: c.clip_id || c.track_id,
+        title: cleanTitle,
+        caption_preview: cleanClipTitle(c.caption_preview || cleanTitle),
+        media_type: isNative ? 'video' : (c.media_type || 'audio'),
+        clip_source: isNative ? 'native_clip' : 'virtual_extract',
+        source_track_id: isNative ? null : (c.source_track_id || c.track_id),
+        video_url: c.video_url || null,
+        video_poster_url: c.video_poster_url || c.artwork_url || null,
+        clip_start_sec: isNative ? 0 : (win ? win.start : c.clip_start_sec),
+        clip_end_sec: isNative
+          ? Math.max(1, Math.min(45, Number(c.duration_sec) || 30))
+          : (win ? win.end : c.clip_end_sec),
+        deep_link: `https://lawaih.zainaxes.com/clips/${encodeURIComponent(c.track_id)}`,
+      };
+    });
+}
+
+export function primeClipsFeedCache(rawClips: unknown[]): LamhatClip[] {
+  if (!Array.isArray(rawClips) || rawClips.length === 0) return [];
+  const normalized = normalizeServerClips(rawClips as LamhatClip[], 0);
+  if (normalized.length > 0) {
+    prewarmedLamhatClips = normalized;
+    prewarmedLamhatAt = Date.now();
+  }
+  return normalized;
+}
+
 function resolveWarmAudioUrl(rawUrl: string): string {
   if (!rawUrl || Platform.OS !== 'web') return rawUrl;
   if (rawUrl.startsWith('/') || rawUrl.startsWith('blob:')) return rawUrl;
@@ -571,7 +588,7 @@ function resolveWarmAudioUrl(rawUrl: string): string {
     ) {
       return rawUrl;
     }
-    return `/api/media?url=${encodeURIComponent(rawUrl)}`;
+    return `${getApiOrigin()}/api/media?url=${encodeURIComponent(rawUrl)}`;
   } catch {
     return rawUrl;
   }

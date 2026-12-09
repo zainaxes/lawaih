@@ -1,6 +1,7 @@
 import type { LyricsPayload, SyncedLyricLine, SyncedWord } from '../services/lyricsService';
 import type { LamhatClip } from '../services/phase2Service';
 import { formatShortClipTitle } from '../utils/clipTitleFormat';
+import { getApiOrigin } from '../platform/detect';
 
 export type Any2DContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -20,7 +21,7 @@ export function toSameOriginOrCorsUrl(rawUrl?: string | null): string {
   } catch {
     // fallback to proxy
   }
-  return `/api/media?url=${encodeURIComponent(rawUrl)}`;
+  return `${getApiOrigin()}/api/media?url=${encodeURIComponent(rawUrl)}`;
 }
 
 export function toImageCorsUrl(rawUrl?: string | null): string {
@@ -39,7 +40,7 @@ export function toImageCorsUrl(rawUrl?: string | null): string {
   } catch {
     // fallback to proxy
   }
-  return `/api/img?url=${encodeURIComponent(rawUrl)}`;
+  return `${getApiOrigin()}/api/img?url=${encodeURIComponent(rawUrl)}`;
 }
 
 export function isUrduText(sample: string, lang?: string | null, script?: string | null): boolean {
@@ -94,12 +95,38 @@ export function findLineAtSec(
   sec: number
 ): SyncedLyricLine | null {
   if (!payload?.lines?.length) return null;
-  for (let i = payload.lines.length - 1; i >= 0; i -= 1) {
-    if (sec >= payload.lines[i].start - 0.15) {
-      return payload.lines[i];
+  if (!Number.isFinite(sec) || sec < 0) return null;
+  if (
+    payload.isStaticKalam ||
+    payload.isQuranFollowAlong ||
+    payload.syncType === 'static' ||
+    (payload as any).sync_type === 'static' ||
+    payload.status === 'processing' ||
+    payload.status === 'generating' ||
+    payload.status === 'unavailable'
+  ) {
+    return null;
+  }
+
+  const lines = payload.lines;
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const start = Number(lines[i].start);
+    const end = Math.max(start + 0.2, Number(lines[i].end) || start + 3.5);
+    if (sec >= start - 0.15 && sec <= end + 0.15) {
+      return lines[i];
     }
   }
-  return payload.lines[0];
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const start = Number(lines[i].start);
+    const end = Math.max(start + 0.2, Number(lines[i].end) || start + 3.5);
+    if (sec > end + 0.15 && sec <= end + 1.2) {
+      const next = lines[i + 1];
+      if (!next || sec < Number(next.start) - 0.15) {
+        return lines[i];
+      }
+    }
+  }
+  return null;
 }
 
 function drawRoundedRect(
@@ -201,53 +228,55 @@ function setCanvasTextSpacing(
   }
 }
 
-function drawTopMicroLockup(ctx: Any2DContext, W: number, H: number) {
+function drawTopMicroLockup(
+  ctx: Any2DContext,
+  W: number,
+  H: number,
+  logoImg?: HTMLImageElement | ImageBitmap | null
+) {
   const scale = W / 1080;
   ctx.save();
   const centerY = H * 0.112;
-  const markSize = Math.round(30 * scale);
+  const markSize = Math.round(32 * scale);
   const text = 'Lawaih';
   const fontPx = Math.round(26 * scale);
   ctx.font = `500 ${fontPx}px "Plus Jakarta Sans", system-ui, sans-serif`;
   setCanvasTextSpacing(ctx, `${(fontPx * 0.06).toFixed(1)}px`, '0px');
   const textW = ctx.measureText(text).width;
   const gap = Math.round(12 * scale);
-  const totalW = markSize + gap + textW;
+  const hasLogo = Boolean(logoImg && logoImg.width > 0 && logoImg.height > 0);
+  const totalW = hasLogo ? markSize + gap + textW : textW;
   const startX = (W - totalW) / 2;
-  const cx = startX + markSize / 2;
-  const cy = centerY;
-  const r = markSize / 2;
 
-  ctx.globalAlpha = 0.72;
+  ctx.globalAlpha = 0.78;
   ctx.shadowColor = 'rgba(0, 0, 0, 0.82)';
   ctx.shadowBlur = Math.round(14 * scale);
   ctx.shadowOffsetX = 0;
   ctx.shadowOffsetY = Math.round(2 * scale);
 
-  ctx.save();
-  ctx.fillStyle = '#141618';
-  ctx.strokeStyle = 'rgba(229, 229, 231, 0.55)';
-  ctx.lineWidth = Math.max(1.2, 2 * scale);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.strokeStyle = '#348888';
-  ctx.lineWidth = Math.max(1.6, 2.8 * scale);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(cx - r * 0.25, cy - r * 0.42);
-  ctx.lineTo(cx - r * 0.25, cy + r * 0.42);
-  ctx.lineTo(cx + r * 0.32, cy + r * 0.42);
-  ctx.stroke();
-  ctx.restore();
+  if (hasLogo && logoImg) {
+    try {
+      const lw = logoImg.width;
+      const lh = logoImg.height;
+      const fit = Math.min(markSize / lw, markSize / lh);
+      const dw = lw * fit;
+      const dh = lh * fit;
+      const dx = startX + (markSize - dw) / 2;
+      const dy = centerY - dh / 2;
+      ctx.save();
+      drawRoundedRect(ctx, startX, centerY - markSize / 2, markSize, markSize, Math.round(6 * scale));
+      ctx.clip();
+      ctx.drawImage(logoImg, dx, dy, dw, dh);
+      ctx.restore();
+    } catch {
+      // ignore logo draw error
+    }
+  }
 
   ctx.fillStyle = '#E5E5E7';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, startX + markSize + gap, centerY);
+  ctx.fillText(text, hasLogo ? startX + markSize + gap : startX, centerY);
   ctx.restore();
 }
 
@@ -261,6 +290,7 @@ export interface DrawClipFrameOptions {
   renderDurationSec: number;
   backdropVideo?: HTMLVideoElement | null;
   backdropPosterImg?: HTMLImageElement | ImageBitmap | null;
+  logoImg?: HTMLImageElement | ImageBitmap | null;
   coverImg?: HTMLImageElement | ImageBitmap | null;
   lyrics?: LyricsPayload | null;
   activeCaption?: string | null;
@@ -280,6 +310,7 @@ export function drawClipFrame(opts: DrawClipFrameOptions): void {
     renderDurationSec,
     backdropVideo = null,
     backdropPosterImg = null,
+    logoImg = null,
     coverImg = null,
     lyrics,
     activeCaption,
@@ -288,7 +319,7 @@ export function drawClipFrame(opts: DrawClipFrameOptions): void {
     freqData,
   } = opts;
 
-  // 1. Base Obsidian Black + Stock Backdrop Loop / Poster / Blurred Cover Art
+  // 1. Base Obsidian Black + Stock Backdrop Loop / Poster (never flash track cover photos)
   ctx.fillStyle = '#0A0B0C';
   ctx.fillRect(0, 0, W, H);
 
@@ -321,23 +352,6 @@ export function drawClipFrame(opts: DrawClipFrameOptions): void {
     }
   }
 
-  if (!drewBackdrop && coverImg) {
-    try {
-      const cw = coverImg.width || W;
-      const ch = coverImg.height || H;
-      ctx.save();
-      ctx.globalAlpha = 0.24;
-      ctx.filter = 'blur(36px) brightness(0.45)';
-      const bgScale = Math.max(W / cw, H / ch) * 1.12;
-      const bw = cw * bgScale;
-      const bh = ch * bgScale;
-      ctx.drawImage(coverImg, (W - bw) / 2, (H - bh) / 2, bw, bh);
-      ctx.restore();
-    } catch {
-      // ignore
-    }
-  }
-
   // 2. Dark Cinema Vignette (rgba(10,11,12,0.46)) + bottom scrim
   ctx.fillStyle = 'rgba(10, 11, 12, 0.46)';
   ctx.fillRect(0, 0, W, H);
@@ -349,7 +363,7 @@ export function drawClipFrame(opts: DrawClipFrameOptions): void {
   ctx.fillRect(0, H * 0.78, W, H * 0.22);
 
   // 3. Top Safe-Zone [Lawaih Icon] Lawaih micro-lockup
-  drawTopMicroLockup(ctx, W, H);
+  drawTopMicroLockup(ctx, W, H, logoImg);
 
   // 4. Universal Safe-Zone Container (1080x1920 reference)
   const scale = W / 1080;
@@ -525,8 +539,21 @@ export function drawClipFrame(opts: DrawClipFrameOptions): void {
       const dh = ch * sc;
       ctx.drawImage(coverImg, artX + (artSize - dw) / 2, artY + (artSize - dh) / 2, dw, dh);
     } else {
-      ctx.fillStyle = '#141416';
+      ctx.fillStyle = 'rgba(20, 20, 22, 0.86)';
       ctx.fillRect(artX, artY, artSize, artSize);
+      if (logoImg && logoImg.width > 0 && logoImg.height > 0) {
+        const iconSize = Math.round(artSize * 0.42);
+        const fit = Math.min(iconSize / logoImg.width, iconSize / logoImg.height);
+        const dw = logoImg.width * fit;
+        const dh = logoImg.height * fit;
+        ctx.drawImage(
+          logoImg,
+          artX + (artSize - dw) / 2,
+          artY + (artSize - dh) / 2,
+          dw,
+          dh
+        );
+      }
     }
     ctx.restore();
 

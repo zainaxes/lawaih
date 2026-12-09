@@ -62,7 +62,9 @@ import { connectService } from '../services/connectService';
 import { mediaSessionController } from '../services/mediaSessionController';
 import { mediaEngine } from '../services/mediaEngine';
 import { offlineAutoCache } from '../services/offlineAutoCache';
-import { prewarmLamhatFirstClip } from '../services/phase2Service';
+import { prewarmLamhatFirstClip, primeClipsFeedCache } from '../services/phase2Service';
+import { primeBackdropManifest } from '../services/clipBackdropService';
+import { getApiOrigin } from '../platform/detect';
 import { recommendationSdk } from '../services/recommendationSdk';
 
 import { HomeScreen } from '../screens/HomeScreen';
@@ -195,26 +197,33 @@ export const AppShell: React.FC = () => {
 
     const runPrewarm = async () => {
       try {
+        const origin = getApiOrigin();
         const [feedRes, manifestRes] = await Promise.all([
-          fetch('/api/clips/feed?limit=6').catch(() => null),
+          fetch(`${origin}/api/clips/feed?limit=6`).catch(() => null),
           fetch('https://lawaihmedia.zainaxes.com/clips-bg/manifest.json').catch(() => null),
         ]);
         const feedData = feedRes && feedRes.ok ? await feedRes.json() : null;
         const manifestData = manifestRes && manifestRes.ok ? await manifestRes.json() : null;
-        const firstClip = Array.isArray(feedData?.clips) ? feedData.clips[0] : null;
+        const normalizedManifest = manifestData ? primeBackdropManifest(manifestData) : null;
+        const normalizedClips = Array.isArray(feedData?.clips)
+          ? primeClipsFeedCache(feedData.clips)
+          : [];
+        const firstClip = normalizedClips[0] || null;
         const firstPoster =
-          manifestData?.madinah?.[0]?.posterUrl ||
-          manifestData?.makkah?.[0]?.posterUrl ||
-          manifestData?.nature?.[0]?.posterUrl ||
-          firstClip?.artwork_url;
+          normalizedManifest?.madinah?.[0]?.posterUrl ||
+          normalizedManifest?.makkah?.[0]?.posterUrl ||
+          normalizedManifest?.nature?.[0]?.posterUrl ||
+          '';
         if (firstPoster) {
           const img = new window.Image();
           img.src = firstPoster;
         }
         if (firstClip?.track_id) {
-          const tMs = Math.round((Number(firstClip.clip_start_sec) || 0) * 1000);
-          fetch(`/api/lyrics/${encodeURIComponent(firstClip.track_id)}?lang=en&t_ms=${tMs}`).catch(() => {});
-          fetch(`/api/stream/${encodeURIComponent(firstClip.track_id)}`, {
+          if (!firstClip.lyrics_slice?.lines?.length) {
+            const tMs = Math.round((Number(firstClip.clip_start_sec) || 0) * 1000);
+            fetch(`${origin}/api/lyrics/${encodeURIComponent(firstClip.track_id)}?lang=en&t_ms=${tMs}`).catch(() => {});
+          }
+          fetch(`${origin}/api/stream/${encodeURIComponent(firstClip.track_id)}?tier=low`, {
             headers: { Range: 'bytes=0-65535' },
           }).catch(() => {});
         }

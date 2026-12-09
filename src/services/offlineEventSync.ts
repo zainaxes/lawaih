@@ -9,6 +9,7 @@
 
 import { Platform } from 'react-native';
 import localforage from 'localforage';
+import { getApiOrigin } from '../platform/detect';
 
 export interface QueuedOfflineEvent {
   event_uuid: string;
@@ -30,7 +31,7 @@ const OFFLINE_EVENTS_STORE = localforage.createInstance({
   storeName: 'events',
 });
 
-const API_BASE = Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
+const API_BASE = getApiOrigin();
 
 export function createEventUuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {

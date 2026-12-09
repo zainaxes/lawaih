@@ -15,8 +15,9 @@ import { telemetryService } from './telemetryService';
 import { slugifyLabel } from '../constants/encoreTheme';
 import { LAWAIH_TOKENS } from '../theme/tokens';
 import { supabase } from './supabaseClient';
+import { getApiOrigin } from '../platform/detect';
 
-const API_BASE = Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
+const API_BASE = getApiOrigin();
 
 async function getPlaylistAuthHeaders(extra: Record<string, string> = {}): Promise<Record<string, string> | null> {
   try {

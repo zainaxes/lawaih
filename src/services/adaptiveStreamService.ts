@@ -14,6 +14,7 @@
 
 import { Platform } from 'react-native';
 import { Track } from '../types/catalog';
+import { getApiOrigin } from '../platform/detect';
 
 export type StreamQualityTier = 'low' | 'medium' | 'high';
 export type StreamQualityPreference = 'auto' | StreamQualityTier;
@@ -153,14 +154,22 @@ class AdaptiveStreamService {
     return this.getEffectiveTier();
   }
 
+  public recordStall(): StreamQualityTier {
+    this.stallTimestamps.push(Date.now());
+    const nextTier = this.getEffectiveTier();
+    this.notify();
+    return nextTier;
+  }
+
   /**
    * Resolves the optimal playback URL for a track using tier-aware R2 Range streaming
    * (`/api/stream/:trackId?tier=...`) with automatic fallback to canonical catalog URL.
    */
   public resolveTrackStreamUrl(track: Track, overrideTier?: StreamQualityTier): string {
     const tier = overrideTier || this.getEffectiveTier();
+    const origin = getApiOrigin();
     if (Platform.OS === 'web' && UUID_RE.test(track.id) && !track.is_live_stream) {
-      return `/api/stream/${encodeURIComponent(track.id)}?tier=${tier}`;
+      return `${origin}/api/stream/${encodeURIComponent(track.id)}?tier=${tier}`;
     }
     const raw =
       tier === 'low'
@@ -168,7 +177,7 @@ class AdaptiveStreamService {
         : track.audio_320k_url || track.audio_64k_url;
     if (!raw) return '';
     if (Platform.OS === 'web' && (raw.startsWith('http://') || raw.startsWith('https://'))) {
-      return `/api/media?url=${encodeURIComponent(raw)}`;
+      return `${origin}/api/media?url=${encodeURIComponent(raw)}`;
     }
     return raw;
   }
