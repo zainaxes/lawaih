@@ -34,6 +34,8 @@ import { SaveToPlaylistModal } from './SaveToPlaylistModal';
 import { SettingsModal } from './SettingsModal';
 import { SyncedMushafSheet } from './SyncedMushafSheet';
 import { OnboardingFlow } from './onboarding/OnboardingFlow';
+const TadabburReader = React.lazy(() => import('../tadabbur/PilotReader'));
+
 const LamhatPlayer = React.lazy(() =>
   import('./LamhatPlayer').then((m) => ({ default: m.LamhatPlayer }))
 );
@@ -1114,6 +1116,12 @@ export const AppShell: React.FC = () => {
             onNavigate={router.navigate}
             onOpenMenu={handleOpenMenu}
           />
+        );
+      case 'tadabbur':
+        return (
+          <React.Suspense fallback={<Text>Opening reader…</Text>}>
+            <TadabburReader key={route.ayah} ayah={route.ayah} onNavigate={router.navigate} />
+          </React.Suspense>
         );
       case 'explore':
         return (

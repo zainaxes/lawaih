@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { isCapacitorNative, isTauriDesktop } from '../platform/detect';
 
+import { pilotPreviewEnabled } from '../tadabbur/gate';
+
 export type ParsedRoute =
   | { name: 'landing'; page: 'home' | 'about' | 'events' | 'legal' }
   | { name: 'home' }
@@ -10,6 +12,7 @@ export type ParsedRoute =
       mode: 'home' | 'new-releases' | 'charts' | 'moods' | 'mood-detail';
       moodSlug?: string;
     }
+  | { name: 'tadabbur'; ayah: number }
   | { name: 'release'; slug: string }
   | { name: 'search'; query: string }
   | { name: 'books'; subject?: string }
@@ -100,6 +103,10 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   }
   if (normalized === '/listen' || normalized === '/player') {
     return { name: 'home' };
+  }
+  if (pilotPreviewEnabled() && Platform.OS === 'web') {
+    const pilot = /^\/tadabbur(?:\/1\/([1-7]))?$/.exec(normalized);
+    if (pilot) return { name: 'tadabbur', ayah: Number(pilot[1] || 1) };
   }
   if (normalized === '/explore') {
     return { name: 'explore', mode: 'home' };

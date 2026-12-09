@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
+import { pilotPreviewEnabled } from '../tadabbur/gate';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   TABULAR_NUMS_STYLE,
@@ -383,6 +384,10 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
           >
             Explore
           </h1>
+
+          {pilotPreviewEnabled() && (
+            <button type="button" onClick={() => onNavigate('/tadabbur/1/1')}>Open Tadabbur</button>
+          )}
 
           {/* 4 Clean Unboxed Top Entry Cards */}
           <div
