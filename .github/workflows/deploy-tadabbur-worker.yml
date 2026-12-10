@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       bootstrap_vectorize:
-        description: "Create Vectorize indexes if missing (run on first setup)"
+        description: "Create Vectorize indexes if missing"
         type: boolean
         default: true
       run_d1_migrations:
@@ -28,7 +28,6 @@ env:
   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
   CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
   D1_DB_NAME: "lawaih-tadabbur-db"
-  # Change to "worker" if your wrangler.toml lives inside a /worker subfolder
   WORKER_DIR: "."
 
 jobs:
@@ -38,15 +37,12 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-     - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Verify Cloudflare Auth
-        run: npx wrangler@latest whoami
-
-      - name: Bootstrap Vectorize Indexes (Idempotent)
+      - name: Bootstrap Vectorize Indexes
         if: github.event_name == 'push' || inputs.bootstrap_vectorize == true
         run: |
           EXISTING=$(npx wrangler@latest vectorize list)
