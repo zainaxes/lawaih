@@ -37,10 +37,13 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 22.12.0+
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "22.12.0"
+
+      - name: Verify Cloudflare Auth
+        run: npx wrangler@latest whoami
 
       - name: Bootstrap Vectorize Indexes
         if: github.event_name == 'push' || inputs.bootstrap_vectorize == true
