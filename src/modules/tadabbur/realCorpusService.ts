@@ -27,6 +27,21 @@ import type {
 } from './types';
 import { isNonWordQuranMarker, tokenizeArabicWordsClean } from './mushafPagination';
 import {
+  DEFAULT_MANIFEST_LANGUAGES,
+  buildManifestCandidateUrls,
+  interpolatePackTemplate,
+  resolveAvailableLanguages,
+  resolveAvailableReciters,
+  resolveAvailableTafsirs,
+  resolveReciterAudioUrl,
+  resolveSurahEnrichmentUrl,
+  resolveSurahTimingUrl,
+  type ResolvedLanguageOption,
+  type ResolvedReciterOption,
+  type ResolvedTafsirOption,
+  type TadabburPackManifest,
+} from './manifestPackLoader';
+import {
   normalizeDigits,
   normalizeRomanUrdu,
   parseAyahReference,
@@ -223,10 +238,69 @@ export const BISMILLAH_INDOPAK = 'بِسۡمِ اللهِ الرَّحۡمٰنِ
 let cachedSurahsMeta: SurahMeta[] | null = null;
 let cachedFullQuran: FullQuranBundle | null = null;
 let fullQuranPromise: Promise<FullQuranBundle> | null = null;
+let cachedPackManifest: TadabburPackManifest | null = null;
+let activePackBaseUrl: string | undefined;
+let packManifestPromise: Promise<TadabburPackManifest | null> | null = null;
 const enrichmentCache = new Map<number, SurahEnrichment>();
 const hadithBookCache = new Map<string, LoadedHadithBook>();
 const surahTimingsCache = new Map<string, Map<string, AyahAudioTimingTrack>>();
 const ayahTimingsCache = new Map<string, AyahAudioTimingTrack>();
+
+/**
+ * Loads the active `tadabbur/packs/manifest.json` from configured R2/CDN `packBaseUrl`
+ * (falling back to local `/tadabbur-data/manifest.json`). Adding Surahs 2–114, Qaris,
+ * Tafseers, or languages in the manifest surfaces automatically with zero UI code changes.
+ */
+export async function loadTadabburPackManifest(
+  packBaseUrl?: string
+): Promise<TadabburPackManifest | null> {
+  if (packBaseUrl && packBaseUrl !== activePackBaseUrl) {
+    activePackBaseUrl = packBaseUrl;
+    cachedPackManifest = null;
+    packManifestPromise = null;
+  }
+  if (cachedPackManifest) return cachedPackManifest;
+  if (!packManifestPromise) {
+    packManifestPromise = (async () => {
+      const candidates = buildManifestCandidateUrls(activePackBaseUrl);
+      for (const url of candidates) {
+        try {
+          const parsed = await fetchJsonSafe<TadabburPackManifest>(url);
+          if (parsed && typeof parsed === 'object') {
+            cachedPackManifest = parsed;
+            return parsed;
+          }
+        } catch {
+          // Try next manifest candidate gracefully
+        }
+      }
+      return null;
+    })();
+  }
+  return packManifestPromise;
+}
+
+export function getActivePackManifest(): TadabburPackManifest | null {
+  return cachedPackManifest;
+}
+
+export function getResolvedReciters(
+  manifest: TadabburPackManifest | null = cachedPackManifest
+): ResolvedReciterOption[] {
+  return resolveAvailableReciters(manifest, EVERYAYAH_RECITERS);
+}
+
+export function getResolvedTafsirs(
+  manifest: TadabburPackManifest | null = cachedPackManifest
+): ResolvedTafsirOption[] {
+  return resolveAvailableTafsirs(manifest, CLASSICAL_SUNNI_TAFSIRS);
+}
+
+export function getResolvedLanguages(
+  manifest: TadabburPackManifest | null = cachedPackManifest
+): ResolvedLanguageOption[] {
+  return resolveAvailableLanguages(manifest, DEFAULT_MANIFEST_LANGUAGES);
+}
 
 /**
  * Pre-verified Alafasy word-level segments for Surah Al-Fatihah (1:1..1:7) from Quran.com v4
@@ -387,7 +461,8 @@ export async function loadAyahWordTimings(
   const cached = getCachedAyahTimingTrack(reciterId, ayahKey);
   if (cached) return cached;
 
-  const reciter = EVERYAYAH_RECITERS.find((r) => r.id === reciterId) || EVERYAYAH_RECITERS[0];
+  const reciters = getResolvedReciters();
+  const reciter = reciters.find((r) => r.id === reciterId) || reciters[0];
   try {
     const data = await fetchJsonSafe<any>(
       `https://api.quran.com/api/v4/recitations/${reciter.quranComReciterId}/by_ayah/${ayahKey}?fields=segments`
@@ -409,30 +484,80 @@ export async function loadAyahWordTimings(
 }
 
 /**
- * Prefetches exact reciter word-level timestamp segments for an entire Surah (paginated 50/page).
+ * Prefetches exact reciter word-level timestamp segments for an entire Surah.
+ * Checks R2 manifest timing pack first, then verified Surah 1 cache, then Quran.com v4.
  */
 export async function loadSurahWordTimings(
   reciterId: string,
   surah: number,
-  ayahCount?: number
+  ayahCount?: number,
+  packBaseUrl?: string
 ): Promise<Map<string, AyahAudioTimingTrack>> {
   const cacheKey = `${reciterId}:${surah}`;
   const existing = surahTimingsCache.get(cacheKey);
   if (existing) return existing;
 
-  if (surah === 1 && reciterId === 'Alafasy_128kbps') {
-    const map = new Map<string, AyahAudioTimingTrack>(
-      Object.entries(SURAH_1_ALAFASY_VERIFIED_TIMINGS)
-    );
-    for (const [k, v] of map.entries()) {
-      ayahTimingsCache.set(`${reciterId}:${k}`, v);
+  const manifest = await loadTadabburPackManifest(packBaseUrl);
+  const reciters = getResolvedReciters(manifest);
+  const reciter = reciters.find((r) => r.id === reciterId) || reciters[0];
+  const map = new Map<string, AyahAudioTimingTrack>();
+
+  // 1. Check manifest-declared R2 timing pack first (zero-code-change new Qaris / Surahs)
+  const manifestTimingUrl = resolveSurahTimingUrl(manifest, reciter, surah, packBaseUrl ?? activePackBaseUrl);
+  if (manifestTimingUrl) {
+    try {
+      const r2Data = await fetchJsonSafe<any>(manifestTimingUrl);
+      const ayahsObj = r2Data?.ayahs || r2Data?.tracks || r2Data;
+      if (ayahsObj && typeof ayahsObj === 'object') {
+        for (const [k, rawTrack] of Object.entries(ayahsObj as Record<string, any>)) {
+          if (!k.includes(':') || !rawTrack) continue;
+          const segments: ReciterWordSegment[] = Array.isArray(rawTrack.segments)
+            ? rawTrack.segments
+                .map((s: any) =>
+                  Array.isArray(s)
+                    ? parseQuranComSegments([s])[0]
+                    : {
+                        word_position: Number(s.word_position ?? s.pos),
+                        start_ms: Number(s.start_ms ?? s.startMs),
+                        end_ms: Number(s.end_ms ?? s.endMs),
+                      }
+                )
+                .filter(
+                  (s: ReciterWordSegment | undefined): s is ReciterWordSegment =>
+                    Boolean(s && Number.isInteger(s.word_position) && s.word_position >= 1 && s.end_ms > s.start_ms)
+                )
+            : [];
+          if (segments.length === 0) continue;
+          const [, aStr] = k.split(':');
+          const track: AyahAudioTimingTrack = {
+            verse_key: k,
+            audio_url: resolveTimingAudioUrl(rawTrack.audio_url, reciter.id, surah, Number(aStr) || 1),
+            segments,
+          };
+          map.set(k, track);
+          ayahTimingsCache.set(`${reciter.id}:${k}`, track);
+        }
+      }
+      if (map.size > 0) {
+        surahTimingsCache.set(cacheKey, map);
+        return map;
+      }
+    } catch {
+      // Fall through cleanly to bundled / Quran.com timings
     }
-    surahTimingsCache.set(cacheKey, map);
-    return map;
   }
 
-  const reciter = EVERYAYAH_RECITERS.find((r) => r.id === reciterId) || EVERYAYAH_RECITERS[0];
-  const map = new Map<string, AyahAudioTimingTrack>();
+  if (surah === 1 && reciterId === 'Alafasy_128kbps') {
+    const preverified = new Map<string, AyahAudioTimingTrack>(
+      Object.entries(SURAH_1_ALAFASY_VERIFIED_TIMINGS)
+    );
+    for (const [k, v] of preverified.entries()) {
+      ayahTimingsCache.set(`${reciterId}:${k}`, v);
+    }
+    surahTimingsCache.set(cacheKey, preverified);
+    return preverified;
+  }
+
   const totalPages = Math.max(1, Math.ceil((ayahCount || 50) / 50));
 
   try {
@@ -472,13 +597,17 @@ export async function loadSurahWordTimings(
   return map;
 }
 
-export function getAyahAudioUrl(reciterId: string, surah: number, ayah: number): string {
+export function getAyahAudioUrl(
+  reciterId: string,
+  surah: number,
+  ayah: number,
+  packBaseUrl?: string
+): string {
   const cached = getCachedAyahTimingTrack(reciterId, `${surah}:${ayah}`);
   if (cached?.audio_url) return cached.audio_url;
-  const reciter = EVERYAYAH_RECITERS.find((r) => r.id === reciterId) || EVERYAYAH_RECITERS[0];
-  const sss = String(surah).padStart(3, '0');
-  const aaa = String(ayah).padStart(3, '0');
-  return `${reciter.baseUrl}/${sss}${aaa}.mp3`;
+  const reciters = getResolvedReciters();
+  const reciter = reciters.find((r) => r.id === reciterId) || reciters[0];
+  return resolveReciterAudioUrl(reciter, surah, ayah, packBaseUrl ?? activePackBaseUrl);
 }
 
 async function fetchJsonSafe<T>(url: string): Promise<T> {
@@ -522,19 +651,40 @@ function buildCommentariesForAyah(
 ): CommentaryLayerEntry[] {
   if (!tafsirs) return [];
   const entries: CommentaryLayerEntry[] = [];
-  for (const meta of CLASSICAL_SUNNI_TAFSIRS) {
+  const resolvedTafsirs = getResolvedTafsirs();
+  const seenSlugs = new Set<string>();
+
+  for (const meta of resolvedTafsirs) {
     const text = tafsirs[meta.slug]?.[ayahKey];
     if (text && text.trim()) {
+      seenSlugs.add(meta.slug);
       entries.push({
         edition_id: meta.slug,
         edition_label: meta.label,
         author: meta.author,
         language: meta.language,
         text: text.trim(),
-        revision_id: `spa5k-${meta.slug}-v1`,
+        revision_id: `manifest-${meta.slug}-v1`,
       });
     }
   }
+
+  // Include any additional Tafsir slugs present inside an R2 Surah pack automatically
+  for (const [slug, map] of Object.entries(tafsirs)) {
+    if (seenSlugs.has(slug)) continue;
+    const text = map?.[ayahKey];
+    if (text && text.trim()) {
+      entries.push({
+        edition_id: slug,
+        edition_label: slug.replace(/[-_]+/g, ' '),
+        author: 'Verified Tafseer Pack',
+        language: /[\u0600-\u06FF]/.test(text) ? 'ar' : 'en',
+        text: text.trim(),
+        revision_id: `pack-${slug}-v1`,
+      });
+    }
+  }
+
   return entries;
 }
 
@@ -544,9 +694,10 @@ export function composeSurahPack(
   enrichment: SurahEnrichment | null,
   reciterId = EVERYAYAH_RECITERS[0].id
 ): SurahPackContent {
-  const reciter = EVERYAYAH_RECITERS.find((r) => r.id === reciterId) || EVERYAYAH_RECITERS[0];
-  const hasIndopak = Boolean(enrichment && Object.keys(enrichment.indopak_by_ayah).length > 0);
-  const hasTafsir = Boolean(enrichment && Object.keys(enrichment.tafsirs).length > 0);
+  const reciters = getResolvedReciters();
+  const reciter = reciters.find((r) => r.id === reciterId) || reciters[0];
+  const hasIndopak = Boolean(enrichment && Object.keys(enrichment.indopak_by_ayah || {}).length > 0);
+  const hasTafsir = Boolean(enrichment && Object.keys(enrichment.tafsirs || {}).length > 0);
 
   const ayahs: AyahRecord[] = rows.map((row) => {
     const key = `${meta.surah}:${row.a}`;
@@ -683,15 +834,20 @@ export function composeSurahPack(
 }
 
 /**
- * Instant base Surah loader — reads from verified local `public/tadabbur-data/` bundle
- * (plus pre-bundled Surah 1 word-by-word & classical Tafsir).
+ * Instant base Surah loader — consults `manifest.json` (R2 or local `/tadabbur-data/`)
+ * generically for ANY Surah 1..114 with zero hard-coded Surah #1 assumptions.
  */
 export async function loadRealSurahBase(
   surahNumber: number,
-  reciterId = EVERYAYAH_RECITERS[0].id
+  reciterId = EVERYAYAH_RECITERS[0].id,
+  packBaseUrl?: string
 ): Promise<SurahPackContent> {
   const safeNum = Math.max(1, Math.min(114, Math.floor(surahNumber || 1)));
-  const [metas, bundle] = await Promise.all([loadSurahsMeta(), loadFullQuranBundle()]);
+  const [metas, bundle, manifest] = await Promise.all([
+    loadSurahsMeta(),
+    loadFullQuranBundle(),
+    loadTadabburPackManifest(packBaseUrl),
+  ]);
   const meta = metas.find((m) => m.surah === safeNum);
   const surahRows = bundle.surahs.find((s) => s.surah === safeNum);
   if (!meta || !surahRows) {
@@ -699,12 +855,27 @@ export async function loadRealSurahBase(
   }
 
   let enrichment = enrichmentCache.get(safeNum) ?? null;
-  if (!enrichment && safeNum === 1) {
-    try {
-      enrichment = await fetchJsonSafe<SurahEnrichment>('/tadabbur-data/surah-001-enriched.json');
-      enrichmentCache.set(1, enrichment);
-    } catch {
-      enrichment = null;
+  if (!enrichment) {
+    const manifestEnrichmentUrl = resolveSurahEnrichmentUrl(
+      manifest,
+      safeNum,
+      packBaseUrl ?? activePackBaseUrl
+    );
+    if (manifestEnrichmentUrl) {
+      try {
+        const fetched = await fetchJsonSafe<SurahEnrichment | SurahPackContent>(
+          manifestEnrichmentUrl
+        );
+        if (fetched && Array.isArray((fetched as SurahPackContent).ayahs)) {
+          return fetched as SurahPackContent;
+        }
+        if (fetched && typeof (fetched as SurahEnrichment).words_by_ayah === 'object') {
+          enrichment = fetched as SurahEnrichment;
+          enrichmentCache.set(safeNum, enrichment);
+        }
+      } catch {
+        enrichment = null;
+      }
     }
   }
 
@@ -729,27 +900,52 @@ function extractTafsirMap(raw: unknown, surahNumber: number): Record<string, str
 }
 
 /**
- * Fetches live word-by-word (Uthmani + IndoPak + EN/UR meanings + WBW audio)
- * and classical Sunni Tafsirs (Jalalayn EN/AR, Nasafi Hanafi, Qurtubi) for any Surah 1..114.
+ * Enriches any Surah 1..114 with word-by-word meanings and classical Sunni Tafsirs.
+ * Checks R2 manifest packs first (for zero-code-change Surahs, Tafseers & languages),
+ * then falls back to Quran.com v4 + spa5k/tafsir_api for un-cached Surahs.
  */
 export async function enrichRealSurah(
   surahNumber: number,
-  reciterId = EVERYAYAH_RECITERS[0].id
+  reciterId = EVERYAYAH_RECITERS[0].id,
+  packBaseUrl?: string
 ): Promise<SurahPackContent> {
   const safeNum = Math.max(1, Math.min(114, Math.floor(surahNumber || 1)));
   if (enrichmentCache.has(safeNum)) {
-    return loadRealSurahBase(safeNum, reciterId);
+    return loadRealSurahBase(safeNum, reciterId, packBaseUrl);
   }
 
-  if (safeNum === 1) {
-    return loadRealSurahBase(1, reciterId);
-  }
-
-  const [metas, bundle] = await Promise.all([loadSurahsMeta(), loadFullQuranBundle()]);
+  const [metas, bundle, manifest] = await Promise.all([
+    loadSurahsMeta(),
+    loadFullQuranBundle(),
+    loadTadabburPackManifest(packBaseUrl),
+  ]);
   const meta = metas.find((m) => m.surah === safeNum);
   const surahRows = bundle.surahs.find((s) => s.surah === safeNum);
   if (!meta || !surahRows) {
     throw new Error(`Surah ${safeNum} not found`);
+  }
+
+  // 1. Check manifest-declared Surah enrichment/pack first (works for any Surah 1..114)
+  const manifestEnrichmentUrl = resolveSurahEnrichmentUrl(
+    manifest,
+    safeNum,
+    packBaseUrl ?? activePackBaseUrl
+  );
+  if (manifestEnrichmentUrl) {
+    try {
+      const fetched = await fetchJsonSafe<SurahEnrichment | SurahPackContent>(
+        manifestEnrichmentUrl
+      );
+      if (fetched && Array.isArray((fetched as SurahPackContent).ayahs)) {
+        return fetched as SurahPackContent;
+      }
+      if (fetched && typeof (fetched as SurahEnrichment).words_by_ayah === 'object') {
+        enrichmentCache.set(safeNum, fetched as SurahEnrichment);
+        return composeSurahPack(meta, surahRows.ayahs, fetched as SurahEnrichment, reciterId);
+      }
+    } catch {
+      // Fall through cleanly to live enrichment
+    }
   }
 
   const wordsByAyah: Record<string, WordToken[]> = {};
@@ -772,13 +968,20 @@ export async function enrichRealSurah(
     );
   }
 
-  const tafsirTasks = CLASSICAL_SUNNI_TAFSIRS.map((t) =>
-    fetchJsonSafe<unknown>(
-      `https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/${t.slug}/${safeNum}.json`
-    )
+  const activeTafsirs = getResolvedTafsirs(manifest);
+  const effectiveBase = manifest?.packs_base_url || packBaseUrl || activePackBaseUrl;
+  const tafsirTasks = activeTafsirs.map((t) => {
+    const url = t.urlTemplate
+      ? interpolatePackTemplate(t.urlTemplate, {
+          baseUrl: effectiveBase,
+          surah: safeNum,
+          slug: t.slug,
+        })
+      : `https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/${t.slug}/${safeNum}.json`;
+    return fetchJsonSafe<unknown>(url)
       .then((raw) => ({ slug: t.slug, map: extractTafsirMap(raw, safeNum) }))
-      .catch(() => ({ slug: t.slug, map: {} as Record<string, string> }))
-  );
+      .catch(() => ({ slug: t.slug, map: {} as Record<string, string> }));
+  });
 
   const [wbwPages, tafsirResults] = await Promise.all([
     Promise.all(wbwTasks),

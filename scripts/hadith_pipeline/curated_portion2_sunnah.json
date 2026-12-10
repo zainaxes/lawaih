@@ -1,0 +1,114 @@
+{
+  "version": "1.0.0",
+  "portion": "everyday_sunnah",
+  "description": "Deterministic high-frequency everyday Sunnah narrations and chapter-level rules covering all 8 Portion 2 topics.",
+  "entries": {
+    "sahih-bukhari:1": {
+      "topic_slug": "iman-and-niyyah",
+      "is_featured": true,
+      "user_queries_text": "innamal aamal binniyat actions are judged by intentions niyyat niyyah ikhlas bukhari 1"
+    },
+    "sahih-bukhari:8": {
+      "topic_slug": "iman-and-niyyah",
+      "is_featured": false,
+      "user_queries_text": "five pillars of islam arkan e islam shahadah salah zakah hajj sawm"
+    },
+    "sahih-muslim:223": {
+      "topic_slug": "taharah-and-salah",
+      "is_featured": true,
+      "user_queries_text": "purity is half of faith at tahuru shatrul iman wudu taharah cleanliness namaz"
+    },
+    "sahih-bukhari:528": {
+      "topic_slug": "taharah-and-salah",
+      "is_featured": false,
+      "user_queries_text": "five daily prayers river outside door sins washed away namaz salah"
+    },
+    "sahih-bukhari:1901": {
+      "topic_slug": "ramadan-and-zakah",
+      "is_featured": true,
+      "user_queries_text": "ramadan fasting roza forgiveness of past sins iman ihtisab"
+    },
+    "sahih-bukhari:1395": {
+      "topic_slug": "ramadan-and-zakah",
+      "is_featured": false,
+      "user_queries_text": "zakah zakat charity obligation muadh ibn jabal"
+    },
+    "sahih-bukhari:1521": {
+      "topic_slug": "hajj-and-umrah",
+      "is_featured": true,
+      "user_queries_text": "hajj mabrur accepted pilgrimage newborn free of sins umrah"
+    },
+    "sahih-muslim:2564": {
+      "topic_slug": "akhlaq-and-character",
+      "is_featured": true,
+      "user_queries_text": "brotherhood mercy envy backbiting muslim is brother of muslim akhlaq"
+    },
+    "sahih-bukhari:6018": {
+      "topic_slug": "akhlaq-and-character",
+      "is_featured": false,
+      "user_queries_text": "speak good or remain silent neighbor guest akhlaq good manners"
+    },
+    "sahih-bukhari:5971": {
+      "topic_slug": "parents-and-family",
+      "is_featured": true,
+      "user_queries_text": "your mother three times then your father rights of parents walidain maa baap"
+    },
+    "sahih-bukhari:2072": {
+      "topic_slug": "halal-rizq-and-honesty",
+      "is_featured": true,
+      "user_queries_text": "halal earning rizq e halal work of one's own hands dawud honest trade"
+    },
+    "sahih-bukhari:6406": {
+      "topic_slug": "duas-azkar-and-quran",
+      "is_featured": true,
+      "user_queries_text": "subhanallahi wa bihamdihi two words light on tongue heavy on scales dhikr azkar"
+    },
+    "sahih-bukhari:5027": {
+      "topic_slug": "duas-azkar-and-quran",
+      "is_featured": false,
+      "user_queries_text": "best among you learns the quran and teaches it tilawat quran virtues"
+    }
+  },
+  "chapter_rules": [
+    {
+      "topic_slug": "iman-and-niyyah",
+      "keywords": ["revelation", "belief", "faith", "iman", "knowledge", "intention"],
+      "user_queries_text": "iman faith niyyah sincerity knowledge"
+    },
+    {
+      "topic_slug": "taharah-and-salah",
+      "keywords": ["ablution", "wudu", "ghusl", "tayammum", "prayer", "salah", "adhan", "friday", "mosque", "purification"],
+      "user_queries_text": "wudu taharah namaz salah jumuah masjid"
+    },
+    {
+      "topic_slug": "ramadan-and-zakah",
+      "keywords": ["fasting", "ramadan", "sawm", "zakah", "zakat", "charity", "sadaqah", "itikaf", "tarawih"],
+      "user_queries_text": "roza ramadan zakat sadaqah fasting charity"
+    },
+    {
+      "topic_slug": "hajj-and-umrah",
+      "keywords": ["hajj", "umrah", "pilgrimage", "madinah", "madina", "ihram", "sacrific"],
+      "user_queries_text": "hajj umrah madinah makkah pilgrimage"
+    },
+    {
+      "topic_slug": "akhlaq-and-character",
+      "keywords": ["manners", "adab", "virtue", "mercy", "heart-melting", "riqaq", "patience", "humility", "good character"],
+      "user_queries_text": "akhlaq character mercy patience adab"
+    },
+    {
+      "topic_slug": "parents-and-family",
+      "keywords": ["marriage", "nikah", "divorce", "parent", "kinship", "family", "fosterage", "children", "maintenance"],
+      "user_queries_text": "walidain parents family nikah kinship"
+    },
+    {
+      "topic_slug": "halal-rizq-and-honesty",
+      "keywords": ["sales", "trade", "business", "debt", "loan", "hiring", "agriculture", "trust", "partnership", "oaths"],
+      "user_queries_text": "halal rizq business trade honesty earning"
+    },
+    {
+      "topic_slug": "duas-azkar-and-quran",
+      "keywords": ["invocations", "supplication", "dua", "remembrance", "dhikr", "virtues of the qur", "recitation", "tafseer", "tafsir"],
+      "user_queries_text": "dua azkar dhikr durood quran recitation"
+    }
+  ]
+}

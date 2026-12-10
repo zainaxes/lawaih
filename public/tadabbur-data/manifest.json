@@ -55,5 +55,72 @@
       "sha256": "f007891915bf76c3003280471df9b875b5621e9b5164be00456966f06a828ff9",
       "bytes": 321139
     }
-  }
+  },
+  "reciters": [
+    {
+      "id": "Alafasy_128kbps",
+      "label": "Mishary Rashid Alafasy",
+      "style": "Murattal (128 kbps)",
+      "baseUrl": "https://everyayah.com/data/Alafasy_128kbps",
+      "quranComReciterId": 7
+    },
+    {
+      "id": "Husary_128kbps",
+      "label": "Mahmoud Khalil Al-Husary",
+      "style": "Murattal (128 kbps)",
+      "baseUrl": "https://everyayah.com/data/Husary_128kbps",
+      "quranComReciterId": 6
+    },
+    {
+      "id": "Abdul_Basit_Murattal_192kbps",
+      "label": "Abdul Basit Abdus Samad",
+      "style": "Murattal (192 kbps)",
+      "baseUrl": "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps",
+      "quranComReciterId": 2
+    }
+  ],
+  "languages": [
+    {
+      "code": "ur",
+      "label": "Urdu (Kanzul Iman)",
+      "shortLabel": "UR",
+      "dir": "rtl",
+      "editionId": "ur.kanzuliman",
+      "translator": "Imam Ahmad Raza Khan Barelvi (Ala Hazrat)"
+    },
+    {
+      "code": "en",
+      "label": "English (Kanzul Iman)",
+      "shortLabel": "EN",
+      "dir": "ltr",
+      "editionId": "en.ahmedraza",
+      "translator": "Imam Ahmad Raza Khan (en.ahmedraza)"
+    }
+  ],
+  "tafsirs": [
+    {
+      "slug": "tafsir-al-jalalayn",
+      "label": "Tafsir al-Jalalayn (English)",
+      "author": "Imam Jalal al-Din al-Mahalli & Imam Jalal al-Din al-Suyuti",
+      "language": "en"
+    },
+    {
+      "slug": "ar-tafsir-al-jalalayn",
+      "label": "تفسير الجلالين (Arabic)",
+      "author": "الإمام جلال الدين المحلي والإمام جلال الدين السيوطي",
+      "language": "ar"
+    },
+    {
+      "slug": "tafsir-al-nasafi",
+      "label": "تفسير النسفي — مدارك التنزيل (Hanafi/Maturidi)",
+      "author": "الإمام أبو البركات حافظ الدين النسفي الحنفي",
+      "language": "ar"
+    },
+    {
+      "slug": "ar-tafseer-al-qurtubi",
+      "label": "الجامع لأحكام القرآن — تفسير القرطبي (Arabic)",
+      "author": "الإمام أبو عبد الله شمس الدين القرطبي",
+      "language": "ar"
+    }
+  ]
 }

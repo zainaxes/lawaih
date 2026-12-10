@@ -320,6 +320,7 @@ const STATIC_MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
+  '.wasm': 'application/wasm',
 };
 
 function tryServePublicFile(cleanPath, res) {
@@ -494,6 +495,7 @@ config.server = {
           req.url.startsWith('/api/lamhat/') ||
           req.url.startsWith('/api/stream/') ||
           req.url.startsWith('/api/search/voice') ||
+          req.url.startsWith('/api/identify/') ||
           req.url.startsWith('/api/categories/') ||
           req.url.startsWith('/api/uploads/') ||
           req.url.startsWith('/api/profile/') ||

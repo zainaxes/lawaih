@@ -1,0 +1,70 @@
+name: Ingest Hadith to Cloudflare D1 & Vectorize
+
+on:
+  workflow_dispatch:
+    inputs:
+      book:
+        description: "Collection to ingest (wave1, sahih-bukhari, sahih-muslim, wave2, sunan-abi-dawud, jami-tirmidhi, sunan-nasai, sunan-ibn-majah, all)"
+        required: true
+        default: "wave1"
+        type: choice
+        options:
+          - wave1
+          - sahih-bukhari
+          - sahih-muslim
+          - wave2
+          - sunan-abi-dawud
+          - jami-tirmidhi
+          - sunan-nasai
+          - sunan-ibn-majah
+          - all
+      dry_run:
+        description: "Parse, sanitize, and audit locally without uploading to D1 or Vectorize"
+        required: false
+        default: false
+        type: boolean
+      skip_embed:
+        description: "Upload chapters and entries to D1 without running BGE-M3 Vectorize embeddings"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  ingest-hadith:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pipeline dependencies
+        run: pip install -r scripts/hadith_pipeline/requirements.txt
+
+      - name: Run Classical Sunni Grading & Curation unit tests
+        run: python3 -m unittest discover -s scripts/hadith_pipeline -p "test_*.py" -v
+
+      - name: Run Sanitized Hadith Ingestion Pipeline
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET || 'ltadabbur-storage' }}
+          TADABBUR_ADMIN_API_URL: ${{ secrets.TADABBUR_ADMIN_API_URL }}
+          TADABBUR_ADMIN_TOKEN: ${{ secrets.TADABBUR_ADMIN_TOKEN }}
+        run: |
+          FLAGS="--book ${{ inputs.book }}"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            FLAGS="$FLAGS --dry-run"
+          fi
+          if [ "${{ inputs.skip_embed }}" = "true" ]; then
+            FLAGS="$FLAGS --skip-embed"
+          fi
+          python3 scripts/hadith_pipeline/run_hadith_ingest.py $FLAGS

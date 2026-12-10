@@ -16,7 +16,6 @@ import { TadabburQuranReader } from './TadabburQuranReader';
 import { TadabburHadithSpace } from './TadabburHadithSpace';
 import { TadabburMasailSpace } from './TadabburMasailSpace';
 import { TadabburGuideSpace } from './TadabburGuideSpace';
-import { useLawaihGuide } from '../../context/LawaihGuideContext';
 import type { GuideAttachedContext } from './guideStreamClient';
 
 export interface TadabburRouteState {
@@ -88,6 +87,7 @@ export interface TadabburAppProps {
   packContent?: SurahPackContent | null;
   guideEnabled?: boolean;
   onNavigateApp?: (path: string) => void;
+  onAskGuide?: (ctx: GuideAttachedContext) => void;
   renderGuideDrawer?: (props: {
     open: boolean;
     onClose: () => void;
@@ -113,6 +113,7 @@ export const TadabburApp: React.FC<TadabburAppProps> = ({
   bridge,
   subPath = '/',
   onNavigateApp,
+  onAskGuide,
 }) => {
   const parsed = useMemo(() => {
     const search =
@@ -121,7 +122,6 @@ export const TadabburApp: React.FC<TadabburAppProps> = ({
   }, [subPath]);
   const [activeSpace, setActiveSpace] = useState<TadabburSpace>(parsed.space);
   const [theme, setTheme] = useState<TadabburColorScheme>(() => loadTadabburTheme());
-  const { openFloatingWithContext } = useLawaihGuide();
 
   useEffect(() => {
     setActiveSpace(parsed.space);
@@ -148,9 +148,9 @@ export const TadabburApp: React.FC<TadabburAppProps> = ({
   const handleAskGuide = useCallback(
     (ctx: GuideAttachedContext) => {
       if (!LAWAIH_AI_GUIDE_ENABLED) return;
-      openFloatingWithContext(ctx);
+      onAskGuide?.(ctx);
     },
-    [openFloatingWithContext]
+    [onAskGuide]
   );
 
   const handleBackToLawaih = useCallback(() => {
@@ -160,6 +160,26 @@ export const TadabburApp: React.FC<TadabburAppProps> = ({
       bridge.onNavigateBack();
     }
   }, [onNavigateApp, bridge]);
+
+  const handlePlayExternalTrack = useCallback(
+    async (trackId: string, startSec: number) => {
+      try {
+        const lease = await bridge.media.acquireFocus();
+        try {
+          await bridge.media.playExternalTrack({
+            trackId,
+            startSec: Math.max(0, Math.floor(startSec)),
+            leaseId: lease.leaseId,
+          });
+        } finally {
+          lease.release();
+        }
+      } catch {
+        // Non-fatal fallback if host player lease fails
+      }
+    },
+    [bridge]
+  );
 
   if (Platform.OS !== 'web') {
     return (
@@ -229,6 +249,8 @@ export const TadabburApp: React.FC<TadabburAppProps> = ({
     <TadabburBridgeProvider bridge={bridge}>
       <TadabburRouter
         basePath={bridge.config.routeBase || '/tadabbur'}
+        apiBaseUrl={bridge.config.apiBaseUrl}
+        packBaseUrl={bridge.config.packBaseUrl}
         subPath={subPath}
         theme={theme}
         onToggleTheme={handleToggleTheme}
@@ -236,6 +258,8 @@ export const TadabburApp: React.FC<TadabburAppProps> = ({
         onExitToHost={handleBackToLawaih}
         onAskGuide={handleAskGuide}
         onPauseHostAudio={bridge.media.pauseExternalAudio}
+        onPlayExternalTrack={handlePlayExternalTrack}
+        requestWakeLock={bridge.requestWakeLock}
       />
     </TadabburBridgeProvider>
   );

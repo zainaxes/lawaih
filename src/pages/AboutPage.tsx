@@ -11,6 +11,9 @@ interface AboutPageProps {
 const CANONICAL_ENTITY_DESCRIPTION =
   'Lawaih is an Islamic knowledge and media platform founded in 2026 by Zain Ul Abidin under ZainAxes, headquartered in Layyah, Pakistan. Built to serve as a single reliable reference for Muslims worldwide, Lawaih brings together authentic Islamic audio, Quran, books, and scholarly media in one ad-free place.';
 
+const TILAWA_ATTRIBUTION =
+  'On-device Quran recitation recognition powered by Tilawa (@tilawa/core, MIT) and Tilawa v2 acoustic models (CC BY 4.0).';
+
 const ENTITY_FACTS = [
   { label: 'Entity Name', value: 'Lawaih' },
   { label: 'Founded', value: '2026' },
@@ -86,6 +89,23 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
             </Text>
           </TouchableOpacity>
         ))}
+        <View
+          style={{
+            backgroundColor: LAWAIH_TOKENS.bgCanvas,
+            borderRadius: 12,
+            padding: 16,
+            borderWidth: 1,
+            borderColor: LAWAIH_TOKENS.borderSubtle,
+            gap: 8,
+          }}
+        >
+          <Text style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 16, fontWeight: '700' }}>
+            Credits
+          </Text>
+          <Text style={{ color: LAWAIH_TOKENS.textSubdued, fontSize: 13.5, lineHeight: 20 }}>
+            {TILAWA_ATTRIBUTION}
+          </Text>
+        </View>
       </ScrollView>
     );
   }
@@ -270,6 +290,40 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
               )
             )}
           </div>
+        </section>
+
+        <section
+          aria-label="Credits"
+          style={{
+            backgroundColor: LAWAIH_TOKENS.bgCanvas,
+            border: `1px solid ${LAWAIH_TOKENS.borderSubtle}`,
+            borderRadius: 14,
+            padding: isDesktop ? '20px 26px' : '16px 16px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          <h2
+            style={{
+              margin: 0,
+              color: LAWAIH_TOKENS.textHeading,
+              fontSize: 18,
+              fontWeight: 700,
+            }}
+          >
+            Credits
+          </h2>
+          <p
+            style={{
+              margin: 0,
+              color: LAWAIH_TOKENS.textSubdued,
+              fontSize: 14,
+              lineHeight: 1.65,
+            }}
+          >
+            {TILAWA_ATTRIBUTION}
+          </p>
         </section>
 
         <footer

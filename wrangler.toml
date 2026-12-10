@@ -12,8 +12,34 @@ not_found_handling = "single-page-application"
 binding = "LAWAIH_R2"
 bucket_name = "lawaih-updates"
 
+[[r2_buckets]]
+binding = "BOOKS_R2"
+bucket_name = "ltadabbur-storage"
+
+[[d1_databases]]
+binding = "TADABBUR_DB"
+database_name = "lawaih-tadabbur-db"
+database_id = "b52360a4-69c0-46ec-9d91-483a31d3f7d6"
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "SEARCH_KV"
+id = "REPLACE_WITH_TADABBUR_SEARCH_KV_ID"
+
+[[vectorize]]
+binding = "MASAIL_VEC"
+index_name = "tadabbur-masail-vec"
+
+[[vectorize]]
+binding = "HADITH_VEC"
+index_name = "tadabbur-hadith-vec"
+
 [ai]
 binding = "AI"
+
+[vars]
+TADABBUR_ALLOWED_ORIGINS = "https://lawaih.zainaxes.com,https://creator.lawaih.zainaxes.com,https://lawaih.help-zyd.workers.dev,http://localhost:3000,http://localhost:8081,capacitor://localhost,ionic://localhost,tauri://localhost"
+R2_PUBLIC_BASE_URL = "https://pub-f18a420606b44f68bb6029fc2ecafc26.r2.dev"
 
 [[durable_objects.bindings]]
 name = "HALQAH_ROOMS"
@@ -47,7 +73,5 @@ invocation_logs = true
 # - STREAM_SIGNING_SECRET
 # - BILLING_WEBHOOK_SECRET
 # - STRIPE_SECRET_KEY
-
-
-
-
+# - TADABBUR_ADMIN_TOKEN
+# - GROQ_API_KEY

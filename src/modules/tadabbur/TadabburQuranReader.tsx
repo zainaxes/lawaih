@@ -6,12 +6,19 @@ import {
   enrichRealSurah,
   getAyahAudioUrl,
   getCachedAyahTimingTrack,
+  getResolvedLanguages,
+  getResolvedReciters,
   loadAyahWordTimings,
   loadRealSurahBase,
   loadSurahsMeta,
   loadSurahWordTimings,
+  loadTadabburPackManifest,
   type SurahMeta,
 } from './realCorpusService';
+import type {
+  ResolvedLanguageOption,
+  ResolvedReciterOption,
+} from './manifestPackLoader';
 import type { AyahAudioTimingTrack, AyahRecord, SurahPackContent } from './types';
 import { ScopedWordAudioPlayer } from './scopedWordAudioPlayer';
 import {
@@ -66,14 +73,20 @@ import { notifyContinueStripUpdated } from './vaults/continueProgressStore';
 import { MushafSelectionBar, MushafStudyModal } from './MushafStudySheet';
 import type { GuideAttachedContext } from './guideStreamClient';
 
+import { IdentifyTriggerButton } from './identify/IdentifyQuranModal';
+
 export interface TadabburQuranReaderProps {
   theme: TadabburColorScheme;
+  basePath?: string;
+  packBaseUrl?: string;
   initialSurah?: number;
   initialAyah?: number;
   initialPage?: number;
   fromReminder?: boolean;
+  fromIdentify?: boolean;
   onAskGuide: (context: GuideAttachedContext) => void;
   onPauseHostAudio?: () => Promise<void> | void;
+  onOpenIdentify?: () => void;
 }
 
 const ARABIC_FONT = "'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', serif";
@@ -138,12 +151,16 @@ function findFlatIndexFromPoint(clientX: number, clientY: number): number | null
 
 export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
   theme,
+  basePath = '/tadabbur',
+  packBaseUrl,
   initialSurah,
   initialAyah,
   initialPage,
   fromReminder,
+  fromIdentify,
   onAskGuide,
   onPauseHostAudio,
+  onOpenIdentify,
 }) => {
   const palette = TADABBUR_PALETTE[theme];
 
@@ -174,12 +191,29 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [enrichingSurah, setEnrichingSurah] = useState<boolean>(false);
 
-  // Corner controls
+  // Corner controls (manifest-driven languages & Qaris)
   const [translationOn, setTranslationOn] = useState<boolean>(false);
-  const [translationLang, setTranslationLang] = useState<TranslationLanguage>('en');
+  const [translationLang, setTranslationLang] = useState<string>('en');
+  const [availableLanguages, setAvailableLanguages] = useState<ResolvedLanguageOption[]>(() =>
+    getResolvedLanguages()
+  );
+  const [availableReciters, setAvailableReciters] = useState<ResolvedReciterOption[]>(() =>
+    getResolvedReciters()
+  );
   const [surahPickerOpen, setSurahPickerOpen] = useState<boolean>(false);
+  const [qariPickerOpen, setQariPickerOpen] = useState<boolean>(false);
   const [surahQuery, setSurahQuery] = useState<string>('');
-  const [reciterId] = useState<string>(EVERYAYAH_RECITERS[0].id);
+  const [reciterId, setReciterId] = useState<string>(() => {
+    try {
+      const saved =
+        typeof window !== 'undefined'
+          ? window.localStorage.getItem('lawaih_tadabbur_reciter_v1')
+          : null;
+      return saved || EVERYAYAH_RECITERS[0].id;
+    } catch {
+      return EVERYAYAH_RECITERS[0].id;
+    }
+  });
 
   // Authoritative Audio State Machine (Prompt 1)
   const [audioMachine, setAudioMachine] = useState<AudioMachineState>(() =>
@@ -255,7 +289,10 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
     triggered: boolean;
     movedBeyondSlop: boolean;
   } | null>(null);
-  const activeHandleDragRef = useRef<'start' | 'end' | null>(null);
+  const activeHandleDragRef = useRef<{
+    side: 'start' | 'end';
+    fixedAnchorIdx: number;
+  } | null>(null);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const isContinuousPlaying = audioMachine.audioState === 'PLAYING_CONTINUOUS';
@@ -294,10 +331,11 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
 
   // Prompt 2: Decoupled Daily Reading Continuity, Priority Engine & 20-Hour Smart Reminders
   const continuity = useReadingContinuity({
+    basePath,
     initialSurah,
     initialAyah,
     initialPage,
-    fromReminder,
+    fromReminder: Boolean(fromReminder || fromIdentify),
     pack,
     currentPage,
     translationOn,
@@ -312,7 +350,7 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
   const recordUserPageTurnRef = useRef(continuity.recordUserPageTurn);
   recordUserPageTurnRef.current = continuity.recordUserPageTurn;
 
-  // Load 114-Surah index once
+  // Load 114-Surah index & manifest-declared Qaris/Languages/Tafseers once
   useEffect(() => {
     let active = true;
     loadSurahsMeta()
@@ -320,12 +358,21 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
         if (active) setSurahsMeta(list);
       })
       .catch(() => {});
+    loadTadabburPackManifest(packBaseUrl)
+      .then((manifest) => {
+        if (!active) return;
+        const nextReciters = getResolvedReciters(manifest);
+        const nextLanguages = getResolvedLanguages(manifest);
+        if (nextReciters.length > 0) setAvailableReciters(nextReciters);
+        if (nextLanguages.length > 0) setAvailableLanguages(nextLanguages);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
-  }, []);
+  }, [packBaseUrl]);
 
-  // Load active Surah pack from local verified bundle + proactively enrich word-by-word meanings
+  // Load active Surah pack from manifest/local verified bundle + proactively enrich word-by-word meanings
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -335,7 +382,7 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
     setTouchHandlesVisible(false);
     setRangeModeActive(false);
 
-    loadRealSurahBase(surahNumber, reciterId)
+    loadRealSurahBase(surahNumber, reciterId, packBaseUrl)
       .then((loaded) => {
         if (!active) return;
         setPack(loaded);
@@ -378,13 +425,13 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
         }
 
         // Proactively prefetch real word-level reciter timestamps for this Surah
-        void loadSurahWordTimings(reciterId, loaded.surah, loaded.ayah_count);
+        void loadSurahWordTimings(reciterId, loaded.surah, loaded.ayah_count, packBaseUrl);
 
         // Proactively enrich Surahs 2..114 in background so single-word & partial-phrase meanings are ready
         const needsEnrichment = loaded.ayahs.length > 0 && !loaded.ayahs[0].words[0]?.meaning_en;
         if (needsEnrichment) {
           setEnrichingSurah(true);
-          enrichRealSurah(loaded.surah, reciterId)
+          enrichRealSurah(loaded.surah, reciterId, packBaseUrl)
             .then((enriched) => {
               if (active) setPack(enriched);
             })
@@ -405,7 +452,7 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
     return () => {
       active = false;
     };
-  }, [surahNumber, reciterId]);
+  }, [surahNumber, reciterId, packBaseUrl]);
 
   // Keep active selection synchronized if background enrichment updates `pack`
   useEffect(() => {
@@ -1203,18 +1250,20 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
     const onPointerMove = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
 
-      // Dragging a custom handle
+      // Dragging a custom RTL handle (uses stable fixedAnchorIdx so dragging past opposite handle auto-swaps cleanly)
       if (activeHandleDragRef.current && selectionRef.current) {
         const hitIdx = findFlatIndexFromPoint(e.clientX, e.clientY);
         if (hitIdx !== null) {
           const cp = currentPageRef.current;
           const words = pageWordsRef.current;
           if (!cp) return;
-          const fixedAnchor =
-            activeHandleDragRef.current === 'start'
-              ? selectionRef.current.endFlatIndex
-              : selectionRef.current.startFlatIndex;
-          const live = buildSelectionRange(cp.ayahs, words, fixedAnchor, hitIdx, false);
+          const live = buildSelectionRange(
+            cp.ayahs,
+            words,
+            activeHandleDragRef.current.fixedAnchorIdx,
+            hitIdx,
+            false
+          );
           if (live) {
             setSelection(live);
             updateTouchHandlePositions(live);
@@ -1442,24 +1491,46 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
     [autoPauseForSelection, commitFinalSelection, startContinuousAyah]
   );
 
-  // Touch drag on custom RTL Start / End handles
+  // Touch drag on custom RTL Start / End handles (stable fixedAnchorIdx for seamless auto-swap)
+  const handleRangeHandleTouchStart = useCallback(
+    (side: 'start' | 'end', e: React.TouchEvent<HTMLButtonElement>) => {
+      e.stopPropagation();
+      if (!selectionRef.current) return;
+      activeHandleDragRef.current = {
+        side,
+        fixedAnchorIdx:
+          side === 'start'
+            ? selectionRef.current.endFlatIndex
+            : selectionRef.current.startFlatIndex,
+      };
+      setIsDraggingSelection(true);
+      setToolbarPos(null);
+    },
+    []
+  );
+
   const handleRangeHandleTouchMove = useCallback(
     (side: 'start' | 'end', e: React.TouchEvent<HTMLButtonElement>) => {
       e.stopPropagation();
       if (e.touches.length !== 1 || !selectionRef.current || !currentPageRef.current) return;
+      if (!activeHandleDragRef.current) {
+        activeHandleDragRef.current = {
+          side,
+          fixedAnchorIdx:
+            side === 'start'
+              ? selectionRef.current.endFlatIndex
+              : selectionRef.current.startFlatIndex,
+        };
+      }
       const t = e.touches[0];
       setIsDraggingSelection(true);
       setToolbarPos(null);
       const hitIdx = findFlatIndexFromPoint(t.clientX, t.clientY);
       if (hitIdx !== null) {
-        const fixedAnchor =
-          side === 'start'
-            ? selectionRef.current.endFlatIndex
-            : selectionRef.current.startFlatIndex;
         const live = buildSelectionRange(
           currentPageRef.current.ayahs,
           pageWordsRef.current,
-          fixedAnchor,
+          activeHandleDragRef.current.fixedAnchorIdx,
           hitIdx,
           false
         );
@@ -1475,6 +1546,7 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
   const handleRangeHandleTouchEnd = useCallback(
     (e: React.TouchEvent<HTMLButtonElement>) => {
       e.stopPropagation();
+      activeHandleDragRef.current = null;
       if (!selectionRef.current) return;
       commitFinalSelection(selectionRef.current.startFlatIndex, selectionRef.current.endFlatIndex, {
         showHandles: true,
@@ -1577,7 +1649,8 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
     const firstRef = sel.selectedWordRefs[0];
     const lastRef = sel.selectedWordRefs[sel.selectedWordRefs.length - 1];
     const compat = normalizeWordSelection(sel.primaryAyah, firstRef.wordIndex, lastRef.wordIndex);
-    const ctx = buildSelectionGuideContext(p.name_en, sel.primaryAyah, compat, translationLang);
+    const guideLang: TranslationLanguage = translationLang === 'ur' ? 'ur' : 'en';
+    const ctx = buildSelectionGuideContext(p.name_en, sel.primaryAyah, compat, guideLang);
     dismissSelectionAndMaybeResume();
     onAskGuide(ctx);
   }, [translationLang, dismissSelectionAndMaybeResume, onAskGuide]);
@@ -1593,6 +1666,8 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
           setActiveModalTab(null);
         } else if (surahPickerOpen) {
           setSurahPickerOpen(false);
+        } else if (qariPickerOpen) {
+          setQariPickerOpen(false);
         } else if (selectionRef.current) {
           dismissSelectionAndMaybeResume();
         }
@@ -1687,6 +1762,7 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
           dismissSelectionAndMaybeResume();
         }
         if (surahPickerOpen) setSurahPickerOpen(false);
+        if (qariPickerOpen) setQariPickerOpen(false);
       }}
       onTouchStart={(e) => {
         if (isContinuousPlaying || e.touches.length !== 1) return;
@@ -1869,18 +1945,19 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
               gap: 2,
             }}
           >
-            {(['ur', 'en'] as const).map((lang) => {
-              const active = translationLang === lang;
+            {availableLanguages.map((lang) => {
+              const active = translationLang === lang.code;
               return (
                 <button
-                  key={lang}
+                  key={lang.code}
                   type="button"
-                  data-testid={`mushaf-lang-${lang}`}
+                  data-testid={`mushaf-lang-${lang.code}`}
+                  title={lang.label}
                   onClick={() => {
                     setSelection(null);
                     setToolbarPos(null);
                     setTouchHandlesVisible(false);
-                    setTranslationLang(lang);
+                    setTranslationLang(lang.code);
                     if (!translationOn) setTranslationOn(true);
                   }}
                   style={{
@@ -1897,7 +1974,7 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
                     textTransform: 'uppercase',
                   }}
                 >
-                  {lang}
+                  {lang.shortLabel}
                 </button>
               );
             })}
@@ -1967,6 +2044,37 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
             </button>
           ) : null}
 
+          {/* Discreet Manifest-Driven Qari Selector Trigger */}
+          {availableReciters.length > 1 ? (
+            <button
+              type="button"
+              data-testid="mushaf-qari-trigger"
+              aria-expanded={qariPickerOpen}
+              aria-label="Choose Qari reciter"
+              title={
+                availableReciters.find((r) => r.id === reciterId)?.label || 'Choose Qari'
+              }
+              onClick={() => {
+                setSurahPickerOpen(false);
+                setQariPickerOpen((v) => !v);
+              }}
+              style={{
+                height: 28,
+                padding: '0 8px',
+                border: 'none',
+                borderLeft: `1px solid ${palette.border}`,
+                background: 'transparent',
+                color: qariPickerOpen ? palette.accentText : palette.textMuted,
+                fontSize: 11,
+                fontWeight: 500,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Qari
+            </button>
+          ) : null}
+
           {/* Discreet 20-Hour Reading Reminder Settings Toggle */}
           <button
             type="button"
@@ -2030,6 +2138,18 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
               />
             ) : null}
           </button>
+
+          {onOpenIdentify ? (
+            <IdentifyTriggerButton
+              variant="mushaf"
+              testId="mushaf-identify-trigger"
+              onClick={() => {
+                stopContinuousAudioElement();
+                stopScopedClipPlayback(false);
+                onOpenIdentify();
+              }}
+            />
+          ) : null}
         </div>
       </div>
 
@@ -2473,10 +2593,15 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
             aria-label="Adjust selection start"
             onPointerDown={(e) => {
               e.stopPropagation();
-              activeHandleDragRef.current = 'start';
+              if (!selectionRef.current) return;
+              activeHandleDragRef.current = {
+                side: 'start',
+                fixedAnchorIdx: selectionRef.current.endFlatIndex,
+              };
               setIsDraggingSelection(true);
               setToolbarPos(null);
             }}
+            onTouchStart={(e) => handleRangeHandleTouchStart('start', e)}
             onTouchMove={(e) => handleRangeHandleTouchMove('start', e)}
             onTouchEnd={handleRangeHandleTouchEnd}
             onClick={(e) => e.stopPropagation()}
@@ -2502,10 +2627,15 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
             aria-label="Adjust selection end"
             onPointerDown={(e) => {
               e.stopPropagation();
-              activeHandleDragRef.current = 'end';
+              if (!selectionRef.current) return;
+              activeHandleDragRef.current = {
+                side: 'end',
+                fixedAnchorIdx: selectionRef.current.startFlatIndex,
+              };
               setIsDraggingSelection(true);
               setToolbarPos(null);
             }}
+            onTouchStart={(e) => handleRangeHandleTouchStart('end', e)}
             onTouchMove={(e) => handleRangeHandleTouchMove('end', e)}
             onTouchEnd={handleRangeHandleTouchEnd}
             onClick={(e) => e.stopPropagation()}
@@ -2851,6 +2981,71 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
               );
             })}
           </div>
+        </div>
+      ) : null}
+
+      {/* Manifest-Driven Qari Picker Popover */}
+      {qariPickerOpen ? (
+        <div
+          data-testid="mushaf-qari-picker"
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            position: 'absolute',
+            top: 58,
+            right: 24,
+            zIndex: 55,
+            width: 'min(290px, calc(100vw - 48px))',
+            maxHeight: '50vh',
+            backgroundColor: palette.surface,
+            border: `1px solid ${palette.borderStrong}`,
+            borderRadius: 10,
+            boxShadow: '0 16px 40px rgba(0,0,0,0.32)',
+            display: 'flex',
+            flexDirection: 'column',
+            overflowY: 'auto',
+          }}
+        >
+          {availableReciters.map((r) => {
+            const active = r.id === reciterId;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                data-testid={`qari-option-${r.id}`}
+                onClick={() => {
+                  stopScopedClipPlayback(false);
+                  stopContinuousAudioElement();
+                  setReciterId(r.id);
+                  try {
+                    window.localStorage.setItem('lawaih_tadabbur_reciter_v1', r.id);
+                  } catch {
+                    // ignore
+                  }
+                  setQariPickerOpen(false);
+                  showToast(`Reciter: ${r.label}`);
+                }}
+                style={{
+                  width: '100%',
+                  padding: '11px 14px',
+                  border: 'none',
+                  borderBottom: `1px solid ${palette.border}`,
+                  backgroundColor: active ? palette.surfaceSubtle : 'transparent',
+                  color: palette.text,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                  gap: 2,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                }}
+              >
+                <span style={{ fontSize: 13, fontWeight: active ? 600 : 500, color: active ? palette.accentText : palette.text }}>
+                  {r.label}
+                </span>
+                <span style={{ fontSize: 11.5, color: palette.textMuted }}>{r.style}</span>
+              </button>
+            );
+          })}
         </div>
       ) : null}
 

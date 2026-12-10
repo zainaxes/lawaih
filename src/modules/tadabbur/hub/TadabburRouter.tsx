@@ -18,15 +18,18 @@
  *  - Never wraps `<TadabburQuranReader />` in an extra `overflow-y: auto` container.
  */
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { TADABBUR_PALETTE, type TadabburColorScheme } from '../tadabburState';
 import { useSavedAyahs } from '../vaults/useTadabburVaults';
 import { TadabburHubScreen } from './TadabburHubScreen';
 import { SavedVaultScreen } from './SavedVaultScreen';
-import { HadithPlaceholderShell } from './HadithPlaceholderShell';
-import { MasailPlaceholderShell } from './MasailPlaceholderShell';
+import { HadithSanctuaryScreen } from '../hadith/HadithSanctuaryScreen';
+import { HadithBookReaderScreen } from '../hadith/HadithBookReaderScreen';
+import { MasailDeskScreen } from '../masail/MasailDeskScreen';
+import { MasailPdfDeepViewer } from '../masail/MasailPdfDeepViewer';
 import { TadabburQuranReader } from '../TadabburQuranReader';
 import { TadabburGuideSpace } from '../TadabburGuideSpace';
+import { IdentifyQuranModal } from '../identify/IdentifyQuranModal';
 import type { GuideAttachedContext } from '../guideStreamClient';
 import {
   joinTadabburPath,
@@ -38,6 +41,8 @@ export { joinTadabburPath, parseTadabburHubRoute, type TadabburHubRoute };
 
 export interface TadabburRouterProps {
   basePath?: string;
+  apiBaseUrl?: string;
+  packBaseUrl?: string;
   subPath?: string;
   theme: TadabburColorScheme;
   onToggleTheme: () => void;
@@ -45,12 +50,16 @@ export interface TadabburRouterProps {
   onExitToHost: () => void;
   onAskGuide: (ctx: GuideAttachedContext) => void;
   onPauseHostAudio?: () => Promise<void> | void;
+  onPlayExternalTrack?: (trackId: string, startSec: number) => Promise<void> | void;
+  requestWakeLock?: () => Promise<() => void>;
 }
 
 const SANS_FONT = "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 
 export const TadabburRouter: React.FC<TadabburRouterProps> = ({
   basePath = '/tadabbur',
+  apiBaseUrl,
+  packBaseUrl,
   subPath = '/',
   theme,
   onToggleTheme,
@@ -58,15 +67,19 @@ export const TadabburRouter: React.FC<TadabburRouterProps> = ({
   onExitToHost,
   onAskGuide,
   onPauseHostAudio,
+  onPlayExternalTrack,
+  requestWakeLock,
 }) => {
   const palette = TADABBUR_PALETTE[theme];
   const savedAyahs = useSavedAyahs();
   const isEmbedded = basePath !== '/' && Boolean(basePath);
+  const [identifyOpen, setIdentifyOpen] = useState<boolean>(false);
+  const [identifyJumpNonce, setIdentifyJumpNonce] = useState<number>(0);
 
+  const locationSearch = typeof window !== 'undefined' ? window.location.search : '';
   const route = useMemo(() => {
-    const search = typeof window !== 'undefined' ? window.location.search : '';
-    return parseTadabburHubRoute(subPath, search);
-  }, [subPath]);
+    return parseTadabburHubRoute(subPath, locationSearch);
+  }, [subPath, locationSearch]);
 
   const navigateRelative = useCallback(
     (relativePath: string) => {
@@ -79,6 +92,22 @@ export const TadabburRouter: React.FC<TadabburRouterProps> = ({
       }
     },
     [basePath, onNavigateApp]
+  );
+
+  const handleOpenIdentify = useCallback(() => {
+    setIdentifyOpen(true);
+  }, []);
+
+  const handleCloseIdentify = useCallback(() => {
+    setIdentifyOpen(false);
+  }, []);
+
+  const handleIdentifyMatchNavigate = useCallback(
+    (target: { surah: number; ayah: number; word?: number }) => {
+      setIdentifyJumpNonce((n) => n + 1);
+      navigateRelative(`/${target.surah}/${target.ayah}?from=identify`);
+    },
+    [navigateRelative]
   );
 
   const handleBackToHub = useCallback(() => {
@@ -119,6 +148,7 @@ export const TadabburRouter: React.FC<TadabburRouterProps> = ({
           onBackToExplore={handleBackToExplore}
           onNavigateRelative={navigateRelative}
           onToggleTheme={onToggleTheme}
+          onOpenIdentify={handleOpenIdentify}
         />
       ) : route.kind === 'saved' ? (
         <SavedVaultScreen
@@ -127,19 +157,61 @@ export const TadabburRouter: React.FC<TadabburRouterProps> = ({
           onBackToHub={handleBackToHub}
           onNavigateRelative={navigateRelative}
         />
-      ) : route.kind === 'hadith' ? (
-        <HadithPlaceholderShell
+      ) : route.kind === 'hadith_book' ? (
+        <HadithBookReaderScreen
           theme={theme}
+          mode="book_chapters"
+          bookSlug={route.bookSlug}
+          onNavigateRelative={navigateRelative}
+          onToggleTheme={onToggleTheme}
+        />
+      ) : route.kind === 'hadith_chapter' ? (
+        <HadithBookReaderScreen
+          theme={theme}
+          mode="chapter_entries"
+          bookSlug={route.bookSlug}
+          chapterId={route.chapterId}
+          onNavigateRelative={navigateRelative}
+          onToggleTheme={onToggleTheme}
+        />
+      ) : route.kind === 'hadith' && route.bookSlug && route.hadithNumber ? (
+        <HadithBookReaderScreen
+          theme={theme}
+          mode="single_hadith"
           bookSlug={route.bookSlug}
           hadithNumber={route.hadithNumber}
+          returnTo={route.returnTo}
+          onNavigateRelative={navigateRelative}
+          onToggleTheme={onToggleTheme}
+        />
+      ) : route.kind === 'hadith' ? (
+        <HadithSanctuaryScreen
+          theme={theme}
           onBackToHub={handleBackToHub}
           onNavigateRelative={navigateRelative}
+          onToggleTheme={onToggleTheme}
         />
       ) : route.kind === 'masail' ? (
-        <MasailPlaceholderShell
+        <MasailDeskScreen
           theme={theme}
           maslaId={route.maslaId}
           onBackToHub={handleBackToHub}
+          onNavigateRelative={navigateRelative}
+          onToggleTheme={onToggleTheme}
+        />
+      ) : route.kind === 'masail_pdf' ? (
+        <MasailPdfDeepViewer
+          theme={theme}
+          pdfId={route.pdfId}
+          targetPage={route.page}
+          endPage={route.endPage}
+          bboxRaw={route.bboxRaw}
+          overflowBboxRaw={route.overflowBboxRaw}
+          maslaId={route.maslaId}
+          printedPage={route.printedPage}
+          bookTitle={route.bookTitle}
+          r2Key={route.r2Key}
+          returnTo={route.returnTo}
           onNavigateRelative={navigateRelative}
         />
       ) : route.kind === 'guide' ? (
@@ -269,17 +341,36 @@ export const TadabburRouter: React.FC<TadabburRouterProps> = ({
             }}
           >
             <TadabburQuranReader
+              key={
+                route.fromIdentify
+                  ? `identify-${route.surah ?? 1}-${route.ayah ?? 1}-${identifyJumpNonce}`
+                  : 'mushaf-reader'
+              }
               theme={theme}
+              basePath={basePath}
+              packBaseUrl={packBaseUrl}
               initialSurah={route.surah}
               initialAyah={route.ayah}
               initialPage={route.page}
               fromReminder={route.fromReminder}
+              fromIdentify={route.fromIdentify}
               onAskGuide={onAskGuide}
               onPauseHostAudio={onPauseHostAudio}
+              onOpenIdentify={handleOpenIdentify}
             />
           </main>
         </>
       )}
+
+      <IdentifyQuranModal
+        open={identifyOpen}
+        onClose={handleCloseIdentify}
+        apiBaseUrl={apiBaseUrl}
+        onPauseExternalAudio={onPauseHostAudio}
+        requestWakeLock={requestWakeLock}
+        onNavigateToAyah={handleIdentifyMatchNavigate}
+        onPlayExternalTrack={onPlayExternalTrack}
+      />
     </div>
   );
 };

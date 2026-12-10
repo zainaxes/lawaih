@@ -15,8 +15,10 @@ export const LawaihTadabburRoute: React.FC<LawaihTadabburRouteProps> = ({
   onNavigate,
   onGoBack,
 }) => {
-  const { auth, pausePlayback } = useLawaih() as any;
+  const { auth, pausePlayback, catalog, playTrack } = useLawaih() as any;
   const sessionListeners = useRef(new Set<(session: TadabburUserSession | null) => void>());
+  const catalogRef = useRef<any[]>(Array.isArray(catalog) ? catalog : []);
+  catalogRef.current = Array.isArray(catalog) ? catalog : [];
 
   const currentSession: TadabburUserSession | null = useMemo(() => {
     const uid = auth?.user?.id || auth?.profile?.id;
@@ -52,9 +54,24 @@ export const LawaihTadabburRoute: React.FC<LawaihTadabburRouteProps> = ({
             await pausePlayback();
           }
         },
+        playHostTrack: async (trackId: string, startSec: number) => {
+          const safeId = String(trackId || '').trim();
+          if (!safeId) return;
+          const safeStart = Math.max(0, Math.floor(Number(startSec) || 0));
+          const found = catalogRef.current.find((t: any) => t && String(t.id) === safeId);
+          if (found && typeof playTrack === 'function') {
+            await playTrack(found, catalogRef.current, {
+              startPositionSec: safeStart,
+              autoPlay: true,
+            });
+            return;
+          }
+          const qs = safeStart > 0 ? `?t=${safeStart}` : '';
+          onNavigate(`/track/${encodeURIComponent(safeId)}${qs}`);
+        },
         routeBase: '/tadabbur',
       }),
-    [onNavigate, onGoBack, pausePlayback]
+    [onNavigate, onGoBack, pausePlayback, playTrack]
   );
 
   return (

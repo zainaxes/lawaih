@@ -8,6 +8,7 @@
  * - Supports Android/Capacitor LocalNotifications, Desktop Tauri v2, and graceful Web fallback
  */
 
+import { joinTadabburPath } from '../hub/routeParser';
 import { drawNextReminderCopy } from './reminderCopyDeck';
 import type {
   ReminderPrefs,
@@ -32,17 +33,32 @@ function safeStorage(): Storage | null {
   return null;
 }
 
-export function buildReminderDeepLinkRoute(target: StartupTarget): string {
+export function buildReminderDeepLinkRoute(
+  target: StartupTarget,
+  basePath = '/tadabbur'
+): string {
   switch (target.kind) {
     case 'EXPLICIT_STOP':
-      return `/tadabbur/${target.anchor.surahId}/${target.anchor.ayahNumber}?from=reminder`;
+      return joinTadabburPath(
+        basePath,
+        `/quran/${target.anchor.surahId}/${target.anchor.ayahNumber}?from=reminder`
+      );
     case 'PAGE_SELECTION':
-      return `/tadabbur/${target.anchor.surahId}/${target.anchor.ayahNumber}?from=reminder`;
+      return joinTadabburPath(
+        basePath,
+        `/quran/${target.anchor.surahId}/${target.anchor.ayahNumber}?from=reminder`
+      );
     case 'VIEWED_PAGE':
-      return `/tadabbur/${target.anchor.surahId}?page=${Math.max(1, target.anchor.pageNumber)}&from=reminder`;
+      return joinTadabburPath(
+        basePath,
+        `/quran/${target.anchor.surahId}?page=${Math.max(1, target.anchor.pageNumber)}&from=reminder`
+      );
     case 'DEFAULT_START':
     default:
-      return `/tadabbur/${target.surahId}/${target.ayahNumber}?from=reminder`;
+      return joinTadabburPath(
+        basePath,
+        `/quran/${target.surahId}/${target.ayahNumber}?from=reminder`
+      );
   }
 }
 
@@ -53,10 +69,11 @@ export function buildScheduledReminderRecord(
   target: StartupTarget,
   prefs: ReminderPrefs,
   nowMs = Date.now(),
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  basePath = '/tadabbur'
 ): { record: ScheduledReminderRecord; nextPrefs: ReminderPrefs } {
   const { title, body, templateIndex, nextPrefs } = drawNextReminderCopy(prefs, target, rng);
-  const route = buildReminderDeepLinkRoute(target);
+  const route = buildReminderDeepLinkRoute(target, basePath);
 
   const surahId = target.kind === 'DEFAULT_START' ? target.surahId : target.anchor.surahId;
   const surahName =
@@ -265,7 +282,8 @@ export function cancelPendingReminder(): void {
 export function scheduleReminderForTarget(
   target: StartupTarget,
   prefs: ReminderPrefs,
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  basePath = '/tadabbur'
 ): { record: ScheduledReminderRecord | null; nextPrefs: ReminderPrefs } {
   cancelPendingReminder();
 
@@ -273,7 +291,13 @@ export function scheduleReminderForTarget(
     return { record: null, nextPrefs: prefs };
   }
 
-  const { record, nextPrefs } = buildScheduledReminderRecord(target, prefs, nowMs);
+  const { record, nextPrefs } = buildScheduledReminderRecord(
+    target,
+    prefs,
+    nowMs,
+    Math.random,
+    basePath
+  );
   savePendingReminderRecord(record);
 
   const capNotif = getCapacitorLocalNotifications();

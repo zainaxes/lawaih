@@ -16,9 +16,25 @@ export type TadabburHubRoute =
       ayah?: number;
       page?: number;
       fromReminder?: boolean;
+      fromIdentify?: boolean;
     }
-  | { kind: 'hadith'; bookSlug?: string; hadithNumber?: string }
+  | { kind: 'hadith'; bookSlug?: string; hadithNumber?: string; returnTo?: string }
+  | { kind: 'hadith_book'; bookSlug: string }
+  | { kind: 'hadith_chapter'; bookSlug: string; chapterId: string }
   | { kind: 'masail'; maslaId?: string }
+  | {
+      kind: 'masail_pdf';
+      pdfId: string;
+      page: number;
+      endPage?: number;
+      bboxRaw?: string;
+      overflowBboxRaw?: string;
+      maslaId?: string;
+      printedPage?: string;
+      bookTitle?: string;
+      r2Key?: string;
+      returnTo?: string;
+    }
   | { kind: 'saved'; vaultType: VaultType }
   | { kind: 'guide' };
 
@@ -46,16 +62,19 @@ export function parseTadabburHubRoute(subPath: string, search = ''): TadabburHub
 
   let page: number | undefined;
   let fromReminder = false;
+  let fromIdentify = false;
+  let params: URLSearchParams | null = null;
 
   if (queryString) {
     try {
-      const params = new URLSearchParams(queryString);
+      params = new URLSearchParams(queryString);
       const rawPage = params.get('page');
       if (rawPage) {
         const parsedPage = Number.parseInt(rawPage, 10);
         if (Number.isInteger(parsedPage) && parsedPage >= 1) page = parsedPage;
       }
       fromReminder = params.get('from') === 'reminder';
+      fromIdentify = params.get('from') === 'identify';
     } catch {
       // ignore malformed query strings
     }
@@ -78,14 +97,53 @@ export function parseTadabburHubRoute(subPath: string, search = ''): TadabburHub
   }
 
   if (head === 'hadith') {
-    return {
+    if ((parts[1] || '').toLowerCase() === 'book' && parts[2]) {
+      const bookSlug = decodeURIComponent(parts[2]);
+      if ((parts[3] || '').toLowerCase() === 'chapter' && parts[4]) {
+        return {
+          kind: 'hadith_chapter',
+          bookSlug,
+          chapterId: decodeURIComponent(parts[4]),
+        };
+      }
+      return {
+        kind: 'hadith_book',
+        bookSlug,
+      };
+    }
+
+    const returnTo = params?.get('returnTo') || undefined;
+    const base: { kind: 'hadith'; bookSlug?: string; hadithNumber?: string; returnTo?: string } = {
       kind: 'hadith',
       bookSlug: parts[1] ? decodeURIComponent(parts[1]) : undefined,
       hadithNumber: parts[2] ? decodeURIComponent(parts[2]) : undefined,
     };
+    if (returnTo) base.returnTo = returnTo;
+    return base;
   }
 
   if (head === 'masail') {
+    if ((parts[1] || '').toLowerCase() === 'book' && parts[2]) {
+      const rawEndPage = params?.get('endPage');
+      const parsedEndPage = rawEndPage ? Number.parseInt(rawEndPage, 10) : undefined;
+      return {
+        kind: 'masail_pdf',
+        pdfId: decodeURIComponent(parts[2]),
+        page: page ?? 1,
+        endPage:
+          parsedEndPage && Number.isInteger(parsedEndPage) && parsedEndPage >= 1
+            ? parsedEndPage
+            : undefined,
+        bboxRaw: params?.get('bbox') || undefined,
+        overflowBboxRaw: params?.get('overflowBbox') || undefined,
+        maslaId: params?.get('maslaId') || undefined,
+        printedPage: params?.get('printedPage') || undefined,
+        bookTitle: params?.get('bookTitle') || undefined,
+        r2Key: params?.get('r2Key') || undefined,
+        returnTo: params?.get('returnTo') || undefined,
+      };
+    }
+
     return {
       kind: 'masail',
       maslaId: parts[1] ? decodeURIComponent(parts[1]) : undefined,
@@ -105,10 +163,11 @@ export function parseTadabburHubRoute(subPath: string, search = ''): TadabburHub
       ayah: a && Number.isInteger(a) && a >= 1 ? a : undefined,
       page,
       fromReminder,
+      ...(fromIdentify ? { fromIdentify: true } : {}),
     };
   }
 
-  // Legacy & 20-hour reminder deep-links: /tadabbur/2/142 or /tadabbur/2?page=24
+  // Legacy, 20-hour reminder & Identify deep-links: /tadabbur/2/142?from=identify
   const surahNum = Number.parseInt(parts[0], 10);
   const ayahNum = parts[1] ? Number.parseInt(parts[1], 10) : undefined;
   if (Number.isInteger(surahNum) && surahNum >= 1 && surahNum <= 114) {
@@ -118,6 +177,7 @@ export function parseTadabburHubRoute(subPath: string, search = ''): TadabburHub
       ayah: ayahNum && Number.isInteger(ayahNum) && ayahNum >= 1 ? ayahNum : undefined,
       page,
       fromReminder,
+      ...(fromIdentify ? { fromIdentify: true } : {}),
     };
   }
 

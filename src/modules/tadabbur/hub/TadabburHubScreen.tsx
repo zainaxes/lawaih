@@ -21,6 +21,7 @@ import {
   useSavedHadiths,
   useSavedMasail,
 } from '../vaults/useTadabburVaults';
+import { IdentifyTriggerButton } from '../identify/IdentifyQuranModal';
 
 export interface TadabburHubScreenProps {
   theme: TadabburColorScheme;
@@ -28,6 +29,7 @@ export interface TadabburHubScreenProps {
   onBackToExplore: () => void;
   onNavigateRelative: (relativePath: string) => void;
   onToggleTheme: () => void;
+  onOpenIdentify?: () => void;
 }
 
 const SANS_FONT = "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif";
@@ -120,6 +122,7 @@ export const TadabburHubScreen: React.FC<TadabburHubScreenProps> = ({
   onBackToExplore,
   onNavigateRelative,
   onToggleTheme,
+  onOpenIdentify,
 }) => {
   const t = getHubTokens(theme);
   const { snapshot } = useContinueStrip();
@@ -472,25 +475,35 @@ export const TadabburHubScreen: React.FC<TadabburHubScreenProps> = ({
             <h1 className="tadabbur-hub-title">Tadabbur</h1>
           </div>
 
-          <button
-            type="button"
-            data-testid="tadabbur-theme-toggle"
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            onClick={onToggleTheme}
-            className="tadabbur-hub-theme-btn"
-          >
-            <span
-              aria-hidden="true"
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: 99,
-                border: `1.5px solid ${t.textSecondary}`,
-                backgroundColor: theme === 'dark' ? 'transparent' : t.heading,
-              }}
-            />
-            <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
-          </button>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+            {onOpenIdentify ? (
+              <IdentifyTriggerButton
+                variant="hub"
+                testId="hub-identify-trigger"
+                onClick={onOpenIdentify}
+              />
+            ) : null}
+
+            <button
+              type="button"
+              data-testid="tadabbur-theme-toggle"
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              onClick={onToggleTheme}
+              className="tadabbur-hub-theme-btn"
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 99,
+                  border: `1.5px solid ${t.textSecondary}`,
+                  backgroundColor: theme === 'dark' ? 'transparent' : t.heading,
+                }}
+              />
+              <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+            </button>
+          </div>
         </header>
 
         {/* Row 1 — Primary Pillars (3 Large Minimal Cards) */}

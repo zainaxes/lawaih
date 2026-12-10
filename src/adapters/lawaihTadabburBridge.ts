@@ -78,6 +78,15 @@ export function createLawaihTadabburBridge(inputs: LawaihHostBridgeInputs): Tada
     getApiOrigin() || (typeof window !== 'undefined' ? window.location.origin : 'https://lawaih.zainaxes.com')
   );
 
+  const configuredPackOrigin =
+    (typeof process !== 'undefined' &&
+      (process.env?.EXPO_PUBLIC_TADABBUR_PACK_BASE_URL ||
+        process.env?.VITE_TADABBUR_PACK_BASE_URL)) ||
+    '';
+  const packBaseUrl = configuredPackOrigin
+    ? validateOriginUrl(configuredPackOrigin)
+    : origin;
+
   let leaseSeq = 0;
   let activeLeaseId: string | null = null;
   let installSeq = 0;
@@ -91,7 +100,7 @@ export function createLawaihTadabburBridge(inputs: LawaihHostBridgeInputs): Tada
       environment: origin.includes('localhost') || origin.includes('127.0.0.1') ? 'local' : 'staging',
       routeBase,
       apiBaseUrl: origin,
-      packBaseUrl: origin,
+      packBaseUrl,
       shareBaseUrl: 'https://lawaih.zainaxes.com',
       defaultLocale: 'en',
       defaultScript: 'uthmani',

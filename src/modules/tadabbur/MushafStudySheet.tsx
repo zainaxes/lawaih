@@ -18,7 +18,6 @@ import type { SurahPackContent } from './types';
 import {
   LAWAIH_AI_GUIDE_ENABLED,
   type TadabburThemeTokens,
-  type TranslationLanguage,
 } from './tadabburState';
 import {
   composeSelectedPhraseTranslation,
@@ -109,7 +108,11 @@ export const MushafSelectionBar: React.FC<MushafSelectionBarProps> = ({
   onToggleSaveAyah,
   onAskGuide,
 }) => {
-  const hasVerifiedShan = selection.selectedAyahs.some((a) => Boolean(VERIFIED_SHAN_E_NUZUL[a.key]));
+  const hasVerifiedShan = selection.selectedAyahs.some(
+    (a) =>
+      Boolean(VERIFIED_SHAN_E_NUZUL[a.key]) ||
+      (a.shan_e_nuzul?.disposition === 'verified_present' && Boolean(a.shan_e_nuzul.text))
+  );
   const visibleTabs = getVisibleStudyTabs(selection.scope, hasVerifiedShan);
   const audioActionLabel = getSelectionAudioAction(selection.scope, selection.wordCount);
   const showMarkStop =
@@ -300,7 +303,7 @@ export interface MushafStudyModalProps {
   pack: SurahPackContent;
   selection: MushafSelectionRange;
   activeTab: StudyTabId;
-  translationLang: TranslationLanguage;
+  translationLang: string;
   enrichingSurah: boolean;
   onChangeTab: (tab: StudyTabId) => void;
   onClose: () => void;
@@ -316,7 +319,11 @@ export const MushafStudyModal: React.FC<MushafStudyModalProps> = ({
   onChangeTab,
   onClose,
 }) => {
-  const hasVerifiedShan = selection.selectedAyahs.some((a) => Boolean(VERIFIED_SHAN_E_NUZUL[a.key]));
+  const hasVerifiedShan = selection.selectedAyahs.some(
+    (a) =>
+      Boolean(VERIFIED_SHAN_E_NUZUL[a.key]) ||
+      (a.shan_e_nuzul?.disposition === 'verified_present' && Boolean(a.shan_e_nuzul.text))
+  );
   const visibleTabs = getVisibleStudyTabs(selection.scope, hasVerifiedShan);
   const effectiveTab: StudyTabId = visibleTabs.includes(activeTab) ? activeTab : 'translation';
 
@@ -714,12 +721,12 @@ export const MushafStudyModal: React.FC<MushafStudyModalProps> = ({
                         Loading classical Sunni Tafseer…
                       </div>
                     ) : ayah.commentaries.length > 0 ? (
-                      ayah.commentaries.slice(0, 2).map((c) => (
+                      ayah.commentaries.map((c, cIdx) => (
                         <div
                           key={c.edition_id}
                           style={{
-                            paddingTop: khazain ? 12 : 0,
-                            borderTop: khazain ? `1px solid ${palette.border}` : 'none',
+                            paddingTop: khazain || cIdx > 0 ? 12 : 0,
+                            borderTop: khazain || cIdx > 0 ? `1px solid ${palette.border}` : 'none',
                             display: 'flex',
                             flexDirection: 'column',
                             gap: 6,
@@ -729,13 +736,18 @@ export const MushafStudyModal: React.FC<MushafStudyModalProps> = ({
                             {c.edition_label} · {c.author}
                           </div>
                           <div
-                            dir={c.language === 'ar' ? 'rtl' : 'ltr'}
+                            dir={c.language === 'ar' || c.language === 'ur' ? 'rtl' : 'ltr'}
                             style={{
-                              fontFamily: c.language === 'ar' ? ARABIC_FONT : SANS_FONT,
-                              fontSize: c.language === 'ar' ? 20 : 14.5,
-                              lineHeight: c.language === 'ar' ? 2.1 : 1.75,
+                              fontFamily:
+                                c.language === 'ar'
+                                  ? ARABIC_FONT
+                                  : c.language === 'ur'
+                                    ? URDU_FONT
+                                    : SANS_FONT,
+                              fontSize: c.language === 'ar' ? 20 : c.language === 'ur' ? 19 : 14.5,
+                              lineHeight: c.language === 'ar' ? 2.1 : c.language === 'ur' ? 2.4 : 1.75,
                               color: palette.text,
-                              textAlign: c.language === 'ar' ? 'right' : 'left',
+                              textAlign: c.language === 'ar' || c.language === 'ur' ? 'right' : 'left',
                             }}
                           >
                             {c.text}
@@ -758,27 +770,33 @@ export const MushafStudyModal: React.FC<MushafStudyModalProps> = ({
             <div data-testid="mushaf-shan-panel" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {selection.selectedAyahs.map((ayah) => {
                 const note = VERIFIED_SHAN_E_NUZUL[ayah.key];
-                if (!note) return null;
+                const packShan =
+                  ayah.shan_e_nuzul?.disposition === 'verified_present' && ayah.shan_e_nuzul.text
+                    ? ayah.shan_e_nuzul
+                    : null;
+                if (!note && !packShan) return null;
                 return (
                   <div key={ayah.key} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <div style={{ fontSize: 11.5, color: palette.accentText, fontWeight: 600 }}>
-                      {note.source} · {ayah.key}
+                      {note ? note.source : packShan?.source_label || 'Verified Shan-e-Nuzul'} · {ayah.key}
                     </div>
                     <div style={{ fontSize: 14.5, lineHeight: 1.75, color: palette.text }}>
-                      {note.en}
+                      {note ? note.en : packShan?.text}
                     </div>
-                    <div
-                      dir="rtl"
-                      style={{
-                        fontFamily: URDU_FONT,
-                        fontSize: 19,
-                        lineHeight: 2.4,
-                        color: palette.textSecondary,
-                        textAlign: 'right',
-                      }}
-                    >
-                      {note.ur}
-                    </div>
+                    {note?.ur ? (
+                      <div
+                        dir="rtl"
+                        style={{
+                          fontFamily: URDU_FONT,
+                          fontSize: 19,
+                          lineHeight: 2.4,
+                          color: palette.textSecondary,
+                          textAlign: 'right',
+                        }}
+                      >
+                        {note.ur}
+                      </div>
+                    ) : null}
                   </div>
                 );
               })}

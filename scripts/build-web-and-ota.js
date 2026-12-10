@@ -16,6 +16,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 
+execSync('node scripts/build-identify-worker.js', { cwd: ROOT, stdio: 'inherit' });
 execSync('npx expo export --platform web', { cwd: ROOT, stdio: 'inherit' });
 
 // Rewrite `dist/assets/node_modules` -> `dist/assets/vendor` so Cloudflare Pages

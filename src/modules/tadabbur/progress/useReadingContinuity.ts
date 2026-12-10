@@ -16,6 +16,7 @@ import { Platform } from 'react-native';
 import type { AyahRecord, SurahPackContent } from '../types';
 import type { MushafPage } from '../mushafPagination';
 import { saveLastMushafPosition } from '../tadabburState';
+import { notifyContinueStripUpdated } from '../vaults/continueProgressStore';
 import {
   buildExitFlushState,
   loadReadingProgressState,
@@ -50,6 +51,7 @@ export interface ReturnHighlightCue {
 }
 
 export interface UseReadingContinuityOptions {
+  basePath?: string;
   initialSurah?: number;
   initialAyah?: number;
   initialPage?: number; // 1-based page from ?page=N deep link
@@ -91,6 +93,7 @@ export function useReadingContinuity(
   options: UseReadingContinuityOptions
 ): UseReadingContinuityResult {
   const {
+    basePath = '/tadabbur',
     initialSurah,
     initialAyah,
     initialPage,
@@ -199,6 +202,7 @@ export function useReadingContinuity(
     progressRef.current = next;
     setProgressState(next);
     saveReadingProgressState(next);
+    notifyContinueStripUpdated();
   }, []);
 
   // 2. Startup Restoration Jump + 2.5s Return Highlight Pulse (NEVER opens study sheet)
@@ -248,7 +252,7 @@ export function useReadingContinuity(
         Math.max(24, (cRect.height - aRect.height) / 2);
       canvasEl.scrollTo({
         top: Math.max(0, targetScrollTop),
-        behavior: 'instant' as ScrollBehavior,
+        behavior: 'auto',
       });
     }
 
@@ -438,7 +442,12 @@ export function useReadingContinuity(
           setShowReminderOptInPrompt(true);
         } else if (finalState.reminderPrefs.enabled) {
           const target = resolveStartupTarget(finalState);
-          const { nextPrefs } = reminderScheduler.schedule(target, finalState.reminderPrefs, now);
+          const { nextPrefs } = reminderScheduler.schedule(
+            target,
+            finalState.reminderPrefs,
+            now,
+            basePath
+          );
           finalState = updateReminderPrefs(finalState, nextPrefs);
         }
       } else {
@@ -447,7 +456,7 @@ export function useReadingContinuity(
 
       commitState(finalState);
     },
-    [commitState, onToast]
+    [basePath, commitState, onToast]
   );
 
   // Inline opt-in prompt: Enable 20-hour reminders
@@ -462,7 +471,7 @@ export function useReadingContinuity(
 
     if (granted) {
       const target = resolveStartupTarget(next);
-      const { nextPrefs } = reminderScheduler.schedule(target, next.reminderPrefs, now);
+      const { nextPrefs } = reminderScheduler.schedule(target, next.reminderPrefs, now, basePath);
       next = updateReminderPrefs(next, nextPrefs);
       onToast('20-hour Quran reminder enabled.');
     } else {
@@ -470,7 +479,7 @@ export function useReadingContinuity(
     }
 
     commitState(next);
-  }, [commitState, onToast]);
+  }, [basePath, commitState, onToast]);
 
   // Inline opt-in prompt: Not now
   const handleDismissReminderPrompt = useCallback(() => {
@@ -504,14 +513,14 @@ export function useReadingContinuity(
     });
     if (granted) {
       const target = resolveStartupTarget(next);
-      const { nextPrefs } = reminderScheduler.schedule(target, next.reminderPrefs, now);
+      const { nextPrefs } = reminderScheduler.schedule(target, next.reminderPrefs, now, basePath);
       next = updateReminderPrefs(next, nextPrefs);
       onToast('20-hour reminder enabled.');
     } else {
       onToast('Notification permission denied.');
     }
     commitState(next);
-  }, [commitState, onToast]);
+  }, [basePath, commitState, onToast]);
 
   // 4. Idempotent Multi-Platform Synchronous Exit Flush
   const flushOnExit = useCallback(() => {
@@ -537,13 +546,14 @@ export function useReadingContinuity(
     // Resolve latest anchor & schedule single-shot 20-hour reminder (ID 2001) if enabled
     const target = resolveStartupTarget(next);
     if (next.reminderPrefs.enabled) {
-      const { nextPrefs } = reminderScheduler.schedule(target, next.reminderPrefs, now);
+      const { nextPrefs } = reminderScheduler.schedule(target, next.reminderPrefs, now, basePath);
       next = updateReminderPrefs(next, nextPrefs);
     }
 
     progressRef.current = next;
     saveReadingProgressState(next);
-  }, []);
+    notifyContinueStripUpdated();
+  }, [basePath]);
 
   // Bind all exit / background boundaries (Web + Capacitor + Tauri v2 + React unmount)
   useEffect(() => {

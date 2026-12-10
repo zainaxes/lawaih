@@ -556,7 +556,7 @@ test('15-template Fisher-Yates shuffle-bag never repeats consecutively across re
     assert.equal(new Set(slice).size, 15);
   }
 
-  // Ayah-level reminder copy & deep link (/tadabbur/2/142?from=reminder)
+  // Ayah-level reminder copy & subpath-agnostic deep links (/tadabbur/quran/2/142?from=reminder & standalone /quran/2/142?from=reminder)
   const explicitTarget = {
     kind: 'EXPLICIT_STOP' as const,
     anchor: {
@@ -568,13 +568,14 @@ test('15-template Fisher-Yates shuffle-bag never repeats consecutively across re
       updatedAt: 1000,
     },
   };
-  assert.equal(buildReminderDeepLinkRoute(explicitTarget), '/tadabbur/2/142?from=reminder');
+  assert.equal(buildReminderDeepLinkRoute(explicitTarget), '/tadabbur/quran/2/142?from=reminder');
+  assert.equal(buildReminderDeepLinkRoute(explicitTarget, '/'), '/quran/2/142?from=reminder');
 
   const now = 1_700_000_000_000;
   const { record } = buildScheduledReminderRecord(explicitTarget, prefs, now, rng);
   assert.equal(record.id, 2001);
   assert.equal(record.triggerAt, now + REMINDER_DELAY_MS);
-  assert.equal(record.route, '/tadabbur/2/142?from=reminder');
+  assert.equal(record.route, '/tadabbur/quran/2/142?from=reminder');
   assert.ok(record.title.length > 0 && record.body.length > 0);
   assert.ok(!record.title.includes('{') && !record.body.includes('{'));
   assert.ok(
@@ -582,7 +583,7 @@ test('15-template Fisher-Yates shuffle-bag never repeats consecutively across re
       (record.title + ' ' + record.body).includes('142')
   );
 
-  // Page-only fallback template & deep link (/tadabbur/2?page=24&from=reminder)
+  // Page-only fallback template & deep link (/tadabbur/quran/2?page=24&from=reminder)
   const pageTarget = {
     kind: 'VIEWED_PAGE' as const,
     anchor: {
@@ -594,7 +595,14 @@ test('15-template Fisher-Yates shuffle-bag never repeats consecutively across re
       updatedAt: 2000,
     },
   };
-  assert.equal(buildReminderDeepLinkRoute(pageTarget), '/tadabbur/2?page=24&from=reminder');
+  assert.equal(
+    buildReminderDeepLinkRoute(pageTarget),
+    '/tadabbur/quran/2?page=24&from=reminder'
+  );
+  assert.equal(
+    buildReminderDeepLinkRoute(pageTarget, '/'),
+    '/quran/2?page=24&from=reminder'
+  );
   const pageCopy = drawNextReminderCopy(prefs, pageTarget, rng);
   assert.ok((pageCopy.title + ' ' + pageCopy.body).includes('Page 24'));
   assert.ok(!pageCopy.title.includes('{') && !pageCopy.body.includes('{'));
@@ -1023,6 +1031,117 @@ test('Phase A: Subpath-agnostic TadabburRouter parses Hub, Quran, Hadith, Masail
   assert.deepEqual(parseTadabburHubRoute('/saved/hadith'), { kind: 'saved', vaultType: 'hadith' });
   assert.deepEqual(parseTadabburHubRoute('/saved/masail'), { kind: 'saved', vaultType: 'masail' });
 });
+
+// ---------------------------------------------------------------------------
+// Phase 2 Tests: Manifest-Driven Pack Discovery (Zero UI Code Changes)
+// ---------------------------------------------------------------------------
+
+import {
+  DEFAULT_MANIFEST_LANGUAGES,
+  buildManifestCandidateUrls,
+  resolveAvailableLanguages,
+  resolveAvailableReciters,
+  resolveAvailableTafsirs,
+  resolveReciterAudioUrl,
+  resolveSurahEnrichmentUrl,
+  resolveSurahTimingUrl,
+  type TadabburPackManifest,
+} from '../src/modules/tadabbur/manifestPackLoader';
+import {
+  CLASSICAL_SUNNI_TAFSIRS,
+  EVERYAYAH_RECITERS,
+} from '../src/modules/tadabbur/realCorpusService';
+
+test('Phase 2: Manifest-driven pack discovery supports arbitrary Surahs (2-114), new Qaris, Tafseers, and languages with zero UI changes', () => {
+  const r2Origin = 'https://cdn.lawaih.zainaxes.com';
+  assert.deepEqual(buildManifestCandidateUrls(r2Origin), [
+    'https://cdn.lawaih.zainaxes.com/tadabbur/packs/manifest.json',
+    '/tadabbur-data/manifest.json',
+  ]);
+
+  const futureR2Manifest: TadabburPackManifest = {
+    schema_version: 'tadabbur-pack/v1',
+    packs_base_url: r2Origin,
+    surah_enrichment_template: '{baseUrl}/tadabbur/packs/surah-{sss}.json',
+    audio_timing_template: '{baseUrl}/tadabbur/timings/{reciterId}/surah-{sss}.json',
+    reciters: [
+      {
+        id: 'Minshawy_Murattal_128kbps',
+        label: 'Muhammad Siddiq Al-Minshawi',
+        style: 'Murattal (128 kbps)',
+        audioUrlTemplate: '{baseUrl}/tadabbur/audio/minshawi/{sss}{aaa}.mp3',
+        quranComReciterId: 9,
+      },
+    ],
+    languages: [
+      {
+        code: 'tr',
+        label: 'Turkish',
+        shortLabel: 'TR',
+        dir: 'ltr',
+        editionId: 'tr.diyanet',
+      },
+    ],
+    tafsirs: [
+      {
+        slug: 'ur-khazain-ul-irfan',
+        label: 'Khazain-ul-Irfan (Urdu)',
+        author: 'Sadr-ul-Afazil Allama Naeemuddin Muradabadi',
+        language: 'ur',
+        urlTemplate: '{baseUrl}/tadabbur/tafsir/{slug}/{surah}.json',
+      },
+    ],
+    surahs: {
+      '36': {
+        surah: 36,
+        packUrl: '/tadabbur/packs/surah-036-ya-sin-v2.json',
+        timingsByReciter: {
+          Minshawy_Murattal_128kbps: '/tadabbur/timings/minshawi/036-verified.json',
+        },
+      },
+    },
+  };
+
+  // New Qari appears automatically alongside defaults
+  const reciters = resolveAvailableReciters(futureR2Manifest, EVERYAYAH_RECITERS);
+  const minshawi = reciters.find((r) => r.id === 'Minshawy_Murattal_128kbps');
+  assert.ok(minshawi, 'New Qari from manifest must be discovered automatically');
+  assert.equal(
+    resolveReciterAudioUrl(minshawi, 36, 1, r2Origin),
+    'https://cdn.lawaih.zainaxes.com/tadabbur/audio/minshawi/036001.mp3'
+  );
+
+  // New Language appears automatically alongside UR/EN
+  const languages = resolveAvailableLanguages(futureR2Manifest, DEFAULT_MANIFEST_LANGUAGES);
+  assert.ok(languages.some((l) => l.code === 'tr' && l.shortLabel === 'TR'));
+  assert.ok(languages.some((l) => l.code === 'ur'));
+  assert.ok(languages.some((l) => l.code === 'en'));
+
+  // New Tafseer appears automatically alongside classical Sunni defaults
+  const tafsirs = resolveAvailableTafsirs(futureR2Manifest, CLASSICAL_SUNNI_TAFSIRS);
+  assert.ok(tafsirs.some((t) => t.slug === 'ur-khazain-ul-irfan' && t.language === 'ur'));
+
+  // Arbitrary Surahs 2..114 resolve cleanly (direct entry AND template fallback)
+  assert.equal(
+    resolveSurahEnrichmentUrl(futureR2Manifest, 36, r2Origin),
+    'https://cdn.lawaih.zainaxes.com/tadabbur/packs/surah-036-ya-sin-v2.json'
+  );
+  assert.equal(
+    resolveSurahEnrichmentUrl(futureR2Manifest, 67, r2Origin),
+    'https://cdn.lawaih.zainaxes.com/tadabbur/packs/surah-067.json'
+  );
+
+  // Per-surah R2 timing pack resolves for both explicit override and template
+  assert.equal(
+    resolveSurahTimingUrl(futureR2Manifest, minshawi, 36, r2Origin),
+    'https://cdn.lawaih.zainaxes.com/tadabbur/timings/minshawi/036-verified.json'
+  );
+  assert.equal(
+    resolveSurahTimingUrl(futureR2Manifest, minshawi, 67, r2Origin),
+    'https://cdn.lawaih.zainaxes.com/tadabbur/timings/Minshawy_Murattal_128kbps/surah-067.json'
+  );
+});
+
 
 
 

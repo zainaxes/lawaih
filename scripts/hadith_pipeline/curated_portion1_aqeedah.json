@@ -1,0 +1,87 @@
+{
+  "version": "1.0.0",
+  "portion": "aqeedah_foundations",
+  "description": "Human-verified canonical Sahihayn & Sihah Sitta narrations establishing classical Ahl-us-Sunnah foundations with dignified, positive Prophetic scholarship.",
+  "entries": {
+    "sahih-bukhari:15": {
+      "topic_slug": "azmat-e-mustafa",
+      "is_featured": true,
+      "user_queries_text": "ishq e rasool hubb e rasool muhabbat e nabi love of the prophet ﷺ faith iman"
+    },
+    "sahih-bukhari:3340": {
+      "topic_slug": "azmat-e-mustafa",
+      "is_featured": true,
+      "user_queries_text": "shafaat shafaah intercession maqam e mahmud day of judgement azmat e mustafa"
+    },
+    "sahih-muslim:44": {
+      "topic_slug": "azmat-e-mustafa",
+      "is_featured": false,
+      "user_queries_text": "love of prophet ﷺ sweeter than parents children all mankind hubb e mustafa"
+    },
+    "sahih-muslim:2278": {
+      "topic_slug": "azmat-e-mustafa",
+      "is_featured": false,
+      "user_queries_text": "sayyid walad adam leader of children of adam rank of prophet ﷺ azmat"
+    },
+    "sahih-muslim:2408": {
+      "topic_slug": "ahl-ul-bayt-and-sahabah",
+      "is_featured": true,
+      "user_queries_text": "hadith e saqalain thaqalayn ahl ul bayt ahle bait quran household of prophet ﷺ"
+    },
+    "sahih-bukhari:3673": {
+      "topic_slug": "ahl-ul-bayt-and-sahabah",
+      "is_featured": true,
+      "user_queries_text": "do not revile my companions sahaba azmat e sahabah mountain of uhud gold"
+    },
+    "sahih-bukhari:3714": {
+      "topic_slug": "ahl-ul-bayt-and-sahabah",
+      "is_featured": false,
+      "user_queries_text": "sayyidah fatimah zahra part of me ahl ul bayt love of fatima"
+    },
+    "sahih-muslim:2541": {
+      "topic_slug": "ahl-ul-bayt-and-sahabah",
+      "is_featured": false,
+      "user_queries_text": "respect of sahabah noble companions virtues of sahaba"
+    },
+    "sahih-bukhari:6502": {
+      "topic_slug": "awliya-tawassul-tabarruk",
+      "is_featured": true,
+      "user_queries_text": "hadith e qudsi wali awliya friends of allah wilayat nawafil proximity to allah"
+    },
+    "sahih-bukhari:1010": {
+      "topic_slug": "awliya-tawassul-tabarruk",
+      "is_featured": false,
+      "user_queries_text": "tawassul wasilah umar ibn khattab abbas rain dua intercession"
+    },
+    "sahih-muslim:2069": {
+      "topic_slug": "awliya-tawassul-tabarruk",
+      "is_featured": true,
+      "user_queries_text": "tabarruk jubbah cloak of the prophet ﷺ asma bint abi bakr barakah healing"
+    },
+    "sahih-bukhari:5896": {
+      "topic_slug": "awliya-tawassul-tabarruk",
+      "is_featured": false,
+      "user_queries_text": "tabarruk blessed hair of the prophet ﷺ umm salamah barakah"
+    },
+    "sahih-bukhari:7054": {
+      "topic_slug": "al-sawad-al-azam",
+      "is_featured": true,
+      "user_queries_text": "al jamaah unity of ummah mainstream sunni majority sawad e azam"
+    },
+    "sahih-muslim:1848": {
+      "topic_slug": "al-sawad-al-azam",
+      "is_featured": false,
+      "user_queries_text": "holding fast to the jamaah mainstream muslim community unity"
+    },
+    "jami-tirmidhi:2167": {
+      "topic_slug": "al-sawad-al-azam",
+      "is_featured": false,
+      "user_queries_text": "hand of allah over the jamaah ummah will not unite upon misguidance sawad al azam"
+    },
+    "sunan-ibn-majah:3950": {
+      "topic_slug": "al-sawad-al-azam",
+      "is_featured": false,
+      "user_queries_text": "al sawad al azam largest mainstream majority follow the great body of muslims"
+    }
+  }
+}

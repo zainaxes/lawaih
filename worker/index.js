@@ -58,6 +58,8 @@ import { handleTelegramWebhook } from './routes/telegramAdmin.js';
 import { handleVoiceSearchApi } from './routes/voiceSearch.js';
 import { handleCorsPreflight, withCors } from './cors.js';
 import { checkRateLimit } from './rateLimit.js';
+import { handleTadabburWorkerRequest, buildTadabburCorsHeaders } from '../src/worker/tadabbur/index.ts';
+import { handleIdentifyAudioApi } from './src/identify/route.ts';
 export { HalqahRoomDO } from './halqahRoomDO.js';
 export { UserConnectDO } from './userConnectDO.js';
 
@@ -1635,6 +1637,30 @@ export default {
     const url = new URL(request.url);
     const { pathname } = url;
     const isApiRoute = pathname === '/api' || pathname.startsWith('/api/');
+
+    // Phase 3: Standalone Tadabbur Edge Knowledge Engine (/api/tadabbur/*)
+    // Mounted before generic CORS so strict TADABBUR_ALLOWED_ORIGINS rules stay intact.
+    if (pathname === '/api/tadabbur' || pathname.startsWith('/api/tadabbur/')) {
+      if (
+        request.method === 'POST' &&
+        (pathname === '/api/tadabbur/masail/search' || pathname === '/api/tadabbur/hadith/search')
+      ) {
+        const rl = checkRateLimit(request, { bucket: 'tadabbur_search', maxRequests: 60, windowMs: 60_000 });
+        if (rl && !rl.allowed) {
+          const headers = new Headers(rl.response.headers);
+          Object.entries(buildTadabburCorsHeaders(request, env)).forEach(([k, v]) => headers.set(k, v));
+          return new Response(rl.response.body, { status: rl.response.status, headers });
+        }
+      }
+      const tadabburRes = await handleTadabburWorkerRequest(request, env);
+      if (tadabburRes) {
+        return tadabburRes;
+      }
+    }
+
+    if (pathname === '/api/identify/audio') {
+      return handleIdentifyAudioApi(request, env);
+    }
 
     if (request.method === 'OPTIONS') {
       if (pathname.startsWith('/api/v1/')) {

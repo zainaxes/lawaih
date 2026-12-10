@@ -1,0 +1,122 @@
+{
+  "_comment": "Deterministic Stage-1 chapter/page-range mappings for ordered Hanafi Fiqh books (strictly referencing the seeded 30x5 D1 taxonomy).",
+  "books": {
+    "bahar-e-shariat-en": {
+      "book_slug": "bahar-e-shariat-en",
+      "book_type": "ordered_fiqh",
+      "language": "en",
+      "book_priority": 1,
+      "title_en": "Bahar-e-Shariat (English)",
+      "title_ur": "بہارِ شریعت",
+      "author_en": "Sadr-ush-Shariah Mufti Amjad Ali Azami",
+      "author_ur": "صدر الشریعہ مفتی امجد علی اعظمی رحمۃ اللہ علیہ",
+      "ranges": [
+        { "volume": 1, "start_page": 1, "end_page": 180, "category_slug": "aqeedah-and-blasphemy-rulings", "subcategory_slug": "foundations-of-sunni-aqeedah" },
+        { "volume": 1, "start_page": 181, "end_page": 290, "category_slug": "wudu-and-ablution", "subcategory_slug": "wudu-faraid-and-sunan" },
+        { "volume": 1, "start_page": 291, "end_page": 325, "category_slug": "wudu-and-ablution", "subcategory_slug": "wudu-nullifiers-and-bleeding" },
+        { "volume": 1, "start_page": 326, "end_page": 355, "category_slug": "ghusl-and-ritual-bath", "subcategory_slug": "ghusl-faraid-and-method" },
+        { "volume": 1, "start_page": 356, "end_page": 395, "category_slug": "tayammum-and-masah", "subcategory_slug": "tayammum-valid-excuses" },
+        { "volume": 1, "start_page": 396, "end_page": 445, "category_slug": "womens-purity", "subcategory_slug": "hayd-duration-and-habit" },
+        { "volume": 1, "start_page": 446, "end_page": 495, "category_slug": "najasat-and-purification", "subcategory_slug": "najasat-heavy-and-light" },
+        { "volume": 1, "start_page": 496, "end_page": 555, "category_slug": "adhan-and-prayer-times", "subcategory_slug": "five-daily-prayer-windows" },
+        { "volume": 1, "start_page": 556, "end_page": 640, "category_slug": "salah-essentials", "subcategory_slug": "salah-preconditions-qiblah-satr" },
+        { "volume": 1, "start_page": 641, "end_page": 720, "category_slug": "salah-breakers-and-sajdah-sahw", "subcategory_slug": "mufsidat-actions-that-break-salah" },
+        { "volume": 1, "start_page": 721, "end_page": 780, "category_slug": "congregational-and-jummah", "subcategory_slug": "jummah-conditions-and-khutbah" },
+        { "volume": 1, "start_page": 781, "end_page": 845, "category_slug": "traveler-sick-and-qada-salah", "subcategory_slug": "safar-distance-and-qasr" },
+        { "volume": 1, "start_page": 846, "end_page": 910, "category_slug": "janazah-and-burial", "subcategory_slug": "janazah-prayer-method-and-duas" },
+        { "volume": 1, "start_page": 911, "end_page": 965, "category_slug": "zakah-and-sadaqah", "subcategory_slug": "zakah-nisab-hawl-and-gold-silver" },
+        { "volume": 1, "start_page": 966, "end_page": 1030, "category_slug": "sawm-and-fasting", "subcategory_slug": "sawm-breakers-qada-and-kaffarah" },
+        { "volume": 1, "start_page": 1031, "end_page": 1220, "category_slug": "hajj-and-umrah", "subcategory_slug": "ihram-miqat-and-prohibitions" },
+        { "volume": 2, "start_page": 1, "end_page": 150, "category_slug": "nikah-and-marriage", "subcategory_slug": "nikah-pillars-witnesses-and-wali" },
+        { "volume": 2, "start_page": 151, "end_page": 320, "category_slug": "talaq-khula-and-iddah", "subcategory_slug": "talaq-explicit-allusive-and-counts" },
+        { "volume": 2, "start_page": 321, "end_page": 450, "category_slug": "family-rights-and-upbringing", "subcategory_slug": "nafaqah-spousal-maintenance" },
+        { "volume": 2, "start_page": 451, "end_page": 620, "category_slug": "oaths-vows-and-kaffarah", "subcategory_slug": "types-of-oaths-yamin" },
+        { "volume": 2, "start_page": 621, "end_page": 920, "category_slug": "trade-and-business", "subcategory_slug": "valid-void-and-corrupt-sales" },
+        { "volume": 2, "start_page": 921, "end_page": 1180, "category_slug": "finance-riba-and-banking", "subcategory_slug": "riba-interest-loans-and-penalties" },
+        { "volume": 3, "start_page": 1, "end_page": 260, "category_slug": "partnerships-hire-and-debts", "subcategory_slug": "shirkah-and-mudarabah-partnerships" },
+        { "volume": 3, "start_page": 261, "end_page": 460, "category_slug": "qurbani-and-aqiqah", "subcategory_slug": "qurbani-obligation-and-nisab" },
+        { "volume": 3, "start_page": 461, "end_page": 650, "category_slug": "halal-food-and-drink", "subcategory_slug": "halal-animals-and-seafood" },
+        { "volume": 3, "start_page": 651, "end_page": 850, "category_slug": "dress-adornment-and-hijab", "subcategory_slug": "mens-awrah-silk-and-gold" },
+        { "volume": 3, "start_page": 851, "end_page": 1200, "category_slug": "inheritance-and-wills", "subcategory_slug": "fixed-quranic-shares-dhawil-furud" }
+      ]
+    },
+    "qanoon-e-shariat-en": {
+      "book_slug": "qanoon-e-shariat-en",
+      "book_type": "ordered_fiqh",
+      "language": "en",
+      "book_priority": 2,
+      "title_en": "Qanoon-e-Shariat (English)",
+      "title_ur": "قانونِ شریعت",
+      "author_en": "Qazi Shamsuddin Ahmad Jaunpuri",
+      "author_ur": "قاضی شمس الدین احمد جونپوری رحمۃ اللہ علیہ",
+      "ranges": [
+        { "volume": 1, "start_page": 1, "end_page": 70, "category_slug": "aqeedah-and-blasphemy-rulings", "subcategory_slug": "foundations-of-sunni-aqeedah" },
+        { "volume": 1, "start_page": 71, "end_page": 130, "category_slug": "wudu-and-ablution", "subcategory_slug": "wudu-faraid-and-sunan" },
+        { "volume": 1, "start_page": 131, "end_page": 165, "category_slug": "ghusl-and-ritual-bath", "subcategory_slug": "ghusl-faraid-and-method" },
+        { "volume": 1, "start_page": 166, "end_page": 200, "category_slug": "tayammum-and-masah", "subcategory_slug": "masah-on-khuffain-socks" },
+        { "volume": 1, "start_page": 201, "end_page": 240, "category_slug": "womens-purity", "subcategory_slug": "hayd-duration-and-habit" },
+        { "volume": 1, "start_page": 241, "end_page": 340, "category_slug": "salah-essentials", "subcategory_slug": "qiyam-qiraat-and-surahs" },
+        { "volume": 1, "start_page": 341, "end_page": 400, "category_slug": "salah-breakers-and-sajdah-sahw", "subcategory_slug": "sajdah-sahw-causes-and-method" },
+        { "volume": 1, "start_page": 401, "end_page": 470, "category_slug": "sawm-and-fasting", "subcategory_slug": "sawm-niyyah-suhoor-and-iftar" },
+        { "volume": 1, "start_page": 471, "end_page": 530, "category_slug": "zakah-and-sadaqah", "subcategory_slug": "zakah-nisab-hawl-and-gold-silver" },
+        { "volume": 1, "start_page": 531, "end_page": 620, "category_slug": "hajj-and-umrah", "subcategory_slug": "tawaf-sai-and-umrah-rites" },
+        { "volume": 1, "start_page": 621, "end_page": 740, "category_slug": "nikah-and-marriage", "subcategory_slug": "nikah-pillars-witnesses-and-wali" }
+      ]
+    },
+    "fatawa-amjadiyya-ur": {
+      "book_slug": "fatawa-amjadiyya-ur",
+      "book_type": "fatwa_qa",
+      "language": "ur",
+      "book_priority": 3,
+      "title_en": "Fatawa Amjadiyya",
+      "title_ur": "فتاویٰ امجدیہ",
+      "author_en": "Sadr-ush-Shariah Mufti Amjad Ali Azami",
+      "author_ur": "صدر الشریعہ مفتی امجد علی اعظمی رحمۃ اللہ علیہ",
+      "ranges": []
+    },
+    "waqar-ul-fatawa-ur": {
+      "book_slug": "waqar-ul-fatawa-ur",
+      "book_type": "fatwa_qa",
+      "language": "ur",
+      "book_priority": 4,
+      "title_en": "Waqar-ul-Fatawa",
+      "title_ur": "وقار الفتاویٰ",
+      "author_en": "Mufti Waqaruddin Qadri",
+      "author_ur": "مفتی وقار الدین قادری رحمۃ اللہ علیہ",
+      "ranges": []
+    },
+    "fatawa-sharh-e-bukhari-ur": {
+      "book_slug": "fatawa-sharh-e-bukhari-ur",
+      "book_type": "fatwa_qa",
+      "language": "ur",
+      "book_priority": 5,
+      "title_en": "Fatawa Sharh-e-Bukhari",
+      "title_ur": "فتاویٰ شارحِ بخاری",
+      "author_en": "Mufti Sharif-ul-Haq Amjadi",
+      "author_ur": "مفتی شریف الحق امجدی رحمۃ اللہ علیہ",
+      "ranges": []
+    },
+    "fatawa-razawiyya-ur": {
+      "book_slug": "fatawa-razawiyya-ur",
+      "book_type": "fatwa_qa",
+      "language": "ur",
+      "book_priority": 1,
+      "title_en": "Fatawa Razawiyya",
+      "title_ur": "فتاویٰ رضویہ",
+      "author_en": "Imam Ahmad Raza Khan al-Qadri",
+      "author_ur": "امام احمد رضا خان قادری رحمۃ اللہ علیہ",
+      "ranges": []
+    },
+    "ahkam-e-shariat-ur": {
+      "book_slug": "ahkam-e-shariat-ur",
+      "book_type": "fatwa_qa",
+      "language": "ur",
+      "book_priority": 2,
+      "title_en": "Ahkam-e-Shariat",
+      "title_ur": "احکامِ شریعت",
+      "author_en": "Imam Ahmad Raza Khan al-Qadri",
+      "author_ur": "امام احمد رضا خان قادری رحمۃ اللہ علیہ",
+      "ranges": []
+    }
+  }
+}
