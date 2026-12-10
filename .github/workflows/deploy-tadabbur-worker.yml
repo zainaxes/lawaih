@@ -1,0 +1,80 @@
+name: Deploy Tadabbur Cloudflare Infra & Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      bootstrap_vectorize:
+        description: "Create Vectorize indexes if missing (run on first setup)"
+        type: boolean
+        default: true
+      run_d1_migrations:
+        description: "Apply D1 SQL migrations to lawaih-tadabbur-db"
+        type: boolean
+        default: true
+      deploy_worker:
+        description: "Deploy Cloudflare Worker"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - "wrangler.toml"
+      - "wrangler.jsonc"
+      - "migrations/**"
+      - "worker/**"
+      - "src/worker/**"
+
+env:
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  D1_DB_NAME: "lawaih-tadabbur-db"
+  # Change to "worker" if your wrangler.toml lives inside a /worker subfolder
+  WORKER_DIR: "."
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Verify Cloudflare Auth
+        run: npx wrangler@latest whoami
+
+      - name: Bootstrap Vectorize Indexes (Idempotent)
+        if: github.event_name == 'push' || inputs.bootstrap_vectorize == true
+        run: |
+          EXISTING=$(npx wrangler@latest vectorize list)
+          for IDX in tadabbur-masail-vec tadabbur-hadith-vec; do
+            if echo "$EXISTING" | grep -q "$IDX"; then
+              echo "Vectorize index '$IDX' already exists — skipping."
+            else
+              echo "Creating Vectorize index '$IDX' (1024-dim cosine)..."
+              npx wrangler@latest vectorize create "$IDX" --dimensions=1024 --metric=cosine
+            fi
+          done
+
+      - name: Apply D1 Migrations
+        if: github.event_name == 'push' || inputs.run_d1_migrations == true
+        working-directory: ${{ env.WORKER_DIR }}
+        run: |
+          if [ -d "migrations" ]; then
+            npx wrangler@latest d1 migrations apply "$D1_DB_NAME" --remote
+          else
+            echo "ERROR: migrations/ folder not found in ${{ env.WORKER_DIR }}."
+            exit 1
+          fi
+
+      - name: Deploy Cloudflare Worker
+        if: github.event_name == 'push' || inputs.deploy_worker == true
+        working-directory: ${{ env.WORKER_DIR }}
+        run: |
+          if [ -f "package.json" ]; then
+            npm ci || npm install
+          fi
+          npx wrangler@latest deploy
