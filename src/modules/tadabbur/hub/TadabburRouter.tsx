@@ -29,6 +29,7 @@ import { MasailDeskScreen } from '../masail/MasailDeskScreen';
 import { MasailPdfDeepViewer } from '../masail/MasailPdfDeepViewer';
 import { TadabburQuranReader } from '../TadabburQuranReader';
 import { TadabburGuideSpace } from '../TadabburGuideSpace';
+import { IbadahShell } from '../ibadah/components/IbadahShell';
 import { IdentifyQuranModal } from '../identify/IdentifyQuranModal';
 import type { GuideAttachedContext } from '../guideStreamClient';
 import {
@@ -213,6 +214,12 @@ export const TadabburRouter: React.FC<TadabburRouterProps> = ({
           r2Key={route.r2Key}
           returnTo={route.returnTo}
           onNavigateRelative={navigateRelative}
+        />
+      ) : route.kind === 'ibadah' ? (
+        <IbadahShell
+          theme={theme}
+          onBackToHub={handleBackToHub}
+          onToggleTheme={onToggleTheme}
         />
       ) : route.kind === 'guide' ? (
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>

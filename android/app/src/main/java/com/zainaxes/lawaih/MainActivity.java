@@ -33,6 +33,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LawaihNativePlugins.LawaihUpdaterPlugin.class);
         registerPlugin(LawaihNativePlugins.LawaihMediaBridgePlugin.class);
         registerPlugin(LawaihNativePlugins.LawaihExportPlugin.class);
+        registerPlugin(LawaihSilentPlugin.class);
         super.onCreate(savedInstanceState);
 
         micPermissionLauncher = registerForActivityResult(

@@ -2575,7 +2575,7 @@ export const AppShell: React.FC = () => {
               </div>
               <div style={{ flex: 1, overflowY: 'auto' }}>
                 {companionTab === 'salah' ? (
-                  <SalahScreen onBack={() => setCompanionDrawerOpen(false)} />
+                  <SalahScreen />
                 ) : companionTab === 'tasbih' ? (
                   <TasbihScreen onBack={() => setCompanionDrawerOpen(false)} />
                 ) : (

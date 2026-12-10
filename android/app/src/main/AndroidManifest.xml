@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:allowBackup="true"
@@ -74,6 +77,20 @@
         <receiver
             android:name=".LawaihMediaActionReceiver"
             android:exported="false" />
+
+        <!-- Salah Masjid Auto-Silent (DND) & 5-Min-Early Reminder Broadcast Receiver -->
+        <receiver
+            android:name=".LawaihSilentReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="com.zainaxes.lawaih.ACTION_SILENT_START" />
+                <action android:name="com.zainaxes.lawaih.ACTION_SILENT_END" />
+                <action android:name="com.zainaxes.lawaih.ACTION_PRAYER_REMINDER" />
+            </intent-filter>
+        </receiver>
 
         <!-- Background Clip Export Foreground Service -->
         <service

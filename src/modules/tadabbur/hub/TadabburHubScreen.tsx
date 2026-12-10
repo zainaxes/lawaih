@@ -99,6 +99,16 @@ function ScaleCheckIcon({ color }: { color: string }) {
   );
 }
 
+function IbadahBeadsIcon({ color }: { color: string }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="9" r="5" />
+      <path d="M12 14v7" />
+      <path d="M9 18h6" />
+    </svg>
+  );
+}
+
 function BookmarkOutlineIcon({ color }: { color: string }) {
   return (
     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -282,10 +292,10 @@ export const TadabburHubScreen: React.FC<TadabburHubScreenProps> = ({
           transform: scale(0.99);
         }
 
-        /* Row 1: Primary Pillars — 3-column on desktop/tablet AND compact 3-column on mobile */
+        /* Row 1: Primary Pillars — 4-column on desktop/tablet, 2x2 on mobile */
         .tadabbur-pillars-grid {
           display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
+          grid-template-columns: repeat(4, minmax(0, 1fr));
           gap: 14px;
         }
         .tadabbur-pillar-card {
@@ -414,6 +424,7 @@ export const TadabburHubScreen: React.FC<TadabburHubScreenProps> = ({
             gap: 22px;
           }
           .tadabbur-pillars-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 8px;
           }
           .tadabbur-pillar-card {
@@ -548,6 +559,20 @@ export const TadabburHubScreen: React.FC<TadabburHubScreenProps> = ({
               <div className="tadabbur-pillar-copy">
                 <span className="tadabbur-pillar-title">Masail</span>
                 <span className="tadabbur-pillar-sub">Verified Hanafi Rulings</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-testid="hub-pillar-ibadah"
+              aria-label="Open Ibadah — Duas, Azkar and Worship Guides"
+              onClick={() => onNavigateRelative('/ibadah')}
+              className="tadabbur-hub-card tadabbur-pillar-card"
+            >
+              <IbadahBeadsIcon color={t.textPrimary} />
+              <div className="tadabbur-pillar-copy">
+                <span className="tadabbur-pillar-title">Ibadah</span>
+                <span className="tadabbur-pillar-sub">Duas, Azkar &amp; Guides</span>
               </div>
             </button>
           </div>
