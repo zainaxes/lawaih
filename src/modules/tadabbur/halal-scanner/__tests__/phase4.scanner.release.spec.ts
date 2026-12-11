@@ -164,13 +164,22 @@ test('Phase 4 [2]: buildScannerPack + auditScannerPack reject poisoned shards, e
     assert.equal(built.manifest.counts.boycottCompanies, built.pack.boycottBrands.length);
     assert.ok(built.manifest.counts.alternativeCategories >= 6);
 
-    // Audit clean pack (with mocked oEmbed returning HTTP 200)
+    // Audit clean pack (with mocked Cloudflare R2 HEAD returning HTTP 200 + Accept-Ranges: bytes + video/mp4)
     const cleanAudit = await auditScannerPack(built.pack, {
-      checkOembed: true,
-      fetchImpl: (async () => new Response(JSON.stringify({ title: 'Official Ruling' }), { status: 200 })) as typeof fetch,
+      checkR2Head: true,
+      fetchImpl: (async (_url, init) => {
+        assert.equal(init?.method, 'HEAD');
+        return new Response(null, {
+          status: 200,
+          headers: {
+            'accept-ranges': 'bytes',
+            'content-type': 'video/mp4',
+          },
+        });
+      }) as typeof fetch,
     });
     assert.equal(cleanAudit.ok, true, `Clean pack failed audit: ${cleanAudit.errors.join('; ')}`);
-    assert.ok(cleanAudit.checkedVideoIds.length >= 6);
+    assert.ok(cleanAudit.checkedR2Keys.length >= 7);
 
     // B. Poisoned shard #1: Invalid E-code format rejected by compiler
     const badECodeShards = path.join(workDir, 'bad-ecode-shards');

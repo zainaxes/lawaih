@@ -279,7 +279,8 @@ export function evaluateHanafiHalal(
         actionNote: entry.actionNote,
         citationLabel: entry.citationLabel,
         citationUrl: entry.citationUrl,
-        officialVideoId: entry.officialVideoId,
+        r2Key: entry.r2Key,
+        posterR2Key: entry.posterR2Key,
         scholarName: entry.scholarName,
         qualifierNote: resolved.qualifierNote,
       });
@@ -315,7 +316,8 @@ export function evaluateHanafiHalal(
           actionNote: entry.actionNote,
           citationLabel: entry.citationLabel,
           citationUrl: entry.citationUrl,
-          officialVideoId: entry.officialVideoId,
+          r2Key: entry.r2Key,
+          posterR2Key: entry.posterR2Key,
           scholarName: entry.scholarName,
           qualifierNote: resolved.qualifierNote,
         });

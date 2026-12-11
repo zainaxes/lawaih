@@ -14,7 +14,7 @@ export type LocalizedText = {
 export type DuaId = string & { readonly __brand?: 'DuaId' };
 export type GuideId = string & { readonly __brand?: 'GuideId' };
 export type Sha256Hex = string & { readonly __brand?: 'Sha256Hex' };
-export type YouTubeVideoId = string & { readonly __brand?: 'YouTubeVideoId' };
+export type R2VideoKey = string & { readonly __brand?: 'R2VideoKey' };
 
 export type DuaCategoryId =
   | 'daily_routine'
@@ -116,14 +116,16 @@ export interface GuideStep {
 }
 
 export interface GuideAltVideoConfig {
-  youtubeId: string;
+  r2Key: string;
+  posterR2Key?: string;
   durationSec: number;
   lang: 'en' | 'ur';
   channel: string;
 }
 
 export interface GuideVideoConfig {
-  youtubeId: string;
+  r2Key: string;
+  posterR2Key?: string;
   durationSec: number;
   lang: 'ur' | 'en' | 'ur_en_sub';
   scholar: string;

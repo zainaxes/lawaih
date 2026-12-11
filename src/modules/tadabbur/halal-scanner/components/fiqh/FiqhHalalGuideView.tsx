@@ -64,7 +64,7 @@ export const FiqhHalalGuideView: React.FC<FiqhHalalGuideViewProps> = ({
 
           const videoKey = activeClip
             ? `${card.id}:${activeClip.id}`
-            : card.officialVideoId
+            : card.r2Key
               ? `${card.id}:main`
               : null;
 
@@ -204,7 +204,8 @@ export const FiqhHalalGuideView: React.FC<FiqhHalalGuideViewProps> = ({
                   </div>
 
                   <LazyOfficialVideoPlayer
-                    videoId={activeClip.videoId}
+                    r2Key={activeClip.r2Key}
+                    posterR2Key={activeClip.posterR2Key}
                     scholarName={activeClip.scholarName}
                     clipLabel={activeClip.label[lang]}
                     lang={lang}
@@ -218,9 +219,10 @@ export const FiqhHalalGuideView: React.FC<FiqhHalalGuideViewProps> = ({
               )}
 
               {/* Single official scholar video drawer */}
-              {!hasClips && card.officialVideoId && videoKey && (
+              {!hasClips && card.r2Key && videoKey && (
                 <LazyOfficialVideoPlayer
-                  videoId={card.officialVideoId}
+                  r2Key={card.r2Key}
+                  posterR2Key={card.posterR2Key}
                   scholarName={card.scholarName || 'Darul Ifta Ahlesunnat'}
                   lang={lang}
                   isOnline={isOnline}

@@ -235,9 +235,10 @@ export const ECodesDirectoryView: React.FC<ECodesDirectoryViewProps> = ({
               )}
             </div>
 
-            {entry.officialVideoId && (
+            {entry.r2Key && (
               <LazyOfficialVideoPlayer
-                videoId={entry.officialVideoId}
+                r2Key={entry.r2Key}
+                posterR2Key={entry.posterR2Key}
                 scholarName={entry.scholarName || 'Darul Ifta Ahlesunnat'}
                 lang={lang}
                 isOnline={isOnline}

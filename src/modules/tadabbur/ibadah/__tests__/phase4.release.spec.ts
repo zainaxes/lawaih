@@ -263,23 +263,40 @@ test('Gate 3: auditGuideTimestamps passes clean guides and hard-fails invalid, o
   assert.ok(codes.has('OVERLAPPING_CLIP'));
   assert.ok(codes.has('EXCEEDS_VIDEO_DURATION'));
 
-  // Mocked oEmbed check: 200 passes, 404 fails with OEMBED_UNREACHABLE
-  const okOembed = await auditGuides(GOLDEN_SEED_PACK.guides, {
-    checkOEmbed: true,
-    fetchImpl: (async () =>
-      new Response(JSON.stringify({ title: 'Official Sunni Demo' }), {
+  // Mocked R2 HEAD check: HTTP 200 + Accept-Ranges: bytes + video/mp4 passes; 404 or missing headers fail
+  const okR2Head = await auditGuides(GOLDEN_SEED_PACK.guides, {
+    checkR2Head: true,
+    fetchImpl: (async (_url, init) => {
+      assert.equal(init?.method, 'HEAD');
+      return new Response(null, {
         status: 200,
+        headers: {
+          'accept-ranges': 'bytes',
+          'content-type': 'video/mp4',
+        },
+      });
+    }) as typeof fetch,
+  });
+  assert.equal(okR2Head.ok, true);
+  assert.ok(okR2Head.r2HeadChecked > 0);
+
+  const failR2Head = await auditGuides(GOLDEN_SEED_PACK.guides, {
+    checkR2Head: true,
+    fetchImpl: (async () => new Response(null, { status: 404 })) as typeof fetch,
+  });
+  assert.equal(failR2Head.ok, false);
+  assert.ok(failR2Head.issues.some((i) => i.code === 'R2_HEAD_FAILED'));
+
+  const missingRangesR2Head = await auditGuides(GOLDEN_SEED_PACK.guides, {
+    checkR2Head: true,
+    fetchImpl: (async () =>
+      new Response(null, {
+        status: 200,
+        headers: { 'content-type': 'video/mp4' },
       })) as typeof fetch,
   });
-  assert.equal(okOembed.ok, true);
-  assert.ok(okOembed.oembedChecked > 0);
-
-  const failOembed = await auditGuides(GOLDEN_SEED_PACK.guides, {
-    checkOEmbed: true,
-    fetchImpl: (async () => new Response('Not Found', { status: 404 })) as typeof fetch,
-  });
-  assert.equal(failOembed.ok, false);
-  assert.ok(failOembed.issues.some((i) => i.code === 'OEMBED_UNREACHABLE'));
+  assert.equal(missingRangesR2Head.ok, false);
+  assert.ok(missingRangesR2Head.issues.some((i) => i.code === 'R2_HEAD_FAILED'));
 });
 
 /* ============================================================================
@@ -483,7 +500,7 @@ test('Gate 5: IbadahErrorBoundary catches render errors, renders recovery UI, an
   assert.equal(await storage.readReaderPrefs?.(), null);
 
   // Also verify standalone helper doesn't throw without storage
-  await assert.doesNotReject(() => resetIbadahOfflineCache(storage));
+  await resetIbadahOfflineCache(storage);
 });
 
 /* ============================================================================

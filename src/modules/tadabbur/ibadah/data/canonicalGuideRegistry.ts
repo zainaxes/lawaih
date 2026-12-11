@@ -1,9 +1,9 @@
 /**
  * Lawaih Tadabbur — Canonical 17 Hanafi Worship Guides Registry
  *
- * Locks the exact official verified Ahl-us-Sunnah wal-Jama'ah (Hanafi)
- * YouTube video IDs, variant routing modes, scholar attributions, and
- * Hanafi Fard/Wajib/Sunnah summary counts across all 17 Ibadah guides.
+ * Locks the exact self-hosted Cloudflare R2 fast-start MP4 keys (`ltadabbur-storage`),
+ * variant routing modes, scholar attributions, and Hanafi Fard/Wajib/Sunnah summary counts
+ * across all 17 Ibadah guides.
  */
 
 import {
@@ -13,7 +13,7 @@ import {
 } from '../types/ibadah.types';
 
 const JANAZAH_CANONICAL_VIDEO: GuideVideoConfig = {
-  youtubeId: '1f58lnYgqfQ',
+  r2Key: 'videos/ibadah-guides/janazah_default_ur.mp4',
   durationSec: 600,
   lang: 'ur_en_sub',
   scholar: 'DawateIslami Scholars',
@@ -21,7 +21,7 @@ const JANAZAH_CANONICAL_VIDEO: GuideVideoConfig = {
 };
 
 const WUDU_CANONICAL_VIDEO: GuideVideoConfig = {
-  youtubeId: 'goPgxgSnFis',
+  r2Key: 'videos/ibadah-guides/wudu_default_ur.mp4',
   durationSec: 480,
   lang: 'ur_en_sub',
   scholar: 'DawateIslami Scholars',
@@ -55,7 +55,7 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       men: {
         summaryCounts: { fard: 3, sunnah: 5 },
         video: {
-          youtubeId: 'ACybGJ8VrCk',
+          r2Key: 'videos/ibadah-guides/ghusl_men_ur.mp4',
           durationSec: 420,
           lang: 'ur_en_sub',
           scholar: 'DawateIslami Scholars',
@@ -65,7 +65,7 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       women: {
         summaryCounts: { fard: 3, sunnah: 5 },
         video: {
-          youtubeId: 'DqYQYBMAD-A',
+          r2Key: 'videos/ibadah-guides/ghusl_women_ur.mp4',
           durationSec: 480,
           lang: 'ur',
           scholar: 'Maulana Ilyas Qadri',
@@ -84,7 +84,7 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       default: {
         summaryCounts: { fard: 3, sunnah: 7 },
         video: {
-          youtubeId: '4UDFXg2qU9Q',
+          r2Key: 'videos/ibadah-guides/tayammum_default_ur.mp4',
           durationSec: 422,
           lang: 'ur',
           scholar: 'Maulana Ilyas Qadri',
@@ -103,7 +103,7 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       men: {
         summaryCounts: { fard: 7, wajib: 14, sunnah: 21 },
         video: {
-          youtubeId: 'jXNlJEZDd0E',
+          r2Key: 'videos/ibadah-guides/namaz_men_ur.mp4',
           durationSec: 1593,
           lang: 'ur',
           scholar: 'Maulana Ilyas Qadri',
@@ -113,13 +113,13 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       women: {
         summaryCounts: { fard: 7, wajib: 14, sunnah: 21 },
         video: {
-          youtubeId: 'E23_D4JBAqo',
+          r2Key: 'videos/ibadah-guides/namaz_women_ur.mp4',
           durationSec: 571,
           lang: 'ur',
           scholar: 'DawateIslami Education Board',
           channel: 'Kids Madani Channel',
           altLanguageVideo: {
-            youtubeId: 'RxKHfn9UVCc',
+            r2Key: 'videos/ibadah-guides/namaz_women_en.mp4',
             durationSec: 571,
             lang: 'en',
             channel: 'DawateIslami English',
@@ -138,7 +138,7 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       default: {
         summaryCounts: { wajib: 3, sunnah: 2 },
         video: {
-          youtubeId: 'zfOM9fnCz1k',
+          r2Key: 'videos/ibadah-guides/witr_default_ur.mp4',
           durationSec: 540,
           lang: 'ur',
           scholar: 'Mufti Muhammad Akmal',
@@ -157,7 +157,7 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       default: {
         summaryCounts: { wajib: 2, sunnah: 1 },
         video: {
-          youtubeId: 'PeXcXTQCnho',
+          r2Key: 'videos/ibadah-guides/sajdah_sahw_default_ur.mp4',
           durationSec: 540,
           lang: 'ur',
           scholar: 'Darulifta AhleSunnat',
@@ -176,7 +176,7 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       default: {
         summaryCounts: { fard: 5, wajib: 1 },
         video: {
-          youtubeId: 'FjFz1zdBPS4',
+          r2Key: 'videos/ibadah-guides/qaza_salah_default_ur.mp4',
           durationSec: 600,
           lang: 'ur',
           scholar: 'Maulana Ilyas Qadri',
@@ -220,7 +220,7 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       default: {
         summaryCounts: { wajib: 6, sunnah: 13 },
         video: {
-          youtubeId: '0of_ndNlWUA',
+          r2Key: 'videos/ibadah-guides/eidain_default_ur.mp4',
           durationSec: 480,
           lang: 'ur_en_sub',
           scholar: 'DawateIslami Scholars',
@@ -239,7 +239,7 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       default: {
         summaryCounts: { sunnah: 20 },
         video: {
-          youtubeId: '6UYHH7aYNFU',
+          r2Key: 'videos/ibadah-guides/tarawih_default_ur.mp4',
           durationSec: 540,
           lang: 'ur',
           scholar: 'Maulana Ilyas Qadri',
@@ -258,7 +258,7 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       default: {
         summaryCounts: { sunnah: 8 },
         video: {
-          youtubeId: 'KpQ-jn472oA',
+          r2Key: 'videos/ibadah-guides/tahajjud_default_ur.mp4',
           durationSec: 480,
           lang: 'ur',
           scholar: 'Madani Channel Scholars',
@@ -277,7 +277,7 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       default: {
         summaryCounts: { sunnah: 2 },
         video: {
-          youtubeId: 'eirokp2ALm4',
+          r2Key: 'videos/ibadah-guides/istikhara_default_ur.mp4',
           durationSec: 420,
           lang: 'ur_en_sub',
           scholar: 'DawateIslami Scholars',
@@ -296,7 +296,7 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       default: {
         summaryCounts: { sunnah: 4 },
         video: {
-          youtubeId: '2rmIQVZLwpY',
+          r2Key: 'videos/ibadah-guides/salat_ut_tasbih_default_ur.mp4',
           durationSec: 600,
           lang: 'ur',
           scholar: 'Mufti Hassan Attari',
@@ -315,7 +315,7 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       default: {
         summaryCounts: { sunnah: 2 },
         video: {
-          youtubeId: 'pvD6Cr3NNpY',
+          r2Key: 'videos/ibadah-guides/eclipse_salah_default_ur.mp4',
           durationSec: 420,
           lang: 'ur_en_sub',
           scholar: 'DawateIslami Scholars',
@@ -334,7 +334,7 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       default: {
         summaryCounts: { fard: 2, wajib: 2, sunnah: 4 },
         video: {
-          youtubeId: 'QVmUsGEiAZA',
+          r2Key: 'videos/ibadah-guides/umrah_default_ur.mp4',
           durationSec: 505,
           lang: 'ur',
           scholar: 'Maulana Abdul Habib Attari',
@@ -353,7 +353,7 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       default: {
         summaryCounts: { fard: 3, wajib: 6, sunnah: 7 },
         video: {
-          youtubeId: 'E_3vvYt-olE',
+          r2Key: 'videos/ibadah-guides/hajj_5_days_default_ur.mp4',
           durationSec: 371,
           lang: 'ur',
           scholar: 'Maulana Abdul Habib Attari',
@@ -372,7 +372,7 @@ export const CANONICAL_GUIDE_REGISTRY: readonly CanonicalGuideRegistryEntry[] = 
       default: {
         summaryCounts: { wajib: 1, sunnah: 6 },
         video: {
-          youtubeId: '7b6U04R9p9s',
+          r2Key: 'videos/ibadah-guides/jamaat_sunnah_default_ur.mp4',
           durationSec: 540,
           lang: 'ur_en_sub',
           scholar: 'DawateIslami Scholars',

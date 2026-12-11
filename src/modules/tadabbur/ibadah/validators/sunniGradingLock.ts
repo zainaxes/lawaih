@@ -454,12 +454,30 @@ export function validateGuideRecord(guide: GuideRecord): GuideRecord {
         message: `Unknown GuideVariantKey "${vKey}"`,
       });
     }
-    if (!payload.video?.youtubeId?.trim()) {
+    const r2KeyPattern = /^videos\/[a-z0-9/_-]+\.mp4$/i;
+    if (
+      !payload.video?.r2Key?.trim() ||
+      payload.video.r2Key.includes('..') ||
+      !r2KeyPattern.test(payload.video.r2Key.trim())
+    ) {
       throw new SunniValidationError({
         code: 'INVALID_SCHEMA',
         itemId: guideId,
-        field: `variants.${vKey}.video.youtubeId`,
-        message: 'GuideVideoConfig.youtubeId must be a non-empty canonical YouTube ID',
+        field: `variants.${vKey}.video.r2Key`,
+        message: 'GuideVideoConfig.r2Key must be a canonical R2 MP4 key (videos/.../*.mp4)',
+      });
+    }
+    if (
+      payload.video.altLanguageVideo &&
+      (!payload.video.altLanguageVideo.r2Key?.trim() ||
+        payload.video.altLanguageVideo.r2Key.includes('..') ||
+        !r2KeyPattern.test(payload.video.altLanguageVideo.r2Key.trim()))
+    ) {
+      throw new SunniValidationError({
+        code: 'INVALID_SCHEMA',
+        itemId: guideId,
+        field: `variants.${vKey}.video.altLanguageVideo.r2Key`,
+        message: 'GuideAltVideoConfig.r2Key must be a canonical R2 MP4 key (videos/.../*.mp4)',
       });
     }
     if (typeof payload.video.durationSec !== 'number' || payload.video.durationSec < 0) {

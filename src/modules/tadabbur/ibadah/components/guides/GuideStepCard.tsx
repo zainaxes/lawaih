@@ -41,7 +41,7 @@ export const GuideStepCard: React.FC<GuideStepCardProps> = ({
   const isPlayingClip = isActive && engineState === 'PLAYING_CLIP';
   const isPausedMid = isActive && engineState === 'PAUSED_MID_CLIP';
   const isAtClipEnd = isActive && engineState === 'PAUSED_AT_CLIP_END';
-  const isLoadingThis = isActive && engineState === 'LOADING_API';
+  const isLoadingThis = isActive && engineState === 'LOADING_MEDIA';
   const isFullHighlighted = isActive && engineState === 'PLAYING_FULL';
 
   const durationLabel = formatClipDuration(step.clip.startSec, step.clip.endSec);

@@ -79,8 +79,9 @@ export interface ECodeEntry {
   actionNote?: BilingualText;
   citationLabel: string;
   citationUrl?: string;
-  /** Optional verified official Sunni Hanafi scholar YouTube video ID. */
-  officialVideoId?: string;
+  /** Optional self-hosted Cloudflare R2 fast-start MP4 key (`videos/halal-scanner/...mp4`). */
+  r2Key?: string;
+  posterR2Key?: string;
   scholarName?: string;
   /** True if explicit plant/soy/vegetable/microbial qualifier upgrades Mashbooh -> Halal. */
   allowsPlantQualifier?: boolean;
@@ -88,8 +89,9 @@ export interface ECodeEntry {
   allowsHalalQualifier?: boolean;
 }
 
-/** Phase 3 canonical alias for ECodeEntry. */
+/** Phase 3 canonical aliases for ECodeEntry. */
 export type ECodeRecord = ECodeEntry;
+export type IngredientRule = ECodeEntry;
 
 export interface FlaggedIngredient {
   code: string;
@@ -101,7 +103,8 @@ export interface FlaggedIngredient {
   actionNote?: BilingualText;
   citationLabel: string;
   citationUrl?: string;
-  officialVideoId?: string;
+  r2Key?: string;
+  posterR2Key?: string;
   scholarName?: string;
   qualifierNote?: BilingualText;
 }
@@ -169,7 +172,8 @@ export interface BoycottEvaluation {
 export interface FiqhGuideVideoClip {
   id: string;
   label: BilingualText;
-  videoId: string;
+  r2Key: string;
+  posterR2Key?: string;
   scholarName: string;
 }
 
@@ -181,9 +185,10 @@ export interface FiqhHalalGuideCard {
   bullets: BilingualText[];
   sourceCitation: string;
   sourceUrl?: string;
-  officialVideoId?: string;
+  r2Key?: string;
+  posterR2Key?: string;
   scholarName?: string;
-  /** Multi-clip topics (e.g. Alcohol: Medicine vs Perfume vs Sanitizer) mount at most 1 iframe at a time. */
+  /** Multi-clip topics (e.g. Alcohol: Medicine vs Perfume vs Sanitizer) mount at most 1 native video at a time. */
   videoClips?: FiqhGuideVideoClip[];
   orderIndex: number;
 }

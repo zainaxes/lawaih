@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Ibadah Phase 3 Guides & Single-Video Timestamp Engine Test Suite
+ * Lawaih Tadabbur — Ibadah Phase 3 Guides & Single-Video R2 Timestamp Engine Test Suite
  */
 
 import test from 'node:test';
@@ -12,6 +12,7 @@ import {
   CANONICAL_GUIDE_REGISTRY,
   computeClipProgressPct,
   DEFAULT_IBADAH_READER_PREFS,
+  DEFAULT_R2_PUBLIC_BASE_URL,
   filterStepsForVariant,
   GOLDEN_SEED_PACK,
   GuideDetailView,
@@ -20,68 +21,79 @@ import {
   IbadahShell,
   QuickDecisionMatrix,
   resolveGuideVariantKey,
+  resolveR2VideoUrl,
   StickyVideoDock,
   TimestampVideoController,
   VariantSelectorSheet,
   type GuideVideoConfig,
-  type YTNamespace,
-  type YTPlayerInstance,
-  type YTPlayerOptions,
+  type NativeVideoLike,
 } from '../index';
 
-function createMockYTPlayer() {
+function createMockHtmlVideoElement(initialSrc = '') {
   let currentTime = 0;
-  let state = -1;
+  let paused = true;
+  let src = initialSrc;
+  const listeners = new Map<string, Set<() => void>>();
   const calls: Array<{ method: string; args: unknown[] }> = [];
 
-  const player: YTPlayerInstance = {
-    seekTo(seconds: number, allowSeekAhead?: boolean) {
-      currentTime = seconds;
-      calls.push({ method: 'seekTo', args: [seconds, allowSeekAhead] });
+  const video: NativeVideoLike = {
+    get src() {
+      return src;
     },
-    playVideo() {
-      state = 1;
-      calls.push({ method: 'playVideo', args: [] });
+    set src(next: string) {
+      src = next;
+      calls.push({ method: 'setSrc', args: [next] });
     },
-    pauseVideo() {
-      state = 2;
-      calls.push({ method: 'pauseVideo', args: [] });
-    },
-    stopVideo() {
-      state = 0;
-      calls.push({ method: 'stopVideo', args: [] });
-    },
-    loadVideoById(videoId: string, startSeconds?: number) {
-      currentTime = startSeconds ?? 0;
-      state = 1;
-      calls.push({ method: 'loadVideoById', args: [videoId, startSeconds] });
-    },
-    cueVideoById(videoId: string, startSeconds?: number) {
-      currentTime = startSeconds ?? 0;
-      state = 5;
-      calls.push({ method: 'cueVideoById', args: [videoId, startSeconds] });
-    },
-    getCurrentTime() {
+    get currentTime() {
       return currentTime;
     },
-    getPlayerState() {
-      return state;
+    set currentTime(next: number) {
+      currentTime = next;
+      calls.push({ method: 'setCurrentTime', args: [next] });
     },
-    destroy() {
-      calls.push({ method: 'destroy', args: [] });
+    get paused() {
+      return paused;
+    },
+    play() {
+      paused = false;
+      calls.push({ method: 'play', args: [] });
+      return Promise.resolve();
+    },
+    pause() {
+      paused = true;
+      calls.push({ method: 'pause', args: [] });
+    },
+    load() {
+      calls.push({ method: 'load', args: [] });
+    },
+    addEventListener(type: string, listener: () => void) {
+      let set = listeners.get(type);
+      if (!set) {
+        set = new Set();
+        listeners.set(type, set);
+      }
+      set.add(listener);
+    },
+    removeEventListener(type: string, listener: () => void) {
+      listeners.get(type)?.delete(listener);
     },
   };
 
   return {
-    player,
+    video,
     calls,
     setTime(sec: number) {
       currentTime = sec;
     },
+    dispatch(type: string) {
+      for (const fn of listeners.get(type) ?? []) {
+        fn();
+      }
+    },
   };
 }
 
-test('GuidesHubView renders all 17 canonical guides across 4 groups with zero YouTube iframes on initial load', () => {
+test('GuidesHubView renders all 17 canonical guides across 4 groups with zero video or iframe tags on initial load', () => {
   const catalog = buildMergedGuideCatalog(GOLDEN_SEED_PACK.guides);
   assert.equal(catalog.length, 17);
   assert.equal(CANONICAL_GUIDE_REGISTRY.length, 17);
@@ -104,6 +116,7 @@ test('GuidesHubView renders all 17 canonical guides across 4 groups with zero Yo
   }
 
   assert.ok(!html.includes('<iframe'));
+  assert.ok(!html.includes('<video'));
   assert.ok(!html.includes('youtube.com'));
 });
 
@@ -131,150 +144,131 @@ test('VariantSelectorSheet presents Men|Women for gender guides and 4-way select
   assert.equal(resolveGuideVariantKey(janazahGuide, 'minor_girl'), 'minor_girl');
 });
 
-test('Single-video timestamp controller loads lazily once, seeks/auto-pauses cleanly, and reuses the single player across steps', async () => {
+test('Single-video R2 timestamp controller seeks natively, enforces 0.04s clip-end pause guard, and reuses one HTMLVideoElement across steps', () => {
   const wuduGuide = GOLDEN_SEED_PACK.guides.find((g) => g.id === 'wudu')!;
   const variant = wuduGuide.variants.men!;
   const step1 = variant.steps[0];
   const step2 = variant.steps[1];
 
-  let playerCreations = 0;
-  let activeMock = createMockYTPlayer();
-  const intervals = new Map<number, () => void>();
-  let nextTimerId = 1;
-
-  const mockYT: YTNamespace = {
-    Player: function MockPlayer(_el: HTMLElement | string, opts: YTPlayerOptions) {
-      playerCreations += 1;
-      activeMock = createMockYTPlayer();
-      activeMock.setTime(opts.playerVars?.start ?? 0);
-      queueMicrotask(() => opts.events?.onReady?.({ target: activeMock.player }));
-      return activeMock.player;
-    } as unknown as YTNamespace['Player'],
-  };
+  const rafQueue = new Map<number, (t: number) => void>();
+  let nextRafId = 1;
 
   const controller = new TimestampVideoController({
     video: variant.video,
     steps: variant.steps,
-    loadApi: async () => mockYT,
+    r2BaseUrl: DEFAULT_R2_PUBLIC_BASE_URL,
     isOnline: () => true,
-    setIntervalImpl: ((cb: () => void) => {
-      const id = nextTimerId++;
-      intervals.set(id, cb);
-      return id as unknown as ReturnType<typeof setInterval>;
-    }) as typeof setInterval,
-    clearIntervalImpl: ((id: ReturnType<typeof setInterval>) => {
-      intervals.delete(id as unknown as number);
-    }) as typeof clearInterval,
+    requestAnimationFrameImpl: (cb) => {
+      const id = nextRafId++;
+      rafQueue.set(id, cb);
+      return id;
+    },
+    cancelAnimationFrameImpl: (id) => {
+      rafQueue.delete(id);
+    },
   });
 
-  // Starts strictly COLLAPSED with zero players created
+  // Starts strictly COLLAPSED with resolved R2 URL ready
   assert.equal(controller.getSnapshot().state, 'COLLAPSED');
-  assert.equal(playerCreations, 0);
+  assert.equal(controller.getSnapshot().activeR2Key, 'videos/ibadah-guides/wudu_default_ur.mp4');
+  assert.equal(
+    controller.getSnapshot().activeVideoUrl,
+    `${DEFAULT_R2_PUBLIC_BASE_URL}/videos/ibadah-guides/wudu_default_ur.mp4`
+  );
 
-  // Attach container & tap Step 1 -> creates single player and plays clip
-  controller.attachContainer({} as HTMLElement);
+  // Tap Step 1 -> transitions to LOADING_MEDIA until native <video> mounts, then plays on attach
   controller.toggleStepClip(step1);
-  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(controller.getSnapshot().state, 'LOADING_MEDIA');
 
-  assert.equal(playerCreations, 1);
+  const mockVideo = createMockHtmlVideoElement(controller.getSnapshot().activeVideoUrl);
+  controller.attachVideoElement(mockVideo.video);
+
   assert.equal(controller.getSnapshot().state, 'PLAYING_CLIP');
   assert.equal(controller.getSnapshot().activeStepNo, step1.stepNo);
+  assert.equal(mockVideo.video.currentTime, step1.clip.startSec);
+  assert.ok(mockVideo.calls.some((c) => c.method === 'play'));
 
-  // Mid-clip tick updates progress smoothly
+  // Mid-clip RAF frame updates progress smoothly
   const midSec = (step1.clip.startSec + step1.clip.endSec) / 2;
-  activeMock.setTime(midSec);
-  for (const fn of intervals.values()) fn();
+  mockVideo.setTime(midSec);
+  const frames1 = [...rafQueue.entries()];
+  rafQueue.clear();
+  for (const [, fn] of frames1) fn(16);
   assert.ok(controller.getSnapshot().clipProgressPct > 40);
   assert.ok(controller.getSnapshot().clipProgressPct < 60);
 
-  // Reaching endSec auto-pauses and transitions to PAUSED_AT_CLIP_END
-  activeMock.setTime(step1.clip.endSec + 0.05);
-  for (const fn of intervals.values()) fn();
+  // Reaching endSec - 0.04 auto-pauses immediately and transitions to PAUSED_AT_CLIP_END
+  mockVideo.setTime(step1.clip.endSec - 0.03);
+  mockVideo.dispatch('timeupdate');
   assert.equal(controller.getSnapshot().state, 'PAUSED_AT_CLIP_END');
   assert.equal(controller.getSnapshot().clipProgressPct, 100);
-  assert.ok(activeMock.calls.some((c) => c.method === 'pauseVideo'));
+  assert.equal(mockVideo.video.paused, true);
+  assert.ok(mockVideo.calls.some((c) => c.method === 'pause'));
 
-  // Tapping Step 2 reuses the EXACT SAME player instance via seekTo (no second player!)
+  // Tapping Step 2 reuses the EXACT SAME HTMLVideoElement via currentTime = startSec
   controller.toggleStepClip(step2);
-  assert.equal(playerCreations, 1, 'Must never mount a second YouTube player');
   assert.equal(controller.getSnapshot().state, 'PLAYING_CLIP');
   assert.equal(controller.getSnapshot().activeStepNo, step2.stepNo);
-  assert.ok(
-    activeMock.calls.some((c) => c.method === 'seekTo' && c.args[0] === step2.clip.startSec)
-  );
+  assert.equal(mockVideo.video.currentTime, step2.clip.startSec);
 
-  // Collapse destroys player cleanly
+  // Collapse pauses and resets cleanly
   controller.collapsePlayer();
   assert.equal(controller.getSnapshot().state, 'COLLAPSED');
-  assert.ok(activeMock.calls.some((c) => c.method === 'destroy'));
+  assert.equal(mockVideo.video.paused, true);
 });
 
-test('StickyVideoDock Urdu|English toggle swaps video ID cleanly on the same player instance', async () => {
+test('StickyVideoDock Urdu|English toggle swaps Cloudflare R2 stream URL cleanly on the same HTMLVideoElement', () => {
   const catalog = buildMergedGuideCatalog(GOLDEN_SEED_PACK.guides);
   const namazGuide = catalog.find((g) => g.id === 'namaz')!;
   const womenVariant = namazGuide.variants.women!;
-  assert.ok(womenVariant.video.altLanguageVideo?.youtubeId, 'Namaz Women must have altLanguageVideo');
+  assert.ok(womenVariant.video.altLanguageVideo?.r2Key, 'Namaz Women must have altLanguageVideo');
 
-  let mock = createMockYTPlayer();
-  let creations = 0;
-
-  const mockYT: YTNamespace = {
-    Player: function MockPlayer(_el: HTMLElement | string, opts: YTPlayerOptions) {
-      creations += 1;
-      mock = createMockYTPlayer();
-      queueMicrotask(() => opts.events?.onReady?.({ target: mock.player }));
-      return mock.player;
-    } as unknown as YTNamespace['Player'],
-  };
+  const mockVideo = createMockHtmlVideoElement(
+    resolveR2VideoUrl(womenVariant.video.r2Key, DEFAULT_R2_PUBLIC_BASE_URL)
+  );
 
   const controller = new TimestampVideoController({
     video: womenVariant.video,
     steps: womenVariant.steps,
-    loadApi: async () => mockYT,
+    r2BaseUrl: DEFAULT_R2_PUBLIC_BASE_URL,
     isOnline: () => true,
   });
 
   try {
-    controller.attachContainer({} as HTMLElement);
+    controller.attachVideoElement(mockVideo.video);
     controller.toggleStepClip(womenVariant.steps[0]);
-    await new Promise((r) => setTimeout(r, 15));
 
-    assert.equal(creations, 1);
-    assert.equal(controller.getSnapshot().activeYoutubeId, womenVariant.video.youtubeId);
+    assert.equal(controller.getSnapshot().activeR2Key, womenVariant.video.r2Key);
 
     controller.switchVideoLanguage('en');
-    assert.equal(creations, 1);
     assert.equal(controller.getSnapshot().activeLanguage, 'en');
     assert.equal(
-      controller.getSnapshot().activeYoutubeId,
-      womenVariant.video.altLanguageVideo!.youtubeId
+      controller.getSnapshot().activeR2Key,
+      womenVariant.video.altLanguageVideo!.r2Key
     );
-    const expectedAltId = womenVariant.video.altLanguageVideo!.youtubeId;
-    assert.ok(
-      mock.calls.some((c) => {
-        if (c.method !== 'loadVideoById') return false;
-        const firstArg = c.args[0];
-        if (typeof firstArg === 'string') return firstArg === expectedAltId;
-        return (firstArg as { videoId?: string })?.videoId === expectedAltId;
-      }),
-      `Expected loadVideoById with ${expectedAltId}, got ${JSON.stringify(mock.calls)}`
+    const expectedAltUrl = resolveR2VideoUrl(
+      womenVariant.video.altLanguageVideo!.r2Key,
+      DEFAULT_R2_PUBLIC_BASE_URL
     );
+    assert.equal(mockVideo.video.src, expectedAltUrl);
+    assert.ok(mockVideo.calls.some((c) => c.method === 'setSrc' && c.args[0] === expectedAltUrl));
   } finally {
     controller.dispose();
   }
 
-  // Verify StickyVideoDock renders Urdu | English toggle when active
+  // Verify StickyVideoDock renders native <video preload="metadata" playsInline> and Urdu | English toggle
   const dockHtml = renderToStaticMarkup(
     <StickyVideoDock
       state="PLAYING_CLIP"
       video={womenVariant.video}
-      activeYoutubeId={womenVariant.video.youtubeId}
+      activeR2Key={womenVariant.video.r2Key}
+      activeVideoUrl={resolveR2VideoUrl(womenVariant.video.r2Key, DEFAULT_R2_PUBLIC_BASE_URL)}
       activeLanguage="ur"
       hasAltLanguage={true}
       activeStep={womenVariant.steps[0]}
       clipProgressPct={35}
       errorMessage={null}
-      playerContainerRef={{ current: null }}
+      videoElementRef={() => {}}
       onToggleFullPlayback={() => {}}
       onReplayActiveStep={() => {}}
       onRetryLoad={() => {}}
@@ -282,6 +276,12 @@ test('StickyVideoDock Urdu|English toggle swaps video ID cleanly on the same pla
       onCollapse={() => {}}
     />
   );
+  assert.ok(dockHtml.includes('<video'));
+  assert.ok(dockHtml.includes('preload="metadata"'));
+  assert.ok(dockHtml.includes('playsInline') || dockHtml.includes('playsinline'));
+  assert.ok(dockHtml.includes('videos/ibadah-guides/namaz_women_ur.mp4'));
+  assert.ok(!dockHtml.includes('<iframe'));
+  assert.ok(!dockHtml.includes('youtube'));
   assert.ok(dockHtml.includes('data-testid="ibadah-dock-lang-ur"'));
   assert.ok(dockHtml.includes('data-testid="ibadah-dock-lang-en"'));
 });
@@ -336,7 +336,7 @@ test('Janazah 4-way variant filter swaps the 3rd Takbeer dua per deceased type c
 
   assert.ok(adultMaleHtml.includes('data-variant="adult_male"'));
   assert.ok(minorBoyHtml.includes('data-variant="minor_boy"'));
-  assert.notEqual(adultMaleHtml, minorBoyHtml);
+  assert.ok(adultMaleHtml !== minorBoyHtml);
 });
 
 test('Offline resilience disables video clip triggers while keeping 100% of step instructions, rulings, Arabic duas, and QuickDecisionMatrix accessible', () => {
@@ -380,7 +380,7 @@ test('Offline resilience disables video clip triggers while keeping 100% of step
 
 test('IbadahShell renders GuideDetailView cleanly when opened directly on a guide sub-route', () => {
   const video: GuideVideoConfig = GOLDEN_SEED_PACK.guides[0].variants.men!.video;
-  assert.ok(video.youtubeId.length > 0);
+  assert.ok(video.r2Key.startsWith('videos/ibadah-guides/'));
 
   const shellHtml = renderToStaticMarkup(
     <IbadahShell
@@ -393,4 +393,5 @@ test('IbadahShell renders GuideDetailView cleanly when opened directly on a guid
   assert.ok(shellHtml.includes('data-testid="ibadah-inline-variant-men"'));
   assert.ok(shellHtml.includes('data-testid="ibadah-inline-variant-women"'));
   assert.ok(!shellHtml.includes('<iframe'));
+  assert.ok(!shellHtml.includes('<video'));
 });

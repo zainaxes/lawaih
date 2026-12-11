@@ -15,7 +15,6 @@ import {
   formatSeconds,
   useTimestampVideoEngine,
 } from '../../media/useTimestampVideoEngine';
-import type { LoadYouTubeApiOptions, YTNamespace } from '../../media/youtubeApiLoader';
 import { getVariantOptionsForType } from './VariantSelectorSheet';
 import { StickyVideoDock } from './StickyVideoDock';
 import { GuideStepCard } from './GuideStepCard';
@@ -108,7 +107,7 @@ export interface GuideDetailViewProps {
   onToggleUrdu: () => void;
   onToggleEnglish: () => void;
   onTogglePhonetics: () => void;
-  loadApi?: (opts?: LoadYouTubeApiOptions) => Promise<YTNamespace>;
+  r2BaseUrl?: string;
   isOnline?: () => boolean;
 }
 
@@ -123,7 +122,7 @@ export const GuideDetailView: React.FC<GuideDetailViewProps> = ({
   onToggleUrdu,
   onToggleEnglish,
   onTogglePhonetics,
-  loadApi,
+  r2BaseUrl,
   isOnline,
 }) => {
   const activeVariantKey = resolveGuideVariantKey(guide, selectedVariant);
@@ -136,7 +135,7 @@ export const GuideDetailView: React.FC<GuideDetailViewProps> = ({
   }, [variantPayload, activeVariantKey]);
 
   const fallbackVideo = variantPayload?.video ?? {
-    youtubeId: '',
+    r2Key: '',
     durationSec: 0,
     lang: 'ur' as const,
     scholar: '',
@@ -146,7 +145,7 @@ export const GuideDetailView: React.FC<GuideDetailViewProps> = ({
   const engine = useTimestampVideoEngine({
     video: fallbackVideo,
     steps: visibleSteps,
-    loadApi,
+    r2BaseUrl,
     isOnline,
   });
 
@@ -300,7 +299,7 @@ export const GuideDetailView: React.FC<GuideDetailViewProps> = ({
             </span>
           ) : null}
 
-          {engine.state === 'COLLAPSED' && variantPayload.video.youtubeId ? (
+          {engine.state === 'COLLAPSED' && variantPayload.video.r2Key ? (
             <button
               type="button"
               data-testid="ibadah-watch-full-btn"
@@ -330,13 +329,15 @@ export const GuideDetailView: React.FC<GuideDetailViewProps> = ({
       <StickyVideoDock
         state={engine.state}
         video={variantPayload.video}
-        activeYoutubeId={engine.activeYoutubeId}
+        activeR2Key={engine.activeR2Key}
+        activeVideoUrl={engine.activeVideoUrl}
+        activePosterUrl={engine.activePosterUrl}
         activeLanguage={engine.activeLanguage}
         hasAltLanguage={engine.hasAltLanguage}
         activeStep={activeStep}
         clipProgressPct={engine.clipProgressPct}
         errorMessage={engine.errorMessage}
-        playerContainerRef={engine.playerContainerRef}
+        videoElementRef={engine.videoElementRef}
         onToggleFullPlayback={engine.toggleFullPlayback}
         onReplayActiveStep={engine.replayActiveStep}
         onRetryLoad={engine.retryLoad}

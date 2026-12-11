@@ -952,11 +952,13 @@ const HALAL_SCANNER_STYLES = `
   background: #000;
 }
 
-.hs-video-iframe {
+.hs-video-native {
   width: 100%;
   height: 100%;
   border: 0;
   display: block;
+  object-fit: contain;
+  background: #000;
 }
 
 .hs-empty-box {

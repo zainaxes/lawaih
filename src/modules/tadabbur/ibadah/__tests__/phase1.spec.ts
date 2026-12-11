@@ -206,27 +206,34 @@ test('sunni_grading_lock rejects invalid TimestampClip ranges in GuideRecord', (
  * 3. Canonical 17-Guide Registry Integrity
  * ============================================================================ */
 
-test('CANONICAL_GUIDE_REGISTRY locks all 17 verified Hanafi guides and official YouTube IDs', () => {
+test('CANONICAL_GUIDE_REGISTRY locks all 17 verified Hanafi guides and canonical Cloudflare R2 MP4 keys', () => {
   assert.equal(CANONICAL_GUIDE_REGISTRY.length, 17);
 
-  const expectedYoutubeIds = new Map<string, string[]>([
-    ['wudu', ['goPgxgSnFis']],
-    ['ghusl', ['ACybGJ8VrCk', 'DqYQYBMAD-A']],
-    ['tayammum', ['4UDFXg2qU9Q']],
-    ['namaz', ['jXNlJEZDd0E', 'E23_D4JBAqo', 'RxKHfn9UVCc']],
-    ['witr', ['zfOM9fnCz1k']],
-    ['sajdah_sahw', ['PeXcXTQCnho']],
-    ['qaza_salah', ['FjFz1zdBPS4']],
-    ['janazah', ['1f58lnYgqfQ']],
-    ['eidain', ['0of_ndNlWUA']],
-    ['tarawih', ['6UYHH7aYNFU']],
-    ['tahajjud', ['KpQ-jn472oA']],
-    ['istikhara', ['eirokp2ALm4']],
-    ['salat_ut_tasbih', ['2rmIQVZLwpY']],
-    ['eclipse_salah', ['pvD6Cr3NNpY']],
-    ['umrah', ['QVmUsGEiAZA']],
-    ['hajj_5_days', ['E_3vvYt-olE']],
-    ['jamaat_sunnah', ['7b6U04R9p9s']],
+  const expectedR2Keys = new Map<string, string[]>([
+    ['wudu', ['videos/ibadah-guides/wudu_default_ur.mp4']],
+    ['ghusl', ['videos/ibadah-guides/ghusl_men_ur.mp4', 'videos/ibadah-guides/ghusl_women_ur.mp4']],
+    ['tayammum', ['videos/ibadah-guides/tayammum_default_ur.mp4']],
+    [
+      'namaz',
+      [
+        'videos/ibadah-guides/namaz_men_ur.mp4',
+        'videos/ibadah-guides/namaz_women_ur.mp4',
+        'videos/ibadah-guides/namaz_women_en.mp4',
+      ],
+    ],
+    ['witr', ['videos/ibadah-guides/witr_default_ur.mp4']],
+    ['sajdah_sahw', ['videos/ibadah-guides/sajdah_sahw_default_ur.mp4']],
+    ['qaza_salah', ['videos/ibadah-guides/qaza_salah_default_ur.mp4']],
+    ['janazah', ['videos/ibadah-guides/janazah_default_ur.mp4']],
+    ['eidain', ['videos/ibadah-guides/eidain_default_ur.mp4']],
+    ['tarawih', ['videos/ibadah-guides/tarawih_default_ur.mp4']],
+    ['tahajjud', ['videos/ibadah-guides/tahajjud_default_ur.mp4']],
+    ['istikhara', ['videos/ibadah-guides/istikhara_default_ur.mp4']],
+    ['salat_ut_tasbih', ['videos/ibadah-guides/salat_ut_tasbih_default_ur.mp4']],
+    ['eclipse_salah', ['videos/ibadah-guides/eclipse_salah_default_ur.mp4']],
+    ['umrah', ['videos/ibadah-guides/umrah_default_ur.mp4']],
+    ['hajj_5_days', ['videos/ibadah-guides/hajj_5_days_default_ur.mp4']],
+    ['jamaat_sunnah', ['videos/ibadah-guides/jamaat_sunnah_default_ur.mp4']],
   ]);
 
   const seenIds = new Set<string>();
@@ -234,22 +241,27 @@ test('CANONICAL_GUIDE_REGISTRY locks all 17 verified Hanafi guides and official 
     assert.ok(!seenIds.has(entry.id), `Duplicate guide id: ${entry.id}`);
     seenIds.add(entry.id);
 
-    const foundVideoIds = new Set<string>();
+    const foundR2Keys = new Set<string>();
     for (const variant of Object.values(entry.variants)) {
       if (!variant) continue;
-      assert.ok(variant.video.youtubeId.trim().length > 0);
-      foundVideoIds.add(variant.video.youtubeId);
+      assert.ok(variant.video.r2Key.trim().length > 0);
+      assert.match(variant.video.r2Key, /^videos\/ibadah-guides\/[a-z0-9_]+\.mp4$/);
+      foundR2Keys.add(variant.video.r2Key);
       if (variant.video.altLanguageVideo) {
-        foundVideoIds.add(variant.video.altLanguageVideo.youtubeId);
+        assert.match(
+          variant.video.altLanguageVideo.r2Key,
+          /^videos\/ibadah-guides\/[a-z0-9_]+\.mp4$/
+        );
+        foundR2Keys.add(variant.video.altLanguageVideo.r2Key);
       }
     }
 
-    const expected = expectedYoutubeIds.get(entry.id);
+    const expected = expectedR2Keys.get(entry.id);
     assert.ok(expected, `Unexpected guide id in registry: ${entry.id}`);
-    for (const ytId of expected) {
+    for (const r2Key of expected) {
       assert.ok(
-        foundVideoIds.has(ytId),
-        `Guide "${entry.id}" missing locked YouTube ID "${ytId}"`
+        foundR2Keys.has(r2Key),
+        `Guide "${entry.id}" missing locked R2 video key "${r2Key}"`
       );
     }
   }
@@ -294,9 +306,12 @@ test('GOLDEN_SEED_PACK passes validateIbadahPack(), covers all 9 categories (>=2
   assert.ok(janazah.variants.minor_girl);
 
   const namaz = GOLDEN_SEED_PACK.guides.find((g) => g.id === 'namaz')!;
-  assert.equal(namaz.variants.men?.video.youtubeId, 'jXNlJEZDd0E');
-  assert.equal(namaz.variants.women?.video.youtubeId, 'E23_D4JBAqo');
-  assert.equal(namaz.variants.women?.video.altLanguageVideo?.youtubeId, 'RxKHfn9UVCc');
+  assert.equal(namaz.variants.men?.video.r2Key, 'videos/ibadah-guides/namaz_men_ur.mp4');
+  assert.equal(namaz.variants.women?.video.r2Key, 'videos/ibadah-guides/namaz_women_ur.mp4');
+  assert.equal(
+    namaz.variants.women?.video.altLanguageVideo?.r2Key,
+    'videos/ibadah-guides/namaz_women_en.mp4'
+  );
 });
 
 /* ============================================================================

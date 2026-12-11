@@ -5,7 +5,7 @@
  * 1. Offline E-Codes search (<16ms, E/INS normalization, tier filtering)
  * 2. Offline Boycott Brand search (alias -> parent company, diacritic/punctuation normalization,
  *    category-specific PK & Global alternatives, Not Listed empty state)
- * 3. 5-Card Hanafi Fiqh Guide & LazyOfficialVideoPlayer (0 iframes on mount, 1 youtube-nocookie
+ * 3. 5-Card Hanafi Fiqh Guide & LazyOfficialVideoPlayer (0 <video> elements on mount, 1 native R2 <video> on tap while online, 0 when offline)
  *    iframe when opened online, disabled offline pill + 0 iframes offline)
  * 4. Shared EN | اردو toggle & strict RTL/LTR bidi isolation across E-Codes, Brands, and Fiqh Guide
  * 5. Full 4-tab HalalScannerShell wiring with zero passive fetch calls
@@ -19,8 +19,9 @@ import { BoycottBrandSearchView } from '../components/boycott/BoycottBrandSearch
 import { ECodesDirectoryView } from '../components/ecodes/ECodesDirectoryView';
 import { FiqhHalalGuideView } from '../components/fiqh/FiqhHalalGuideView';
 import {
-  buildNoCookieEmbedUrl,
+  DEFAULT_SCANNER_R2_BASE_URL,
   LazyOfficialVideoPlayer,
+  resolveScannerR2MediaUrl,
 } from '../components/fiqh/LazyOfficialVideoPlayer';
 import { HalalScannerShell } from '../components/HalalScannerShell';
 import { FIQH_HALAL_GUIDE_REGISTRY } from '../data/fiqhHalalGuideRegistry';
@@ -84,6 +85,7 @@ test('Phase 3 [1]: searchECodes normalizes 471 / e471 / E-471 / INS 471 -> E471 
   assert.ok(html.includes('ecode-filter-haram'));
   assert.ok(html.includes('E471'));
   assert.ok(html.includes('INS 471'));
+  assert.ok(!html.includes('<video'), 'ECodesDirectoryView must mount 0 <video> tags initially');
   assert.ok(!html.includes('<iframe'), 'ECodesDirectoryView must mount 0 iframes initially');
 });
 
@@ -156,7 +158,7 @@ test('Phase 3 [2]: searchBoycottBrands resolves Lay’s -> PepsiCo (potato_chips
   assert.ok(brandsHtml.includes('Proof Source'));
 });
 
-test('Phase 3 [3]: FiqhHalalGuideView renders all 5 Hanafi guides with 0 initial iframes; LazyOfficialVideoPlayer respects online & offline guards', () => {
+test('Phase 3 [3]: FiqhHalalGuideView renders all 5 Hanafi guides with 0 initial <video> tags; LazyOfficialVideoPlayer respects online & offline guards', () => {
   const guideHtml = renderToStaticMarkup(
     React.createElement(FiqhHalalGuideView, {
       guides: FIQH_HALAL_GUIDE_REGISTRY,
@@ -173,7 +175,8 @@ test('Phase 3 [3]: FiqhHalalGuideView renders all 5 Hanafi guides with 0 initial
   assert.ok(guideHtml.includes('fiqh-guide-card-fiqh_alcohol_medicine_perfume'));
   assert.ok(guideHtml.includes('fiqh-guide-card-fiqh_22_forbidden_parts'));
 
-  // Zero iframes mounted initially
+  // Zero <video> or <iframe> tags mounted initially
+  assert.ok(!guideHtml.includes('<video'), 'FiqhHalalGuideView must mount 0 <video> tags on initial render');
   assert.ok(!guideHtml.includes('<iframe'), 'FiqhHalalGuideView must mount 0 iframes on initial render');
   assert.ok(guideHtml.includes('Watch Official Ruling'));
   // Multi-clip switcher pills rendered for Alcohol guide
@@ -181,28 +184,31 @@ test('Phase 3 [3]: FiqhHalalGuideView renders all 5 Hanafi guides with 0 initial
   assert.ok(guideHtml.includes('clip-pill-alc_medicine'));
   assert.ok(guideHtml.includes('clip-pill-alc_sanitizer'));
 
-  // Controlled open while online mounts EXACTLY 1 youtube-nocookie.com iframe
+  // Controlled open while online mounts EXACTLY 1 native <video controls playsInline preload="metadata"> pointing to R2
   const openOnlineHtml = renderToStaticMarkup(
     React.createElement(LazyOfficialVideoPlayer, {
-      videoId: 'L1wK9q8M2dE',
+      r2Key: 'videos/halal-scanner/gelatin_byproducts_e441.mp4',
       scholarName: 'Darul Ifta Ahlesunnat',
       lang: 'en',
       isOpen: true,
       isOnline: true,
     })
   );
-  const iframeMatches = openOnlineHtml.match(/<iframe\b/g) ?? [];
-  assert.equal(iframeMatches.length, 1);
+  const videoMatches = openOnlineHtml.match(/<video\b/g) ?? [];
+  assert.equal(videoMatches.length, 1);
+  assert.ok(!openOnlineHtml.includes('<iframe'));
+  assert.ok(openOnlineHtml.includes('preload="metadata"'));
+  assert.ok(openOnlineHtml.includes('playsInline') || openOnlineHtml.includes('playsinline'));
   assert.ok(
     openOnlineHtml.includes(
-      'https://www.youtube-nocookie.com/embed/L1wK9q8M2dE?rel=0&amp;modestbranding=1&amp;playsinline=1'
+      `${DEFAULT_SCANNER_R2_BASE_URL}/videos/halal-scanner/gelatin_byproducts_e441.mp4`
     )
   );
 
-  // Offline / Airplane Mode renders disabled pill and mounts 0 iframes even when isOpen=true
+  // Offline / Airplane Mode renders disabled pill and mounts 0 <video> tags even when isOpen=true
   const offlineHtml = renderToStaticMarkup(
     React.createElement(LazyOfficialVideoPlayer, {
-      videoId: 'L1wK9q8M2dE',
+      r2Key: 'videos/halal-scanner/gelatin_byproducts_e441.mp4',
       scholarName: 'Darul Ifta Ahlesunnat',
       lang: 'en',
       isOpen: true,
@@ -211,11 +217,12 @@ test('Phase 3 [3]: FiqhHalalGuideView renders all 5 Hanafi guides with 0 initial
   );
   assert.ok(offlineHtml.includes('Offline — Video requires internet'));
   assert.ok(offlineHtml.includes('disabled'));
+  assert.ok(!offlineHtml.includes('<video'), 'Offline video player must NEVER mount a <video> tag');
   assert.ok(!offlineHtml.includes('<iframe'), 'Offline video player must NEVER mount an iframe');
 
-  // Invalid video IDs are rejected
-  assert.equal(buildNoCookieEmbedUrl('javascript:alert(1)'), null);
-  assert.equal(buildNoCookieEmbedUrl('../bad'), null);
+  // Invalid / traversal R2 keys are rejected
+  assert.equal(resolveScannerR2MediaUrl('javascript:alert(1)'), null);
+  assert.equal(resolveScannerR2MediaUrl('videos/../secret.mp4'), null);
 });
 
 test('Phase 3 [4]: EN | اردو toggle switches E-Codes, Brands, and Fiqh Guide to Urdu with strict RTL/LTR bidi isolation', () => {

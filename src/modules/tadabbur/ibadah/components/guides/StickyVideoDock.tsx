@@ -1,11 +1,13 @@
 /**
  * Lawaih Tadabbur — Sticky Single-Video Dock (`StickyVideoDock`)
+ *
+ * Mounts a single native `<video preload="metadata" playsInline>` element backed by
+ * Cloudflare R2 fast-start MP4 streams (`R2_PUBLIC_BASE_URL`). Zero YouTube embeds.
  */
 
 import React from 'react';
 import {
   AlertCircle,
-  ExternalLink,
   Loader2,
   Pause,
   Play,
@@ -15,7 +17,6 @@ import {
 } from 'lucide-react';
 import type { GuideStep, GuideVideoConfig } from '../../types/ibadah.types';
 import {
-  buildYouTubeWatchUrl,
   formatClipDuration,
   formatSeconds,
   type VideoEngineState,
@@ -25,13 +26,15 @@ import {
 export interface StickyVideoDockProps {
   state: VideoEngineState;
   video: GuideVideoConfig;
-  activeYoutubeId: string;
+  activeR2Key: string;
+  activeVideoUrl: string;
+  activePosterUrl?: string;
   activeLanguage: VideoLanguageSelection;
   hasAltLanguage: boolean;
   activeStep: GuideStep | null;
   clipProgressPct: number;
   errorMessage: string | null;
-  playerContainerRef: (node: HTMLElement | null) => void;
+  videoElementRef: (node: HTMLVideoElement | null) => void;
   onToggleFullPlayback: () => void;
   onReplayActiveStep: () => void;
   onRetryLoad: () => void;
@@ -42,13 +45,15 @@ export interface StickyVideoDockProps {
 export const StickyVideoDock: React.FC<StickyVideoDockProps> = ({
   state,
   video,
-  activeYoutubeId,
+  activeR2Key,
+  activeVideoUrl,
+  activePosterUrl,
   activeLanguage,
   hasAltLanguage,
   activeStep,
   clipProgressPct,
   errorMessage,
-  playerContainerRef,
+  videoElementRef,
   onToggleFullPlayback,
   onReplayActiveStep,
   onRetryLoad,
@@ -63,7 +68,7 @@ export const StickyVideoDock: React.FC<StickyVideoDockProps> = ({
   const isClipEnd = state === 'PAUSED_AT_CLIP_END';
   const isOffline = state === 'OFFLINE_UNAVAILABLE';
   const isError = state === 'ERROR_FALLBACK';
-  const isLoading = state === 'LOADING_API';
+  const isLoading = state === 'LOADING_MEDIA';
 
   const statusLabel = isPlayingFull
     ? activeStep
@@ -76,26 +81,28 @@ export const StickyVideoDock: React.FC<StickyVideoDockProps> = ({
         )}`
       : `Video · ${formatSeconds(video.durationSec)}`;
 
-  const externalWatchUrl = buildYouTubeWatchUrl(
-    activeYoutubeId,
-    activeStep?.clip.startSec
-  );
-
   return (
     <section
       aria-label="Guide Video Player"
       data-testid="ibadah-sticky-video-dock"
       data-engine-state={state}
-      data-youtube-id={activeYoutubeId}
+      data-r2-key={activeR2Key}
       className="ibadah-video-dock"
     >
       <div className="ibadah-video-frame-shell">
         <div className="ibadah-video-aspect">
-          <div
-            ref={playerContainerRef}
-            data-testid="ibadah-yt-player-host"
-            className="ibadah-yt-host"
-          />
+          {!isOffline && activeVideoUrl ? (
+            <video
+              ref={videoElementRef}
+              data-testid="ibadah-r2-video-element"
+              src={activeVideoUrl}
+              poster={activePosterUrl}
+              preload="metadata"
+              playsInline
+              controls
+              className="ibadah-r2-video"
+            />
+          ) : null}
 
           {isLoading ? (
             <div
@@ -128,7 +135,7 @@ export const StickyVideoDock: React.FC<StickyVideoDockProps> = ({
             >
               <AlertCircle size={20} strokeWidth={1.5} aria-hidden="true" />
               <span className="ibadah-video-error-text">
-                {errorMessage || 'Unable to load video player.'}
+                {errorMessage || 'Unable to load demonstration stream.'}
               </span>
               <div className="ibadah-video-error-actions">
                 <button
@@ -140,16 +147,6 @@ export const StickyVideoDock: React.FC<StickyVideoDockProps> = ({
                   <RotateCcw size={14} strokeWidth={1.5} aria-hidden="true" />
                   <span>Retry</span>
                 </button>
-                <a
-                  href={externalWatchUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="ibadah-video-fallback-link"
-                  className="ibadah-dock-btn"
-                >
-                  <ExternalLink size={14} strokeWidth={1.5} aria-hidden="true" />
-                  <span>YouTube</span>
-                </a>
               </div>
             </div>
           ) : null}

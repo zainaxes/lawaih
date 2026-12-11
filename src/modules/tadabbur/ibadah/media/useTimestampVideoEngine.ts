@@ -1,5 +1,13 @@
 /**
- * Lawaih Tadabbur — Single-Video Timestamp-Pinned Stepper Media Engine
+ * Lawaih Tadabbur — Single-Video Timestamp-Pinned Stepper Media Engine (Cloudflare R2 Native)
+ *
+ * Drives a single native HTML5 `<video preload="metadata" playsInline>` element
+ * (with an explicit `NativeVideoAdapter` boundary for Expo Native `expo-video`)
+ * streaming fast-start MP4 assets directly from Cloudflare R2 (`R2_PUBLIC_BASE_URL`).
+ *
+ * Zero YouTube IFrame API dependencies, zero third-party cookies, frame-accurate
+ * HTTP Range seeking, and precision `requestAnimationFrame` + `timeupdate` clip
+ * boundary guarding (`currentTime >= clip.endSec - 0.04`).
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,18 +16,10 @@ import type {
   GuideVariantKey,
   GuideVideoConfig,
 } from '../types/ibadah.types';
-import {
-  loadYouTubeIframeAPI,
-  YOUTUBE_NOCOOKIE_HOST,
-  YouTubeApiLoadError,
-  type LoadYouTubeApiOptions,
-  type YTNamespace,
-  type YTPlayerInstance,
-} from './youtubeApiLoader';
 
 export type VideoEngineState =
   | 'COLLAPSED'
-  | 'LOADING_API'
+  | 'LOADING_MEDIA'
   | 'PLAYING_CLIP'
   | 'PAUSED_MID_CLIP'
   | 'PAUSED_AT_CLIP_END'
@@ -29,13 +29,43 @@ export type VideoEngineState =
 
 export type VideoLanguageSelection = 'ur' | 'en';
 
-export const CLIP_BOUNDARY_POLL_MS = 100;
-export const CLIP_END_EPSILON_SEC = 0.08;
+export const DEFAULT_R2_PUBLIC_BASE_URL =
+  'https://pub-f18a420606b44f68bb6029fc2ecafc26.r2.dev';
+
+export const CLIP_END_EPSILON_SEC = 0.04;
 export const FULL_PLAYBACK_POLL_MS = 250;
 
-const YT_STATE_ENDED = 0;
-const YT_STATE_PLAYING = 1;
-const YT_STATE_PAUSED = 2;
+const SAFE_R2_MEDIA_KEY_RE = /^videos\/[a-z0-9/_-]+\.(?:mp4|webm|jpg|jpeg|webp|png)$/i;
+
+export function isValidR2MediaKey(r2Key: string | undefined): r2Key is string {
+  if (!r2Key) return false;
+  const trimmed = r2Key.trim();
+  if (!trimmed || trimmed.includes('..') || trimmed.startsWith('/')) return false;
+  return SAFE_R2_MEDIA_KEY_RE.test(trimmed);
+}
+
+export function getConfiguredR2BaseUrl(override?: string): string {
+  if (override && override.trim()) {
+    return override.trim().replace(/\/+$/, '');
+  }
+  const viteBase = (import.meta as unknown as { env?: Record<string, string | undefined> })?.env
+    ?.VITE_R2_PUBLIC_BASE_URL;
+  if (viteBase && viteBase.trim()) {
+    return viteBase.trim().replace(/\/+$/, '');
+  }
+  if (typeof process !== 'undefined' && process.env?.R2_PUBLIC_BASE_URL) {
+    return process.env.R2_PUBLIC_BASE_URL.trim().replace(/\/+$/, '');
+  }
+  return DEFAULT_R2_PUBLIC_BASE_URL;
+}
+
+export function resolveR2VideoUrl(r2Key: string, r2BaseUrl?: string): string {
+  const trimmed = r2Key.trim().replace(/^\/+/, '');
+  if (!isValidR2MediaKey(trimmed)) {
+    return '';
+  }
+  return `${getConfiguredR2BaseUrl(r2BaseUrl)}/${trimmed}`;
+}
 
 export function formatSeconds(totalSeconds: number): string {
   const safe = Math.max(0, Math.round(Number.isFinite(totalSeconds) ? totalSeconds : 0));
@@ -84,23 +114,19 @@ export function findStepNoForTime(
   return null;
 }
 
-export function buildYouTubeWatchUrl(youtubeId: string, startSec?: number): string {
-  const base = `https://www.youtube.com/watch?v=${encodeURIComponent(youtubeId)}`;
-  if (typeof startSec === 'number' && Number.isFinite(startSec) && startSec > 0) {
-    return `${base}&t=${Math.floor(startSec)}s`;
-  }
-  return base;
-}
-
 export function getPrimaryLanguageCode(video: GuideVideoConfig): VideoLanguageSelection {
   return video.lang === 'en' ? 'en' : 'ur';
 }
 
 export function resolveVideoForLanguage(
   video: GuideVideoConfig,
-  selectedLang: VideoLanguageSelection
+  selectedLang: VideoLanguageSelection,
+  r2BaseUrl?: string
 ): {
-  youtubeId: string;
+  r2Key: string;
+  posterR2Key?: string;
+  videoUrl: string;
+  posterUrl?: string;
   durationSec: number;
   lang: VideoLanguageSelection;
   channel: string;
@@ -109,8 +135,12 @@ export function resolveVideoForLanguage(
   const primaryLang = getPrimaryLanguageCode(video);
   const alt = video.altLanguageVideo;
   if (alt && alt.lang === selectedLang) {
+    const posterKey = alt.posterR2Key ?? video.posterR2Key;
     return {
-      youtubeId: alt.youtubeId,
+      r2Key: alt.r2Key,
+      posterR2Key: posterKey,
+      videoUrl: resolveR2VideoUrl(alt.r2Key, r2BaseUrl),
+      posterUrl: posterKey ? resolveR2VideoUrl(posterKey, r2BaseUrl) || undefined : undefined,
       durationSec: alt.durationSec,
       lang: alt.lang,
       channel: alt.channel,
@@ -118,12 +148,33 @@ export function resolveVideoForLanguage(
     };
   }
   return {
-    youtubeId: video.youtubeId,
+    r2Key: video.r2Key,
+    posterR2Key: video.posterR2Key,
+    videoUrl: resolveR2VideoUrl(video.r2Key, r2BaseUrl),
+    posterUrl: video.posterR2Key
+      ? resolveR2VideoUrl(video.posterR2Key, r2BaseUrl) || undefined
+      : undefined,
     durationSec: video.durationSec,
     lang: primaryLang,
     channel: video.channel,
     hasAltLanguage: Boolean(alt),
   };
+}
+
+/**
+ * Platform-safe video surface interface satisfied by both web `HTMLVideoElement`
+ * and an Expo Native `expo-video` player adapter.
+ */
+export interface NativeVideoLike {
+  src: string;
+  currentTime: number;
+  readonly paused: boolean;
+  readonly readyState?: number;
+  play(): Promise<void> | void;
+  pause(): void;
+  load?(): void;
+  addEventListener(type: string, listener: () => void): void;
+  removeEventListener(type: string, listener: () => void): void;
 }
 
 export interface VideoEngineSnapshot {
@@ -132,7 +183,9 @@ export interface VideoEngineSnapshot {
   clipProgressPct: number;
   isOnline: boolean;
   activeLanguage: VideoLanguageSelection;
-  activeYoutubeId: string;
+  activeR2Key: string;
+  activeVideoUrl: string;
+  activePosterUrl?: string;
   hasAltLanguage: boolean;
   errorMessage: string | null;
   currentTimeSec: number;
@@ -145,8 +198,10 @@ type PendingCommand =
 export interface TimestampVideoControllerOptions {
   video: GuideVideoConfig;
   steps: readonly GuideStep[];
-  loadApi?: (opts?: LoadYouTubeApiOptions) => Promise<YTNamespace>;
+  r2BaseUrl?: string;
   isOnline?: () => boolean;
+  requestAnimationFrameImpl?: (cb: (time: number) => void) => number;
+  cancelAnimationFrameImpl?: (id: number) => void;
   setIntervalImpl?: typeof setInterval;
   clearIntervalImpl?: typeof clearInterval;
   onSnapshot?: (snapshot: VideoEngineSnapshot) => void;
@@ -155,39 +210,114 @@ export interface TimestampVideoControllerOptions {
 export class TimestampVideoController {
   private video: GuideVideoConfig;
   private steps: readonly GuideStep[];
-  private readonly loadApi: (opts?: LoadYouTubeApiOptions) => Promise<YTNamespace>;
+  private readonly r2BaseUrl?: string;
   private readonly checkOnline: () => boolean;
+  private readonly rafFn?: (cb: (time: number) => void) => number;
+  private readonly cancelRafFn?: (id: number) => void;
   private readonly setIntervalFn: typeof setInterval;
   private readonly clearIntervalFn: typeof clearInterval;
   private readonly onSnapshot?: (snapshot: VideoEngineSnapshot) => void;
 
   private snapshot: VideoEngineSnapshot;
-  private containerEl: HTMLElement | null = null;
-  private ytNamespace: YTNamespace | null = null;
-  private player: YTPlayerInstance | null = null;
-  private playerReady = false;
-  private playerVideoId: string | null = null;
+  private videoEl: NativeVideoLike | null = null;
+  private loadedVideoUrl: string | null = null;
   private activeClipStep: GuideStep | null = null;
   private pendingCommand: PendingCommand | null = null;
-  private boundaryInterval: ReturnType<typeof setInterval> | null = null;
+  private rafId: number | null = null;
+  private fallbackPollInterval: ReturnType<typeof setInterval> | null = null;
   private fullPollInterval: ReturnType<typeof setInterval> | null = null;
   private disposed = false;
-  private mountGeneration = 0;
+
+  private readonly onTimeUpdate = (): void => {
+    this.handleTimeTick();
+  };
+
+  private readonly onNativePause = (): void => {
+    if (this.disposed) return;
+    if (this.snapshot.state === 'PLAYING_CLIP' && this.activeClipStep) {
+      const current = this.safeGetCurrentTime();
+      if (current >= this.activeClipStep.clip.endSec - CLIP_END_EPSILON_SEC) {
+        this.stopTrackers();
+        this.emit({
+          state: 'PAUSED_AT_CLIP_END',
+          activeStepNo: this.activeClipStep.stepNo,
+          clipProgressPct: 100,
+          currentTimeSec: this.activeClipStep.clip.endSec,
+        });
+      } else {
+        this.stopTrackers();
+        this.emit({
+          state: 'PAUSED_MID_CLIP',
+          clipProgressPct: computeClipProgressPct(
+            current,
+            this.activeClipStep.clip.startSec,
+            this.activeClipStep.clip.endSec
+          ),
+          currentTimeSec: current,
+        });
+      }
+    } else if (this.snapshot.state === 'PLAYING_FULL') {
+      this.stopTrackers();
+      this.emit({
+        state: 'PAUSED_MID_CLIP',
+        currentTimeSec: this.safeGetCurrentTime(),
+      });
+    }
+  };
+
+  private readonly onNativePlay = (): void => {
+    if (this.disposed) return;
+    if (this.snapshot.state === 'PAUSED_MID_CLIP' && this.activeClipStep) {
+      this.emit({ state: 'PLAYING_CLIP' });
+      this.startClipBoundaryGuard(this.activeClipStep);
+    }
+  };
+
+  private readonly onNativeEnded = (): void => {
+    if (this.disposed) return;
+    this.stopTrackers();
+    if (this.snapshot.state === 'PLAYING_CLIP' || this.snapshot.state === 'PLAYING_FULL') {
+      this.emit({
+        state: 'PAUSED_AT_CLIP_END',
+        clipProgressPct: 100,
+      });
+    }
+  };
+
+  private readonly onNativeError = (): void => {
+    if (this.disposed) return;
+    this.stopTrackers();
+    this.pendingCommand = null;
+    this.emit({
+      state: 'ERROR_FALLBACK',
+      errorMessage: 'Unable to stream demonstration video from R2.',
+    });
+  };
 
   constructor(options: TimestampVideoControllerOptions) {
     this.video = options.video;
     this.steps = options.steps;
-    this.loadApi = options.loadApi ?? loadYouTubeIframeAPI;
+    this.r2BaseUrl = options.r2BaseUrl;
     this.checkOnline =
       options.isOnline ??
       (() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
+    this.rafFn =
+      options.requestAnimationFrameImpl ??
+      (typeof globalThis.requestAnimationFrame === 'function'
+        ? globalThis.requestAnimationFrame.bind(globalThis)
+        : undefined);
+    this.cancelRafFn =
+      options.cancelAnimationFrameImpl ??
+      (typeof globalThis.cancelAnimationFrame === 'function'
+        ? globalThis.cancelAnimationFrame.bind(globalThis)
+        : undefined);
     this.setIntervalFn = options.setIntervalImpl ?? globalThis.setInterval.bind(globalThis);
     this.clearIntervalFn =
       options.clearIntervalImpl ?? globalThis.clearInterval.bind(globalThis);
     this.onSnapshot = options.onSnapshot;
 
     const initialLang = getPrimaryLanguageCode(options.video);
-    const resolved = resolveVideoForLanguage(options.video, initialLang);
+    const resolved = resolveVideoForLanguage(options.video, initialLang, this.r2BaseUrl);
 
     this.snapshot = {
       state: 'COLLAPSED',
@@ -195,7 +325,9 @@ export class TimestampVideoController {
       clipProgressPct: 0,
       isOnline: this.checkOnline(),
       activeLanguage: resolved.lang,
-      activeYoutubeId: resolved.youtubeId,
+      activeR2Key: resolved.r2Key,
+      activeVideoUrl: resolved.videoUrl,
+      activePosterUrl: resolved.posterUrl,
       hasAltLanguage: resolved.hasAltLanguage,
       errorMessage: null,
       currentTimeSec: 0,
@@ -212,10 +344,14 @@ export class TimestampVideoController {
     this.onSnapshot?.(this.snapshot);
   }
 
-  private clearAllIntervals(): void {
-    if (this.boundaryInterval !== null) {
-      this.clearIntervalFn(this.boundaryInterval);
-      this.boundaryInterval = null;
+  private stopTrackers(): void {
+    if (this.rafId !== null && this.cancelRafFn) {
+      this.cancelRafFn(this.rafId);
+      this.rafId = null;
+    }
+    if (this.fallbackPollInterval !== null) {
+      this.clearIntervalFn(this.fallbackPollInterval);
+      this.fallbackPollInterval = null;
     }
     if (this.fullPollInterval !== null) {
       this.clearIntervalFn(this.fullPollInterval);
@@ -223,41 +359,69 @@ export class TimestampVideoController {
     }
   }
 
-  private destroyPlayerInstance(): void {
-    this.clearAllIntervals();
-    this.playerReady = false;
-    this.playerVideoId = null;
-    if (this.player) {
-      try {
-        this.player.destroy();
-      } catch {
-        // Safe teardown
-      }
-      this.player = null;
+  private detachListeners(el: NativeVideoLike): void {
+    el.removeEventListener('timeupdate', this.onTimeUpdate);
+    el.removeEventListener('pause', this.onNativePause);
+    el.removeEventListener('play', this.onNativePlay);
+    el.removeEventListener('ended', this.onNativeEnded);
+    el.removeEventListener('error', this.onNativeError);
+  }
+
+  private attachListeners(el: NativeVideoLike): void {
+    el.addEventListener('timeupdate', this.onTimeUpdate);
+    el.addEventListener('pause', this.onNativePause);
+    el.addEventListener('play', this.onNativePlay);
+    el.addEventListener('ended', this.onNativeEnded);
+    el.addEventListener('error', this.onNativeError);
+  }
+
+  attachVideoElement(el: NativeVideoLike | null): void {
+    if (this.videoEl === el) return;
+    if (this.videoEl) {
+      this.detachListeners(this.videoEl);
+    }
+    this.videoEl = el;
+    this.loadedVideoUrl = el?.src || null;
+    if (!el) {
+      this.stopTrackers();
+      return;
+    }
+    this.attachListeners(el);
+    if (this.pendingCommand) {
+      this.executePendingCommand();
     }
   }
 
   updateSource(video: GuideVideoConfig, steps: readonly GuideStep[]): void {
     const videoChanged =
-      video.youtubeId !== this.video.youtubeId ||
-      video.altLanguageVideo?.youtubeId !== this.video.altLanguageVideo?.youtubeId;
+      video.r2Key !== this.video.r2Key ||
+      video.altLanguageVideo?.r2Key !== this.video.altLanguageVideo?.r2Key;
 
     this.video = video;
     this.steps = steps;
 
     if (videoChanged) {
-      this.mountGeneration += 1;
-      this.destroyPlayerInstance();
+      this.stopTrackers();
+      if (this.videoEl) {
+        try {
+          this.videoEl.pause();
+        } catch {
+          // ignore
+        }
+      }
+      this.loadedVideoUrl = null;
       this.activeClipStep = null;
       this.pendingCommand = null;
       const nextLang = getPrimaryLanguageCode(video);
-      const resolved = resolveVideoForLanguage(video, nextLang);
+      const resolved = resolveVideoForLanguage(video, nextLang, this.r2BaseUrl);
       this.emit({
         state: 'COLLAPSED',
         activeStepNo: null,
         clipProgressPct: 0,
         activeLanguage: resolved.lang,
-        activeYoutubeId: resolved.youtubeId,
+        activeR2Key: resolved.r2Key,
+        activeVideoUrl: resolved.videoUrl,
+        activePosterUrl: resolved.posterUrl,
         hasAltLanguage: resolved.hasAltLanguage,
         errorMessage: null,
         currentTimeSec: 0,
@@ -268,10 +432,10 @@ export class TimestampVideoController {
   setOnlineStatus(online: boolean): void {
     if (this.snapshot.isOnline === online) return;
     if (!online) {
-      this.clearAllIntervals();
-      if (this.player && this.playerReady) {
+      this.stopTrackers();
+      if (this.videoEl) {
         try {
-          this.player.pauseVideo();
+          this.videoEl.pause();
         } catch {
           // ignore
         }
@@ -293,17 +457,13 @@ export class TimestampVideoController {
     }
   }
 
-  attachContainer(el: HTMLElement | null): void {
-    if (this.containerEl === el) return;
-    this.containerEl = el;
-    if (!el) {
-      this.destroyPlayerInstance();
-      return;
-    }
-    this.tryInstantiatePlayer();
+  private safeGetCurrentTime(): number {
+    if (!this.videoEl) return this.snapshot.currentTimeSec;
+    const t = this.videoEl.currentTime;
+    return Number.isFinite(t) ? t : this.snapshot.currentTimeSec;
   }
 
-  private ensureApiAndExecute(command: PendingCommand): void {
+  private scheduleOrExecute(command: PendingCommand): void {
     if (!this.checkOnline()) {
       this.pendingCommand = null;
       this.emit({
@@ -315,169 +475,76 @@ export class TimestampVideoController {
       return;
     }
 
+    if (!this.snapshot.activeVideoUrl) {
+      this.pendingCommand = null;
+      this.emit({
+        state: 'ERROR_FALLBACK',
+        errorMessage: 'Invalid or missing R2 video key.',
+      });
+      return;
+    }
+
     this.pendingCommand = command;
 
-    if (this.player && this.playerReady) {
+    if (this.videoEl) {
       this.executePendingCommand();
       return;
     }
 
+    // Dock mounts `<video>` on transition out of COLLAPSED, then ref calls attachVideoElement()
     this.emit({
-      state: 'LOADING_API',
+      state: 'LOADING_MEDIA',
       activeStepNo: command.kind === 'clip' ? command.step.stepNo : this.snapshot.activeStepNo,
       clipProgressPct: command.kind === 'clip' ? 0 : this.snapshot.clipProgressPct,
       errorMessage: null,
     });
+  }
 
-    if (this.ytNamespace) {
-      this.tryInstantiatePlayer();
-      return;
+  private syncVideoSourceIfNeeded(): void {
+    if (!this.videoEl) return;
+    const targetUrl = this.snapshot.activeVideoUrl;
+    if (this.loadedVideoUrl !== targetUrl && this.videoEl.src !== targetUrl) {
+      this.videoEl.src = targetUrl;
+      this.loadedVideoUrl = targetUrl;
+      try {
+        this.videoEl.load?.();
+      } catch {
+        // ignore in mock environments
+      }
+    } else {
+      this.loadedVideoUrl = targetUrl;
     }
+  }
 
-    const gen = this.mountGeneration;
-    void this.loadApi({ isOnline: this.checkOnline })
-      .then((yt) => {
-        if (this.disposed || gen !== this.mountGeneration) return;
-        this.ytNamespace = yt;
-        this.tryInstantiatePlayer();
-      })
-      .catch((err: unknown) => {
-        if (this.disposed || gen !== this.mountGeneration) return;
-        this.pendingCommand = null;
-        if (err instanceof YouTubeApiLoadError && err.code === 'OFFLINE') {
-          this.emit({
-            isOnline: false,
-            state: 'OFFLINE_UNAVAILABLE',
-            errorMessage: err.message,
-          });
-        } else {
+  private safePlay(): void {
+    if (!this.videoEl) return;
+    try {
+      const maybePromise = this.videoEl.play();
+      if (maybePromise && typeof maybePromise.catch === 'function') {
+        void maybePromise.catch(() => {
+          if (this.disposed) return;
+          this.stopTrackers();
           this.emit({
             state: 'ERROR_FALLBACK',
-            errorMessage:
-              err instanceof Error ? err.message : 'Unable to load video player.',
+            errorMessage: 'Playback could not start. Tap Retry to play.',
           });
-        }
-      });
-  }
-
-  private tryInstantiatePlayer(): void {
-    if (this.disposed || !this.ytNamespace || !this.containerEl) return;
-    if (this.player) return;
-    if (!this.pendingCommand && this.snapshot.state === 'COLLAPSED') return;
-
-    const gen = this.mountGeneration;
-    const targetVideoId = this.snapshot.activeYoutubeId;
-    const initialStartSec =
-      this.pendingCommand?.kind === 'clip'
-        ? Math.floor(this.pendingCommand.resumeFromSec ?? this.pendingCommand.step.clip.startSec)
-        : Math.floor(this.pendingCommand?.startSec ?? 0);
-
-    try {
-      this.playerVideoId = targetVideoId;
-      this.player = new this.ytNamespace.Player(this.containerEl, {
-        host: YOUTUBE_NOCOOKIE_HOST,
-        videoId: targetVideoId,
-        width: '100%',
-        height: '100%',
-        playerVars: {
-          rel: 0,
-          modestbranding: 1,
-          playsinline: 1,
-          enablejsapi: 1,
-          controls: 1,
-          start: initialStartSec,
-        },
-        events: {
-          onReady: () => {
-            if (this.disposed || gen !== this.mountGeneration) return;
-            this.playerReady = true;
-            this.executePendingCommand();
-          },
-          onStateChange: (event) => {
-            if (this.disposed || gen !== this.mountGeneration) return;
-            this.handleNativePlayerStateChange(event.data);
-          },
-          onError: () => {
-            if (this.disposed || gen !== this.mountGeneration) return;
-            this.clearAllIntervals();
-            this.pendingCommand = null;
-            this.emit({
-              state: 'ERROR_FALLBACK',
-              errorMessage: 'Video playback could not be initialized.',
-            });
-          },
-        },
-      });
-    } catch (err: unknown) {
-      this.player = null;
-      this.playerReady = false;
+        });
+      }
+    } catch {
+      this.stopTrackers();
       this.emit({
         state: 'ERROR_FALLBACK',
-        errorMessage:
-          err instanceof Error ? err.message : 'Unable to initialize embedded player.',
+        errorMessage: 'Playback could not start. Tap Retry to play.',
       });
-    }
-  }
-
-  private handleNativePlayerStateChange(playerState?: number): void {
-    if (playerState === YT_STATE_PAUSED) {
-      if (this.snapshot.state === 'PLAYING_CLIP' && this.activeClipStep) {
-        const current = this.safeGetCurrentTime();
-        if (current >= this.activeClipStep.clip.endSec - CLIP_END_EPSILON_SEC) {
-          this.clearAllIntervals();
-          this.emit({
-            state: 'PAUSED_AT_CLIP_END',
-            clipProgressPct: 100,
-            currentTimeSec: this.activeClipStep.clip.endSec,
-          });
-        } else {
-          this.clearAllIntervals();
-          this.emit({
-            state: 'PAUSED_MID_CLIP',
-            clipProgressPct: computeClipProgressPct(
-              current,
-              this.activeClipStep.clip.startSec,
-              this.activeClipStep.clip.endSec
-            ),
-            currentTimeSec: current,
-          });
-        }
-      }
-    } else if (playerState === YT_STATE_PLAYING) {
-      if (this.snapshot.state === 'PAUSED_MID_CLIP' && this.activeClipStep) {
-        this.startClipBoundaryGuard(this.activeClipStep);
-        this.emit({ state: 'PLAYING_CLIP' });
-      }
-    } else if (playerState === YT_STATE_ENDED) {
-      this.clearAllIntervals();
-      if (this.activeClipStep && this.snapshot.state === 'PLAYING_CLIP') {
-        this.emit({ state: 'PAUSED_AT_CLIP_END', clipProgressPct: 100 });
-      } else if (this.snapshot.state === 'PLAYING_FULL') {
-        this.emit({ state: 'PAUSED_AT_CLIP_END', clipProgressPct: 100 });
-      }
-    }
-  }
-
-  private safeGetCurrentTime(): number {
-    if (!this.player) return this.snapshot.currentTimeSec;
-    try {
-      const t = this.player.getCurrentTime();
-      return Number.isFinite(t) ? t : this.snapshot.currentTimeSec;
-    } catch {
-      return this.snapshot.currentTimeSec;
     }
   }
 
   private executePendingCommand(): void {
     const command = this.pendingCommand;
-    if (!command || !this.player || !this.playerReady) return;
+    if (!command || !this.videoEl) return;
     this.pendingCommand = null;
-
-    this.clearAllIntervals();
-
-    const targetVideoId = this.snapshot.activeYoutubeId;
-    const needsVideoLoad =
-      this.playerVideoId !== targetVideoId && typeof this.player.loadVideoById === 'function';
+    this.stopTrackers();
+    this.syncVideoSourceIfNeeded();
 
     if (command.kind === 'clip') {
       const { step, resumeFromSec } = command;
@@ -487,14 +554,8 @@ export class TimestampVideoController {
           : step.clip.startSec;
 
       this.activeClipStep = step;
-
-      if (needsVideoLoad) {
-        this.playerVideoId = targetVideoId;
-        this.player.loadVideoById!({ videoId: targetVideoId, startSeconds: startAt });
-      } else {
-        this.player.seekTo(startAt, true);
-        this.player.playVideo();
-      }
+      this.videoEl.currentTime = startAt;
+      this.safePlay();
 
       const initialPct = computeClipProgressPct(
         startAt,
@@ -514,21 +575,13 @@ export class TimestampVideoController {
     }
 
     this.activeClipStep = null;
-    const startAt = command.startSec;
-    if (needsVideoLoad) {
-      this.playerVideoId = targetVideoId;
-      this.player.loadVideoById!({
-        videoId: targetVideoId,
-        startSeconds: startAt ?? 0,
-      });
-    } else {
-      if (typeof startAt === 'number' && Number.isFinite(startAt)) {
-        this.player.seekTo(startAt, true);
-      }
-      this.player.playVideo();
+    if (typeof command.startSec === 'number' && Number.isFinite(command.startSec)) {
+      this.videoEl.currentTime = command.startSec;
     }
+    this.safePlay();
 
-    const current = typeof startAt === 'number' ? startAt : this.safeGetCurrentTime();
+    const current =
+      typeof command.startSec === 'number' ? command.startSec : this.safeGetCurrentTime();
     const detectedStep = findStepNoForTime(this.steps, current);
 
     this.emit({
@@ -542,19 +595,20 @@ export class TimestampVideoController {
     this.startFullPlaybackTracker();
   }
 
-  private startClipBoundaryGuard(step: GuideStep): void {
-    this.clearAllIntervals();
-    this.boundaryInterval = this.setIntervalFn(() => {
-      if (this.disposed || !this.player || this.snapshot.state !== 'PLAYING_CLIP') {
-        this.clearAllIntervals();
-        return;
-      }
+  /**
+   * Checks current playback position against clip boundary or full-playback step map.
+   * Called by both `requestAnimationFrame` (60fps precision) and `timeupdate` events.
+   */
+  public handleTimeTick(): void {
+    if (this.disposed || !this.videoEl) return;
 
+    if (this.snapshot.state === 'PLAYING_CLIP' && this.activeClipStep) {
+      const step = this.activeClipStep;
       const current = this.safeGetCurrentTime();
       if (current >= step.clip.endSec - CLIP_END_EPSILON_SEC) {
-        this.clearAllIntervals();
+        this.stopTrackers();
         try {
-          this.player.pauseVideo();
+          this.videoEl.pause();
         } catch {
           // ignore
         }
@@ -574,17 +628,10 @@ export class TimestampVideoController {
           currentTimeSec: current,
         });
       }
-    }, CLIP_BOUNDARY_POLL_MS);
-  }
+      return;
+    }
 
-  private startFullPlaybackTracker(): void {
-    this.clearAllIntervals();
-    this.fullPollInterval = this.setIntervalFn(() => {
-      if (this.disposed || !this.player || this.snapshot.state !== 'PLAYING_FULL') {
-        this.clearAllIntervals();
-        return;
-      }
-
+    if (this.snapshot.state === 'PLAYING_FULL') {
       const current = this.safeGetCurrentTime();
       const matchedStepNo = findStepNoForTime(this.steps, current);
       if (
@@ -596,6 +643,48 @@ export class TimestampVideoController {
           currentTimeSec: current,
         });
       }
+    }
+  }
+
+  private startClipBoundaryGuard(step: GuideStep): void {
+    this.stopTrackers();
+    this.activeClipStep = step;
+
+    if (this.rafFn) {
+      const loop = () => {
+        if (this.disposed || !this.videoEl || this.snapshot.state !== 'PLAYING_CLIP') {
+          this.rafId = null;
+          return;
+        }
+        this.handleTimeTick();
+        if (this.snapshot.state === 'PLAYING_CLIP') {
+          this.rafId = this.rafFn!(loop);
+        } else {
+          this.rafId = null;
+        }
+      };
+      this.rafId = this.rafFn(loop);
+      return;
+    }
+
+    // Fallback polling when RAF is unavailable (e.g. headless Node unit tests)
+    this.fallbackPollInterval = this.setIntervalFn(() => {
+      if (this.disposed || !this.videoEl || this.snapshot.state !== 'PLAYING_CLIP') {
+        this.stopTrackers();
+        return;
+      }
+      this.handleTimeTick();
+    }, 32);
+  }
+
+  private startFullPlaybackTracker(): void {
+    this.stopTrackers();
+    this.fullPollInterval = this.setIntervalFn(() => {
+      if (this.disposed || !this.videoEl || this.snapshot.state !== 'PLAYING_FULL') {
+        this.stopTrackers();
+        return;
+      }
+      this.handleTimeTick();
     }, FULL_PLAYBACK_POLL_MS);
   }
 
@@ -603,11 +692,11 @@ export class TimestampVideoController {
     const isSameStep = this.snapshot.activeStepNo === step.stepNo;
 
     if (isSameStep && this.snapshot.state === 'PLAYING_CLIP') {
-      this.clearAllIntervals();
+      this.stopTrackers();
       const current = this.safeGetCurrentTime();
-      if (this.player && this.playerReady) {
+      if (this.videoEl) {
         try {
-          this.player.pauseVideo();
+          this.videoEl.pause();
         } catch {
           // ignore
         }
@@ -624,28 +713,28 @@ export class TimestampVideoController {
       return;
     }
 
-    if (isSameStep && this.snapshot.state === 'PAUSED_MID_CLIP' && this.player && this.playerReady) {
+    if (isSameStep && this.snapshot.state === 'PAUSED_MID_CLIP' && this.videoEl) {
       if (!this.checkOnline()) {
         this.setOnlineStatus(false);
         return;
       }
       this.activeClipStep = step;
-      this.player.playVideo();
+      this.safePlay();
       this.emit({ state: 'PLAYING_CLIP' });
       this.startClipBoundaryGuard(step);
       return;
     }
 
-    this.ensureApiAndExecute({ kind: 'clip', step });
+    this.scheduleOrExecute({ kind: 'clip', step });
   }
 
   toggleFullPlayback(): void {
     if (this.snapshot.state === 'PLAYING_FULL') {
-      this.clearAllIntervals();
+      this.stopTrackers();
       const current = this.safeGetCurrentTime();
-      if (this.player && this.playerReady) {
+      if (this.videoEl) {
         try {
-          this.player.pauseVideo();
+          this.videoEl.pause();
         } catch {
           // ignore
         }
@@ -661,7 +750,7 @@ export class TimestampVideoController {
       this.snapshot.state === 'COLLAPSED' || this.snapshot.state === 'ERROR_FALLBACK'
         ? 0
         : undefined;
-    this.ensureApiAndExecute({ kind: 'full', startSec });
+    this.scheduleOrExecute({ kind: 'full', startSec });
   }
 
   replayActiveStep(): void {
@@ -670,25 +759,27 @@ export class TimestampVideoController {
       this.steps.find((s) => s.stepNo === this.snapshot.activeStepNo) ??
       null;
     if (!targetStep) return;
-    this.ensureApiAndExecute({ kind: 'clip', step: targetStep });
+    this.scheduleOrExecute({ kind: 'clip', step: targetStep });
   }
 
   retryLoad(): void {
     if (this.activeClipStep) {
-      this.ensureApiAndExecute({ kind: 'clip', step: this.activeClipStep });
+      this.scheduleOrExecute({ kind: 'clip', step: this.activeClipStep });
     } else {
-      this.ensureApiAndExecute({ kind: 'full', startSec: 0 });
+      this.scheduleOrExecute({ kind: 'full', startSec: 0 });
     }
   }
 
   switchVideoLanguage(lang: VideoLanguageSelection): void {
     if (!this.video.altLanguageVideo) return;
-    const resolved = resolveVideoForLanguage(this.video, lang);
-    if (resolved.youtubeId === this.snapshot.activeYoutubeId) return;
+    const resolved = resolveVideoForLanguage(this.video, lang, this.r2BaseUrl);
+    if (resolved.r2Key === this.snapshot.activeR2Key) return;
 
     this.emit({
       activeLanguage: resolved.lang,
-      activeYoutubeId: resolved.youtubeId,
+      activeR2Key: resolved.r2Key,
+      activeVideoUrl: resolved.videoUrl,
+      activePosterUrl: resolved.posterUrl,
       errorMessage: null,
     });
 
@@ -697,16 +788,25 @@ export class TimestampVideoController {
     }
 
     if (this.activeClipStep && this.snapshot.state !== 'PLAYING_FULL') {
-      this.ensureApiAndExecute({ kind: 'clip', step: this.activeClipStep });
+      this.scheduleOrExecute({ kind: 'clip', step: this.activeClipStep });
     } else {
       const current = this.safeGetCurrentTime();
-      this.ensureApiAndExecute({ kind: 'full', startSec: current });
+      this.scheduleOrExecute({ kind: 'full', startSec: current });
     }
   }
 
   collapsePlayer(): void {
-    this.mountGeneration += 1;
-    this.destroyPlayerInstance();
+    this.stopTrackers();
+    if (this.videoEl) {
+      try {
+        this.videoEl.pause();
+      } catch {
+        // ignore
+      }
+      this.detachListeners(this.videoEl);
+      this.videoEl = null;
+    }
+    this.loadedVideoUrl = null;
     this.activeClipStep = null;
     this.pendingCommand = null;
     this.emit({
@@ -720,9 +820,17 @@ export class TimestampVideoController {
 
   dispose(): void {
     this.disposed = true;
-    this.mountGeneration += 1;
-    this.destroyPlayerInstance();
-    this.containerEl = null;
+    this.stopTrackers();
+    if (this.videoEl) {
+      try {
+        this.videoEl.pause();
+      } catch {
+        // ignore
+      }
+      this.detachListeners(this.videoEl);
+      this.videoEl = null;
+    }
+    this.loadedVideoUrl = null;
     this.activeClipStep = null;
     this.pendingCommand = null;
   }
@@ -731,12 +839,12 @@ export class TimestampVideoController {
 export interface UseTimestampVideoEngineOptions {
   video: GuideVideoConfig;
   steps: readonly GuideStep[];
-  loadApi?: (opts?: LoadYouTubeApiOptions) => Promise<YTNamespace>;
+  r2BaseUrl?: string;
   isOnline?: () => boolean;
 }
 
 export interface UseTimestampVideoEngineReturn extends VideoEngineSnapshot {
-  playerContainerRef: (node: HTMLElement | null) => void;
+  videoElementRef: (node: HTMLVideoElement | null) => void;
   toggleStepClip: (step: GuideStep) => void;
   toggleFullPlayback: () => void;
   replayActiveStep: () => void;
@@ -748,7 +856,7 @@ export interface UseTimestampVideoEngineReturn extends VideoEngineSnapshot {
 export function useTimestampVideoEngine(
   options: UseTimestampVideoEngineOptions
 ): UseTimestampVideoEngineReturn {
-  const { video, steps, loadApi, isOnline } = options;
+  const { video, steps, r2BaseUrl, isOnline } = options;
 
   const controllerRef = useRef<TimestampVideoController | null>(null);
   const [, setVersion] = useState(0);
@@ -757,7 +865,7 @@ export function useTimestampVideoEngine(
     controllerRef.current = new TimestampVideoController({
       video,
       steps,
-      loadApi,
+      r2BaseUrl,
       isOnline,
       onSnapshot: () => {
         setVersion((v) => v + 1);
@@ -789,9 +897,9 @@ export function useTimestampVideoEngine(
     };
   }, [controller]);
 
-  const playerContainerRef = useCallback(
-    (node: HTMLElement | null) => {
-      controller.attachContainer(node);
+  const videoElementRef = useCallback(
+    (node: HTMLVideoElement | null) => {
+      controller.attachVideoElement(node);
     },
     [controller]
   );
@@ -830,7 +938,7 @@ export function useTimestampVideoEngine(
 
   return {
     ...snapshot,
-    playerContainerRef,
+    videoElementRef,
     toggleStepClip,
     toggleFullPlayback,
     replayActiveStep,

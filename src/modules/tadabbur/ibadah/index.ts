@@ -12,7 +12,6 @@ export * from './data/canonicalGuideRegistry';
 export * from './data/goldenSeedPack';
 export * from './utils/timeSlotResolver';
 export * from './state/useIbadahStore';
-export * from './media/youtubeApiLoader';
 export * from './media/useTimestampVideoEngine';
 export * from './components/IbadahErrorBoundary';
 export * from './components/IbadahShell';
