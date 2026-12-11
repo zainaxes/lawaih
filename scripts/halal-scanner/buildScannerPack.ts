@@ -12,8 +12,8 @@
  * zero uncited boycott claims, strict E-code regex validation, and <= 1.2 MB gzipped payload cap.
  *
  * Cloudflare R2 Deployment Commands (2-line exact deploy):
- *   wrangler r2 object put ltadabbur-storage/halal-scanner/halal_boycott_pack_v1.json.gz --file=dist/halal-scanner/halal_boycott_pack_v1.json.gz --content-type=application/json --content-encoding=gzip --cache-control="public, max-age=31536000, immutable"
- *   wrangler r2 object put ltadabbur-storage/halal-scanner/halal_boycott_manifest.json --file=dist/halal-scanner/halal_boycott_manifest.json --content-type=application/json --cache-control="public, max-age=300"
+ *   wrangler r2 object put tadabbur-storage/halal-scanner/halal_boycott_pack_v1.json.gz --file=dist/halal-scanner/halal_boycott_pack_v1.json.gz --content-type=application/json --content-encoding=gzip --cache-control="public, max-age=31536000, immutable"
+ *   wrangler r2 object put tadabbur-storage/halal-scanner/halal_boycott_manifest.json --file=dist/halal-scanner/halal_boycott_manifest.json --content-type=application/json --cache-control="public, max-age=300"
  */
 
 import crypto from 'node:crypto';

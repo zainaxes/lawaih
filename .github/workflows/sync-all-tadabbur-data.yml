@@ -1,0 +1,142 @@
+name: 1-Click Sync ALL Lawaih Tadabbur Data (Names 47k + Hadith + Quran + Ibadah + Halal)
+
+on:
+  workflow_dispatch:
+    inputs:
+      sync_names_47k:
+        description: "Sync all 47,805 Verified Muslim Baby Names -> R2 (tadabbur-storage) + D1 (lawaih-tadabbur-db)"
+        type: boolean
+        default: true
+      sync_hadith_30:
+        description: "Sync 30 Verified Hadith Books (Phase 1 Core 24 + Phase 2 Turkish 6) -> R2 + D1"
+        type: boolean
+        default: true
+      sync_quran_core:
+        description: "Sync 114-Surah Quran Core Packs -> R2 (tadabbur-storage)"
+        type: boolean
+        default: true
+      sync_ibadah_and_halal:
+        description: "Sync Ibadah (Duas/Guides) & Halal/Boycott Scanner Packs -> R2 (tadabbur-storage)"
+        type: boolean
+        default: true
+      embed_hadith_vectorize:
+        description: "Also generate @cf/baai/bge-m3 embeddings in tadabbur-hadith-vec (slower)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-all-tadabbur-data
+  cancel-in-progress: false
+
+jobs:
+  sync-all:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID || 'b52360a4-69c0-46ec-9d91-483a31d3f7d6' }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET || 'tadabbur-storage' }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      TADABBUR_ADMIN_API_URL: ${{ secrets.TADABBUR_ADMIN_API_URL }}
+      TADABBUR_ADMIN_TOKEN: ${{ secrets.TADABBUR_ADMIN_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Dependencies & Wrangler
+        run: |
+          npm install --no-audit --no-fund
+          npm install -g wrangler
+          if [ -n "$R2_ACCESS_KEY_ID" ] && [ -n "$R2_SECRET_ACCESS_KEY" ]; then
+            python3 -m pip install --quiet boto3
+          fi
+
+      - name: Verify Cloudflare Auth
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing CLOUDFLARE_API_TOKEN GitHub Secret"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing CLOUDFLARE_ACCOUNT_ID GitHub Secret"; exit 1; }
+          wrangler whoami
+
+      - name: 1. Build & Sync 47,805 Verified Muslim Baby Names -> R2 + D1
+        if: inputs.sync_names_47k == true
+        run: |
+          npx tsx scripts/names/ingest25kNamesPipeline.ts
+          wrangler r2 object put "$R2_BUCKET/names/names_core_v1.json" \
+            --file="dist/names/names_core_v1.json" --content-type="application/json" --remote
+          wrangler r2 object put "$R2_BUCKET/names/names_core_v1.json.gz" \
+            --file="dist/names/names_core_v1.json.gz" --content-type="application/gzip" --remote
+          wrangler r2 object put "$R2_BUCKET/names/names_core_manifest.json" \
+            --file="dist/names/names_core_manifest.json" --content-type="application/json" --cache-control="public, max-age=300" --remote
+
+          wrangler d1 execute lawaih-tadabbur-db --remote --file="migrations/tadabbur_names_v1.sql"
+          for f in dist/names/d1_seed_*.sql; do
+            echo "Seeding $f..."
+            wrangler d1 execute lawaih-tadabbur-db --remote --file="$f"
+          done
+
+      - name: 2. Build, Double-Check (2/2) & Sync 30 Verified Hadith Books -> R2 + D1
+        if: inputs.sync_hadith_30 == true
+        run: |
+          python3 scripts/hadith/phase2_turkish_pipeline.py --self-test
+          python3 scripts/hadith/phase3_urdu_pipeline.py --self-test
+          python3 scripts/hadith/phase4_bengali_ifb_pipeline.py --self-test
+          python3 scripts/hadith/phase5_malay_jakim_pipeline.py --self-test
+
+          wrangler d1 execute lawaih-tadabbur-db --remote --file="migrations/d1_hadith_i18n_migration.sql"
+          python3 scripts/hadith/hadith_gatekeeper.py --test-denylist --work-dir ./r2_build --bucket "$R2_BUCKET" --upload-r2
+          python3 scripts/hadith/phase2_turkish_pipeline.py --wave 2b --work-dir ./r2_build --bucket "$R2_BUCKET" --upload-r2
+
+          FLAGS="--bucket $R2_BUCKET --local-dir ./r2_build"
+          if [ "${{ inputs.embed_hadith_vectorize }}" != "true" ]; then
+            FLAGS="$FLAGS --skip-vectorize"
+          fi
+          npx tsx scripts/hadith/sync_r2_to_d1_vectorize.ts $FLAGS
+
+      - name: 3. Build & Sync 114-Surah Quran Core Packs -> R2
+        if: inputs.sync_quran_core == true
+        run: |
+          npx tsx scripts/quran/compileQuranCorePacks.ts
+          for f in dist/r2/quran/core/*.json.gz; do
+            base=$(basename "$f")
+            wrangler r2 object put "$R2_BUCKET/quran/core/${base}" \
+              --file="$f" --content-type="application/json" --content-encoding="gzip" \
+              --cache-control="public, max-age=31536000, immutable" --remote
+          done
+          wrangler r2 object put "$R2_BUCKET/quran/manifest.json" \
+            --file="dist/r2/quran/manifest.json" --content-type="application/json" \
+            --cache-control="public, max-age=300" --remote
+
+      - name: 4. Build & Sync Ibadah & Halal Scanner Packs -> R2
+        if: inputs.sync_ibadah_and_halal == true
+        run: |
+          npx tsx scripts/ibadah/buildIbadahPack.ts
+          wrangler r2 object put "$R2_BUCKET/tadabbur/ibadah/ibadah_pack_v1.json" \
+            --file="dist/ibadah/ibadah_pack_v1.json" --content-type="application/json; charset=utf-8" \
+            --cache-control="public, max-age=31536000, immutable" --remote
+          wrangler r2 object put "$R2_BUCKET/tadabbur/ibadah/manifest.json" \
+            --file="dist/ibadah/ibadah_manifest.json" --content-type="application/json; charset=utf-8" \
+            --cache-control="public, max-age=300" --remote
+
+          npx tsx scripts/halal-scanner/buildScannerPack.ts
+          wrangler r2 object put "$R2_BUCKET/halal-scanner/halal_boycott_pack_v1.json.gz" \
+            --file="dist/halal-scanner/halal_boycott_pack_v1.json.gz" --content-type="application/json" \
+            --content-encoding="gzip" --cache-control="public, max-age=31536000, immutable" --remote
+          wrangler r2 object put "$R2_BUCKET/halal-scanner/halal_boycott_manifest.json" \
+            --file="dist/halal-scanner/halal_boycott_manifest.json" --content-type="application/json" \
+            --cache-control="public, max-age=300" --remote

@@ -366,7 +366,7 @@ test('Phase 5 sync_r2_to_d1_vectorize indexes ar/en/tr/ur/bn, enforces SHA-256 l
       path.join(manifestsDir, 'hadith_registry.json'),
       JSON.stringify({
         schema_version: '1.0.0',
-        bucket: 'ltadabbur-storage',
+        bucket: 'tadabbur-storage',
         generated_at: '2026-12-11T00:00:00Z',
         total_editions: registryEditions.length,
         editions: registryEditions,

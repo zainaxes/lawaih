@@ -1,6 +1,6 @@
 /**
  * Lawaih Tadabbur — Quran Pillar Phase 4 (Final)
- * 100% Cloudflare R2-Only Runtime Surah Pack Loader (`ltadabbur-storage`)
+ * 100% Cloudflare R2-Only Runtime Surah Pack Loader (`tadabbur-storage`)
  * (`src/modules/tadabbur/quran/services/quranR2Loader.ts`)
  *
  * Security & Offline Guarantees:
@@ -32,7 +32,7 @@ import type {
 } from '../types/r2QuranPack.types';
 
 export const DEFAULT_R2_PUBLIC_BASE_URL =
-  'https://ltadabbur-storage.lawaih.zainaxes.com';
+  'https://tadabbur-storage.lawaih.zainaxes.com';
 
 export const DEFAULT_QARI_SLUG = 'al-husary-murattal';
 
@@ -175,7 +175,7 @@ function assertNotForbiddenHost(url: URL): void {
   for (const forbidden of FORBIDDEN_THIRD_PARTY_DOMAINS) {
     if (host === forbidden || host.endsWith(`.${forbidden}`)) {
       throw new Error(
-        `R2-Only Policy Violation: forbidden third-party host "${host}" is blocked. Only ltadabbur-storage R2 URLs are allowed.`
+        `R2-Only Policy Violation: forbidden third-party host "${host}" is blocked. Only tadabbur-storage R2 URLs are allowed.`
       );
     }
   }

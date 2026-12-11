@@ -5,7 +5,7 @@
  * Machine-enforces the Mandatory 5-Gate Per-Resource Double-Check Protocol
  * (Pass 1 Pre-Stage + Pass 2 Pre-Live) over staged JSON packs, R2 manifests,
  * and Archive.org / PDF container file lists before anything can promote to
- * `ltadabbur-storage/hadith/v1/live/`.
+ * `tadabbur-storage/hadith/v1/live/`.
  *
  * Usage:
  *   npx tsx scripts/hadith-gatekeeper.ts --test-denylist

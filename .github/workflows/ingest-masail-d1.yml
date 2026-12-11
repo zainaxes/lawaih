@@ -62,7 +62,7 @@ jobs:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET || 'ltadabbur-storage' }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET || 'tadabbur-storage' }}
           TADABBUR_ADMIN_TOKEN: ${{ secrets.TADABBUR_ADMIN_TOKEN }}
           TADABBUR_API_BASE_URL: ${{ vars.TADABBUR_API_BASE_URL || 'https://lawaih.zainaxes.com' }}
         run: |
@@ -78,7 +78,7 @@ jobs:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET || 'ltadabbur-storage' }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET || 'tadabbur-storage' }}
         run: |
           python3 scripts/masail_pipeline/verify_bboxes.py --book "${{ inputs.book }}" --samples 10
 

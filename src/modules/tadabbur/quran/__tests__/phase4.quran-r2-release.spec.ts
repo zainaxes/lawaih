@@ -53,7 +53,7 @@ import type {
   QuranTafsirSurahPack,
 } from '../types/r2QuranPack.types';
 
-const TEST_R2_BASE = 'https://ltadabbur-storage.lawaih.zainaxes.com';
+const TEST_R2_BASE = 'https://tadabbur-storage.lawaih.zainaxes.com';
 
 function makeMockCorePack(surahNumber: number): QuranCoreSurahPack {
   const padded = String(surahNumber).padStart(3, '0');

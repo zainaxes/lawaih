@@ -1,7 +1,7 @@
 -- Lawaih Tadabbur — Cloudflare D1 (lawaih-tadabbur-db)
 -- Phase 0 Migration: Multilingual Verified Ahl-us-Sunnah Hadith Packs & Dual-Audit Receipts
 -- Target D1 DB ID: b52360a4-69c0-46ec-9d91-483a31d3f7d6
--- R2 Bucket: ltadabbur-storage (prefix: hadith/v1/live/)
+-- R2 Bucket: tadabbur-storage (prefix: hadith/v1/live/)
 
 PRAGMA foreign_keys = ON;
 

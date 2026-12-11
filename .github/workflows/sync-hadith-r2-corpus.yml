@@ -27,7 +27,7 @@ on:
         default: false
         type: boolean
       upload_r2:
-        description: "Promote verified live packs, audit receipts, and manifests to R2 (ltadabbur-storage)"
+        description: "Promote verified live packs, audit receipts, and manifests to R2 (tadabbur-storage)"
         required: false
         default: true
         type: boolean
@@ -57,7 +57,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID || 'b52360a4-69c0-46ec-9d91-483a31d3f7d6' }}
-      R2_BUCKET: ${{ secrets.R2_BUCKET || 'ltadabbur-storage' }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET || 'tadabbur-storage' }}
       R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

@@ -3,7 +3,7 @@
 Lawaih Tadabbur Phase 4 — Resumable R2-Manifest -> D1 + Vectorize Masail Pipeline.
 
 Reads already-synced Hanafi books directly from Cloudflare R2
-(`ltadabbur-storage/tadabbur/books/r2_books_manifest.json`), parses rulings across
+(`tadabbur-storage/tadabbur/books/r2_books_manifest.json`), parses rulings across
 page boundaries with exact `pdf_page_index` + normalized `[0..1]` HOCR bounding boxes,
 enforces strict 30x5 D1 taxonomy FK integrity and Urdu OCR quality gating, embeds via
 Cloudflare Workers AI (`@cf/baai/bge-m3`), bulk-upserts into D1 (`lawaih-tadabbur-db`)
@@ -53,7 +53,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SEED_SQL_PATH = REPO_ROOT / "migrations" / "0002_tadabbur_seeds.sql"
 CHAPTER_MAP_PATH = Path(__file__).resolve().parent / "book_chapter_map.json"
 DEFAULT_WORK_DIR = Path("/tmp/masail_parse")
-DEFAULT_R2_BUCKET = os.environ.get("R2_BUCKET", "ltadabbur-storage")
+DEFAULT_R2_BUCKET = os.environ.get("R2_BUCKET", "tadabbur-storage")
 DEFAULT_MANIFEST_KEY = "tadabbur/books/r2_books_manifest.json"
 DEFAULT_VECTORIZE_INDEX = "tadabbur-masail-vec"
 DEFAULT_BGE_MODEL = "@cf/baai/bge-m3"
@@ -1159,7 +1159,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="Parse and checkpoint locally without writing to D1/Vectorize")
     p.add_argument("--skip-embed", action="store_true", help="Upsert D1 rows without calling Workers AI / Vectorize")
     p.add_argument("--force-reparse", action="store_true", help="Ignore existing per-volume checkpoints")
-    p.add_argument("--r2-bucket", default=DEFAULT_R2_BUCKET, help="Cloudflare R2 bucket name (default: ltadabbur-storage)")
+    p.add_argument("--r2-bucket", default=DEFAULT_R2_BUCKET, help="Cloudflare R2 bucket name (default: tadabbur-storage)")
     p.add_argument("--work-dir", default=str(DEFAULT_WORK_DIR), help="Local temp directory for checkpoints & metadata")
     p.add_argument("--manifest-file", default=None, help="Optional local r2_books_manifest.json for offline dry-runs")
     return p

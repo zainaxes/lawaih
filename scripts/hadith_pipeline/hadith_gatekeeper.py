@@ -4,7 +4,7 @@ Lawaih Tadabbur — Phase 0 & Phase 1 Hadith Gatekeeper + R2/D1/Vectorize Pipeli
 ================================================================================
 Enforces the Mandatory 5-Gate Per-Resource Double-Check Protocol
 (Pass 1 Pre-Stage + Pass 2 Pre-Live) before promoting ANY Hadith pack into
-Cloudflare R2 (`ltadabbur-storage/hadith/v1/live/`), Cloudflare D1
+Cloudflare R2 (`tadabbur-storage/hadith/v1/live/`), Cloudflare D1
 (`lawaih-tadabbur-db`), or Cloudflare Vectorize (`tadabbur-hadith-vec`).
 
 Zero external Python dependencies required (Python 3.9+ stdlib only).
@@ -21,7 +21,7 @@ Usage:
   python3 scripts/hadith_pipeline/hadith_gatekeeper.py --phase 1 --test-denylist
 
   # 3. Upload verified `live/` packs, manifests, and audit receipts to YOUR R2 bucket:
-  python3 scripts/hadith_pipeline/hadith_gatekeeper.py --phase 1 --upload-r2 --bucket ltadabbur-storage
+  python3 scripts/hadith_pipeline/hadith_gatekeeper.py --phase 1 --upload-r2 --bucket tadabbur-storage
 
   # 4. Also ingest verified packs into Cloudflare D1 + Vectorize (@cf/baai/bge-m3):
   python3 scripts/hadith_pipeline/hadith_gatekeeper.py --phase 1 --upload-r2 --ingest-d1 --embed-vectorize
@@ -1073,7 +1073,7 @@ def main() -> None:
     parser.add_argument("--test-denylist", action="store_true", help="Run mandatory denylist self-test before processing")
     parser.add_argument("--upload-r2", action="store_true", help="Upload verified live packs & manifests to Cloudflare R2")
     parser.add_argument("--r2-mode", choices=["auto", "wrangler", "boto3"], default="auto", help="R2 upload transport")
-    parser.add_argument("--bucket", default=os.environ.get("R2_BUCKET", "ltadabbur-storage"), help="Target Cloudflare R2 bucket name")
+    parser.add_argument("--bucket", default=os.environ.get("R2_BUCKET", "tadabbur-storage"), help="Target Cloudflare R2 bucket name")
     parser.add_argument("--ingest-d1", action="store_true", help="Upsert verified editions, translations, and audit logs to Cloudflare D1")
     parser.add_argument("--embed-vectorize", action="store_true", help="Generate @cf/baai/bge-m3 vectors and upsert to tadabbur-hadith-vec")
     args = parser.parse_args()

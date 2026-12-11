@@ -7,12 +7,12 @@
  *  - `dist/r2/quran/manifest.json` (SHA-256 + gzip byte sizes for all 114 Surahs)
  *
  * ============================================================================
- * Cloudflare R2 Batch Upload Commands (`ltadabbur-storage`)
+ * Cloudflare R2 Batch Upload Commands (`tadabbur-storage`)
  * ============================================================================
  * # 1. Upload all 114 gzipped Surah Core Packs:
  * for f in dist/r2/quran/core/*.json.gz; do
  *   base=$(basename "$f")
- *   npx wrangler r2 object put "ltadabbur-storage/quran/core/${base}" \
+ *   npx wrangler r2 object put "tadabbur-storage/quran/core/${base}" \
  *     --file "$f" \
  *     --content-type "application/json" \
  *     --content-encoding "gzip" \
@@ -20,7 +20,7 @@
  * done
  *
  * # 2. Upload Master Manifest (short cache for atomic version updates):
- * npx wrangler r2 object put "ltadabbur-storage/quran/manifest.json" \
+ * npx wrangler r2 object put "tadabbur-storage/quran/manifest.json" \
  *   --file "dist/r2/quran/manifest.json" \
  *   --content-type "application/json" \
  *   --cache-control "public, max-age=300"

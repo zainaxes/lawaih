@@ -2,7 +2,7 @@
 """
 Lawaih Tadabbur — Phase 5 Malay (Shafi'i / Ash'ari — JAKIM Malaysia) Hybrid R2 Pipeline
 ========================================================================================
-Option C (Maximum Verified Sunni Coverage) into YOUR Cloudflare R2 bucket (`ltadabbur-storage`):
+Option C (Maximum Verified Sunni Coverage) into YOUR Cloudflare R2 bucket (`tadabbur-storage`):
   - Wave 5A: Official JAKIM Portal myHadith (`https://myhadith.islam.gov.my/`) —
              Sahih al-Bukhari, Sahih Muslim, and Himpunan 40 Hadis Imam al-Nawawi,
              aligned via Arabic matn fingerprinting to Phase 1 canonical IDs (`ar/*.json`).
@@ -27,7 +27,7 @@ Usage:
   python3 scripts/hadith/phase5_malay_jakim_pipeline.py --wave 5a --input-dir ./myhadith_exports --book bukhari --work-dir ./r2_build
 
   # 3. Wave 5B: Verify & package official JAKIM / Pejabat Mufti WP PDFs:
-  python3 scripts/hadith/phase5_malay_jakim_pipeline.py --wave 5b --pdf-dir ./jakim_pdfs --book riyad_assalihin --work-dir ./r2_build --upload-r2 --bucket ltadabbur-storage
+  python3 scripts/hadith/phase5_malay_jakim_pipeline.py --wave 5b --pdf-dir ./jakim_pdfs --book riyad_assalihin --work-dir ./r2_build --upload-r2 --bucket tadabbur-storage
 """
 
 from __future__ import annotations
@@ -514,7 +514,7 @@ def main() -> None:
     parser.add_argument("--book", default="bukhari")
     parser.add_argument("--work-dir", default="./r2_build")
     parser.add_argument("--upload-r2", action="store_true")
-    parser.add_argument("--bucket", default=os.environ.get("R2_BUCKET", "ltadabbur-storage"))
+    parser.add_argument("--bucket", default=os.environ.get("R2_BUCKET", "tadabbur-storage"))
     args = parser.parse_args()
 
     if args.self_test:

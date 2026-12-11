@@ -14,7 +14,7 @@ Solves the mixed-container trap discovered in live forensic auditing:
 
 Usage:
   python3 scripts/hadith/phase4_bengali_ifb_pipeline.py --self-test --audit-ifb-bukhari-container
-  python3 scripts/hadith/phase4_bengali_ifb_pipeline.py --pdf-dir ./ifb_bukhari_pdfs --book bukhari --edition-id bn_bukhari_ifb --upload-r2 --bucket ltadabbur-storage
+  python3 scripts/hadith/phase4_bengali_ifb_pipeline.py --pdf-dir ./ifb_bukhari_pdfs --book bukhari --edition-id bn_bukhari_ifb --upload-r2 --bucket tadabbur-storage
 """
 
 from __future__ import annotations
@@ -316,7 +316,7 @@ def main() -> None:
     parser.add_argument("--edition-id", default="bn_bukhari_ifb")
     parser.add_argument("--work-dir", default="./r2_build")
     parser.add_argument("--upload-r2", action="store_true")
-    parser.add_argument("--bucket", default=os.environ.get("R2_BUCKET", "ltadabbur-storage"))
+    parser.add_argument("--bucket", default=os.environ.get("R2_BUCKET", "tadabbur-storage"))
     args = parser.parse_args()
 
     if args.self_test:

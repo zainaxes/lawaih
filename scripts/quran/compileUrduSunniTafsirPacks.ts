@@ -26,26 +26,26 @@
  * for edition in ur-khazain-ul-irfan ur-noor-ul-irfan ur-sirat-ul-jinan; do
  *   if [ -d "dist/r2/quran/tafsir/$edition" ]; then
  *     for f in dist/r2/quran/tafsir/$edition/*.json.gz; do
- *       wrangler r2 object put "ltadabbur-storage/quran/tafsir/$edition/$(basename "$f")" \
+ *       wrangler r2 object put "tadabbur-storage/quran/tafsir/$edition/$(basename "$f")" \
  *         --file "$f" --content-type "application/json" --content-encoding "gzip"
  *     done
  *   fi
  * done
  *
  * # 2. Upload page-pinned scholar PDFs for 1-tap verification & OCR fallback:
- * wrangler r2 object put "ltadabbur-storage/quran/pdfs/khazain-ul-irfan.pdf" \
+ * wrangler r2 object put "tadabbur-storage/quran/pdfs/khazain-ul-irfan.pdf" \
  *   --file "data/raw/pdfs/khazain-ul-irfan.pdf" --content-type "application/pdf"
- * wrangler r2 object put "ltadabbur-storage/quran/pdfs/noor-ul-irfan.pdf" \
+ * wrangler r2 object put "tadabbur-storage/quran/pdfs/noor-ul-irfan.pdf" \
  *   --file "data/raw/pdfs/noor-ul-irfan.pdf" --content-type "application/pdf"
  * for vol in $(seq 1 10); do
  *   if [ -f "data/raw/pdfs/sirat-ul-jinan-vol-${vol}.pdf" ]; then
- *     wrangler r2 object put "ltadabbur-storage/quran/pdfs/sirat-ul-jinan-vol-${vol}.pdf" \
+ *     wrangler r2 object put "tadabbur-storage/quran/pdfs/sirat-ul-jinan-vol-${vol}.pdf" \
  *       --file "data/raw/pdfs/sirat-ul-jinan-vol-${vol}.pdf" --content-type "application/pdf"
  *   fi
  * done
  *
  * # 3. Upload updated master manifest:
- * wrangler r2 object put "ltadabbur-storage/quran/manifest.json" \
+ * wrangler r2 object put "tadabbur-storage/quran/manifest.json" \
  *   --file "dist/r2/quran/manifest.json" --content-type "application/json"
  * ```
  */

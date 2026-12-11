@@ -8,12 +8,12 @@
  *  - Updates `tafsirs` map inside `dist/r2/quran/manifest.json`
  *
  * ============================================================================
- * Cloudflare R2 Batch Upload Commands (`ltadabbur-storage`)
+ * Cloudflare R2 Batch Upload Commands (`tadabbur-storage`)
  * ============================================================================
  * for edition in en-al-jalalayn ar-tafsir-al-jalalayn tafsir-al-nasafi ar-tafseer-al-qurtubi ar-asbab-wahidi en-asbab-wahidi; do
  *   for f in dist/r2/quran/tafsir/${edition}/*.json.gz; do
  *     base=$(basename "$f")
- *     npx wrangler r2 object put "ltadabbur-storage/quran/tafsir/${edition}/${base}" \
+ *     npx wrangler r2 object put "tadabbur-storage/quran/tafsir/${edition}/${base}" \
  *       --file "$f" \
  *       --content-type "application/json" \
  *       --content-encoding "gzip" \
@@ -21,7 +21,7 @@
  *   done
  * done
  *
- * npx wrangler r2 object put "ltadabbur-storage/quran/manifest.json" \
+ * npx wrangler r2 object put "tadabbur-storage/quran/manifest.json" \
  *   --file "dist/r2/quran/manifest.json" \
  *   --content-type "application/json" \
  *   --cache-control "public, max-age=300"

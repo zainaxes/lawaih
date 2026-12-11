@@ -124,7 +124,7 @@ export async function executeQuranSurahR2Load(args: {
 
 /**
  * Non-breaking React hook loading Surah Core + Active-Language Tafsir + Qari Audio Segments
- * from Cloudflare R2 (`ltadabbur-storage`) with instant IndexedDB caching and Airplane-Mode fallback.
+ * from Cloudflare R2 (`tadabbur-storage`) with instant IndexedDB caching and Airplane-Mode fallback.
  */
 export function useQuranSurahR2(
   params: UseQuranSurahR2Params

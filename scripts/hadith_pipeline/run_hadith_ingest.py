@@ -57,7 +57,7 @@ from sunni_grading_lock import (
 DEFAULT_WORK_DIR = Path("/tmp/hadith_parse")
 DEFAULT_VECTORIZE_INDEX = "tadabbur-hadith-vec"
 DEFAULT_BGE_MODEL = "@cf/baai/bge-m3"
-DEFAULT_R2_BUCKET = os.environ.get("R2_BUCKET", "ltadabbur-storage")
+DEFAULT_R2_BUCKET = os.environ.get("R2_BUCKET", "tadabbur-storage")
 DEFAULT_CDN_BASE = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions"
 
 WAVE1_BOOKS = ["sahih-bukhari", "sahih-muslim"]

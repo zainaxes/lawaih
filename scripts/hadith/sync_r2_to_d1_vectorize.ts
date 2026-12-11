@@ -3,7 +3,7 @@
  * Lawaih Tadabbur — Phase 5 Unified R2 -> D1 + Vectorize (@cf/baai/bge-m3) Bulk Indexer
  * =====================================================================================
  * Reads `hadith/v1/manifests/hadith_registry.json` directly from Cloudflare R2
- * (`ltadabbur-storage`, or `--local-dir` for dry-run verification), refuses ANY
+ * (`tadabbur-storage`, or `--local-dir` for dry-run verification), refuses ANY
  * edition missing `audit_pass === "2/2"` or whose live R2 bytes fail SHA-256 match
  * against its audit receipt in `hadith/v1/audits/`, upserts `hadith_editions`,
  * `hadith_translations` (triggering `hadith_translations_fts`), and `hadith_audit_log`
@@ -12,10 +12,10 @@
  *
  * Usage:
  *   # Live R2 -> D1 + Vectorize sync:
- *   npx tsx scripts/hadith/sync_r2_to_d1_vectorize.ts --bucket ltadabbur-storage
+ *   npx tsx scripts/hadith/sync_r2_to_d1_vectorize.ts --bucket tadabbur-storage
  *
  *   # D1 only (skip Vectorize embeddings):
- *   npx tsx scripts/hadith/sync_r2_to_d1_vectorize.ts --bucket ltadabbur-storage --skip-vectorize
+ *   npx tsx scripts/hadith/sync_r2_to_d1_vectorize.ts --bucket tadabbur-storage --skip-vectorize
  *
  *   # Local dry-run integrity audit against ./r2_build (zero Cloudflare API calls):
  *   npx tsx scripts/hadith/sync_r2_to_d1_vectorize.ts --local-dir ./r2_build --dry-run
@@ -522,7 +522,7 @@ async function main(): Promise<void> {
     return idx >= 0 && args[idx + 1] ? args[idx + 1] : fallback;
   };
 
-  const bucket = getArg('--bucket', process.env.R2_BUCKET || 'ltadabbur-storage');
+  const bucket = getArg('--bucket', process.env.R2_BUCKET || 'tadabbur-storage');
   const localDir = getArg('--local-dir', '');
   const onlyRaw = getArg('--only', '');
   const dryRun = args.includes('--dry-run');

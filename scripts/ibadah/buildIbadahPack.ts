@@ -41,7 +41,8 @@ import {
 import { validateQuranPointerBounds } from './quranBounds';
 
 export const MAX_PACK_GZIP_BYTES = Math.floor(1.8 * 1024 * 1024); // 1.8 MB budget
-export const DEFAULT_R2_PACK_URL = 'https://cdn.lawaih.app/ibadah/ibadah_pack_v1.json';
+export const DEFAULT_R2_PACK_URL =
+  'https://pub-f18a420606b44f68bb6029fc2ecafc26.r2.dev/tadabbur/ibadah/ibadah_pack_v1.json';
 export const DEFAULT_PACK_VERSION = '1.0.0';
 
 export interface CompileIbadahPackOptions {

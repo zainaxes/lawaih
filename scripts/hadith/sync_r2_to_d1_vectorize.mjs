@@ -117,7 +117,7 @@ function main() {
     // Emit edition upsert + audit log row
     const headerSql = [
       `INSERT OR REPLACE INTO hadith_editions (edition_id, book_slug, lang, title_native, title_en, translator, publisher, aqeedah_school, r2_pack_key, r2_audit_key, total_records, non_empty_records, audit_pass, sha256, verified_at) VALUES (${sqlEscape(ed.edition_id)}, ${sqlEscape(ed.book_slug)}, ${sqlEscape(ed.lang)}, ${sqlEscape(ed.title_native)}, ${sqlEscape(ed.title_en)}, ${sqlEscape(ed.translator)}, ${sqlEscape(ed.publisher)}, ${sqlEscape(ed.aqeedah_school)}, ${sqlEscape(ed.r2_pack_key)}, ${sqlEscape(ed.r2_audit_key)}, ${Number(pack.total_records || hadiths.length)}, ${hadiths.length}, '2/2', ${sqlEscape(actualSha)}, ${sqlEscape(ed.verified_at)});`,
-      `INSERT INTO hadith_audit_log (edition_id, pass_stage, status, banned_graders_found, banned_graders_wiped, sentinel_check_json, sha256, notes) VALUES (${sqlEscape(ed.edition_id)}, 'PASS_2_PRE_LIVE', 'PASSED', ${Number(audit.banned_graders_wiped || 0)}, ${Number(audit.banned_graders_wiped || 0)}, '{"verified":true}', ${sqlEscape(actualSha)}, 'Synced from R2 ltadabbur-storage');`,
+      `INSERT INTO hadith_audit_log (edition_id, pass_stage, status, banned_graders_found, banned_graders_wiped, sentinel_check_json, sha256, notes) VALUES (${sqlEscape(ed.edition_id)}, 'PASS_2_PRE_LIVE', 'PASSED', ${Number(audit.banned_graders_wiped || 0)}, ${Number(audit.banned_graders_wiped || 0)}, '{"verified":true}', ${sqlEscape(actualSha)}, 'Synced from R2 tadabbur-storage');`,
     ];
 
     for (let offset = 0; offset < hadiths.length; offset += args.batchSize) {

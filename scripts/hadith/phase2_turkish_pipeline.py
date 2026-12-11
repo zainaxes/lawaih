@@ -17,8 +17,8 @@ Two verified waves enforcing the 5-Gate Double-Check Protocol (Pass 1 + Pass 2):
 Usage:
   python3 scripts/hadith/phase2_turkish_pipeline.py --self-test
   python3 scripts/hadith/phase2_turkish_pipeline.py --wave 2b --work-dir ./r2_build
-  python3 scripts/hadith/phase2_turkish_pipeline.py --wave 2b --upload-r2 --bucket ltadabbur-storage
-  python3 scripts/hadith/phase2_turkish_pipeline.py --wave 2a --diyanet-pdf-dir ./diyanet_pdfs --upload-r2 --bucket ltadabbur-storage
+  python3 scripts/hadith/phase2_turkish_pipeline.py --wave 2b --upload-r2 --bucket tadabbur-storage
+  python3 scripts/hadith/phase2_turkish_pipeline.py --wave 2a --diyanet-pdf-dir ./diyanet_pdfs --upload-r2 --bucket tadabbur-storage
 """
 
 from __future__ import annotations
@@ -664,7 +664,7 @@ def main() -> None:
     parser.add_argument("--strict-graders", action="store_true")
     parser.add_argument("--work-dir", default="./r2_build")
     parser.add_argument("--upload-r2", action="store_true")
-    parser.add_argument("--bucket", default=os.environ.get("R2_BUCKET", "ltadabbur-storage"))
+    parser.add_argument("--bucket", default=os.environ.get("R2_BUCKET", "tadabbur-storage"))
     args = parser.parse_args()
 
     denylist = load_denylist(SCRIPT_DIR / "rejected_sources_log.json")

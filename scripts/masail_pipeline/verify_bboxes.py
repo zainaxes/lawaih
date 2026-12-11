@@ -35,7 +35,7 @@ except ImportError:
 
 DEFAULT_WORK_DIR = Path("/tmp/masail_parse")
 DEFAULT_OUT_DIR = Path("/tmp/masail_verify")
-DEFAULT_R2_BUCKET = os.environ.get("R2_BUCKET", "ltadabbur-storage")
+DEFAULT_R2_BUCKET = os.environ.get("R2_BUCKET", "tadabbur-storage")
 
 
 def draw_normalized_bbox(pil_img: Any, bbox_norm: List[float], color: str = "#EF4444", width: int = 4) -> None:

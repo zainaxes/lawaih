@@ -3,7 +3,7 @@
 Lawaih Tadabbur — Phase 3 Urdu (Hanafi / Ahl-us-Sunnah) Hadith Double-Check & R2 Pipeline
 ==========================================================================================
 Builds Lawaih's dual-layer verified Sunni Urdu Hadith corpus inside Cloudflare R2
-(`ltadabbur-storage/hadith/v1/live/`):
+(`tadabbur-storage/hadith/v1/live/`):
   - Layer 1: UTF-8 NFC searchable JSON packs (`live/packs/ur/{book}.json`)
   - Layer 2: Linearized source PDFs (`live/pdfs/ur/{book}/vol_XX.pdf`) with 0-based
              `pdf_page_index` for Lawaih's PDF.js deep-link proof viewer.
@@ -15,7 +15,7 @@ Strict Gate 1-5 Double-Check (Pass 1 Pre-Stage + Pass 2 Pre-Live):
 
 Usage:
   python3 scripts/hadith/phase3_urdu_pipeline.py --self-test --verify-archive-catalog
-  python3 scripts/hadith/phase3_urdu_pipeline.py --pdf-dir ./urdu_sunni_pdfs --book bukhari --edition-id ur_bukhari_amjadi --upload-r2 --bucket ltadabbur-storage
+  python3 scripts/hadith/phase3_urdu_pipeline.py --pdf-dir ./urdu_sunni_pdfs --book bukhari --edition-id ur_bukhari_amjadi --upload-r2 --bucket tadabbur-storage
 """
 
 from __future__ import annotations
@@ -416,7 +416,7 @@ def main() -> None:
     parser.add_argument("--edition-id", default="ur_bukhari_amjadi", help="Edition ID from VERIFIED_URDU_ARCHIVE_CATALOG")
     parser.add_argument("--work-dir", default="./r2_build")
     parser.add_argument("--upload-r2", action="store_true")
-    parser.add_argument("--bucket", default=os.environ.get("R2_BUCKET", "ltadabbur-storage"))
+    parser.add_argument("--bucket", default=os.environ.get("R2_BUCKET", "tadabbur-storage"))
     args = parser.parse_args()
 
     if args.self_test:

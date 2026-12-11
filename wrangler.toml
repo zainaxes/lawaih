@@ -14,7 +14,7 @@ bucket_name = "lawaih-updates"
 
 [[r2_buckets]]
 binding = "BOOKS_R2"
-bucket_name = "ltadabbur-storage"
+bucket_name = "tadabbur-storage"
 
 [[d1_databases]]
 binding = "TADABBUR_DB"

@@ -163,7 +163,7 @@ export async function handleHadithRegistry(
       ok: true,
       source: 'd1',
       schema_version: '1.0.0',
-      bucket: 'ltadabbur-storage',
+      bucket: 'tadabbur-storage',
       total_editions: editions.length,
       editions,
     },

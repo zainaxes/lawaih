@@ -6,8 +6,8 @@
  * Usage:
  *  - Local pre-launch manifest + 114-Surah / 6,236-Ayah / Tafsir integrity check:
  *      npx tsx scripts/quran/auditQuranR2Live.ts
- *  - Live Cloudflare R2 (`ltadabbur-storage`) HTTP HEAD + `Accept-Ranges: bytes` verification:
- *      npx tsx scripts/quran/auditQuranR2Live.ts --check-r2-head --r2-base-url=https://ltadabbur-storage.lawaih.zainaxes.com
+ *  - Live Cloudflare R2 (`tadabbur-storage`) HTTP HEAD + `Accept-Ranges: bytes` verification:
+ *      npx tsx scripts/quran/auditQuranR2Live.ts --check-r2-head --r2-base-url=https://tadabbur-storage.lawaih.zainaxes.com
  */
 
 import { createHash } from 'node:crypto';
@@ -36,7 +36,7 @@ export interface AuditQuranR2LiveOptions {
   outDir?: string;
   /** When true, runs live HTTP HEAD checks against `r2BaseUrl`. */
   checkR2Head?: boolean;
-  /** Cloudflare R2 public endpoint URL (default: `R2_PUBLIC_BASE_URL` env or `ltadabbur-storage`). */
+  /** Cloudflare R2 public endpoint URL (default: `R2_PUBLIC_BASE_URL` env or `tadabbur-storage`). */
   r2BaseUrl?: string;
   /** Injectable fetch implementation for deterministic unit testing. */
   fetchImpl?: typeof fetch;

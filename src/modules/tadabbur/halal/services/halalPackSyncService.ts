@@ -30,7 +30,7 @@ import {
 } from '../validators/hanafiHalalLock';
 
 export const DEFAULT_HALAL_MANIFEST_URL =
-  'https://cdn.lawaih.com/tadabbur/halal/manifest.json';
+  'https://pub-f18a420606b44f68bb6029fc2ecafc26.r2.dev/tadabbur/halal/manifest.json';
 
 export interface HalalPackSyncOptions {
   storage?: HalalStorageAdapter;

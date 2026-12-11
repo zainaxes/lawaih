@@ -8,12 +8,12 @@
  *  - Updates `qaris` registry inside `dist/r2/quran/manifest.json`
  *
  * ============================================================================
- * Cloudflare R2 Batch Upload Commands (`ltadabbur-storage`)
+ * Cloudflare R2 Batch Upload Commands (`tadabbur-storage`)
  * ============================================================================
  * for qari in al-husary-murattal abdul-basit-murattal; do
  *   for f in dist/r2/quran/audio/${qari}/segments/*.json.gz; do
  *     base=$(basename "$f")
- *     npx wrangler r2 object put "ltadabbur-storage/quran/audio/${qari}/segments/${base}" \
+ *     npx wrangler r2 object put "tadabbur-storage/quran/audio/${qari}/segments/${base}" \
  *       --file "$f" \
  *       --content-type "application/json" \
  *       --content-encoding "gzip" \

@@ -30,7 +30,7 @@ import {
 } from '../validators/sunniGradingLock';
 
 export const DEFAULT_IBADAH_MANIFEST_URL =
-  'https://cdn.lawaih.com/tadabbur/ibadah/manifest.json';
+  'https://pub-f18a420606b44f68bb6029fc2ecafc26.r2.dev/tadabbur/ibadah/manifest.json';
 
 export interface IbadahPackSyncOptions {
   storage?: IbadahStorageAdapter;

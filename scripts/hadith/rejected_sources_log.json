@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "bucket": "ltadabbur-storage",
+  "bucket": "tadabbur-storage",
   "r2_key": "hadith/v1/manifests/rejected_sources_log.json",
   "policy": "STRICT_AHL_US_SUNNAH_WAL_JAMAAH_ZERO_UNVERIFIED",
   "updated_at": "2026-12-11T18:10:00+05:00",

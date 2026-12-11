@@ -14,12 +14,12 @@
  * ============================================================================
  * CLOUDFLARE PRODUCTION DEPLOYMENT COMMANDS
  * ============================================================================
- * 1. Upload Offline Core Pack & Manifest to Cloudflare R2 (`ltadabbur-storage`):
- *    wrangler r2 object put ltadabbur-storage/names/names_core_v1.json \
+ * 1. Upload Offline Core Pack & Manifest to Cloudflare R2 (`tadabbur-storage`):
+ *    wrangler r2 object put tadabbur-storage/names/names_core_v1.json \
  *      --file=dist/names/names_core_v1.json --content-type=application/json
- *    wrangler r2 object put ltadabbur-storage/names/names_core_v1.json.gz \
+ *    wrangler r2 object put tadabbur-storage/names/names_core_v1.json.gz \
  *      --file=dist/names/names_core_v1.json.gz --content-type=application/gzip
- *    wrangler r2 object put ltadabbur-storage/names/names_core_manifest.json \
+ *    wrangler r2 object put tadabbur-storage/names/names_core_manifest.json \
  *      --file=dist/names/names_core_manifest.json --content-type=application/json
  *
  * 2. Apply Schema & Seed Chunked SQL Batches into Cloudflare D1 (`lawaih-tadabbur-db`):

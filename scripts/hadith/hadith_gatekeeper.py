@@ -4,7 +4,7 @@ Lawaih Tadabbur — Phase 0 & Phase 1 Hadith Gatekeeper + R2 Ingestion Pipeline
 =============================================================================
 Enforces the Mandatory 5-Gate Per-Resource Double-Check Protocol
 (Pass 1 Pre-Stage + Pass 2 Pre-Live) before promoting ANY Hadith pack into
-Cloudflare R2 (`ltadabbur-storage/hadith/v1/live/`).
+Cloudflare R2 (`tadabbur-storage/hadith/v1/live/`).
 
 Zero external Python dependencies (Python 3.9+ stdlib only).
 
@@ -16,7 +16,7 @@ Usage:
   python3 scripts/hadith/hadith_gatekeeper.py --phase 1 --test-denylist
 
   # 3. Upload verified `live/` packs, manifests, and audit receipts to YOUR R2 bucket:
-  python3 scripts/hadith/hadith_gatekeeper.py --test-denylist --upload-r2 --bucket ltadabbur-storage
+  python3 scripts/hadith/hadith_gatekeeper.py --test-denylist --upload-r2 --bucket tadabbur-storage
 """
 
 from __future__ import annotations
@@ -737,7 +737,7 @@ def main() -> None:
     parser.add_argument("--strict-graders", action="store_true")
     parser.add_argument("--test-denylist", action="store_true")
     parser.add_argument("--upload-r2", action="store_true")
-    parser.add_argument("--bucket", default=os.environ.get("R2_BUCKET", "ltadabbur-storage"))
+    parser.add_argument("--bucket", default=os.environ.get("R2_BUCKET", "tadabbur-storage"))
     args = parser.parse_args()
 
     denylist_path = Path(args.denylist) if args.denylist else Path(__file__).resolve().parent / "rejected_sources_log.json"
