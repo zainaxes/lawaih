@@ -1,0 +1,431 @@
+[
+  {
+    "id": "manzil_01_fatihah",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 1 — Surah Al-Fatihah (1:1–7)",
+      "ur": "منزل ۱ — سورۃ الفاتحہ (1:1–7)"
+    },
+    "quranPointers": [
+      { "surah": 1, "fromAyah": 1, "toAyah": 7 }
+    ],
+    "transliteration": "Al-hamdu lillahi Rabbil-'alamin ... wa la ad-dallin.",
+    "translation": {
+      "en": "Opening chapter of the Holy Quran — praise, guidance, and spiritual cure (Surah Al-Fatihah 1:1–7).",
+      "ur": "قرآنِ پاک کی ابتدائی سورت — حمد، ہدایت اور روحانی شفاء (سورۃ الفاتحہ ۱:۱ تا ۷)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "fatihah", "alhamdu", "hifazat", "shifa"],
+    "repetitions": 1,
+    "virtueNote": {
+      "en": "The Prophet ﷺ described Surah Al-Fatihah as Ruqyah and Shifa.",
+      "ur": "نبی کریم ﷺ نے سورۃ الفاتحہ کو رقیہ اور شفاء قرار دیا ہے۔"
+    },
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah Al-Fatihah 1:1–7",
+      "grading": "Quran"
+    },
+    "orderIndex": 101
+  },
+  {
+    "id": "manzil_02_baqarah_1_5",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 2 — Surah Al-Baqarah (2:1–5)",
+      "ur": "منزل ۲ — سورۃ البقرۃ (2:1–5)"
+    },
+    "quranPointers": [
+      { "surah": 2, "fromAyah": 1, "toAyah": 5 }
+    ],
+    "transliteration": "Alif-Lam-Mim. Dhalikal-kitabu la rayba fih ... ula'ika humul-muflihun.",
+    "translation": {
+      "en": "Opening five verses of Surah Al-Baqarah affirming guidance and success for the God-conscious (2:1–5).",
+      "ur": "سورۃ البقرۃ کی ابتدائی پانچ آیات جو متقین کی ہدایت اور فلاح کا بیان ہیں (۲:۱ تا ۵)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "baqarah", "alif lam meem", "hifazat"],
+    "repetitions": 1,
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah Al-Baqarah 2:1–5",
+      "grading": "Quran"
+    },
+    "orderIndex": 102
+  },
+  {
+    "id": "manzil_03_baqarah_163",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 3 — Surah Al-Baqarah (2:163)",
+      "ur": "منزل ۳ — سورۃ البقرۃ (2:163)"
+    },
+    "quranPointers": [
+      { "surah": 2, "fromAyah": 163, "toAyah": 163 }
+    ],
+    "transliteration": "Wa ilahukum ilahun wahidun la ilaha illa Huwar-Rahmanur-Rahim.",
+    "translation": {
+      "en": "Declaration of the Oneness and Mercy of Allah (Surah Al-Baqarah 2:163).",
+      "ur": "اللہ تعالیٰ کی توحید اور رحمت کا بیان (سورۃ البقرۃ ۲:۱۶۳)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "baqarah", "ilahukum", "tawheed", "hifazat"],
+    "repetitions": 1,
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah Al-Baqarah 2:163",
+      "grading": "Quran"
+    },
+    "orderIndex": 103
+  },
+  {
+    "id": "manzil_04_baqarah_255_257",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 4 — Ayat-ul-Kursi & Verses Following (2:255–257)",
+      "ur": "منزل ۴ — آیت الکرسی و مابعد آیات (2:255–257)"
+    },
+    "quranPointers": [
+      { "surah": 2, "fromAyah": 255, "toAyah": 257 }
+    ],
+    "transliteration": "Allahu la ilaha illa Huwal-Hayyul-Qayyum ... Hum fiha khalidun.",
+    "translation": {
+      "en": "Ayat-ul-Kursi and the following two verses establishing divine sovereignty and light over darkness (2:255–257).",
+      "ur": "آیت الکرسی اور اس کے بعد کی دو آیات جو اللہ کی حفاظت اور نورِ ہدایت کا بیان ہیں (۲:۲۵۵ تا ۲۵۷)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "ayat ul kursi", "kursi", "baqarah", "hifazat"],
+    "repetitions": 1,
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah Al-Baqarah 2:255–257",
+      "grading": "Quran"
+    },
+    "orderIndex": 104
+  },
+  {
+    "id": "manzil_05_baqarah_284_286",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 5 — Closing Verses of Surah Al-Baqarah (2:284–286)",
+      "ur": "منزل ۵ — سورۃ البقرۃ کی آخری آیات (2:284–286)"
+    },
+    "quranPointers": [
+      { "surah": 2, "fromAyah": 284, "toAyah": 286 }
+    ],
+    "transliteration": "Lillahi ma fis-samawati wa ma fil-ard ... fansurna 'alal-qawmil-kafirin.",
+    "translation": {
+      "en": "Final three verses of Surah Al-Baqarah — faith, forgiveness, and divine sufficiency (2:284–286).",
+      "ur": "سورۃ البقرۃ کی آخری تین آیات — ایمان، مغفرت اور اللہ کی نصرت کی دعا (۲:۲۸۴ تا ۲۸۶)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "amanar rasul", "baqarah", "hifazat"],
+    "repetitions": 1,
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah Al-Baqarah 2:284–286",
+      "grading": "Quran"
+    },
+    "orderIndex": 105
+  },
+  {
+    "id": "manzil_06_imran_18",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 6 — Surah Aal-e-Imran (3:18)",
+      "ur": "منزل ۶ — سورۃ آل عمران (3:18)"
+    },
+    "quranPointers": [
+      { "surah": 3, "fromAyah": 18, "toAyah": 18 }
+    ],
+    "transliteration": "Shahidallahu annahu la ilaha illa Huwa wal-mala'ikatu wa ulul-'ilmi qa'iman bil-qist.",
+    "translation": {
+      "en": "The testimony of Allah, the angels, and people of knowledge to His Oneness (Surah Aal-e-Imran 3:18).",
+      "ur": "اللہ، فرشتوں اور اہلِ علم کی توحید پر گواہی (سورۃ آل عمران ۳:۱۸)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "aal e imran", "imran", "shahidallah"],
+    "repetitions": 1,
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah Aal-e-Imran 3:18",
+      "grading": "Quran"
+    },
+    "orderIndex": 106
+  },
+  {
+    "id": "manzil_07_araf_54_56",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 7 — Surah Al-A'raf (7:54–56)",
+      "ur": "منزل ۷ — سورۃ الاعراف (7:54–56)"
+    },
+    "quranPointers": [
+      { "surah": 7, "fromAyah": 54, "toAyah": 56 }
+    ],
+    "transliteration": "Inna Rabbakumullahu-lladhi khalaqas-samawati wal-ard ... qaribun minal-muhsinin.",
+    "translation": {
+      "en": "Verses of creation, command, and calling upon Allah in humility and hope (Surah Al-A'raf 7:54–56).",
+      "ur": "تخلیقِ کائنات، امرِ الٰہی اور عاجزی سے دعا مانگنے کی آیات (سورۃ الاعراف ۷:۵۴ تا ۵۶)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "araf", "inna rabbakumullah", "hifazat"],
+    "repetitions": 1,
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah Al-A'raf 7:54–56",
+      "grading": "Quran"
+    },
+    "orderIndex": 107
+  },
+  {
+    "id": "manzil_08_isra_110_111",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 8 — Surah Al-Isra (17:110–111)",
+      "ur": "منزل ۸ — سورۃ بنی اسرائیل (17:110–111)"
+    },
+    "quranPointers": [
+      { "surah": 17, "fromAyah": 110, "toAyah": 111 }
+    ],
+    "transliteration": "Qulid-'ullaha awid-'ur-Rahman ... wa kabbirhu takbira.",
+    "translation": {
+      "en": "Calling upon Allah by His Most Beautiful Names and magnifying Him with Takbir (Surah Al-Isra 17:110–111).",
+      "ur": "اللہ کے اسمائے حسنیٰ سے پکارنے اور اس کی بڑائی بیان کرنے کی آیات (سورۃ بنی اسرائیل ۱۷:۱۱۰ تا ۱۱۱)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "isra", "bani israil", "qulid ullah"],
+    "repetitions": 1,
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah Al-Isra 17:110–111",
+      "grading": "Quran"
+    },
+    "orderIndex": 108
+  },
+  {
+    "id": "manzil_09_muminun_115_118",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 9 — Surah Al-Mu'minun (23:115–118)",
+      "ur": "منزل ۹ — سورۃ المؤمنون (23:115–118)"
+    },
+    "quranPointers": [
+      { "surah": 23, "fromAyah": 115, "toAyah": 118 }
+    ],
+    "transliteration": "A-fahasibtum annama khalaqnakum 'abatha ... wa Anta khayrur-rahimin.",
+    "translation": {
+      "en": "Closing verses of Surah Al-Mu'minun exalting Allah the True King and seeking His mercy (23:115–118).",
+      "ur": "سورۃ المؤمنون کی آخری آیات — اللہ مالکِ برحق کی پاکی اور رحمت کی دعا (۲۳:۱۱۵ تا ۱۱۸)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "muminun", "afahasibtum", "hifazat"],
+    "repetitions": 1,
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah Al-Mu'minun 23:115–118",
+      "grading": "Quran"
+    },
+    "orderIndex": 109
+  },
+  {
+    "id": "manzil_10_saffat_1_11",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 10 — Surah As-Saffat (37:1–11)",
+      "ur": "منزل ۱۰ — سورۃ الصٰفّٰت (37:1–11)"
+    },
+    "quranPointers": [
+      { "surah": 37, "fromAyah": 1, "toAyah": 11 }
+    ],
+    "transliteration": "Was-saffati saffa ... min tinil-lazib.",
+    "translation": {
+      "en": "Opening eleven verses of Surah As-Saffat describing angelic ranks and protection from every rebellious devil (37:1–11).",
+      "ur": "سورۃ الصافات کی ابتدائی گیارہ آیات — فرشتوں کی صفیں اور ہر سرکش شیطان سے حفاظت (۳۷:۱ تا ۱۱)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "saffat", "was saffat", "jinn", "shaitan"],
+    "repetitions": 1,
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah As-Saffat 37:1–11",
+      "grading": "Quran"
+    },
+    "orderIndex": 110
+  },
+  {
+    "id": "manzil_11_rahman_33_40",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 11 — Surah Ar-Rahman (55:33–40)",
+      "ur": "منزل ۱۱ — سورۃ الرحمٰن (55:33–40)"
+    },
+    "quranPointers": [
+      { "surah": 55, "fromAyah": 33, "toAyah": 40 }
+    ],
+    "transliteration": "Ya ma'sharal-jinni wal-insi inistata'tum ... wa la jan.",
+    "translation": {
+      "en": "Address to the assemblies of Jinn and mankind affirming Allah's absolute dominion (Surah Ar-Rahman 55:33–40).",
+      "ur": "جن و انس کے گروہ کو خطاب اور اللہ کی قدرتِ کاملہ کا بیان (سورۃ الرحمٰن ۵۵:۳۳ تا ۴۰)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "rahman", "ya masharal jinni", "jinn", "hifazat"],
+    "repetitions": 1,
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah Ar-Rahman 55:33–40",
+      "grading": "Quran"
+    },
+    "orderIndex": 111
+  },
+  {
+    "id": "manzil_12_hashr_21_24",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 12 — Surah Al-Hashr (59:21–24)",
+      "ur": "منزل ۱۲ — سورۃ الحشر (59:21–24)"
+    },
+    "quranPointers": [
+      { "surah": 59, "fromAyah": 21, "toAyah": 24 }
+    ],
+    "transliteration": "Law anzalna hadhal-qur'ana 'ala jabalin ... wa Huwal-'Azizul-Hakim.",
+    "translation": {
+      "en": "Final four verses of Surah Al-Hashr glorifying Allah through His Most Beautiful Names (59:21–24).",
+      "ur": "سورۃ الحشر کی آخری چار آیات اور اللہ تعالیٰ کے اسمائے حسنیٰ (۵۹:۲۱ تا ۲۴)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "hashr", "law anzalna", "huwallahullazi"],
+    "repetitions": 1,
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah Al-Hashr 59:21–24",
+      "grading": "Quran"
+    },
+    "orderIndex": 112
+  },
+  {
+    "id": "manzil_13_jinn_1_4",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 13 — Surah Al-Jinn (72:1–4)",
+      "ur": "منزل ۱۳ — سورۃ الجن (72:1–4)"
+    },
+    "quranPointers": [
+      { "surah": 72, "fromAyah": 1, "toAyah": 4 }
+    ],
+    "transliteration": "Qul uhiya ilayya annahustama'a nafarun minal-jinni ... 'alallahi shatata.",
+    "translation": {
+      "en": "Opening four verses of Surah Al-Jinn testifying to the guidance of the Quran and majesty of our Lord (72:1–4).",
+      "ur": "سورۃ الجن کی ابتدائی چار آیات — قرآن کی ہدایت اور رب کی عظمت کا اقرار (۷۲:۱ تا ۴)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "jinn", "qul uhiya", "hifazat"],
+    "repetitions": 1,
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah Al-Jinn 72:1–4",
+      "grading": "Quran"
+    },
+    "orderIndex": 113
+  },
+  {
+    "id": "manzil_14_kafirun_1_6",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 14 — Surah Al-Kafirun (109:1–6)",
+      "ur": "منزل ۱۴ — سورۃ الکافرون (109:1–6)"
+    },
+    "quranPointers": [
+      { "surah": 109, "fromAyah": 1, "toAyah": 6 }
+    ],
+    "transliteration": "Qul ya ayyuhal-kafirun ... lakum dinukum wa liya din.",
+    "translation": {
+      "en": "Pure disavowal of shirk and steadfast devotion to Allah alone (Surah Al-Kafirun 109:1–6).",
+      "ur": "شرک سے بیزاری اور خالص دینِ اسلام پر استقامت کا اعلان (سورۃ الکافرون ۱۰۹:۱ تا ۶)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "kafirun", "char qul", "qul", "hifazat"],
+    "repetitions": 1,
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah Al-Kafirun 109:1–6",
+      "grading": "Quran"
+    },
+    "orderIndex": 114
+  },
+  {
+    "id": "manzil_15_ikhlas_1_4",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 15 — Surah Al-Ikhlas (112:1–4)",
+      "ur": "منزل ۱۵ — سورۃ الاخلاص (112:1–4)"
+    },
+    "quranPointers": [
+      { "surah": 112, "fromAyah": 1, "toAyah": 4 }
+    ],
+    "transliteration": "Qul Huwallahu Ahad ... wa lam yakun lahu kufuwan ahad.",
+    "translation": {
+      "en": "Pure declaration of Allah's absolute Oneness and Eternity (Surah Al-Ikhlas 112:1–4).",
+      "ur": "اللہ کی خالص وحدانیت اور بے نیازی کا بیان (سورۃ الاخلاص ۱۱۲:۱ تا ۴)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "ikhlas", "qul huwallah", "char qul", "hifazat"],
+    "repetitions": 1,
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah Al-Ikhlas 112:1–4",
+      "grading": "Quran"
+    },
+    "orderIndex": 115
+  },
+  {
+    "id": "manzil_16_falaq_1_5",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 16 — Surah Al-Falaq (113:1–5)",
+      "ur": "منزل ۱۶ — سورۃ الفلق (113:1–5)"
+    },
+    "quranPointers": [
+      { "surah": 113, "fromAyah": 1, "toAyah": 5 }
+    ],
+    "transliteration": "Qul a'udhu bi-Rabbil-falaq ... wa min sharri hasidin idha hasad.",
+    "translation": {
+      "en": "Seeking refuge in the Lord of Daybreak from magic, darkness, and envy (Surah Al-Falaq 113:1–5).",
+      "ur": "جادو، رات کی تاریکی اور حسد کے شر سے ربِ فلق کی پناہ (سورۃ الفلق ۱۱۳:۱ تا ۵)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "falaq", "nazar", "hasad", "jadu", "char qul"],
+    "repetitions": 1,
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah Al-Falaq 113:1–5",
+      "grading": "Quran"
+    },
+    "orderIndex": 116
+  },
+  {
+    "id": "manzil_17_nas_1_6",
+    "categoryId": "manzil_ruqyah",
+    "timeContext": "anytime",
+    "title": {
+      "en": "Manzil 17 — Surah An-Nas (114:1–6)",
+      "ur": "منزل ۱۷ — سورۃ الناس (114:1–6)"
+    },
+    "quranPointers": [
+      { "surah": 114, "fromAyah": 1, "toAyah": 6 }
+    ],
+    "transliteration": "Qul a'udhu bi-Rabbin-nas ... minal-jinnati wan-nas.",
+    "translation": {
+      "en": "Seeking refuge in the Lord of Mankind from every whisperer among Jinn and men (Surah An-Nas 114:1–6).",
+      "ur": "جن و انس کے وسوسہ ڈالنے والوں کے شر سے ربِ الناس کی پناہ (سورۃ الناس ۱۱۴:۱ تا ۶)۔"
+    },
+    "romanUrduKeywords": ["manzil", "ruqyah", "nas", "waswasa", "jinn", "char qul", "hifazat"],
+    "repetitions": 1,
+    "citation": {
+      "sourceBook": "Holy Quran — Classical Sunni Manzil",
+      "referenceDetail": "Surah An-Nas 114:1–6",
+      "grading": "Quran"
+    },
+    "orderIndex": 117
+  }
+]

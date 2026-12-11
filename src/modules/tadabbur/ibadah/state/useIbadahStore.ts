@@ -3,7 +3,8 @@
  *
  * Wires Phase 1's data engines directly into React with zero blocking spinners:
  *  - Instant boot from `GOLDEN_SEED_PACK` + async IndexedDB hydration + silent R2 refresh
- *  - Synchronous `<16ms` multilingual `OfflineIbadahSearchIndex`
+ *  - Phase 4 Idle-Deferred `OfflineIbadahSearchIndex` build via `requestIdleCallback`
+ *    when pack size > 200 items (with synchronous on-demand fallback if user searches early)
  *  - `MushafPointerResolver` for zero-duplicate Quranic / Manzil hydration
  *  - Reading preferences (`fontSizePx` 20..38, `showUrdu`, `showEnglish`, `showPhonetics`)
  *  - Daily Azkar Tasbih progress keyed by local `YYYY-MM-DD` (resets cleanly on new day)
@@ -29,6 +30,7 @@ import {
 import type {
   DuaCategoryId,
   DuaItem,
+  GuideRecord,
   IbadahPackV1,
   IbadahSearchHit,
   IbadahSearchOptions,
@@ -43,12 +45,123 @@ import {
 
 export const MIN_DUA_FONT_PX = 20;
 export const MAX_DUA_FONT_PX = 38;
+export const IDLE_INDEX_ITEM_THRESHOLD = 200;
 
 export function clampDuaFontSize(px: number): number {
   return Math.max(MIN_DUA_FONT_PX, Math.min(MAX_DUA_FONT_PX, Math.round(px)));
 }
 
+export type IdleCancelHandle = () => void;
+
+export interface IdleSchedulerEnv {
+  requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+  cancelIdleCallback?: (id: number) => void;
+  setTimeoutFn?: typeof setTimeout;
+  clearTimeoutFn?: typeof clearTimeout;
+}
+
+/**
+ * Schedules a non-urgent task via `requestIdleCallback` (with `setTimeout(0)` fallback),
+ * returning a cancel handle so unmounted/stale builds never leak work.
+ */
+export function scheduleIdleTask(
+  callback: () => void,
+  env?: IdleSchedulerEnv
+): IdleCancelHandle {
+  const g = typeof globalThis !== 'undefined' ? (globalThis as unknown as Record<string, unknown>) : {};
+  const ric =
+    env?.requestIdleCallback ??
+    (typeof g.requestIdleCallback === 'function'
+      ? (g.requestIdleCallback as (cb: () => void, opts?: { timeout?: number }) => number)
+      : undefined);
+  const cic =
+    env?.cancelIdleCallback ??
+    (typeof g.cancelIdleCallback === 'function'
+      ? (g.cancelIdleCallback as (id: number) => void)
+      : undefined);
+
+  if (ric) {
+    const id = ric(callback, { timeout: 500 });
+    return () => {
+      if (cic) cic(id);
+    };
+  }
+
+  const setTimer = env?.setTimeoutFn ?? setTimeout;
+  const clearTimer = env?.clearTimeoutFn ?? clearTimeout;
+  const timerId = setTimer(callback, 0);
+  return () => clearTimer(timerId);
+}
+
+export interface DeferredSearchIndexController {
+  isBuilt: () => boolean;
+  wasDeferred: boolean;
+  getIndex: () => OfflineIbadahSearchIndex;
+  search: (query: string, opts?: IbadahSearchOptions) => IbadahSearchHit[];
+  dispose: () => void;
+}
+
+/**
+ * Defers building `OfflineIbadahSearchIndex` to an idle slice when pack size exceeds
+ * `IDLE_INDEX_ITEM_THRESHOLD` (200), keeping TTI < 50ms. If `search()` or `getIndex()`
+ * is called before idle fires, transparently builds synchronously on-demand!
+ */
+export function createDeferredSearchIndexController(
+  pack: IbadahPackV1,
+  options?: {
+    threshold?: number;
+    idleEnv?: IdleSchedulerEnv;
+    onBuilt?: (index: OfflineIbadahSearchIndex) => void;
+  }
+): DeferredSearchIndexController {
+  const threshold = options?.threshold ?? IDLE_INDEX_ITEM_THRESHOLD;
+  const totalItems = (pack.duas?.length ?? 0) + (pack.guides?.length ?? 0);
+  const shouldDefer = totalItems > threshold;
+
+  let instance: OfflineIbadahSearchIndex | null = null;
+  let cancelIdle: IdleCancelHandle | null = null;
+  let disposed = false;
+
+  const ensureBuilt = (): OfflineIbadahSearchIndex => {
+    if (instance) return instance;
+    if (cancelIdle) {
+      cancelIdle();
+      cancelIdle = null;
+    }
+    instance = new OfflineIbadahSearchIndex(pack);
+    if (!disposed) {
+      options?.onBuilt?.(instance);
+    }
+    return instance;
+  };
+
+  if (shouldDefer) {
+    cancelIdle = scheduleIdleTask(() => {
+      if (!disposed && !instance) {
+        ensureBuilt();
+      }
+    }, options?.idleEnv);
+  } else {
+    ensureBuilt();
+  }
+
+  return {
+    isBuilt: () => instance !== null,
+    wasDeferred: shouldDefer,
+    getIndex: ensureBuilt,
+    search: (query: string, opts?: IbadahSearchOptions) => ensureBuilt().search(query, opts),
+    dispose: () => {
+      disposed = true;
+      if (cancelIdle) {
+        cancelIdle();
+        cancelIdle = null;
+      }
+    },
+  };
+}
+
 export interface UseIbadahStoreOptions {
+  initialPack?: IbadahPackV1;
   storage?: IbadahStorageAdapter;
   mushafAdapter?: MushafStoreAdapter;
   fetchImpl?: typeof fetch;
@@ -67,6 +180,7 @@ export interface SequenceCompletionSummary {
 export interface UseIbadahStoreReturn {
   pack: IbadahPackV1;
   duas: DuaItem[];
+  guides: GuideRecord[];
   packVersion: string;
   dateKey: string;
   activeTimeSlot: TimeSlotContext;
@@ -160,6 +274,7 @@ export function selectSequenceDuas(duas: readonly DuaItem[], packKey: SequencePa
 
 export function useIbadahStore(options: UseIbadahStoreOptions = {}): UseIbadahStoreReturn {
   const {
+    initialPack = GOLDEN_SEED_PACK,
     storage: providedStorage,
     mushafAdapter,
     fetchImpl,
@@ -182,8 +297,8 @@ export function useIbadahStore(options: UseIbadahStoreOptions = {}): UseIbadahSt
     [mushafAdapter]
   );
 
-  // Instant zero-spinner initial state from bundled GOLDEN_SEED_PACK
-  const [pack, setPack] = useState<IbadahPackV1>(GOLDEN_SEED_PACK);
+  // Instant zero-spinner initial state from bundled GOLDEN_SEED_PACK (or injected initialPack)
+  const [pack, setPack] = useState<IbadahPackV1>(initialPack);
   const [dateKey, setDateKey] = useState<string>(() => formatLocalDateKey(now ?? new Date()));
 
   const [prefs, setPrefs] = useState<IbadahReaderPrefs>(() => {
@@ -338,11 +453,22 @@ export function useIbadahStore(options: UseIbadahStoreOptions = {}): UseIbadahSt
     [now, salahTimes]
   );
 
-  const searchIndex = useMemo(() => new OfflineIbadahSearchIndex(pack), [pack]);
+  // Idle-deferred search index controller (> 200 items deferred via requestIdleCallback;
+  // eager on-demand build if user searches before idle callback fires)
+  const searchController = useMemo(
+    () => createDeferredSearchIndexController(pack),
+    [pack]
+  );
+
+  useEffect(() => {
+    return () => {
+      searchController.dispose();
+    };
+  }, [searchController]);
 
   const search = useCallback(
-    (query: string, opts?: IbadahSearchOptions) => searchIndex.search(query, opts),
-    [searchIndex]
+    (query: string, opts?: IbadahSearchOptions) => searchController.search(query, opts),
+    [searchController]
   );
 
   const categoryCounts = useMemo(() => {
@@ -533,10 +659,13 @@ export function useIbadahStore(options: UseIbadahStoreOptions = {}): UseIbadahSt
   return {
     pack,
     duas: pack.duas,
+    guides: pack.guides,
     packVersion: pack.version,
     dateKey,
     activeTimeSlot,
-    searchIndex,
+    get searchIndex() {
+      return searchController.getIndex();
+    },
     mushafResolver,
     search,
     getDuasByCategory,

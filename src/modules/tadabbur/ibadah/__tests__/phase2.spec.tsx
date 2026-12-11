@@ -122,11 +122,11 @@ test('IbadahShell boots offline from GOLDEN_SEED_PACK with accurate TimeContextS
   assert.equal(resolveActiveTimeSlot(new Date(2026, 11, 10, 19, 30), salahTimes), 'post_isha_sleep');
   assert.equal(resolveActiveTimeSlot(new Date(2026, 11, 10, 13, 0), salahTimes), 'anytime');
 
-  // Ibadah Guides tab mounts clean Phase 3 placeholder with zero YouTube player code
+  // Ibadah Guides tab mounts Phase 3 GuidesHubView with zero YouTube player iframe on initial render
   const guidesHtml = renderToStaticMarkup(
     <IbadahShell initialTab="guides" now={new Date(2026, 11, 10, 6, 30)} />
   );
-  assert.ok(guidesHtml.includes('data-testid="ibadah-guides-placeholder"'));
+  assert.ok(guidesHtml.includes('data-testid="ibadah-guides-hub"'));
   assert.ok(!guidesHtml.includes('youtube.com'));
   assert.ok(!guidesHtml.includes('<iframe'));
 });
