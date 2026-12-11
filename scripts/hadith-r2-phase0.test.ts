@@ -575,8 +575,10 @@ test('Phase 5 D1 translation batches stay within Cloudflare D1 bind-parameter li
     const sqliteExecutor = createSqliteExecutor(sqlite);
     let translationBatches = 0;
     let maxBoundParameters = 0;
+    let writeStatements = 0;
     const d1WithCloudflareLimit: D1Executor = {
       async query<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
+        if (!/^\s*SELECT\b/i.test(sql)) writeStatements += 1;
         if (/INSERT INTO hadith_translations/i.test(sql)) {
           translationBatches += 1;
           maxBoundParameters = Math.max(maxBoundParameters, params.length);
@@ -591,15 +593,92 @@ test('Phase 5 D1 translation batches stay within Cloudflare D1 bind-parameter li
     const result = await syncRegistryToTargets({
       reader: createLocalDirReader(tmpDir),
       d1: d1WithCloudflareLimit,
+      maxD1Rows: 8,
     });
 
-    assert.equal(result.rowsUpserted, hadiths.length);
-    assert.equal(translationBatches, 3);
+    assert.equal(result.rowsUpserted, 8);
+    assert.equal(translationBatches, 2);
     assert.equal(maxBoundParameters, 98);
+    assert.equal(
+      sqlite.prepare('SELECT COUNT(*) AS count FROM hadith_translations').get()?.count,
+      8
+    );
+
+    const revisedHadiths = hadiths.map((hadith, index) =>
+      index === 4 || index === 11
+        ? {
+            ...hadith,
+            text_display: `Revised hadith ${index + 1}`,
+            text_search: `Revised hadith ${index + 1}`,
+          }
+        : hadith
+    );
+    const revisedPackBytes = Buffer.from(JSON.stringify({ ...pack, hadiths: revisedHadiths }));
+    const revisedSha = crypto.createHash('sha256').update(revisedPackBytes).digest('hex');
+    fs.writeFileSync(path.join(tmpDir, packKey), revisedPackBytes);
+    const revisedAuditPath = path.join(tmpDir, auditKey);
+    const revisedAudit = JSON.parse(fs.readFileSync(revisedAuditPath, 'utf8')) as Record<string, unknown>;
+    revisedAudit.sha256 = revisedSha;
+    fs.writeFileSync(revisedAuditPath, JSON.stringify(revisedAudit));
+    const manifestPath = path.join(tmpDir, 'hadith/v1/manifests/hadith_registry.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
+      editions: Array<{ sha256: string }>;
+    };
+    manifest.editions[0].sha256 = revisedSha;
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+
+    const resumed = await syncRegistryToTargets({
+      reader: createLocalDirReader(tmpDir),
+      d1: d1WithCloudflareLimit,
+      maxD1Rows: 4,
+    });
+    assert.equal(resumed.rowsUpserted, 4);
+    assert.equal(translationBatches, 3);
+
+    const completedResume = await syncRegistryToTargets({
+      reader: createLocalDirReader(tmpDir),
+      d1: d1WithCloudflareLimit,
+      maxD1Rows: hadiths.length,
+    });
+    assert.equal(completedResume.rowsUpserted, 4);
+    assert.equal(translationBatches, 4);
     assert.equal(
       sqlite.prepare('SELECT COUNT(*) AS count FROM hadith_translations').get()?.count,
       hadiths.length
     );
+    assert.equal(
+      sqlite.prepare('SELECT text_display FROM hadith_translations WHERE canonical_id = ?')
+        .get('batch_test:5')?.text_display,
+      'Revised hadith 5'
+    );
+    assert.equal(
+      sqlite.prepare('SELECT text_display FROM hadith_translations WHERE canonical_id = ?')
+        .get('batch_test:12')?.text_display,
+      'Revised hadith 12'
+    );
+
+    const writesAfterResume = writeStatements;
+    const alreadySynced = await syncRegistryToTargets({
+      reader: createLocalDirReader(tmpDir),
+      d1: d1WithCloudflareLimit,
+      maxD1Rows: hadiths.length,
+    });
+    assert.equal(alreadySynced.rowsUpserted, 0);
+    assert.equal(writeStatements, writesAfterResume);
+
+    let vectorized = 0;
+    const vectorOnly = await syncRegistryToTargets({
+      reader: createLocalDirReader(tmpDir),
+      vectorize: {
+        async embedAndUpsert(items) {
+          vectorized += items.length;
+          return items.length;
+        },
+      },
+    });
+    assert.equal(vectorOnly.rowsUpserted, 0);
+    assert.equal(vectorOnly.vectorsUpserted, hadiths.length);
+    assert.equal(vectorized, hadiths.length);
   } finally {
     sqlite.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -11,6 +11,14 @@ on:
         description: "Sync 30 Verified Hadith Books (Phase 1 Core 24 + Phase 2 Turkish 6) -> R2 + D1"
         type: boolean
         default: true
+      sync_hadith_d1:
+        description: "Write Hadith editions and translations to D1 (disable for Vectorize-only runs)"
+        type: boolean
+        default: true
+      max_d1_rows:
+        description: "Maximum changed Hadith translation rows written to D1 per run"
+        type: number
+        default: 15000
       sync_quran_core:
         description: "Sync 114-Surah Quran Core Packs -> R2 (tadabbur-storage)"
         type: boolean
@@ -98,11 +106,18 @@ jobs:
           python3 scripts/hadith/phase4_bengali_ifb_pipeline.py --self-test
           python3 scripts/hadith/phase5_malay_jakim_pipeline.py --self-test
 
-          wrangler d1 execute lawaih-tadabbur-db --remote --file="migrations/d1_hadith_i18n_migration.sql"
+          if [ "${{ inputs.sync_hadith_d1 }}" = "true" ]; then
+            wrangler d1 execute lawaih-tadabbur-db --remote --file="migrations/d1_hadith_i18n_migration.sql"
+          fi
           python3 scripts/hadith/hadith_gatekeeper.py --test-denylist --work-dir ./r2_build --bucket "$R2_BUCKET" --upload-r2
           python3 scripts/hadith/phase2_turkish_pipeline.py --wave 2b --work-dir ./r2_build --bucket "$R2_BUCKET" --upload-r2
 
           FLAGS="--bucket $R2_BUCKET --local-dir ./r2_build"
+          if [ "${{ inputs.sync_hadith_d1 }}" != "true" ]; then
+            FLAGS="$FLAGS --skip-d1"
+          else
+            FLAGS="$FLAGS --max-d1-rows ${{ inputs.max_d1_rows }}"
+          fi
           if [ "${{ inputs.embed_hadith_vectorize }}" != "true" ]; then
             FLAGS="$FLAGS --skip-vectorize"
           fi

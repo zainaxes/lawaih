@@ -17,6 +17,12 @@
  *   # D1 only (skip Vectorize embeddings):
  *   npx tsx scripts/hadith/sync_r2_to_d1_vectorize.ts --bucket tadabbur-storage --skip-vectorize
  *
+ *   # Vectorize only, with no D1 reads or writes:
+ *   npx tsx scripts/hadith/sync_r2_to_d1_vectorize.ts --bucket tadabbur-storage --skip-d1
+ *
+ *   # Resume D1 sync in bounded, idempotent chunks:
+ *   npx tsx scripts/hadith/sync_r2_to_d1_vectorize.ts --bucket tadabbur-storage --skip-vectorize --max-d1-rows 15000
+ *
  *   # Local dry-run integrity audit against ./r2_build (zero Cloudflare API calls):
  *   npx tsx scripts/hadith/sync_r2_to_d1_vectorize.ts --local-dir ./r2_build --dry-run
  */
@@ -101,6 +107,15 @@ export interface ObjectReader {
 
 export interface D1Executor {
   query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T[]>;
+}
+
+export interface SyncOptions {
+  reader: ObjectReader;
+  d1?: D1Executor;
+  vectorize?: VectorizeSink;
+  onlyEditions?: Set<string>;
+  dryRun?: boolean;
+  maxD1Rows?: number;
 }
 
 export interface VectorizeSink {
@@ -317,13 +332,31 @@ export async function verifyEditionIntegrity(
   return { pack, auditReceipt, sha256: actualSha };
 }
 
-export async function syncRegistryToTargets(options: {
-  reader: ObjectReader;
-  d1?: D1Executor;
-  vectorize?: VectorizeSink;
-  onlyEditions?: Set<string>;
-  dryRun?: boolean;
-}): Promise<{
+function translationParams(h: LivePackHadith, edition: RegistryEdition): unknown[] {
+  const hnum = String(h.hadith_number ?? h.canonical_id.split(':')[1] ?? '').trim();
+  return [
+    h.canonical_id,
+    edition.book_slug,
+    hnum,
+    edition.edition_id,
+    edition.lang,
+    h.chapter_id ?? null,
+    h.chapter_title ?? null,
+    h.narrator ?? null,
+    h.text_display,
+    h.text_search,
+    JSON.stringify(h.grades ?? []),
+    h.edition_local_num ?? null,
+    h.pdf_r2_key ?? null,
+    typeof h.pdf_page_index === 'number' ? h.pdf_page_index : null,
+  ];
+}
+
+function sameValues(left: unknown[], right: unknown[]): boolean {
+  return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
+export async function syncRegistryToTargets(options: SyncOptions): Promise<{
   editionsIndexed: number;
   rowsUpserted: number;
   vectorsUpserted: number;
@@ -337,37 +370,21 @@ export async function syncRegistryToTargets(options: {
   let editionsIndexed = 0;
   let rowsUpserted = 0;
   let vectorsUpserted = 0;
+  const maxD1Rows = options.maxD1Rows ?? Number.POSITIVE_INFINITY;
+  if (!Number.isSafeInteger(maxD1Rows) && maxD1Rows !== Number.POSITIVE_INFINITY) {
+    throw new Error('--max-d1-rows must be a positive safe integer.');
+  }
+  if (maxD1Rows <= 0) {
+    throw new Error('--max-d1-rows must be a positive safe integer.');
+  }
 
   for (const edition of editions) {
     const { pack, auditReceipt, sha256 } = await verifyEditionIntegrity(edition, options.reader);
 
-    if (options.dryRun || !options.d1) {
-      editionsIndexed += 1;
+    if (options.dryRun) {
       rowsUpserted += pack.hadiths.length;
-      continue;
-    }
-
-    await options.d1.query(
-      `INSERT INTO hadith_editions (
-         edition_id, book_slug, lang, title_native, title_en, translator, publisher,
-         aqeedah_school, r2_pack_key, r2_audit_key, total_records, non_empty_records,
-         audit_pass, sha256, verified_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '2/2', ?, ?)
-       ON CONFLICT(edition_id) DO UPDATE SET
-         title_native=excluded.title_native,
-         title_en=excluded.title_en,
-         translator=excluded.translator,
-         publisher=excluded.publisher,
-         aqeedah_school=excluded.aqeedah_school,
-         r2_pack_key=excluded.r2_pack_key,
-         r2_audit_key=excluded.r2_audit_key,
-         total_records=excluded.total_records,
-         non_empty_records=excluded.non_empty_records,
-         audit_pass='2/2',
-         sha256=excluded.sha256,
-         verified_at=excluded.verified_at`,
-      [
-        edition.edition_id,
+    } else if (options.d1 && rowsUpserted < maxD1Rows) {
+      const desiredEditionValues = [
         edition.book_slug,
         edition.lang,
         edition.title_native || pack.title_native || edition.book_slug,
@@ -379,63 +396,127 @@ export async function syncRegistryToTargets(options: {
         edition.r2_audit_key,
         edition.total_records ?? pack.total_records ?? pack.hadiths.length,
         pack.hadiths.length,
+        '2/2',
         sha256,
         edition.verified_at,
-      ]
-    );
-
-    const sentinelJson = JSON.stringify(
-      auditReceipt.sentinel_check ?? { status: 'PASSED', sentinels_present: 0 }
-    );
-    for (const [stage, note] of [
-      ['PASS_1_PRE_STAGE', auditReceipt.pass_1 ?? 'PASS_1_OK'],
-      ['PASS_2_PRE_LIVE', auditReceipt.pass_2 ?? 'PASS_2_VERIFIED_CLEAN'],
-    ] as const) {
-      await options.d1.query(
-        `INSERT INTO hadith_audit_log (
-           edition_id, pass_stage, status, banned_graders_found, banned_graders_wiped,
-           sentinel_check_json, sha256, notes
-         ) VALUES (?, ?, 'PASSED', ?, ?, ?, ?, ?)`,
-        [
-          edition.edition_id,
-          stage,
-          auditReceipt.banned_graders_found ?? auditReceipt.banned_graders_wiped ?? 0,
-          auditReceipt.banned_graders_wiped ?? 0,
-          sentinelJson,
-          sha256,
-          note,
-        ]
+      ];
+      const editionRows = await options.d1.query<Record<string, unknown>>(
+        `SELECT book_slug, lang, title_native, title_en, translator, publisher,
+                aqeedah_school, r2_pack_key, r2_audit_key, total_records,
+                non_empty_records, audit_pass, sha256, verified_at
+         FROM hadith_editions WHERE edition_id = ?`,
+        [edition.edition_id]
       );
-    }
-
-    // Keep each multi-row insert under Cloudflare D1's 100 bound-parameter limit.
-    const batchSize = Math.floor(D1_MAX_BIND_PARAMETERS / HADITH_TRANSLATION_BIND_PARAMETERS);
-    for (let i = 0; i < pack.hadiths.length; i += batchSize) {
-      const chunk = pack.hadiths.slice(i, i + batchSize);
-      const placeholders = chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
-      const params: unknown[] = [];
-      for (const h of chunk) {
-        const hnum = String(h.hadith_number ?? h.canonical_id.split(':')[1] ?? '').trim();
-        params.push(
-          h.canonical_id,
-          edition.book_slug,
-          hnum,
-          edition.edition_id,
-          edition.lang,
-          h.chapter_id ?? null,
-          h.chapter_title ?? null,
-          h.narrator ?? null,
-          h.text_display,
-          h.text_search,
-          JSON.stringify(h.grades ?? []),
-          h.edition_local_num ?? null,
-          h.pdf_r2_key ?? null,
-          typeof h.pdf_page_index === 'number' ? h.pdf_page_index : null
+      const currentEdition = editionRows[0];
+      const metadataValues = [...desiredEditionValues];
+      if (currentEdition && currentEdition.sha256 !== sha256) {
+        metadataValues[12] = currentEdition.sha256;
+      }
+      if (
+        !currentEdition ||
+        !sameValues(
+          [
+            currentEdition.book_slug,
+            currentEdition.lang,
+            currentEdition.title_native,
+            currentEdition.title_en,
+            currentEdition.translator,
+            currentEdition.publisher,
+            currentEdition.aqeedah_school,
+            currentEdition.r2_pack_key,
+            currentEdition.r2_audit_key,
+            currentEdition.total_records,
+            currentEdition.non_empty_records,
+            currentEdition.audit_pass,
+            currentEdition.sha256,
+          ],
+          metadataValues.slice(0, 13)
+        )
+      ) {
+        await options.d1.query(
+          `INSERT INTO hadith_editions (
+             edition_id, book_slug, lang, title_native, title_en, translator, publisher,
+             aqeedah_school, r2_pack_key, r2_audit_key, total_records, non_empty_records,
+             audit_pass, sha256, verified_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(edition_id) DO UPDATE SET
+             book_slug=excluded.book_slug,
+             lang=excluded.lang,
+             title_native=excluded.title_native,
+             title_en=excluded.title_en,
+             translator=excluded.translator,
+             publisher=excluded.publisher,
+             aqeedah_school=excluded.aqeedah_school,
+             r2_pack_key=excluded.r2_pack_key,
+             r2_audit_key=excluded.r2_audit_key,
+             total_records=excluded.total_records,
+             non_empty_records=excluded.non_empty_records,
+             audit_pass=excluded.audit_pass,
+             sha256=excluded.sha256,
+             verified_at=excluded.verified_at`,
+          [edition.edition_id, ...metadataValues]
         );
       }
 
-      await options.d1.query(
-        `INSERT INTO hadith_translations (
+      const existingIdRows = await options.d1.query<{ canonical_id: string }>(
+        'SELECT canonical_id FROM hadith_translations WHERE edition_id = ?',
+        [edition.edition_id]
+      );
+      const existingIds = new Set(existingIdRows.map((row) => row.canonical_id));
+      const existingTranslations = new Map<string, Record<string, unknown>>();
+
+      if (currentEdition?.sha256 !== sha256 && existingIds.size > 0) {
+        const existingIdList = Array.from(existingIds);
+        const readBatchSize = D1_MAX_BIND_PARAMETERS - 1;
+        for (let i = 0; i < existingIdList.length; i += readBatchSize) {
+          const ids = existingIdList.slice(i, i + readBatchSize);
+          const placeholders = ids.map(() => '?').join(', ');
+          const rows = await options.d1.query<Record<string, unknown>>(
+            `SELECT canonical_id, book_slug, hadith_number, edition_id, lang,
+                    chapter_id, chapter_title, narrator, text_display, text_search,
+                    sunni_grades_json, edition_local_num, pdf_r2_key, pdf_page_index
+             FROM hadith_translations
+             WHERE edition_id = ? AND canonical_id IN (${placeholders})`,
+            [edition.edition_id, ...ids]
+          );
+          for (const row of rows) existingTranslations.set(String(row.canonical_id), row);
+        }
+      }
+
+      const changedHadiths = pack.hadiths.filter((hadith) => {
+        const existing = existingTranslations.get(hadith.canonical_id);
+        if (!existing) return !existingIds.has(hadith.canonical_id);
+        return !sameValues(
+          [
+            existing.canonical_id,
+            existing.book_slug,
+            existing.hadith_number,
+            existing.edition_id,
+            existing.lang,
+            existing.chapter_id,
+            existing.chapter_title,
+            existing.narrator,
+            existing.text_display,
+            existing.text_search,
+            existing.sunni_grades_json,
+            existing.edition_local_num,
+            existing.pdf_r2_key,
+            existing.pdf_page_index,
+          ],
+          translationParams(hadith, edition)
+        );
+      });
+
+      const rowsToWrite = changedHadiths.slice(0, maxD1Rows - rowsUpserted);
+      const batchSize = Math.floor(D1_MAX_BIND_PARAMETERS / HADITH_TRANSLATION_BIND_PARAMETERS);
+      for (let i = 0; i < rowsToWrite.length; i += batchSize) {
+        const chunk = rowsToWrite.slice(i, i + batchSize);
+        const placeholders = chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
+        const params: unknown[] = [];
+        for (const hadith of chunk) params.push(...translationParams(hadith, edition));
+
+        await options.d1.query(
+          `INSERT INTO hadith_translations (
            canonical_id, book_slug, hadith_number, edition_id, lang,
            chapter_id, chapter_title, narrator, text_display, text_search,
            sunni_grades_json, edition_local_num, pdf_r2_key, pdf_page_index
@@ -450,12 +531,53 @@ export async function syncRegistryToTargets(options: {
            edition_local_num=excluded.edition_local_num,
            pdf_r2_key=excluded.pdf_r2_key,
            pdf_page_index=excluded.pdf_page_index`,
-        params
-      );
-      rowsUpserted += chunk.length;
+          params
+        );
+        rowsUpserted += chunk.length;
+      }
+
+      if (rowsToWrite.length === changedHadiths.length) {
+        if (currentEdition && currentEdition.sha256 !== sha256) {
+          await options.d1.query(
+            'UPDATE hadith_editions SET sha256 = ?, verified_at = ? WHERE edition_id = ?',
+            [sha256, edition.verified_at, edition.edition_id]
+          );
+        }
+        const sentinelJson = JSON.stringify(
+          auditReceipt.sentinel_check ?? { status: 'PASSED', sentinels_present: 0 }
+        );
+        for (const [stage, note] of [
+          ['PASS_1_PRE_STAGE', auditReceipt.pass_1 ?? 'PASS_1_OK'],
+          ['PASS_2_PRE_LIVE', auditReceipt.pass_2 ?? 'PASS_2_VERIFIED_CLEAN'],
+        ] as const) {
+          const auditRows = await options.d1.query(
+            `SELECT audit_id FROM hadith_audit_log
+             WHERE edition_id = ? AND pass_stage = ? AND status = 'PASSED' AND sha256 = ?
+             LIMIT 1`,
+            [edition.edition_id, stage, sha256]
+          );
+          if (auditRows.length === 0) {
+            await options.d1.query(
+              `INSERT INTO hadith_audit_log (
+                 edition_id, pass_stage, status, banned_graders_found, banned_graders_wiped,
+                 sentinel_check_json, sha256, notes
+               ) VALUES (?, ?, 'PASSED', ?, ?, ?, ?, ?)`,
+              [
+                edition.edition_id,
+                stage,
+                auditReceipt.banned_graders_found ?? auditReceipt.banned_graders_wiped ?? 0,
+                auditReceipt.banned_graders_wiped ?? 0,
+                sentinelJson,
+                sha256,
+                note,
+              ]
+            );
+          }
+        }
+      }
     }
 
-    if (options.vectorize) {
+    if (!options.dryRun && options.vectorize) {
       const vecItems = pack.hadiths.map((h) => ({
         id: `tr:${edition.edition_id}:${h.canonical_id}`,
         text: `${edition.book_slug} ${h.hadith_number ?? ''} ${h.text_search}`,
@@ -529,7 +651,13 @@ async function main(): Promise<void> {
   const localDir = getArg('--local-dir', '');
   const onlyRaw = getArg('--only', '');
   const dryRun = args.includes('--dry-run');
+  const skipD1 = args.includes('--skip-d1');
   const skipVectorize = args.includes('--skip-vectorize');
+  const maxD1RowsRaw = getArg('--max-d1-rows', '');
+  const maxD1Rows = maxD1RowsRaw ? Number(maxD1RowsRaw) : undefined;
+  if (maxD1Rows !== undefined && (!Number.isSafeInteger(maxD1Rows) || maxD1Rows <= 0)) {
+    throw new Error('--max-d1-rows must be a positive safe integer.');
+  }
 
   const reader = localDir ? createLocalDirReader(localDir) : createWranglerR2Reader(bucket);
   const onlyEditions = new Set(onlyRaw.split(',').map((s) => s.trim()).filter(Boolean));
@@ -544,7 +672,9 @@ async function main(): Promise<void> {
     if (!accountId || !token) {
       throw new Error('CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are required unless --dry-run is specified.');
     }
-    d1 = createCloudflareD1Executor(accountId, dbId, token);
+    if (!skipD1) {
+      d1 = createCloudflareD1Executor(accountId, dbId, token);
+    }
     if (!skipVectorize) {
       vectorize = createCloudflareVectorizeSink(accountId, token, 'tadabbur-hadith-vec');
     }
@@ -556,6 +686,7 @@ async function main(): Promise<void> {
     vectorize,
     onlyEditions,
     dryRun,
+    maxD1Rows,
   });
 
   console.log(JSON.stringify({ ok: true, dryRun, ...summary }, null, 2));
