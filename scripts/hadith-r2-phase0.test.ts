@@ -15,6 +15,7 @@ import {
 } from './hadith-gatekeeper';
 import {
   createLocalDirReader,
+  createCloudflareVectorizeSink,
   runPostSyncVerification,
   syncRegistryToTargets,
   verifyEditionIntegrity,
@@ -682,5 +683,55 @@ test('Phase 5 D1 translation batches stay within Cloudflare D1 bind-parameter li
   } finally {
     sqlite.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Vectorize skips IDs already indexed without spending Workers AI embeddings', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: string[] = [];
+  let aiText: string[] = [];
+  let upsertIds: string[] = [];
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.endsWith('/get_by_ids')) {
+      return new Response(JSON.stringify({ result: [{ id: 'existing-id' }] }), { status: 200 });
+    }
+    if (url.endsWith('/ai/run/@cf/baai/bge-m3')) {
+      aiText = JSON.parse(String(init?.body)).text as string[];
+      return new Response(JSON.stringify({ result: { data: [[0.1, 0.2]] } }), { status: 200 });
+    }
+    if (url.endsWith('/upsert')) {
+      upsertIds = String(init?.body)
+        .split('\n')
+        .map((line) => (JSON.parse(line) as { id: string }).id);
+      return new Response(JSON.stringify({ success: true, result: { mutationId: 'test-mutation' } }), {
+        status: 200,
+      });
+    }
+    throw new Error(`Unexpected fetch URL: ${url}`);
+  };
+
+  try {
+    const sink = createCloudflareVectorizeSink('test-account', 'test-token');
+    const upserted = await sink.embedAndUpsert([
+      {
+        id: 'existing-id',
+        text: 'already embedded',
+        metadata: { canonical_id: 'book:1', book_slug: 'book', lang: 'en', edition_id: 'en_book' },
+      },
+      {
+        id: 'new-id',
+        text: 'needs embedding',
+        metadata: { canonical_id: 'book:2', book_slug: 'book', lang: 'en', edition_id: 'en_book' },
+      },
+    ]);
+
+    assert.equal(upserted, 1);
+    assert.deepEqual(aiText, ['needs embedding']);
+    assert.deepEqual(upsertIds, ['new-id']);
+    assert.equal(calls.length, 3);
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });

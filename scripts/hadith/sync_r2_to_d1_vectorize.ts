@@ -220,6 +220,7 @@ export function createCloudflareVectorizeSink(
 ): VectorizeSink {
   const aiUrl = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/baai/bge-m3`;
   const vecUrl = `https://api.cloudflare.com/client/v4/accounts/${accountId}/vectorize/v2/indexes/${indexName}/upsert`;
+  const getByIdsUrl = `https://api.cloudflare.com/client/v4/accounts/${accountId}/vectorize/v2/indexes/${indexName}/get_by_ids`;
 
   return {
     async embedAndUpsert(items): Promise<number> {
@@ -227,24 +228,40 @@ export function createCloudflareVectorizeSink(
       const batchSize = 40;
       for (let i = 0; i < items.length; i += batchSize) {
         const chunk = items.slice(i, i + batchSize);
+        const getRes = await fetch(getByIdsUrl, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ ids: chunk.map((item) => item.id) }),
+        });
+        if (!getRes.ok) {
+          throw new Error(`Vectorize get-by-IDs HTTP ${getRes.status}: ${await getRes.text()}`);
+        }
+        const getData = (await getRes.json()) as { result?: Array<{ id?: string }> };
+        const existingIds = new Set((getData.result ?? []).map((vector) => vector.id).filter(Boolean));
+        const pendingItems = chunk.filter((item) => !existingIds.has(item.id));
+        if (pendingItems.length === 0) continue;
+
         const aiRes = await fetch(aiUrl, {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ text: chunk.map((c) => c.text.slice(0, 1500)) }),
+          body: JSON.stringify({ text: pendingItems.map((item) => item.text.slice(0, 1500)) }),
         });
         if (!aiRes.ok) {
           throw new Error(`Workers AI @cf/baai/bge-m3 HTTP ${aiRes.status}: ${await aiRes.text()}`);
         }
         const aiData = (await aiRes.json()) as { result?: { data?: number[][] } };
         const vectors = aiData.result?.data ?? [];
-        if (vectors.length !== chunk.length) {
-          throw new Error(`Embedding vector count mismatch: expected ${chunk.length}, got ${vectors.length}`);
+        if (vectors.length !== pendingItems.length) {
+          throw new Error(`Embedding vector count mismatch: expected ${pendingItems.length}, got ${vectors.length}`);
         }
 
-        const ndjson = chunk
+        const ndjson = pendingItems
           .map((item, idx) =>
             JSON.stringify({
               id: item.id,
@@ -265,7 +282,7 @@ export function createCloudflareVectorizeSink(
         if (!vecRes.ok) {
           throw new Error(`Vectorize upsert HTTP ${vecRes.status}: ${await vecRes.text()}`);
         }
-        total += chunk.length;
+        total += pendingItems.length;
       }
       return total;
     },
