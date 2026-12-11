@@ -1,6 +1,13 @@
 import { handleAdminCorpusBump } from './adminRoutes';
 import { handleTadabburPreflight, tadabburError } from './cors';
 import {
+  handleHadithCanonicalById,
+  handleHadithEditions,
+  handleHadithPackDownload,
+  handleHadithRegistry,
+  handleHadithTranslationsSearch,
+} from './hadithPackRoutes';
+import {
   handleHadithBookChapters,
   handleHadithChapterEntries,
   handleHadithEntryById,
@@ -93,11 +100,57 @@ export async function handleTadabburWorkerRequest(
       return await handleHadithMeta(request, env);
     }
 
+    if (pathname === '/api/tadabbur/hadith/registry') {
+      if (method !== 'GET') {
+        return tadabburError(request, env, 405, 'METHOD_NOT_ALLOWED', 'Use GET for this endpoint.');
+      }
+      return await handleHadithRegistry(request, env);
+    }
+
+    if (pathname === '/api/tadabbur/hadith/editions') {
+      if (method !== 'GET') {
+        return tadabburError(request, env, 405, 'METHOD_NOT_ALLOWED', 'Use GET for this endpoint.');
+      }
+      return await handleHadithEditions(request, env, url);
+    }
+
     if (pathname === '/api/tadabbur/hadith/search') {
       if (method !== 'POST') {
         return tadabburError(request, env, 405, 'METHOD_NOT_ALLOWED', 'Use POST for this endpoint.');
       }
       return await handleHadithSearch(request, env);
+    }
+
+    if (pathname === '/api/tadabbur/hadith/translations/search') {
+      if (method !== 'POST') {
+        return tadabburError(request, env, 405, 'METHOD_NOT_ALLOWED', 'Use POST for this endpoint.');
+      }
+      return await handleHadithTranslationsSearch(request, env);
+    }
+
+    const hadithPackMatch = pathname.match(/^\/api\/tadabbur\/hadith\/pack\/([^/]+)\/([^/]+)$/);
+    if (hadithPackMatch) {
+      if (method !== 'GET') {
+        return tadabburError(request, env, 405, 'METHOD_NOT_ALLOWED', 'Use GET for this endpoint.');
+      }
+      const lang = safeDecodeSegment(hadithPackMatch[1]);
+      const bookSlug = safeDecodeSegment(hadithPackMatch[2]);
+      if (!lang || !bookSlug) {
+        return tadabburError(request, env, 400, 'INVALID_ENCODING', 'Invalid URL encoding in pack params.');
+      }
+      return await handleHadithPackDownload(request, env, lang, bookSlug);
+    }
+
+    const hadithCanonicalMatch = pathname.match(/^\/api\/tadabbur\/hadith\/canonical\/([^/]+)$/);
+    if (hadithCanonicalMatch) {
+      if (method !== 'GET') {
+        return tadabburError(request, env, 405, 'METHOD_NOT_ALLOWED', 'Use GET for this endpoint.');
+      }
+      const canonicalId = safeDecodeSegment(hadithCanonicalMatch[1]);
+      if (!canonicalId) {
+        return tadabburError(request, env, 400, 'INVALID_ENCODING', 'Invalid URL encoding in canonicalId.');
+      }
+      return await handleHadithCanonicalById(request, env, canonicalId, url);
     }
 
     const hadithChaptersMatch = pathname.match(/^\/api\/tadabbur\/hadith\/book\/([^/]+)\/chapters$/);

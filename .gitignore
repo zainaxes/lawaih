@@ -26,3 +26,7 @@ android/.kotlin/
 public/ota/
 backups/audio_sources_backup.json
 keystore.properties
+r2_build/
+d1_sync_out/
+myhadith_exports/
+jakim_pdfs/

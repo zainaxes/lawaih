@@ -1,0 +1,142 @@
+name: Sync Verified Ahl-us-Sunnah Hadith Corpus (Phases 0-5 R2 + D1 + Vectorize)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Pipeline stage to run"
+        required: true
+        default: "phase0_1_and_2b_full_sync"
+        type: choice
+        options:
+          - phase0_1_and_2b_full_sync
+          - phase0_and_1_core_24
+          - phase2_turkish_wave2b
+          - phase3_urdu_audit_only
+          - phase4_bengali_ifb_audit_only
+          - phase5_malay_jakim_self_test
+          - phase5_sync_r2_to_d1_vectorize
+      only:
+        description: "Optional comma-separated edition_ids subset"
+        required: false
+        default: ""
+        type: string
+      strict_graders:
+        description: "Also strip optional quarantine graders (e.g. Ahmad Muhammad Shakir)"
+        required: false
+        default: false
+        type: boolean
+      upload_r2:
+        description: "Promote verified live packs, audit receipts, and manifests to R2 (ltadabbur-storage)"
+        required: false
+        default: true
+        type: boolean
+      sync_d1:
+        description: "Run Phase 5 sync_r2_to_d1_vectorize.ts into D1 (lawaih-tadabbur-db)"
+        required: false
+        default: true
+        type: boolean
+      embed_vectorize:
+        description: "Generate @cf/baai/bge-m3 vectors in tadabbur-hadith-vec during Phase 5 sync"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-hadith-r2-corpus
+  cancel-in-progress: false
+
+jobs:
+  run-hadith-r2-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID || 'b52360a4-69c0-46ec-9d91-483a31d3f7d6' }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET || 'ltadabbur-storage' }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      TADABBUR_ADMIN_API_URL: ${{ secrets.TADABBUR_ADMIN_API_URL }}
+      TADABBUR_ADMIN_TOKEN: ${{ secrets.TADABBUR_ADMIN_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Wrangler & Optional Boto3 (Fast R2 Uploads)
+        run: |
+          npm install -g wrangler
+          if [ -n "$R2_ACCESS_KEY_ID" ] && [ -n "$R2_SECRET_ACCESS_KEY" ]; then
+            python3 -m pip install --quiet boto3
+          fi
+
+      - name: Run 5-Gate Self-Tests (Python + TypeScript)
+        run: |
+          python3 scripts/hadith/phase2_turkish_pipeline.py --self-test
+          python3 scripts/hadith/phase3_urdu_pipeline.py --self-test
+          python3 scripts/hadith/phase4_bengali_ifb_pipeline.py --self-test
+          python3 scripts/hadith/phase5_malay_jakim_pipeline.py --self-test
+          npx --yes tsx scripts/hadith-gatekeeper.ts --test-denylist
+
+      - name: Apply D1 i18n Hadith Migration (lawaih-tadabbur-db)
+        if: inputs.sync_d1 == true || inputs.mode == 'phase0_and_1_core_24' || inputs.mode == 'phase0_1_and_2b_full_sync' || inputs.mode == 'phase5_sync_r2_to_d1_vectorize'
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing CLOUDFLARE_API_TOKEN secret"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing CLOUDFLARE_ACCOUNT_ID secret"; exit 1; }
+          wrangler whoami
+          wrangler d1 execute lawaih-tadabbur-db --remote --file=migrations/d1_hadith_i18n_migration.sql
+
+      - name: Phase 0 + 1 — Build, Double-Check (2/2) & Promote 24 Core Verified Packs
+        if: inputs.mode == 'phase0_and_1_core_24' || inputs.mode == 'phase0_1_and_2b_full_sync'
+        run: |
+          FLAGS="--test-denylist --work-dir ./r2_build --bucket $R2_BUCKET"
+          if [ -n "${{ inputs.only }}" ]; then FLAGS="$FLAGS --only ${{ inputs.only }}"; fi
+          if [ "${{ inputs.strict_graders }}" = "true" ]; then FLAGS="$FLAGS --strict-graders"; fi
+          if [ "${{ inputs.upload_r2 }}" = "true" ]; then FLAGS="$FLAGS --upload-r2"; fi
+          python3 scripts/hadith/hadith_gatekeeper.py $FLAGS
+
+      - name: Phase 2 Wave 2B — Clean, Align, Quarantine & Promote 6 Turkish Sunni Packs
+        if: inputs.mode == 'phase2_turkish_wave2b' || inputs.mode == 'phase0_1_and_2b_full_sync'
+        run: |
+          FLAGS="--wave 2b --work-dir ./r2_build --bucket $R2_BUCKET"
+          if [ -n "${{ inputs.only }}" ]; then FLAGS="$FLAGS --only ${{ inputs.only }}"; fi
+          if [ "${{ inputs.strict_graders }}" = "true" ]; then FLAGS="$FLAGS --strict-graders"; fi
+          if [ "${{ inputs.upload_r2 }}" = "true" ]; then FLAGS="$FLAGS --upload-r2"; fi
+          python3 scripts/hadith/phase2_turkish_pipeline.py $FLAGS
+
+      - name: Phase 3 — Live Archive.org Verification of Locked Urdu Sunni Catalog
+        if: inputs.mode == 'phase3_urdu_audit_only'
+        run: python3 scripts/hadith/phase3_urdu_pipeline.py --self-test --verify-archive-catalog
+
+      - name: Phase 4 — Live IFB Bengali Bukhari Container Quarantine Audit
+        if: inputs.mode == 'phase4_bengali_ifb_audit_only'
+        run: python3 scripts/hadith/phase4_bengali_ifb_pipeline.py --self-test --audit-ifb-bukhari-container
+
+      - name: Phase 5 — Sync Verified R2 Registry (audit_pass 2/2) into D1 + Vectorize + Post-Sync Audit
+        if: inputs.sync_d1 == true && (inputs.mode == 'phase5_sync_r2_to_d1_vectorize' || inputs.mode == 'phase0_1_and_2b_full_sync')
+        run: |
+          FLAGS="--bucket $R2_BUCKET"
+          if [ -f "./r2_build/hadith/v1/manifests/hadith_registry.json" ]; then
+            FLAGS="$FLAGS --local-dir ./r2_build"
+          fi
+          if [ "${{ inputs.embed_vectorize }}" != "true" ]; then
+            FLAGS="$FLAGS --skip-vectorize"
+          fi
+          if [ -n "${{ inputs.only }}" ]; then
+            FLAGS="$FLAGS --only ${{ inputs.only }}"
+          fi
+          npx --yes tsx scripts/hadith/sync_r2_to_d1_vectorize.ts $FLAGS

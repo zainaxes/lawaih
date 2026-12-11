@@ -169,3 +169,46 @@ export interface HadithEntryDto {
   verification_status: 'draft' | 'verified' | 'published';
   updated_at: number;
 }
+
+export interface HadithEditionDto {
+  edition_id: string;
+  book_slug: string;
+  lang: string;
+  title_native: string;
+  title_en: string;
+  translator: string;
+  publisher: string;
+  aqeedah_school: string;
+  r2_pack_key: string;
+  r2_audit_key: string;
+  total_records: number;
+  non_empty_records: number;
+  audit_pass: string;
+  sha256: string;
+  verified_at: string;
+}
+
+export interface HadithTranslationDto {
+  id: number;
+  canonical_id: string;
+  book_slug: string;
+  hadith_number: string;
+  edition_id: string;
+  lang: string;
+  chapter_id: number | null;
+  chapter_title: string | null;
+  narrator: string | null;
+  text_display: string;
+  sunni_grades: Array<{ name: string; grade: string }>;
+  edition_local_num: string | null;
+  pdf_r2_key: string | null;
+  pdf_page_index: number | null;
+  title_native: string | null;
+  title_en: string | null;
+  translator: string | null;
+  publisher: string | null;
+  aqeedah_school: string | null;
+  r2_pack_key: string | null;
+  audit_pass: string;
+}
+

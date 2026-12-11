@@ -1,0 +1,134 @@
+{
+  "schema_version": "1.0.0",
+  "bucket": "ltadabbur-storage",
+  "r2_key": "hadith/v1/manifests/rejected_sources_log.json",
+  "policy": "STRICT_AHL_US_SUNNAH_WAL_JAMAAH_ZERO_UNVERIFIED",
+  "updated_at": "2026-12-11T18:10:00+05:00",
+  "banned_graders": [
+    "Al-Albani",
+    "al-Albani",
+    "Nasiruddin al-Albani",
+    "Zubair Ali Zai",
+    "Zubair `Aliza'i",
+    "Hafiz Zubair Ali Zai",
+    "Salim al-Hilali",
+    "Saleem al-Hilali"
+  ],
+  "optional_strict_quarantine_graders": [
+    "Ahmad Muhammad Shakir"
+  ],
+  "allowed_classical_sunni_graders": [
+    "Imam al-Bukhari",
+    "Imam Muslim",
+    "Abu Ghuddah",
+    "Shuaib Al Arnaut",
+    "Muhammad Muhyi Al-Din Abdul Hamid",
+    "Muhammad Fouad Abd al-Baqi",
+    "Bashar Awad Maarouf"
+  ],
+  "banned_domains_and_apis": [
+    {
+      "pattern": "hadeethenc.com",
+      "reason": "Operated by Rabwah Islamic Propagation Association (Riyadh, Saudi Arabia — Salafi/IslamHouse network)."
+    },
+    {
+      "pattern": "gadingnst/hadith-api",
+      "reason": "Lidwa Pusaka dataset built by LIPIA Jakarta alumni (branch of Imam Muhammad ibn Saud Islamic University, Riyadh — Salafi)."
+    },
+    {
+      "pattern": "hadithbd.com",
+      "reason": "Bangladesh Ahl-e-Hadith / Salafi portal distributing Tawheed Publication editions."
+    },
+    {
+      "pattern": "islamhouse.com",
+      "reason": "Salafi/Riyadh propagation network."
+    },
+    {
+      "pattern": "ahmadiyya.org",
+      "reason": "Qadiani / Ahmadi non-Muslim source."
+    },
+    {
+      "pattern": "lidwa.com",
+      "reason": "Lidwa Pusaka dataset built by LIPIA Jakarta alumni (Saudi Salafi)."
+    },
+    {
+      "pattern": "rumaysho.com",
+      "reason": "Salafi Malay/Indonesian portal (outside JAKIM Shafi'i/Ash'ari allowlist)."
+    },
+    {
+      "pattern": "almanhaj.or.id",
+      "reason": "Salafi Malay/Indonesian portal (outside JAKIM Shafi'i/Ash'ari allowlist)."
+    },
+    {
+      "pattern": "yufid.com",
+      "reason": "Salafi Malay/Indonesian network (outside JAKIM Shafi'i/Ash'ari allowlist)."
+    },
+    {
+      "pattern": "muslim.or.id",
+      "reason": "Salafi Malay/Indonesian portal (outside JAKIM Shafi'i/Ash'ari allowlist)."
+    }
+  ],
+  "banned_fawazahmed0_editions": {
+    "prefixes": [
+      "urd-",
+      "ben-",
+      "ind-",
+      "rus-",
+      "fra-",
+      "tam-"
+    ],
+    "exact": [
+      "eng-bukhari",
+      "eng-muslim",
+      "eng-abudawud",
+      "eng-tirmidhi",
+      "eng-nasai",
+      "eng-ibnmajah",
+      "tur-nasai"
+    ],
+    "reasons": {
+      "urd-*": "Unattributed / Dawood Raz (Ahl-e-Hadith) / Wahid-uz-Zaman / Darussalam.",
+      "ben-*": "Confirmed Tawheed Publication (Bangladesh Ahl-e-Hadith / Salafi).",
+      "ind-*": "Confirmed Lidwa Pusaka (LIPIA Jakarta / Saudi Salafi).",
+      "rus-*": "Abdullah Nirsha & Daura.com (Salafi/Al-Albani); incomplete/unattributed.",
+      "fra-*": "Unattributed French downstream of Muhsin Khan / Darussalam Salafi English.",
+      "tam-*": "Unattributed (suspected Rahmath Trust / TNTJ Ahl-e-Hadith; incomplete).",
+      "eng-bukhari": "Dr. Muhsin Khan (Salafi parentheticals/footnotes).",
+      "eng-muslim": "Abdul Hamid Siddiqui (Jamaat-e-Islami).",
+      "eng-abudawud/tirmidhi/nasai/ibnmajah": "Darussalam / Nasiruddin al-Khattab (Salafi).",
+      "tur-nasai": "Broken dataset (only 10.9% populated: 629/5,765)."
+    }
+  },
+  "banned_ahmedbaset_english_books": [
+    "bukhari",
+    "muslim",
+    "abudawud",
+    "tirmidhi",
+    "nasai",
+    "ibnmajah",
+    "ahmed",
+    "bulugh_almaram",
+    "riyad_assalihin",
+    "mishkat_almasabih"
+  ],
+  "banned_filename_substrings": [
+    "tawheed publication",
+    "adhunik prokashoni",
+    "darussalam",
+    "muhsin khan",
+    "saeed ahmad palanpuri",
+    "taqi usmani",
+    "ashraf ali thanvi",
+    "sadiq khalil",
+    "dawood raz",
+    "wahid-uz-zaman",
+    "james robson",
+    "abdullah nirsha",
+    "lidwa pusaka",
+    "lipia",
+    "rumaysho",
+    "almanhaj",
+    "yufid",
+    "muslim.or.id"
+  ]
+}

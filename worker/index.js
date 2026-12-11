@@ -1643,7 +1643,9 @@ export default {
     if (pathname === '/api/tadabbur' || pathname.startsWith('/api/tadabbur/')) {
       if (
         request.method === 'POST' &&
-        (pathname === '/api/tadabbur/masail/search' || pathname === '/api/tadabbur/hadith/search')
+        (pathname === '/api/tadabbur/masail/search' ||
+          pathname === '/api/tadabbur/hadith/search' ||
+          pathname === '/api/tadabbur/hadith/translations/search')
       ) {
         const rl = checkRateLimit(request, { bucket: 'tadabbur_search', maxRequests: 60, windowMs: 60_000 });
         if (rl && !rl.allowed) {
