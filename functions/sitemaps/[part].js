@@ -3,6 +3,8 @@
  * Serves static.xml, scholars.xml, tracks-<N>.xml, and books-<N>.xml (paginated in 1,000-row batches up to 10,000 URLs per shard).
  */
 
+import { isCleanScholarSlug } from '../middleware/seoSsr.js';
+
 const CANONICAL_ORIGIN = 'https://lawaih.zainaxes.com';
 const DEFAULT_SUPABASE_URL = 'https://nnfziizfwyicqfddckyk.supabase.co';
 const DEFAULT_SUPABASE_ANON_KEY =
@@ -129,7 +131,7 @@ export async function onRequestGet(context) {
   const { request, env, params } = context;
   const reqUrl = new URL(request.url);
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const cacheKey = new Request(`${reqUrl.origin}/__sitemap_v5${reqUrl.pathname}`, { method: 'GET' });
+  const cacheKey = new Request(`${reqUrl.origin}/__sitemap_v6${reqUrl.pathname}`, { method: 'GET' });
   if (cache) {
     try {
       const hit = await cache.match(cacheKey);
@@ -174,50 +176,21 @@ export async function onRequestGet(context) {
       priority: x.priority,
     }));
   } else if (rawPart === 'scholars') {
-    const seoViewRows = await fetchAllRowsPaginated(
-      env,
-      'public_seo_scholars?select=slug,id,updated_at&order=id.asc',
-      5
-    );
     const seen = new Set();
-    if (seoViewRows.length > 0) {
-      for (const r of seoViewRows) {
-        const slug = r.slug && r.slug !== 'unknown' ? r.slug : null;
-        if (!slug || seen.has(slug)) continue;
-        seen.add(slug);
-        urls.push({
-          loc: `${CANONICAL_ORIGIN}/scholar/${encodeURIComponent(slug)}`,
-          lastmod: r.updated_at ? String(r.updated_at).slice(0, 10) : today,
-          changefreq: 'weekly',
-          priority: '0.8',
-        });
-      }
-    } else {
-      const [reciters, authors] = await Promise.all([
-        fetchAllRowsPaginated(env, 'public_verified_reciters?select=slug,id,created_at&order=id.asc', 5),
-        fetchAllRowsPaginated(env, 'public_verified_authors?select=slug,id,created_at&order=id.asc', 5),
-      ]);
-      for (const r of [...reciters, ...authors]) {
-        const slug = r.slug && r.slug !== 'unknown' ? r.slug : r.id;
-        if (!slug || seen.has(slug)) continue;
-        const lowerSlug = String(slug).toLowerCase();
-        if (
-          lowerSlug.startsWith('www-') ||
-          lowerSlug.startsWith('www.') ||
-          lowerSlug.startsWith('http') ||
-          /\.(com|net|org|info)$/i.test(lowerSlug) ||
-          /-(com|net|org)$/.test(lowerSlug)
-        ) {
-          continue;
-        }
-        seen.add(slug);
-        urls.push({
-          loc: `${CANONICAL_ORIGIN}/scholar/${encodeURIComponent(slug)}`,
-          lastmod: r.created_at ? String(r.created_at).slice(0, 10) : today,
-          changefreq: 'weekly',
-          priority: '0.8',
-        });
-      }
+    const [reciters, authors] = await Promise.all([
+      fetchAllRowsPaginated(env, 'public_verified_reciters?select=slug,id,created_at&order=id.asc', 5),
+      fetchAllRowsPaginated(env, 'public_verified_authors?select=slug,id,created_at&order=id.asc', 5),
+    ]);
+    for (const r of [...reciters, ...authors]) {
+      const slug = r.slug && r.slug !== 'unknown' ? String(r.slug).trim() : null;
+      if (!slug || seen.has(slug) || !isCleanScholarSlug(slug)) continue;
+      seen.add(slug);
+      urls.push({
+        loc: `${CANONICAL_ORIGIN}/scholar/${encodeURIComponent(slug)}`,
+        lastmod: r.created_at ? String(r.created_at).slice(0, 10) : today,
+        changefreq: 'weekly',
+        priority: '0.8',
+      });
     }
   } else if (/^books-(\d+)$/.test(rawPart)) {
     const shard = Math.max(1, Number.parseInt(rawPart.match(/^books-(\d+)$/)[1], 10));
@@ -272,7 +245,7 @@ export async function onRequestHead(context) {
   const { request, env, params } = context;
   const reqUrl = new URL(request.url);
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const cacheKey = new Request(`${reqUrl.origin}/__sitemap_v5${reqUrl.pathname}`, { method: 'GET' });
+  const cacheKey = new Request(`${reqUrl.origin}/__sitemap_v6${reqUrl.pathname}`, { method: 'GET' });
 
   if (cache) {
     try {

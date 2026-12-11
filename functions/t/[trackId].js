@@ -6,20 +6,13 @@
  * at the shared Ayah / second inside Lawaih.
  */
 
+import { injectSeoHtml } from '../middleware/seoSsr.js';
+
 const DEFAULT_SUPABASE_URL = 'https://nnfziizfwyicqfddckyk.supabase.co';
 const DEFAULT_SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5uZnppaXpmd3lpY3FmZGRja3lrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTg2MDcsImV4cCI6MjExMTk3NDYwN30.TULRK4Z_kQVaKJEQ-15wSEK8pKHiDcK0mrNSUBT2brg';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function escapeHtml(val) {
-  return String(val || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 function formatSecLabel(sec) {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -36,8 +29,10 @@ export async function onRequestGet(context) {
   const isClip = reqUrl.searchParams.get('clip') === '1';
 
   let title = 'Listen on Lawaih — Free Ad-Free Islamic Audio';
-  let description = 'Stream verified Ahl-us-Sunnah Quran Tilawat, Bayans, Naat Sharif & Kutub with synced word-by-word Mushaf.';
-  let imageUrl = 'https://lawaih.zainaxes.com/logo-mark.png';
+  let description =
+    'Stream verified Ahl-us-Sunnah Quran Tilawat, Bayans, Naat Sharif & Kutub with synced word-by-word Mushaf.';
+  let imageUrl = 'https://lawaih.zainaxes.com/og-image.png';
+  let trackFound = false;
 
   if (UUID_RE.test(rawTrackId)) {
     const sbUrl = (env?.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/$/, '');
@@ -56,6 +51,7 @@ export async function onRequestGet(context) {
         const rows = await res.json();
         const track = Array.isArray(rows) ? rows[0] : null;
         if (track) {
+          trackFound = true;
           const reciter = track.reciter_name || 'Verified Sunni Scholar';
           const timeSuffix = startSec > 0 ? ` (${formatSecLabel(startSec)})` : '';
           title = `${track.title} — ${reciter}${timeSuffix} | Lawaih`;
@@ -73,34 +69,41 @@ export async function onRequestGet(context) {
     }
   }
 
-  const canonical = `https://lawaih.zainaxes.com/t/${encodeURIComponent(rawTrackId)}${startSec > 0 ? `?t=${startSec}${isClip ? '&clip=1' : ''}` : ''}`;
+  const canonicalTrackUrl = UUID_RE.test(rawTrackId)
+    ? `https://lawaih.zainaxes.com/track/${encodeURIComponent(rawTrackId)}`
+    : null;
   const spaRes = next ? await next() : null;
-  let html = spaRes && spaRes.ok ? await spaRes.text() : '<!DOCTYPE html><html><head></head><body></body></html>';
+  const baseHtml =
+    spaRes && spaRes.ok
+      ? await spaRes.text()
+      : '<!DOCTYPE html><html><head><title></title></head><body><div id="root"></div></body></html>';
 
-  const ogTags = [
-    `<title>${escapeHtml(title)}</title>`,
-    `<meta name="description" content="${escapeHtml(description)}" />`,
-    `<link rel="canonical" href="${escapeHtml(canonical)}" />`,
-    `<meta property="og:type" content="music.song" />`,
-    `<meta property="og:site_name" content="Lawaih" />`,
-    `<meta property="og:title" content="${escapeHtml(title)}" />`,
-    `<meta property="og:description" content="${escapeHtml(description)}" />`,
-    `<meta property="og:image" content="${escapeHtml(imageUrl)}" />`,
-    `<meta property="og:url" content="${escapeHtml(canonical)}" />`,
-    `<meta name="twitter:card" content="summary_large_image" />`,
-    `<meta name="twitter:title" content="${escapeHtml(title)}" />`,
-    `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
-    `<meta name="twitter:image" content="${escapeHtml(imageUrl)}" />`,
-  ].join('\n');
+  // /t/:trackId is a timestamped share link; keep rich social preview tags while marking noindex
+  // and pointing canonical to /track/:trackId so Google never duplicates the track URL.
+  let html = injectSeoHtml(baseHtml, {
+    status: trackFound || !UUID_RE.test(rawTrackId) ? 200 : 404,
+    title,
+    description,
+    canonical: null,
+    noindex: true,
+    ogType: 'music.song',
+    ogImage: imageUrl,
+    jsonLd: null,
+  });
 
-  html = html.replace(/<title>[\s\S]*?<\/title>/i, '');
-  html = html.replace(/<\/head>/i, `${ogTags}\n</head>`);
+  if (canonicalTrackUrl) {
+    html = html.replace(
+      /<\/head>/i,
+      `    <link rel="canonical" href="${canonicalTrackUrl}" />\n    <meta property="og:url" content="${canonicalTrackUrl}" />\n  </head>`
+    );
+  }
 
   return new Response(html, {
-    status: 200,
+    status: UUID_RE.test(rawTrackId) && !trackFound ? 404 : 200,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      'X-Robots-Tag': 'noindex, follow',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'strict-origin-when-cross-origin',
     },

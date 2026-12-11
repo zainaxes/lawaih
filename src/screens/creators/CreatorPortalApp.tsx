@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { getCreatorPortalSeoState } from '../../utils/clientSeo';
 import type { Session } from '@supabase/supabase-js';
 import { ENCORE } from '../../constants/encoreTheme';
 import {
@@ -172,7 +173,7 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
     };
   }, [hydrateSession, navigateCreator]);
 
-  // Dynamic <title> and <meta name="description"> for Creator Portal routes
+  // Dynamic <title>, <meta name="description">, canonical, OG & robots for Creator Portal routes
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const key = normalizedSub.startsWith('/admin') ? '/admin' : normalizedSub;
@@ -180,6 +181,43 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
     document.title = meta.title;
     const descEl = document.querySelector('meta[name="description"]');
     if (descEl) descEl.setAttribute('content', meta.desc);
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    if (ogTitle) ogTitle.setAttribute('content', meta.title);
+    const ogDesc = document.querySelector('meta[property="og:description"]');
+    if (ogDesc) ogDesc.setAttribute('content', meta.desc);
+
+    const seoState = getCreatorPortalSeoState(
+      normalizedSub,
+      typeof window !== 'undefined' ? window.location.origin : undefined
+    );
+
+    let robotsMeta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+    if (!robotsMeta) {
+      robotsMeta = document.createElement('meta');
+      robotsMeta.setAttribute('name', 'robots');
+      document.head.appendChild(robotsMeta);
+    }
+    robotsMeta.setAttribute('content', seoState.noindex ? 'noindex, follow' : 'index, follow');
+
+    const existingCanonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (seoState.canonical && !seoState.noindex) {
+      let canonicalLink = existingCanonical;
+      if (!canonicalLink) {
+        canonicalLink = document.createElement('link');
+        canonicalLink.setAttribute('rel', 'canonical');
+        document.head.appendChild(canonicalLink);
+      }
+      canonicalLink.setAttribute('href', seoState.canonical);
+      let ogUrl = document.querySelector('meta[property="og:url"]');
+      if (!ogUrl) {
+        ogUrl = document.createElement('meta');
+        ogUrl.setAttribute('property', 'og:url');
+        document.head.appendChild(ogUrl);
+      }
+      ogUrl.setAttribute('content', seoState.canonical);
+    } else if (existingCanonical) {
+      existingCanonical.remove();
+    }
   }, [normalizedSub]);
 
   // Scroll to top when subPath changes

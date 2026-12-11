@@ -20,6 +20,14 @@ import { useSilentAutoUpdate } from '../hooks/useSilentAutoUpdate';
 import { Book, Track } from '../types/catalog';
 import { fetchBookByIdOrSlug } from '../services/catalogService';
 import { resolvePlaybackShortcut } from '../utils/keyboardShortcuts';
+import {
+  buildMainCanonicalUrl,
+  getCategoryClientSeo,
+  isCleanClientScholarSlug,
+  isNoIndexRouteName,
+  shouldDeferClientHeadUpdate,
+  shouldSuppressAutoOnboarding,
+} from '../utils/clientSeo';
 
 import { GlobalTopBar, LawaihMarkSvg } from './encore/GlobalTopBar';
 import { Sidebar } from './Sidebar';
@@ -893,16 +901,98 @@ export const AppShell: React.FC = () => {
       : null;
   }, [cachedBook, remoteBook, bookSlug]);
 
-  // Sync browser document title & meta description on SPA route changes
+  // Sync browser document title, meta description, robots, and canonical on SPA route changes
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const route = router.route;
     if (route.name === 'creators') return;
 
+    const currentPathname = typeof window !== 'undefined' ? window.location.pathname : router.path;
+    const isNotFound = route.name === 'notfound';
+
+    // Lookup loaded entity records for dynamic routes so we never overwrite SSR metadata with homepage fallback text
+    const activeTrack =
+      route.name === 'track'
+        ? (catalog?.tracks || []).find((t) => t.id === route.slug) ||
+          (playback.currentTrack?.id === route.slug ? playback.currentTrack : null)
+        : null;
+    const activeScholar =
+      route.name === 'scholar'
+        ? (catalog?.reciters || []).find(
+            (r) => r.slug.toLowerCase() === route.slug.toLowerCase() || r.id === route.slug
+          ) ||
+          (catalog?.authors || []).find(
+            (a) => a.slug.toLowerCase() === route.slug.toLowerCase() || a.id === route.slug
+          ) ||
+          null
+        : null;
+
+    const hasEntityData =
+      route.name === 'book'
+        ? Boolean(activeBook)
+        : route.name === 'track'
+        ? Boolean(activeTrack)
+        : route.name === 'scholar'
+        ? Boolean(activeScholar)
+        : true;
+
+    const dirtyScholar = route.name === 'scholar' && !isCleanClientScholarSlug(route.slug);
+    const isNoIndex = isNoIndexRouteName(route.name, currentPathname) || dirtyScholar;
+
+    let robotsMeta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+    const existingCanonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+
+    if (isNoIndex) {
+      if (existingCanonical) existingCanonical.remove();
+      if (!robotsMeta) {
+        robotsMeta = document.createElement('meta');
+        robotsMeta.setAttribute('name', 'robots');
+        document.head.appendChild(robotsMeta);
+      }
+      robotsMeta.setAttribute('content', 'noindex, follow');
+    } else {
+      if (!robotsMeta) {
+        robotsMeta = document.createElement('meta');
+        robotsMeta.setAttribute('name', 'robots');
+        document.head.appendChild(robotsMeta);
+      }
+      robotsMeta.setAttribute('content', 'index, follow');
+
+      // Keep SSR canonical intact while dynamic entities load; normalize canonical otherwise
+      if (hasEntityData) {
+        const canonicalUrl = buildMainCanonicalUrl(
+          currentPathname,
+          typeof window !== 'undefined' ? window.location.origin : undefined
+        );
+        let canonicalLink = existingCanonical;
+        if (!canonicalLink) {
+          canonicalLink = document.createElement('link');
+          canonicalLink.setAttribute('rel', 'canonical');
+          document.head.appendChild(canonicalLink);
+        }
+        canonicalLink.setAttribute('href', canonicalUrl);
+
+        let ogUrl = document.querySelector('meta[property="og:url"]');
+        if (!ogUrl) {
+          ogUrl = document.createElement('meta');
+          ogUrl.setAttribute('property', 'og:url');
+          document.head.appendChild(ogUrl);
+        }
+        ogUrl.setAttribute('content', canonicalUrl);
+      }
+    }
+
+    // Do not overwrite server-rendered title/description on /book/:id, /track/:id, or /scholar/:slug before data loads
+    if (shouldDeferClientHeadUpdate(route.name, hasEntityData)) {
+      if (playback.isPlaying && playback.currentTrack) {
+        document.title = `▶ ${playback.currentTrack.title} · Lawaih`;
+      }
+      return;
+    }
+
     let title = 'Lawaih — Ahl-us-Sunnah Audio, Quran & Books';
     let desc =
       '100% Free, Zero-Ads Ahl-us-Sunnah wal-Jama’ah Quran Tilawat, Bayans, Naats, and Classical Books.';
-    const isNotFound = route.name === 'notfound';
 
     if (route.name === 'landing') {
       const landingMeta = {
@@ -940,6 +1030,7 @@ export const AppShell: React.FC = () => {
       desc = 'Discover verified Ahl-us-Sunnah releases, daily/weekly/monthly charts, and curated spiritual moods on Lawaih.';
     } else if (route.name === 'release') {
       title = `${route.slug.replace(/-/g, ' ')} · Official Release · Lawaih`;
+      desc = `Stream ${route.slug.replace(/-/g, ' ')} free and ad-free on Lawaih.`;
     } else if (route.name === 'search') {
       title = route.query.trim()
         ? `Search: ${route.query.trim()} · Lawaih`
@@ -950,19 +1041,26 @@ export const AppShell: React.FC = () => {
         : 'Books — Classical Islamic Library · Lawaih';
       desc = 'Read and save authentic classical PDF books offline on Lawaih.';
     } else if (route.name === 'book' && activeBook) {
-      title = `${activeBook.title} · Books — Lawaih`;
-      desc = `Read ${activeBook.title} by ${activeBook.author?.name || 'Sunni Scholar'} free on Lawaih.`;
-    } else if (route.name === 'scholar') {
-      const sch = (catalog?.reciters || []).find(
-        (r) => r.slug.toLowerCase() === route.slug.toLowerCase() || r.id === route.slug
-      );
-      title = sch ? `${sch.name} · Lawaih` : 'Scholar Profile · Lawaih';
+      const authorLabel = activeBook.author?.name || 'Classical Sunni Scholar';
+      title = `${activeBook.title} by ${authorLabel} · Lawaih Books`;
+      desc = `Read or download ${activeBook.title} by ${authorLabel} (${activeBook.language || 'Islamic'}, ${activeBook.category || 'Islamic Books'}) free and ad-free on Lawaih.`;
+    } else if (route.name === 'track' && activeTrack) {
+      const reciterLabel = activeTrack.reciter?.name || 'Verified Sunni Scholar';
+      const catLabel = activeTrack.category?.name || activeTrack.category_slug || 'Islamic Audio';
+      title = `${activeTrack.title} — ${reciterLabel} · Lawaih`;
+      desc = `Listen to ${activeTrack.title} by ${reciterLabel} (${catLabel}) free and ad-free on Lawaih.`;
+    } else if (route.name === 'scholars') {
+      title = 'Verified Ahl-us-Sunnah Scholars & Reciters · Lawaih';
+      desc = 'Browse verified Qaris, Naat Khawans, and classical Ahl-us-Sunnah scholars on Lawaih.';
+    } else if (route.name === 'scholar' && activeScholar) {
+      title = `${activeScholar.name} — Recitations, Bayans & Books · Lawaih`;
+      desc =
+        ('bio' in activeScholar && activeScholar.bio && activeScholar.bio.trim()) ||
+        `Listen to verified Quran Tilawat, Naat Sharif, Bayans, and Islamic Books by ${activeScholar.name} on Lawaih.`;
     } else if (route.name === 'category') {
-      const label = route.slug
-        .split(/[-_]+/)
-        .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
-        .join(' ');
-      title = `${label} · Lawaih`;
+      const catSeo = getCategoryClientSeo(route.slug);
+      title = catSeo.title;
+      desc = catSeo.desc;
     } else if (route.name === 'library') {
       title = 'Collection · Lawaih';
     } else if (route.name === 'user_collection') {
@@ -985,7 +1083,8 @@ export const AppShell: React.FC = () => {
     } else if (route.name === 'user_profile') {
       title = `@${route.handle} · Lawaih`;
     } else if (route.name === 'lamhat') {
-      title = 'Clips · Lawaih';
+      title = 'Clips — Short Islamic Reflections · Lawaih';
+      desc = 'Discover short Quran Tilawat, Naat, and scholarly reflection clips on Lawaih.';
     } else if (route.name === 'offline') {
       title = 'Offline Downloads · Lawaih';
     } else if (route.name === 'halqah') {
@@ -1000,13 +1099,26 @@ export const AppShell: React.FC = () => {
       title = 'Download Lawaih — Android, iOS, Windows, macOS & Linux';
       desc = 'Download Lawaih native apps for Android, iPhone, iPad, Windows, macOS, and Linux.';
     } else if (route.name === 'tool') {
-      const toolTitles = {
-        salah: 'Salah Times & Qibla · Lawaih',
-        qibla: 'Qibla Compass · Lawaih',
-        tasbih: 'Digital Tasbih · Lawaih',
-        hijri: 'Hijri Calendar · Lawaih',
-      };
-      title = toolTitles[route.tool];
+      const toolMeta = {
+        salah: {
+          title: 'Salah Times & Qibla · Lawaih',
+          desc: 'Accurate Hanafi and Shafi’i daily prayer times and Qibla direction on Lawaih.',
+        },
+        qibla: {
+          title: 'Qibla Compass · Lawaih',
+          desc: 'Exact Great-Circle Qibla direction from anywhere worldwide on Lawaih.',
+        },
+        tasbih: {
+          title: 'Digital Tasbih · Lawaih',
+          desc: 'Distraction-free Zikr and Durood Shareef counter on Lawaih.',
+        },
+        hijri: {
+          title: 'Hijri Calendar & Islamic Events · Lawaih',
+          desc: 'Hijri calendar dates and notable Ahl-us-Sunnah Islamic occasions on Lawaih.',
+        },
+      }[route.tool];
+      title = toolMeta.title;
+      desc = toolMeta.desc;
     } else if (route.name === 'import') {
       title = 'Import from Spotify & YouTube · Lawaih';
       desc = 'Migrate your playlists or favorite Sunni Qaris and scholars into Lawaih in 15 seconds — no login required.';
@@ -1016,12 +1128,12 @@ export const AppShell: React.FC = () => {
     } else if (route.name === 'legal') {
       const legalMeta = {
         about: {
-          title: 'About · Lawaih',
-          desc: 'Lawaih — free, ad-free Ahl-us-Sunnah Islamic audio and books.',
+          title: 'About Lawaih · ZainAxes',
+          desc: 'Lawaih by ZainAxes — free, ad-free Ahl-us-Sunnah Islamic audio and classical PDF books.',
         },
         privacy: {
           title: 'Privacy Policy · Lawaih',
-          desc: 'How Lawaih handles user data: no accounts, local device storage, zero ads.',
+          desc: 'How Lawaih handles user data: zero ads, local device storage, and transparent privacy practices.',
         },
         terms: {
           title: 'Terms & Conditions · Lawaih',
@@ -1033,7 +1145,7 @@ export const AppShell: React.FC = () => {
         },
         contact: {
           title: 'Contact · Lawaih',
-          desc: 'Contact contact@zainaxes.com or report content to report@zainaxes.com.',
+          desc: 'Contact ZainAxes at contact@zainaxes.com or report content to report@zainaxes.com.',
         },
       }[route.page];
       title = legalMeta.title;
@@ -1051,43 +1163,20 @@ export const AppShell: React.FC = () => {
       metaDesc.setAttribute('content', desc);
     }
 
-    let robotsMeta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
-    const existingCanonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
-    const isNoIndex = isNotFound || route.name === 'settings' || route.name === 'import';
-
-    if (isNoIndex) {
-      if (isNotFound && existingCanonical) existingCanonical.remove();
-      if (!robotsMeta) {
-        robotsMeta = document.createElement('meta');
-        robotsMeta.setAttribute('name', 'robots');
-        document.head.appendChild(robotsMeta);
-      }
-      robotsMeta.setAttribute('content', 'noindex, follow');
-    } else {
-      if (robotsMeta) robotsMeta.remove();
-      const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
-      let canonicalLink = existingCanonical;
-      if (!canonicalLink) {
-        canonicalLink = document.createElement('link');
-        canonicalLink.setAttribute('rel', 'canonical');
-        document.head.appendChild(canonicalLink);
-      }
-      canonicalLink.setAttribute('href', canonicalUrl);
-
-      let ogUrl = document.querySelector('meta[property="og:url"]');
-      if (!ogUrl) {
-        ogUrl = document.createElement('meta');
-        ogUrl.setAttribute('property', 'og:url');
-        document.head.appendChild(ogUrl);
-      }
-      ogUrl.setAttribute('content', canonicalUrl);
-    }
-
     const ogTitle = document.querySelector('meta[property="og:title"]');
     if (ogTitle) ogTitle.setAttribute('content', title);
     const ogDesc = document.querySelector('meta[property="og:description"]');
     if (ogDesc) ogDesc.setAttribute('content', desc);
-  }, [router.route, router.path, activeBook, catalog?.reciters, playback.isPlaying, playback.currentTrack]);
+  }, [
+    router.route,
+    router.path,
+    activeBook,
+    catalog?.tracks,
+    catalog?.reciters,
+    catalog?.authors,
+    playback.isPlaying,
+    playback.currentTrack,
+  ]);
 
   const renderMainRoute = () => {
     const { route } = router;
@@ -2197,9 +2286,9 @@ export const AppShell: React.FC = () => {
           onNavigate={router.navigate}
         />
         {onboardingOpen &&
-        !(
-          (router.route.name === 'halqah' && Boolean(router.route.code)) ||
-          (router.route.name === 'blend' && Boolean(router.route.token))
+        !shouldSuppressAutoOnboarding(
+          router.route.name,
+          typeof navigator !== 'undefined' ? navigator.userAgent : ''
         ) ? (
           <OnboardingFlow onNavigate={router.navigate} />
         ) : null}

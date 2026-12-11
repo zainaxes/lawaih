@@ -51,7 +51,18 @@ import { handleExploreAndMixRoutes, recomputeCharts } from './src/explore.ts';
 import { handleCategoryFeedApi } from './routes/categoryFeed.js';
 import { handleLlmsTxtRoute } from './routes/llmsTxt.js';
 import { handlePodcastRssRoute } from './routes/podcastRss.js';
-import { handleWorkerSitemapIndex, handleWorkerSitemapPart } from './routes/sitemaps.js';
+import {
+  handleWorkerSitemapIndex,
+  handleWorkerSitemapIndexHead,
+  handleWorkerSitemapPart,
+  handleWorkerSitemapPartHead,
+} from './routes/sitemaps.js';
+import {
+  buildRouteSeo,
+  buildCreatorRouteSeo,
+  injectSeoHtml,
+  isCleanScholarSlug,
+} from './middleware/seoSsr.js';
 import { handleStudioUploadsRoutes } from './routes/studioUploads.js';
 import { handleContentReportApi } from './routes/moderation.js';
 import { handleTelegramWebhook } from './routes/telegramAdmin.js';
@@ -838,12 +849,39 @@ async function handleSitemaps(pathname, env, hostname = '') {
           '',
         ].join('\n')
       : [
-          'User-agent: *',
-          'Allow: /',
-          'Disallow: /api/',
-          'Disallow: /search?',
-          `Sitemap: ${SITE_ORIGIN}/sitemap.xml`,
-        ].join('\n');
+        'User-agent: *',
+        'Allow: /',
+        'Allow: /explore',
+        'Allow: /clips',
+        'Allow: /books',
+        'Allow: /book/',
+        'Allow: /scholars',
+        'Allow: /scholar/',
+        'Allow: /quran',
+        'Allow: /naats',
+        'Allow: /bayans',
+        'Allow: /azkar',
+        'Allow: /nasheeds',
+        'Allow: /radios',
+        'Allow: /track/',
+        'Allow: /about',
+        'Allow: /privacy',
+        'Allow: /terms',
+        'Allow: /dmca',
+        'Allow: /contact',
+        'Disallow: /library',
+        'Disallow: /liked',
+        'Disallow: /offline',
+        'Disallow: /settings',
+        'Disallow: /search',
+        'Disallow: /collection/tracks',
+        'Disallow: /collection/playlists',
+        'Disallow: /collection/books',
+        'Disallow: /api/',
+        '',
+        `Sitemap: ${SITE_ORIGIN}/sitemap.xml`,
+        '',
+      ].join('\n');
     return new Response(body, {
       status: 200,
       headers: {
@@ -860,7 +898,7 @@ async function handleSitemaps(pathname, env, hostname = '') {
       const creatorOrigin = 'https://creator.lawaih.zainaxes.com';
       const creatorPages = [
         { path: '/', changefreq: 'weekly', priority: '1.0' },
-        { path: '/marketing/listen/', changefreq: 'weekly', priority: '0.9' },
+        { path: '/marketing/events/', changefreq: 'weekly', priority: '0.9' },
         { path: '/marketing/about-us/', changefreq: 'monthly', priority: '0.85' },
         { path: '/marketing/legal-notice/', changefreq: 'monthly', priority: '0.5' },
         { path: '/get-started', changefreq: 'monthly', priority: '0.8' },
@@ -890,8 +928,8 @@ async function handleSitemaps(pathname, env, hostname = '') {
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <sitemap><loc>${SITE_ORIGIN}/sitemaps/static.xml</loc><lastmod>${today}</lastmod></sitemap>
   <sitemap><loc>${SITE_ORIGIN}/sitemaps/scholars.xml</loc><lastmod>${today}</lastmod></sitemap>
-  <sitemap><loc>${SITE_ORIGIN}/sitemaps/books.xml</loc><lastmod>${today}</lastmod></sitemap>
-  <sitemap><loc>${SITE_ORIGIN}/sitemaps/tracks.xml</loc><lastmod>${today}</lastmod></sitemap>
+  <sitemap><loc>${SITE_ORIGIN}/sitemaps/tracks-1.xml</loc><lastmod>${today}</lastmod></sitemap>
+  <sitemap><loc>${SITE_ORIGIN}/sitemaps/books-1.xml</loc><lastmod>${today}</lastmod></sitemap>
 </sitemapindex>`;
     return new Response(xml, {
       status: 200,
@@ -904,7 +942,26 @@ async function handleSitemaps(pathname, env, hostname = '') {
   }
 
   if (pathname === '/sitemaps/static.xml') {
-    const staticPaths = ['/', '/quran', '/bayans', '/naats', '/nasheeds', '/radios', '/azkar', '/books', '/library'];
+    const staticPaths = [
+      '/',
+      '/quran',
+      '/bayans',
+      '/naats',
+      '/nasheeds',
+      '/radios',
+      '/azkar',
+      '/books',
+      '/scholars',
+      '/explore',
+      '/explore/charts',
+      '/clips',
+      '/download',
+      '/about',
+      '/privacy',
+      '/terms',
+      '/dmca',
+      '/contact',
+    ];
     const xml = buildSitemapXml(
       staticPaths.map((p) => ({
         loc: `${SITE_ORIGIN}${p}`,
@@ -926,7 +983,7 @@ async function handleSitemaps(pathname, env, hostname = '') {
     const rows = (await querySupabaseRest(env, 'public_verified_reciters?select=slug&limit=1000')) || [];
     const xml = buildSitemapXml(
       rows
-        .filter((r) => r.slug)
+        .filter((r) => isCleanScholarSlug(r.slug))
         .map((r) => ({
           loc: `${SITE_ORIGIN}/scholar/${encodeURIComponent(r.slug)}`,
           changefreq: 'weekly',
@@ -1399,63 +1456,104 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
   return defaultMeta;
 }
 
+const WORKER_KNOWN_NON_SSR_EXACT = new Set([
+  '/listen',
+  '/player',
+  '/clips',
+  '/lamhat',
+  '/about-us',
+  '/events',
+  '/legal-notice',
+  '/library',
+  '/liked',
+  '/offline',
+  '/search',
+  '/settings',
+  '/import',
+  '/halqah',
+  '/blend',
+  '/recap',
+  '/studio',
+  '/upload',
+  '/profile',
+  '/collection',
+  '/courses',
+  '/tadabbur',
+  '/masail',
+  '/auth/mobile-return',
+  '/creators',
+]);
+
+const WORKER_KNOWN_NON_SSR_PREFIXES = [
+  '/clips/',
+  '/lamhat/',
+  '/t/',
+  '/release/',
+  '/creator/',
+  '/creators/',
+  '/collection/',
+  '/playlist/',
+  '/embed/track/',
+  '/u/',
+  '/halqah/',
+  '/blend/',
+  '/recap/',
+  '/tadabbur/',
+  '/masail/',
+  '/books/',
+];
+
+const WORKER_NOINDEX_EXACT = new Set([
+  '/library',
+  '/liked',
+  '/offline',
+  '/search',
+  '/settings',
+  '/import',
+  '/halqah',
+  '/blend',
+  '/recap',
+  '/studio',
+  '/upload',
+  '/profile',
+  '/collection',
+  '/auth/mobile-return',
+  '/creators',
+]);
+
+const WORKER_NOINDEX_PREFIXES = [
+  '/t/',
+  '/halqah/',
+  '/blend/',
+  '/recap/',
+  '/collection/',
+  '/u/',
+  '/embed/',
+  '/creators/',
+];
+
+const CREATOR_STUDIO_PREFIXES = [
+  '/login',
+  '/onboarding',
+  '/dashboard',
+  '/upload',
+  '/content',
+  '/profile',
+  '/admin',
+];
+
+function isKnownWorkerSpaPath(cleanPath) {
+  if (WORKER_KNOWN_NON_SSR_EXACT.has(cleanPath)) return true;
+  return WORKER_KNOWN_NON_SSR_PREFIXES.some((p) => cleanPath.startsWith(p));
+}
+
+function isNoIndexWorkerPath(cleanPath) {
+  if (WORKER_NOINDEX_EXACT.has(cleanPath)) return true;
+  return WORKER_NOINDEX_PREFIXES.some((p) => cleanPath.startsWith(p));
+}
+
 function injectSeoIntoHtml(html, seo) {
-  const safeTitle = escapeHtml(seo.title);
-  const safeDesc = escapeHtml(seo.description);
-  const safeCanonical = escapeHtml(seo.canonical);
-  const safeImage = escapeHtml(seo.image || `${SITE_ORIGIN}/og-image.png`);
-  const extraHead = [
-    `<link rel="canonical" href="${safeCanonical}" />`,
-    seo.noindex ? '<meta name="robots" content="noindex, follow" />' : '<meta name="robots" content="index, follow" />',
-    `<meta property="og:url" content="${safeCanonical}" />`,
-    seo.jsonLd ? `<script type="application/ld+json">${safeJsonLd(seo.jsonLd)}</script>` : '',
-  ]
-    .filter(Boolean)
-    .join('\n    ');
-
-  let out = html
-    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
-    .replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
-      `<meta name="description" content="${safeDesc}" />`
-    )
-    .replace(
-      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
-      `<meta property="og:title" content="${safeTitle}" />`
-    )
-    .replace(
-      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
-      `<meta property="og:description" content="${safeDesc}" />`
-    )
-    .replace(
-      /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i,
-      `<meta property="og:image" content="${safeImage}" />`
-    )
-    .replace(
-      /<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/i,
-      `<meta property="og:type" content="${escapeHtmlAttr(meta.ogType || 'website')}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
-      `<meta name="twitter:title" content="${safeTitle}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
-      `<meta name="twitter:description" content="${safeDesc}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i,
-      `<meta name="twitter:image" content="${safeImage}" />`
-    )
-    .replace(/<script\s+type="application\/ld\+json"[^>]*id="lawaih-base-jsonld"[^>]*>[\s\S]*?<\/script>/i, '');
-
-  if (safeImage !== DEFAULT_OG_IMAGE) {
-    out = out
-      .replace(/<meta\s+property="og:image:width"\s+content="[^"]*"\s*\/?>\s*/i, '')
-      .replace(/<meta\s+property="og:image:height"\s+content="[^"]*"\s*\/?>\s*/i, '');
-  }
-
-  return out.replace(/<\/head>/i, `    ${extraHead}\n  </head>`);
+  return injectSeoHtml(html, seo);
 }
 
 function normalizeBookStem(s) {
@@ -1819,18 +1917,60 @@ async function routeWorkerRequest(request, env, ctx, url, pathname) {
       return handlePodcastRssRoute({ request, env, waitUntil: ctx.waitUntil.bind(ctx) });
     }
 
-    if (pathname === '/sitemap.xml' && !hostname.startsWith('creator.')) {
-      return handleWorkerSitemapIndex({ request, env, waitUntil: ctx.waitUntil.bind(ctx) });
+    if ((pathname === '/sitemap.xml' || pathname === '/sitemap-index.xml') && !hostname.startsWith('creator.')) {
+      const sitemapCtx = { request, env, waitUntil: ctx.waitUntil.bind(ctx) };
+      return request.method === 'HEAD'
+        ? handleWorkerSitemapIndexHead(sitemapCtx)
+        : handleWorkerSitemapIndex(sitemapCtx);
     }
 
     if (pathname.startsWith('/sitemaps/') && !hostname.startsWith('creator.')) {
       const part = pathname.slice('/sitemaps/'.length);
-      return handleWorkerSitemapPart({
+      const partCtx = {
         request,
         env,
         params: { part },
         waitUntil: ctx.waitUntil.bind(ctx),
-      });
+      };
+      return request.method === 'HEAD'
+        ? handleWorkerSitemapPartHead(partCtx)
+        : handleWorkerSitemapPart(partCtx);
+    }
+
+    // Main-host canonical alias redirects & static legal pages (/privacy, /terms)
+    if (!hostname.startsWith('creator.') && !hostname.startsWith('creators.')) {
+      const normMainPath = pathname.replace(/\/+$/, '') || '/';
+      const mainRedirects = {
+        '/privacy-policy': '/privacy',
+        '/terms-and-conditions': '/terms',
+        '/copyright': '/dmca',
+        '/license': '/dmca',
+        '/radio': '/radios',
+        '/category/radio': '/radios',
+      };
+      if (mainRedirects[normMainPath]) {
+        return Response.redirect(`${SITE_ORIGIN}${mainRedirects[normMainPath]}`, 301);
+      }
+      if (normMainPath.startsWith('/category/')) {
+        const catSlug = normMainPath.slice('/category/'.length).toLowerCase();
+        if (['quran', 'naats', 'bayans', 'books', 'azkar', 'nasheeds', 'radios'].includes(catSlug)) {
+          return Response.redirect(`${SITE_ORIGIN}/${catSlug}`, 301);
+        }
+      }
+      if ((request.method === 'GET' || request.method === 'HEAD') && (normMainPath === '/privacy' || normMainPath === '/terms')) {
+        const staticAssetPath = normMainPath === '/privacy' ? '/privacy.html' : '/terms.html';
+        const legalRes = await env.ASSETS.fetch(new Request(new URL(staticAssetPath, url.origin).toString(), request));
+        if (legalRes.ok) {
+          const headers = new Headers(legalRes.headers);
+          Object.entries(SECURITY_HEADERS).forEach(([k, v]) => headers.set(k, v));
+          headers.set('Content-Type', 'text/html; charset=utf-8');
+          headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+          return new Response(request.method === 'HEAD' ? null : legalRes.body, {
+            status: 200,
+            headers,
+          });
+        }
+      }
     }
 
     if (pathname === '/api/health') {
@@ -2525,19 +2665,101 @@ async function routeWorkerRequest(request, env, ctx, url, pathname) {
       });
     }
 
-    // Serve static assets; for HTML SPA navigations, inject dynamic Edge SEO, JSON-LD & real HTTP 404s
+    // Serve static assets; for HTML SPA navigations, inject full Edge SSR HTML, JSON-LD, single canonical & real HTTP 404s
     const assetResponse = await env.ASSETS.fetch(request);
     const ct = (assetResponse.headers.get('content-type') || '').toLowerCase();
-    if (request.method === 'GET' && ct.includes('text/html') && !pathname.startsWith('/marketing')) {
+    if (
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      ct.includes('text/html') &&
+      !pathname.startsWith('/marketing')
+    ) {
       try {
-        const html = await assetResponse.text();
-        const seo = await resolveRouteSeo(pathname, env, url.searchParams);
-        const enrichedHtml = injectSeoIntoHtml(html, seo);
+        const cleanPath = pathname.replace(/\/+$/, '') || '/';
+        const isCreatorHost = hostname.startsWith('creator.') || hostname.startsWith('creators.');
+        let seo = null;
+
+        if (isCreatorHost) {
+          seo = buildCreatorRouteSeo(url);
+          if (!seo) {
+            if (CREATOR_STUDIO_PREFIXES.some((p) => cleanPath === p || cleanPath.startsWith(`${p}/`))) {
+              seo = {
+                status: 200,
+                title: 'Creator Studio · Lawaih for Creators',
+                description: 'Manage your Lawaih scholar profile, audio recordings, and Islamic Books uploads.',
+                canonical: null,
+                noindex: true,
+                ogType: 'website',
+                ogImage: 'https://creator.lawaih.zainaxes.com/assets/og-lawaih.png',
+                jsonLd: null,
+              };
+            } else {
+              seo = {
+                status: 404,
+                title: 'Page Not Found · Lawaih for Creators',
+                description: 'The requested page could not be found on Lawaih for Creators.',
+                canonical: null,
+                noindex: true,
+                ogType: 'website',
+                ogImage: `${SITE_ORIGIN}/og-image.png`,
+                jsonLd: null,
+              };
+            }
+          }
+        } else {
+          seo = await buildRouteSeo(url, env, ctx);
+          if (!seo) {
+            if (isKnownWorkerSpaPath(cleanPath)) {
+              const fallbackSeo = await resolveRouteSeo(cleanPath, env, url.searchParams);
+              const forcedNoindex = Boolean(fallbackSeo.noindex || isNoIndexWorkerPath(cleanPath));
+              const canonicalPath =
+                cleanPath === '/listen' || cleanPath === '/player'
+                  ? '/'
+                  : cleanPath === '/lamhat'
+                  ? '/clips'
+                  : cleanPath.startsWith('/t/')
+                  ? `/track/${cleanPath.slice('/t/'.length)}`
+                  : cleanPath;
+              seo = {
+                ...fallbackSeo,
+                noindex: forcedNoindex,
+                canonical: forcedNoindex ? null : (fallbackSeo.canonical || `${SITE_ORIGIN}${canonicalPath === '/' ? '/' : canonicalPath}`),
+                ogImage: fallbackSeo.image || `${SITE_ORIGIN}/og-image.png`,
+              };
+            } else {
+              seo = {
+                status: 404,
+                title: 'Page Not Found · Lawaih',
+                description: 'This page could not be found on Lawaih.',
+                canonical: null,
+                noindex: true,
+                ogType: 'website',
+                ogImage: `${SITE_ORIGIN}/og-image.png`,
+                jsonLd: null,
+              };
+            }
+          }
+        }
+
         const headers = new Headers(assetResponse.headers);
         Object.entries(SECURITY_HEADERS).forEach(([k, v]) => headers.set(k, v));
-        headers.set('Cache-Control', seo.status === 404 ? 'no-store' : 'public, max-age=300');
+        if (!isCreatorHost && cleanPath.startsWith('/embed/')) {
+          headers.delete('X-Frame-Options');
+        }
+        headers.set('Cache-Control', seo.status === 404 ? 'no-store' : 'public, max-age=0, must-revalidate');
+        if (seo.noindex || seo.status === 404) {
+          headers.set('X-Robots-Tag', 'noindex, follow');
+        } else {
+          headers.delete('X-Robots-Tag');
+        }
+
+        if (request.method === 'HEAD') {
+          return new Response(null, { status: seo.status || 200, headers });
+        }
+
+        const html = await assetResponse.text();
+        const enrichedHtml = injectSeoIntoHtml(html, seo);
         return new Response(enrichedHtml, {
-          status: seo.status,
+          status: seo.status || 200,
           headers,
         });
       } catch {

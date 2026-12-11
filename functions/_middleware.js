@@ -6,7 +6,7 @@
  *  - Real HTTP 404 + noindex (and no canonical) for unknown non-asset paths
  */
 
-import { buildRouteSeo } from './middleware/seoSsr.js';
+import { buildRouteSeo, buildCreatorRouteSeo, injectSeoHtml } from './middleware/seoSsr.js';
 import { handleCorsPreflight, withCors } from './_cors.js';
 
 const DEFAULT_SUPABASE_URL = 'https://nnfziizfwyicqfddckyk.supabase.co';
@@ -441,11 +441,28 @@ function resolvePageMeta(hostname, normPath) {
 
   const staticMeta = MAIN_STATIC_META[normPath];
   const noindex =
+    normPath === '/library' ||
+    normPath === '/liked' ||
     normPath === '/offline' ||
     normPath === '/search' ||
     normPath === '/settings' ||
     normPath === '/import' ||
-    normPath.startsWith('/creators');
+    normPath === '/halqah' ||
+    normPath.startsWith('/halqah/') ||
+    normPath === '/blend' ||
+    normPath.startsWith('/blend/') ||
+    normPath === '/recap' ||
+    normPath.startsWith('/recap/') ||
+    normPath === '/studio' ||
+    normPath === '/upload' ||
+    normPath === '/profile' ||
+    normPath === '/collection' ||
+    normPath.startsWith('/collection/') ||
+    normPath.startsWith('/u/') ||
+    normPath.startsWith('/embed/') ||
+    normPath === '/auth/mobile-return' ||
+    normPath === '/creators' ||
+    normPath.startsWith('/creators/');
   const title = staticMeta
     ? staticMeta.title
     : normPath.startsWith('/book/')
@@ -459,11 +476,18 @@ function resolvePageMeta(hostname, normPath) {
     ? staticMeta.description
     : "Free, zero-ads Ahl-us-Sunnah wal-Jama'ah Islamic Audio, Quran Tilawat, Bayans, Naats, and Islamic Books.";
 
+  const canonicalPath =
+    normPath === '/listen' || normPath === '/player'
+      ? '/'
+      : normPath === '/lamhat'
+      ? '/clips'
+      : normPath;
+
   return {
     status: 200,
     title,
     description,
-    canonical: noindex ? null : `${origin}${normPath === '/' ? '/' : normPath}`,
+    canonical: noindex ? null : `${origin}${canonicalPath === '/' ? '/' : canonicalPath}`,
     noindex,
     ogType: 'website',
     ogImage: `${origin}/og-image.png`,
@@ -784,82 +808,22 @@ async function resolveDynamicEntityMeta(env, normPath, origin, ctx) {
 }
 
 function injectMeta(html, meta) {
-  let out = html;
-  out = out.replace(/<title>[^<]*<\/title>/i, `<title>${escHtml(meta.title)}</title>`);
-  out = out.replace(
-    /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="description" content="${escHtml(meta.description)}" />`
-  );
-  if (meta.ogType) {
-    out = out.replace(
-      /<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/i,
-      `<meta property="og:type" content="${escHtml(meta.ogType)}" />`
-    );
-  }
-  out = out.replace(
-    /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:title" content="${escHtml(meta.title)}" />`
-  );
-  out = out.replace(
-    /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:description" content="${escHtml(meta.description)}" />`
-  );
-  out = out.replace(
-    /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:image" content="${escHtml(meta.ogImage)}" />`
-  );
-  if (meta.ogImage && !meta.ogImage.endsWith('/og-image.png')) {
-    out = out
-      .replace(/<meta\s+property="og:image:width"\s+content="[^"]*"\s*\/?>\s*/i, '')
-      .replace(/<meta\s+property="og:image:height"\s+content="[^"]*"\s*\/?>\s*/i, '');
-  }
-  out = out.replace(
-    /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="twitter:title" content="${escHtml(meta.title)}" />`
-  );
-  out = out.replace(
-    /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="twitter:description" content="${escHtml(meta.description)}" />`
-  );
-  out = out.replace(
-    /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="twitter:image" content="${escHtml(meta.ogImage)}" />`
-  );
-
-  const extraTags = [];
-  if (meta.canonical) {
-    extraTags.push(`<link rel="canonical" href="${escHtml(meta.canonical)}" />`);
-    extraTags.push(`<meta property="og:url" content="${escHtml(meta.canonical)}" />`);
-  }
-  if (meta.noindex) {
-    extraTags.push('<meta name="robots" content="noindex, follow" />');
-  }
-  if (meta.jsonLd) {
-    const schemas = Array.isArray(meta.jsonLd) ? meta.jsonLd : [meta.jsonLd];
-    for (const schema of schemas) {
-      extraTags.push(
-        `<script type="application/ld+json">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script>`
-      );
-    }
-  }
-  if (extraTags.length > 0) {
-    out = out.replace('</head>', `    ${extraTags.join('\n    ')}\n  </head>`);
-  }
-  if (meta.bodyHtml) {
-    out = out.replace(/<div id="root"><\/div>/i, `<div id="root">${meta.bodyHtml}</div>`);
-  }
-  return out;
+  return injectSeoHtml(html, meta);
 }
 
 function rewriteWithHtmlRewriter(response, meta, status, headers) {
+  const isNoindex = Boolean(meta.noindex || status === 404);
+  const ogImage = meta.ogImage || meta.image || 'https://lawaih.zainaxes.com/og-image.png';
   const extraTags = [];
-  if (meta.canonical) {
+  if (!isNoindex && meta.canonical) {
     extraTags.push(`<link rel="canonical" href="${escHtml(meta.canonical)}" />`);
     extraTags.push(`<meta property="og:url" content="${escHtml(meta.canonical)}" />`);
   }
-  if (meta.noindex) {
-    extraTags.push('<meta name="robots" content="noindex, follow" />');
-  }
+  extraTags.push(
+    isNoindex
+      ? '<meta name="robots" content="noindex, follow" />'
+      : '<meta name="robots" content="index, follow" />'
+  );
   if (meta.jsonLd) {
     const schemas = Array.isArray(meta.jsonLd) ? meta.jsonLd : [meta.jsonLd];
     for (const schema of schemas) {
@@ -870,6 +834,21 @@ function rewriteWithHtmlRewriter(response, meta, status, headers) {
   }
 
   let rewriter = new HTMLRewriter()
+    .on('link[rel="canonical"]', {
+      element(el) {
+        el.remove();
+      },
+    })
+    .on('meta[property="og:url"]', {
+      element(el) {
+        el.remove();
+      },
+    })
+    .on('meta[name="robots"]', {
+      element(el) {
+        el.remove();
+      },
+    })
     .on('title', {
       element(el) {
         el.setInnerContent(meta.title);
@@ -897,7 +876,7 @@ function rewriteWithHtmlRewriter(response, meta, status, headers) {
     })
     .on('meta[property="og:image"]', {
       element(el) {
-        el.setAttribute('content', meta.ogImage);
+        el.setAttribute('content', ogImage);
       },
     })
     .on('meta[name="twitter:title"]', {
@@ -912,9 +891,31 @@ function rewriteWithHtmlRewriter(response, meta, status, headers) {
     })
     .on('meta[name="twitter:image"]', {
       element(el) {
-        el.setAttribute('content', meta.ogImage);
+        el.setAttribute('content', ogImage);
       },
     });
+
+  if (meta.jsonLd) {
+    rewriter = rewriter.on('script#lawaih-base-jsonld', {
+      element(el) {
+        el.remove();
+      },
+    });
+  }
+
+  if (ogImage && !ogImage.endsWith('/og-image.png')) {
+    rewriter = rewriter
+      .on('meta[property="og:image:width"]', {
+        element(el) {
+          el.remove();
+        },
+      })
+      .on('meta[property="og:image:height"]', {
+        element(el) {
+          el.remove();
+        },
+      });
+  }
 
   if (extraTags.length > 0) {
     rewriter = rewriter.on('head', {
@@ -1229,7 +1230,12 @@ export async function onRequest(context) {
   const lowerHost = url.hostname.toLowerCase();
   const isCreatorSub = lowerHost.startsWith('creator.') || lowerHost.startsWith('creators.');
   let meta = resolvePageMeta(lowerHost, normPath);
-  if (!isCreatorSub) {
+  if (isCreatorSub) {
+    const creatorSsr = buildCreatorRouteSeo(url);
+    if (creatorSsr) {
+      meta = creatorSsr;
+    }
+  } else {
     const ssrSeo = await buildRouteSeo(url, env, context);
     if (ssrSeo) {
       meta = ssrSeo;
@@ -1261,6 +1267,11 @@ export async function onRequest(context) {
   }
   Object.entries(buildSecurityHeaders(isEmbedRoute)).forEach(([k, v]) => headers.set(k, v));
   headers.set('Cache-Control', meta.status === 404 ? 'no-store' : 'public, max-age=0, must-revalidate');
+  if (meta.noindex || meta.status === 404) {
+    headers.set('X-Robots-Tag', 'noindex, follow');
+  } else {
+    headers.delete('x-robots-tag');
+  }
 
   if (request.method === 'HEAD') {
     return new Response(null, { status: meta.status, headers });

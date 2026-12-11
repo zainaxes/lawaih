@@ -1,1 +1,9 @@
-export { buildRouteSeo, escapeHtml, isCleanScholarSlug } from '../../functions/middleware/seoSsr.js';
+export {
+  buildRouteSeo,
+  buildCreatorRouteSeo,
+  buildConnectedEntityGraph,
+  escapeHtml,
+  injectSeoHtml,
+  isCleanScholarSlug,
+  mapCategoryToCanonicalPath,
+} from '../../functions/middleware/seoSsr.js';

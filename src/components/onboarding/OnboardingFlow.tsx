@@ -960,7 +960,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                 <LawaihMarkSvg size={44} />
               </div>
 
-              <h1
+              <h2
                 style={{
                   margin: 0,
                   fontSize: 28,
@@ -972,7 +972,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                 }}
               >
                 Sacred knowledge. Free on Lawaih.
-              </h1>
+              </h2>
 
               <p
                 style={{
