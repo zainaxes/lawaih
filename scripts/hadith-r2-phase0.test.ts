@@ -498,3 +498,110 @@ test('Phase 5 sync_r2_to_d1_vectorize indexes ar/en/tr/ur/bn, enforces SHA-256 l
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Phase 5 D1 translation batches stay within Cloudflare D1 bind-parameter limit', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lawaih-phase5-batch-limit-'));
+  const sqlite = new DatabaseSync(':memory:');
+  try {
+    sqlite.exec(MIGRATION_0001);
+    sqlite.exec(MIGRATION_I18N);
+
+    const editionId = 'en_batch_test';
+    const packKey = 'hadith/v1/live/packs/en/batch_test.json';
+    const auditKey = `hadith/v1/audits/${editionId}_audit.json`;
+    const hadiths = Array.from({ length: 15 }, (_, index) => ({
+      canonical_id: `batch_test:${index + 1}`,
+      hadith_number: String(index + 1),
+      text_display: `Hadith ${index + 1}`,
+      text_search: `Hadith ${index + 1}`,
+      grades: [],
+    }));
+    const pack = {
+      edition_id: editionId,
+      book_slug: 'batch_test',
+      lang: 'en',
+      translator: 'Test',
+      publisher: 'Test',
+      aqeedah_school: 'Test',
+      non_empty_records: hadiths.length,
+      hadiths,
+    };
+    const packBytes = Buffer.from(JSON.stringify(pack));
+    const sha256 = crypto.createHash('sha256').update(packBytes).digest('hex');
+
+    for (const [key, contents] of [
+      [packKey, packBytes],
+      [
+        auditKey,
+        Buffer.from(
+          JSON.stringify({ edition_id: editionId, audit_pass: '2/2', sha256, banned_graders_wiped: 0 })
+        ),
+      ],
+      [
+        'hadith/v1/manifests/hadith_registry.json',
+        Buffer.from(
+          JSON.stringify({
+            schema_version: '1.0.0',
+            bucket: 'tadabbur-storage',
+            generated_at: '2026-12-11T00:00:00Z',
+            total_editions: 1,
+            editions: [
+              {
+                edition_id: editionId,
+                book_slug: 'batch_test',
+                lang: 'en',
+                title_native: 'Batch Test',
+                title_en: 'Batch Test',
+                translator: 'Test',
+                publisher: 'Test',
+                aqeedah_school: 'Test',
+                r2_pack_key: packKey,
+                r2_audit_key: auditKey,
+                non_empty_records: hadiths.length,
+                audit_pass: '2/2',
+                sha256,
+                verified_at: '2026-12-11T00:00:00Z',
+              },
+            ],
+          })
+        ),
+      ],
+    ] as Array<[string, Buffer]>) {
+      const filePath = path.join(tmpDir, key);
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      fs.writeFileSync(filePath, contents);
+    }
+
+    const sqliteExecutor = createSqliteExecutor(sqlite);
+    let translationBatches = 0;
+    let maxBoundParameters = 0;
+    const d1WithCloudflareLimit: D1Executor = {
+      async query<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
+        if (/INSERT INTO hadith_translations/i.test(sql)) {
+          translationBatches += 1;
+          maxBoundParameters = Math.max(maxBoundParameters, params.length);
+          if (params.length > 100) {
+            throw new Error('too many SQL variables');
+          }
+        }
+        return sqliteExecutor.query<T>(sql, params);
+      },
+    };
+
+    const result = await syncRegistryToTargets({
+      reader: createLocalDirReader(tmpDir),
+      d1: d1WithCloudflareLimit,
+    });
+
+    assert.equal(result.rowsUpserted, hadiths.length);
+    assert.equal(translationBatches, 3);
+    assert.equal(maxBoundParameters, 98);
+    assert.equal(
+      sqlite.prepare('SELECT COUNT(*) AS count FROM hadith_translations').get()?.count,
+      hadiths.length
+    );
+  } finally {
+    sqlite.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

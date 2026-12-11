@@ -121,6 +121,9 @@ export const HARD_BANNED_GRADERS = [
   'saleem al-hilali',
 ];
 
+const D1_MAX_BIND_PARAMETERS = 100;
+const HADITH_TRANSLATION_BIND_PARAMETERS = 14;
+
 export function sha256Hex(buf: Buffer): string {
   return crypto.createHash('sha256').update(buf).digest('hex');
 }
@@ -405,8 +408,8 @@ export async function syncRegistryToTargets(options: {
       );
     }
 
-    // Batch-insert hadith_translations (SQLite parameter limit friendly: 40 rows * 14 params = 560)
-    const batchSize = 40;
+    // Keep each multi-row insert under Cloudflare D1's 100 bound-parameter limit.
+    const batchSize = Math.floor(D1_MAX_BIND_PARAMETERS / HADITH_TRANSLATION_BIND_PARAMETERS);
     for (let i = 0; i < pack.hadiths.length; i += batchSize) {
       const chunk = pack.hadiths.slice(i, i + batchSize);
       const placeholders = chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
