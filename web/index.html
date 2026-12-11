@@ -35,13 +35,7 @@
     <script type="application/ld+json" id="lawaih-base-jsonld">{"@context":"https://schema.org","@type":"WebApplication","name":"Lawaih","applicationCategory":"EducationApplication","operatingSystem":"Web, Android, iOS","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Free, zero-ads Ahl-us-Sunnah wal-Jama'ah Islamic Audio, Quran Tilawat, Bayans, Naats, and Islamic Books streaming platform."}</script>
     <link rel="preload" as="font" type="font/ttf" href="/fonts/Ionicons.ttf" crossorigin />
     <link rel="stylesheet" href="/fonts/lawaih-fonts.css" />
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function () {
-          navigator.serviceWorker.register('/sw.js').catch(function () {});
-        });
-      }
-    </script>
+    <script src="/sw-register.js"></script>
     <style>
       @font-face {
         font-family: 'Ionicons';
