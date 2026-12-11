@@ -109,6 +109,30 @@ function IbadahBeadsIcon({ color }: { color: string }) {
   );
 }
 
+function HalalScannerIcon({ color }: { color: string }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+      <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+      <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+      <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+      <path d="M8 7v10" />
+      <path d="M12 7v10" />
+      <path d="M16 7v10" />
+    </svg>
+  );
+}
+
+function IslamicNamesIcon({ color }: { color: string }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
+      <path d="M9 8h6" />
+      <path d="M9 12h4" />
+    </svg>
+  );
+}
+
 function BookmarkOutlineIcon({ color }: { color: string }) {
   return (
     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -292,10 +316,10 @@ export const TadabburHubScreen: React.FC<TadabburHubScreenProps> = ({
           transform: scale(0.99);
         }
 
-        /* Row 1: Primary Pillars — 4-column on desktop/tablet, 2x2 on mobile */
+        /* Row 1: Primary Pillars — balanced 3x2 on desktop/tablet, 2x3 on mobile */
         .tadabbur-pillars-grid {
           display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 14px;
         }
         .tadabbur-pillar-card {
@@ -573,6 +597,34 @@ export const TadabburHubScreen: React.FC<TadabburHubScreenProps> = ({
               <div className="tadabbur-pillar-copy">
                 <span className="tadabbur-pillar-title">Ibadah</span>
                 <span className="tadabbur-pillar-sub">Duas, Azkar &amp; Guides</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-testid="hub-pillar-halal-scanner"
+              aria-label="Open Halal Scanner — Halal and Boycott Check"
+              onClick={() => onNavigateRelative('/halal-scanner')}
+              className="tadabbur-hub-card tadabbur-pillar-card"
+            >
+              <HalalScannerIcon color={t.textPrimary} />
+              <div className="tadabbur-pillar-copy">
+                <span className="tadabbur-pillar-title">Halal Scanner</span>
+                <span className="tadabbur-pillar-sub">Halal &amp; Boycott Check</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-testid="hub-pillar-names"
+              aria-label="Open Islamic Names — Verified Muslim Names"
+              onClick={() => onNavigateRelative('/names')}
+              className="tadabbur-hub-card tadabbur-pillar-card"
+            >
+              <IslamicNamesIcon color={t.textPrimary} />
+              <div className="tadabbur-pillar-copy">
+                <span className="tadabbur-pillar-title">Islamic Names</span>
+                <span className="tadabbur-pillar-sub">Verified Muslim Names</span>
               </div>
             </button>
           </div>

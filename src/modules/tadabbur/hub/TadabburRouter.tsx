@@ -30,6 +30,8 @@ import { MasailPdfDeepViewer } from '../masail/MasailPdfDeepViewer';
 import { TadabburQuranReader } from '../TadabburQuranReader';
 import { TadabburGuideSpace } from '../TadabburGuideSpace';
 import { IbadahShell } from '../ibadah/components/IbadahShell';
+import { HalalScannerShell } from '../halal-scanner/components/HalalScannerShell';
+import { NamesShell } from '../names/components/NamesShell';
 import { IdentifyQuranModal } from '../identify/IdentifyQuranModal';
 import type { GuideAttachedContext } from '../guideStreamClient';
 import {
@@ -221,6 +223,174 @@ export const TadabburRouter: React.FC<TadabburRouterProps> = ({
           onBackToHub={handleBackToHub}
           onToggleTheme={onToggleTheme}
         />
+      ) : route.kind === 'names' ? (
+        <div
+          style={
+            {
+              flex: 1,
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              '--bg-surface': palette.bg,
+              '--bg-elevated': palette.surface,
+              '--text-primary': palette.text,
+              '--text-secondary': palette.textSecondary,
+              '--brand-accent': '#14B8A6',
+              '--border-subtle': palette.border,
+            } as React.CSSProperties
+          }
+        >
+          <header
+            style={{
+              height: 48,
+              flexShrink: 0,
+              padding: '0 clamp(14px, 3vw, 24px)',
+              borderBottom: `1px solid ${palette.border}`,
+              backgroundColor: palette.bg,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              boxSizing: 'border-box',
+            }}
+          >
+            <button
+              type="button"
+              data-testid="tadabbur-back-hub"
+              aria-label="Back to Tadabbur Hub"
+              onClick={handleBackToHub}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                padding: '6px 4px',
+                color: palette.textSecondary,
+                fontSize: 13,
+                fontWeight: 500,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span aria-hidden="true">←</span>
+              <span>Tadabbur</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="tadabbur-theme-toggle"
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              onClick={onToggleTheme}
+              style={{
+                height: 30,
+                padding: '0 10px',
+                borderRadius: 6,
+                border: `1px solid ${palette.border}`,
+                backgroundColor: palette.surface,
+                color: palette.textSecondary,
+                fontSize: 12,
+                fontWeight: 500,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+            </button>
+          </header>
+
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', width: '100%' }}>
+            <NamesShell apiBaseUrl={apiBaseUrl} />
+          </div>
+        </div>
+      ) : route.kind === 'halal_scanner' ? (
+        <div
+          style={
+            {
+              flex: 1,
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              '--bg-surface': palette.bg,
+              '--bg-elevated': palette.surface,
+              '--text-primary': palette.text,
+              '--text-secondary': palette.textSecondary,
+              '--brand-accent': '#14B8A6',
+              '--border-subtle': palette.border,
+            } as React.CSSProperties
+          }
+        >
+          <header
+            style={{
+              height: 48,
+              flexShrink: 0,
+              padding: '0 clamp(14px, 3vw, 24px)',
+              borderBottom: `1px solid ${palette.border}`,
+              backgroundColor: palette.bg,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              boxSizing: 'border-box',
+            }}
+          >
+            <button
+              type="button"
+              data-testid="tadabbur-back-hub"
+              aria-label="Back to Tadabbur Hub"
+              onClick={handleBackToHub}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                padding: '6px 4px',
+                color: palette.textSecondary,
+                fontSize: 13,
+                fontWeight: 500,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span aria-hidden="true">←</span>
+              <span>Tadabbur</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="tadabbur-theme-toggle"
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              onClick={onToggleTheme}
+              style={{
+                height: 30,
+                padding: '0 10px',
+                borderRadius: 6,
+                border: `1px solid ${palette.border}`,
+                backgroundColor: palette.surface,
+                color: palette.textSecondary,
+                fontSize: 12,
+                fontWeight: 500,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+            </button>
+          </header>
+
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', width: '100%' }}>
+            <HalalScannerShell />
+          </div>
+        </div>
       ) : route.kind === 'guide' ? (
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           <TadabburGuideSpace theme={theme} />

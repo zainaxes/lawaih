@@ -1,0 +1,138 @@
+/**
+ * Lawaih Internationalization & Script Isolation Engine — Phase 2
+ * Global Zero-Breakage Logical-Property & Nastaleeq Anti-Clipping Safety Layer
+ * (`src/modules/language/styles/lawaih-i18n-safety.css`)
+ *
+ * Root CSS Integration:
+ *   Import directly after `lawaih-fonts.css` in the app's global entry stylesheet:
+ *     @import "../modules/language/styles/lawaih-fonts.css";
+ *     @import "../modules/language/styles/lawaih-i18n-safety.css";
+ */
+
+/* ============================================================================
+ * 1. Base Anti-Clipping Metrics (Default Latin / EN)
+ * ============================================================================ */
+
+:root {
+  --lawaih-control-min-h: 36px;
+  --lawaih-control-py: 4px;
+  --lawaih-control-lh: 1.35;
+  --lawaih-badge-lh: 1.3;
+  --lawaih-heading-lh: 1.35;
+  --lawaih-body-lh: 1.65;
+}
+
+/* ============================================================================
+ * 2. Automatic Anti-Clipping & Zero-Tracking Overrides when App UI is Urdu
+ * ============================================================================ */
+
+[data-app-lang="ur"] {
+  --lawaih-control-min-h: 44px;
+  --lawaih-control-py: 6px;
+  --lawaih-control-lh: 2.1;
+  --lawaih-badge-lh: 2.0;
+  --lawaih-heading-lh: 2.3;
+  --lawaih-body-lh: 2.5;
+}
+
+[data-app-lang="ur"] button,
+[data-app-lang="ur"] a,
+[data-app-lang="ur"] label,
+[data-app-lang="ur"] [role="tab"] {
+  letter-spacing: 0 !important;
+  overflow: visible;
+  line-height: var(--lawaih-control-lh);
+  padding-block: var(--lawaih-control-py);
+  min-height: var(--lawaih-control-min-h);
+}
+
+/* ============================================================================
+ * 3. Strict 3-Script Isolation Classes
+ * ============================================================================ */
+
+.lawaih-script-urdu {
+  font-family: var(--lawaih-font-urdu);
+  direction: rtl;
+  unicode-bidi: isolate;
+  letter-spacing: 0 !important;
+  overflow: visible;
+  line-height: var(--lawaih-body-lh, 2.5);
+}
+
+.lawaih-script-quran {
+  font-family: var(--lawaih-mushaf-font, var(--lawaih-font-mushaf)) !important;
+  direction: rtl !important;
+  unicode-bidi: isolate !important;
+  letter-spacing: 0 !important;
+  overflow: visible;
+}
+
+/* Guarantee Quranic Mushaf surfaces stay strictly immune to Urdu UI cascade */
+[data-app-lang="ur"] .lawaih-script-quran,
+[data-content-lang="ur"] .lawaih-script-quran {
+  font-family: var(--lawaih-mushaf-font, var(--lawaih-font-mushaf)) !important;
+  direction: rtl !important;
+  unicode-bidi: isolate !important;
+  letter-spacing: 0 !important;
+  overflow: visible;
+}
+
+.lawaih-script-latin {
+  font-family: var(--lawaih-font-ui);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* ============================================================================
+ * 4. Permanent LTR Media, Playback, Clips & Geometry Lock
+ *    (Protected surfaces MUST NEVER mirror or flip in RTL mode)
+ * ============================================================================ */
+
+.lawaih-ltr-lock,
+[data-ltr-lock="true"],
+[data-ltr-locked="true"],
+[data-lawaih-surface="audio-player"],
+[data-lawaih-surface="video-scrubber"],
+[data-lawaih-surface="clips-stage"],
+[data-lawaih-surface="mushaf-page"],
+[data-lawaih-surface="barcode-scanner"] {
+  direction: ltr !important;
+  unicode-bidi: isolate !important;
+  text-align: left;
+}
+
+/* ============================================================================
+ * 5. Directional Icon Mirroring (Safe Opt-In ONLY)
+ *    Apply `.lawaih-rtl-flip` ONLY to navigation arrows/chevrons — NEVER to
+ *    media transport icons (Play, Pause, Next, Previous, Seekbars).
+ * ============================================================================ */
+
+[data-app-dir="rtl"] .lawaih-rtl-flip {
+  transform: scaleX(-1);
+}
+
+/* ============================================================================
+ * 6. Logical-Property Layout Utility Helpers
+ * ============================================================================ */
+
+.lawaih-text-start {
+  text-align: start;
+}
+
+.lawaih-text-end {
+  text-align: end;
+}
+
+.lawaih-ms-auto {
+  margin-inline-start: auto;
+}
+
+.lawaih-me-auto {
+  margin-inline-end: auto;
+}
+
+.lawaih-row-logical {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}

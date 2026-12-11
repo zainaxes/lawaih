@@ -37,6 +37,8 @@ export type TadabburHubRoute =
     }
   | { kind: 'saved'; vaultType: VaultType }
   | { kind: 'ibadah'; subPath?: string }
+  | { kind: 'names'; subPath?: string }
+  | { kind: 'halal_scanner'; subPath?: string }
   | { kind: 'guide' };
 
 const VALID_VAULTS = new Set<VaultType>(['quran', 'hadith', 'masail']);
@@ -100,6 +102,16 @@ export function parseTadabburHubRoute(subPath: string, search = ''): TadabburHub
   if (head === 'ibadah') {
     const rest = parts.slice(1).join('/');
     return rest ? { kind: 'ibadah', subPath: rest } : { kind: 'ibadah' };
+  }
+
+  if (head === 'names' || head === 'baby-names') {
+    const rest = parts.slice(1).join('/');
+    return rest ? { kind: 'names', subPath: rest } : { kind: 'names' };
+  }
+
+  if (head === 'halal-scanner' || head === 'scanner' || head === 'halal') {
+    const rest = parts.slice(1).join('/');
+    return rest ? { kind: 'halal_scanner', subPath: rest } : { kind: 'halal_scanner' };
   }
 
   if (head === 'hadith') {
