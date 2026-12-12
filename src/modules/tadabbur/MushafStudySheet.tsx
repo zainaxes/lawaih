@@ -13,7 +13,7 @@
  *  - "Mark Stop" (bookmark ribbon SVG) mounted inside Ayah ending symbol (﴿١﴾) selection menu.
  */
 
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { SurahPackContent } from './types';
 import type { TadabburThemeTokens } from './tadabburState';
 import {
@@ -27,9 +27,20 @@ import {
   VERIFIED_KHAZAIN_NOTES,
   VERIFIED_SHAN_E_NUZUL,
 } from './verifiedSunniCorpus';
+import {
+  ASBAB_EMPTY_STATE_MESSAGE,
+  HONEST_TAFSIR_FALLBACK_MESSAGE,
+  ensureThaanaFontLoaded,
+  getScriptContainerProps,
+  getScriptTextStyle,
+  globalQuranLoader,
+  isVerifiedTafsirLanguage,
+  type GlobalManifestEditionEntry,
+  type GlobalQuranManifest,
+} from '../quran';
 
 const ARABIC_FONT = "'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', serif";
-const URDU_FONT = "'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif";
+const URDU_FONT = "'Jameel Noori Nastaleeq', 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif";
 const SANS_FONT = "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif";
 
 function SpeakerWaveIcon({ color }: { color: string }) {
@@ -103,11 +114,15 @@ export const MushafSelectionBar: React.FC<MushafSelectionBarProps> = ({
   onToggleMarkStop,
   onToggleSaveAyah,
 }) => {
-  const hasVerifiedShan = selection.selectedAyahs.some(
-    (a) =>
-      Boolean(VERIFIED_SHAN_E_NUZUL[a.key]) ||
-      (a.shan_e_nuzul?.disposition === 'verified_present' && Boolean(a.shan_e_nuzul.text))
-  );
+  const isCompleteSelection =
+    selection.scope === 'COMPLETE_AYAH' || selection.scope === 'COMPLETE_MULTI_AYAH';
+  const hasVerifiedShan =
+    isCompleteSelection ||
+    selection.selectedAyahs.some(
+      (a) =>
+        Boolean(VERIFIED_SHAN_E_NUZUL[a.key]) ||
+        (a.shan_e_nuzul?.disposition === 'verified_present' && Boolean(a.shan_e_nuzul.text))
+    );
   const visibleTabs = getVisibleStudyTabs(selection.scope, hasVerifiedShan);
   const audioActionLabel = getSelectionAudioAction(selection.scope, selection.wordCount);
   const showMarkStop =
@@ -278,9 +293,29 @@ export interface MushafStudyModalProps {
   activeTab: StudyTabId;
   translationLang: string;
   enrichingSurah: boolean;
+  globalManifest?: GlobalQuranManifest | null;
+  primaryEditionMeta?: GlobalManifestEditionEntry | null;
+  secondaryEditionMeta?: GlobalManifestEditionEntry | null;
+  primaryTranslationMap?: Record<number, string> | null;
+  secondaryTranslationMap?: Record<number, string> | null;
+  selectedTafsirId?: string;
+  selectedAsbabId?: string;
+  onSelectTafsirId?: (id: string) => void;
+  onSelectAsbabId?: (id: string) => void;
   onChangeTab: (tab: StudyTabId) => void;
   onClose: () => void;
 }
+
+const FALLBACK_QUICK_TAFSIR_CHIPS: readonly {
+  readonly label: string;
+  readonly editionId: string;
+}[] = [
+  { label: 'Arabic · Al-Jalalayn', editionId: 'ar-tafsir-al-jalalayn' },
+  { label: 'Urdu · Khazain-ul-Irfan', editionId: 'ur-khazain-ul-irfan' },
+  { label: 'English · Al-Jalalayn', editionId: 'en-al-jalalayn' },
+  { label: 'Indonesian · Al-Jalalayn', editionId: 'id.jalalayn' },
+  { label: 'Malay · Pimpinan Ar-Rahman', editionId: 'ms.basmeih' },
+];
 
 export const MushafStudyModal: React.FC<MushafStudyModalProps> = ({
   palette,
@@ -289,21 +324,138 @@ export const MushafStudyModal: React.FC<MushafStudyModalProps> = ({
   activeTab,
   translationLang,
   enrichingSurah,
+  globalManifest = null,
+  primaryEditionMeta = null,
+  secondaryEditionMeta = null,
+  primaryTranslationMap = null,
+  secondaryTranslationMap = null,
+  selectedTafsirId = 'en-al-jalalayn',
+  selectedAsbabId = 'en-asbab-al-nuzul-by-al-wahidi',
+  onSelectTafsirId,
+  onSelectAsbabId,
   onChangeTab,
   onClose,
 }) => {
-  const hasVerifiedShan = selection.selectedAyahs.some(
-    (a) =>
-      Boolean(VERIFIED_SHAN_E_NUZUL[a.key]) ||
-      (a.shan_e_nuzul?.disposition === 'verified_present' && Boolean(a.shan_e_nuzul.text))
-  );
-  const visibleTabs = getVisibleStudyTabs(selection.scope, hasVerifiedShan);
-  const effectiveTab: StudyTabId = visibleTabs.includes(activeTab) ? activeTab : 'translation';
-
   const isCompleteScope =
     selection.scope === 'COMPLETE_AYAH' || selection.scope === 'COMPLETE_MULTI_AYAH';
   const isSingleWord = selection.scope === 'SINGLE_WORD';
   const isPartialMulti = selection.scope === 'PARTIAL_MULTI_WORD';
+
+  const hasVerifiedShan =
+    isCompleteScope ||
+    selection.selectedAyahs.some(
+      (a) =>
+        Boolean(VERIFIED_SHAN_E_NUZUL[a.key]) ||
+        (a.shan_e_nuzul?.disposition === 'verified_present' && Boolean(a.shan_e_nuzul.text))
+    );
+  const visibleTabs = getVisibleStudyTabs(selection.scope, hasVerifiedShan);
+  const effectiveTab: StudyTabId = visibleTabs.includes(activeTab) ? activeTab : 'translation';
+
+  const [localTafsirId, setLocalTafsirId] = useState<string>(selectedTafsirId);
+  const [localAsbabId, setLocalAsbabId] = useState<string>(selectedAsbabId);
+  const [r2TafsirMap, setR2TafsirMap] = useState<Record<number, string> | null>(null);
+  const [r2TafsirLoading, setR2TafsirLoading] = useState<boolean>(false);
+  const [r2TafsirError, setR2TafsirError] = useState<string | null>(null);
+  const [r2AsbabMap, setR2AsbabMap] = useState<Record<number, string> | null>(null);
+  const [r2AsbabLoading, setR2AsbabLoading] = useState<boolean>(false);
+
+  useEffect(() => {
+    setLocalTafsirId(selectedTafsirId);
+  }, [selectedTafsirId]);
+
+  useEffect(() => {
+    setLocalAsbabId(selectedAsbabId);
+  }, [selectedAsbabId]);
+
+  const activeTafsirId = localTafsirId;
+  const activeAsbabId = localAsbabId;
+
+  const tafsirOptions = useMemo(() => {
+    if (!globalManifest) return [];
+    return globalQuranLoader.getAllTafsirOptions(globalManifest);
+  }, [globalManifest]);
+
+  const asbabOptions = useMemo(() => {
+    if (!globalManifest) return [];
+    return globalQuranLoader.getAllAsbabOptions(globalManifest);
+  }, [globalManifest]);
+
+  const activeTafsirMeta = useMemo(
+    () => tafsirOptions.find((t) => t.id === activeTafsirId) ?? tafsirOptions[0] ?? null,
+    [tafsirOptions, activeTafsirId]
+  );
+
+  const activeAsbabMeta = useMemo(
+    () => asbabOptions.find((a) => a.id === activeAsbabId) ?? asbabOptions[0] ?? null,
+    [asbabOptions, activeAsbabId]
+  );
+
+  const activeReadingLang = primaryEditionMeta?.lang || translationLang || 'en';
+  const showHonestTafsirFallback = !isVerifiedTafsirLanguage(activeReadingLang);
+
+  useEffect(() => {
+    if (primaryEditionMeta?.lang === 'dv' || secondaryEditionMeta?.lang === 'dv') {
+      ensureThaanaFontLoaded();
+    }
+  }, [primaryEditionMeta?.lang, secondaryEditionMeta?.lang]);
+
+  useEffect(() => {
+    if (effectiveTab !== 'tafseer' || !isCompleteScope || !activeTafsirMeta) return;
+    let active = true;
+    setR2TafsirLoading(true);
+    setR2TafsirError(null);
+    globalQuranLoader
+      .loadTafsirSurah(activeTafsirMeta.id, pack.surah)
+      .then((map) => {
+        if (active) {
+          setR2TafsirMap(map);
+          setR2TafsirLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setR2TafsirMap(null);
+          setR2TafsirError(err instanceof Error ? err.message : 'Unable to load R2 Tafseer pack.');
+          setR2TafsirLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [effectiveTab, isCompleteScope, activeTafsirMeta?.id, pack.surah]);
+
+  useEffect(() => {
+    if (effectiveTab !== 'shan_e_nuzul' || !isCompleteScope || !activeAsbabMeta) return;
+    let active = true;
+    setR2AsbabLoading(true);
+    globalQuranLoader
+      .loadAsbabSurah(activeAsbabMeta.id, pack.surah)
+      .then((map) => {
+        if (active) {
+          setR2AsbabMap(map);
+          setR2AsbabLoading(false);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setR2AsbabMap({});
+          setR2AsbabLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [effectiveTab, isCompleteScope, activeAsbabMeta?.id, pack.surah]);
+
+  const handleChooseTafsir = (id: string) => {
+    setLocalTafsirId(id);
+    onSelectTafsirId?.(id);
+  };
+
+  const handleChooseAsbab = (id: string) => {
+    setLocalAsbabId(id);
+    onSelectAsbabId?.(id);
+  };
 
   const phraseData = !isCompleteScope
     ? composeSelectedPhraseTranslation(selection.selectedWordRefs)
@@ -374,7 +526,11 @@ export const MushafStudyModal: React.FC<MushafStudyModalProps> = ({
                     ? 'Word Meaning'
                     : isPartialMulti
                       ? 'Phrase Translation'
-                      : 'Kanzul Iman'
+                      : primaryEditionMeta &&
+                          primaryEditionMeta.id !== 'ur.kanzuliman' &&
+                          primaryEditionMeta.id !== 'en.ahmedraza'
+                        ? 'Translation'
+                        : 'Kanzul Iman'
                   : tab === 'tafseer'
                     ? 'Tafseer'
                     : 'Shan-e-Nuzul';
@@ -601,54 +757,181 @@ export const MushafStudyModal: React.FC<MushafStudyModalProps> = ({
             </div>
           ) : null}
 
-          {/* 3. COMPLETE_AYAH / COMPLETE_MULTI_AYAH — Full Verified Kanzul Iman Translation(s) */}
+          {/* 3. COMPLETE_AYAH / COMPLETE_MULTI_AYAH — Full Verified Translation(s) */}
           {effectiveTab === 'translation' && isCompleteScope ? (
             <div data-testid="mushaf-full-ayah-translation" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-              {selection.selectedAyahs.map((ayah, idx) => (
-                <div
-                  key={ayah.key}
-                  style={{
-                    paddingTop: idx > 0 ? 14 : 0,
-                    borderTop: idx > 0 ? `1px solid ${palette.border}` : 'none',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 12,
-                  }}
-                >
-                  {selection.selectedAyahs.length > 1 ? (
-                    <div className="tabular-nums" style={{ fontSize: 11.5, color: palette.accentText, fontWeight: 600 }}>
-                      Ayah {ayah.key}
-                    </div>
-                  ) : null}
-                  {ayah.translations.map((tr) => (
-                    <div key={tr.edition_id} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                      <div style={{ fontSize: 11, color: palette.textMuted, letterSpacing: '0.03em' }}>
-                        {tr.edition_label} · {tr.translator}
+              {selection.selectedAyahs.map((ayah, idx) => {
+                const primaryR2Text = primaryTranslationMap?.[ayah.ayah];
+                const secondaryR2Text = secondaryTranslationMap?.[ayah.ayah];
+                return (
+                  <div
+                    key={ayah.key}
+                    style={{
+                      paddingTop: idx > 0 ? 14 : 0,
+                      borderTop: idx > 0 ? `1px solid ${palette.border}` : 'none',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 12,
+                    }}
+                  >
+                    {selection.selectedAyahs.length > 1 ? (
+                      <div className="tabular-nums" style={{ fontSize: 11.5, color: palette.accentText, fontWeight: 600 }}>
+                        Ayah {ayah.key}
                       </div>
+                    ) : null}
+
+                    {primaryEditionMeta && primaryR2Text ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                        <div style={{ fontSize: 11, color: palette.textMuted, letterSpacing: '0.03em' }}>
+                          {primaryEditionMeta.title} · {primaryEditionMeta.scholar} ({primaryEditionMeta.school})
+                        </div>
+                        <div
+                          {...getScriptContainerProps(primaryEditionMeta.lang)}
+                          style={{
+                            ...getScriptTextStyle(primaryEditionMeta.lang),
+                            color: palette.text,
+                          }}
+                        >
+                          {primaryR2Text}
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {secondaryEditionMeta && secondaryR2Text ? (
                       <div
-                        dir={tr.language === 'ur' ? 'rtl' : 'ltr'}
                         style={{
-                          fontFamily: tr.language === 'ur' ? URDU_FONT : SANS_FONT,
-                          fontSize: tr.language === 'ur' ? 20 : 15,
-                          lineHeight: tr.language === 'ur' ? 2.45 : 1.75,
-                          color: palette.text,
-                          textAlign: tr.language === 'ur' ? 'right' : 'left',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 5,
+                          paddingTop: 10,
+                          borderTop: `1px solid ${palette.border}`,
                         }}
                       >
-                        {tr.text}
+                        <div style={{ fontSize: 11, color: palette.textMuted, letterSpacing: '0.03em' }}>
+                          Compare · {secondaryEditionMeta.title} · {secondaryEditionMeta.scholar}
+                        </div>
+                        <div
+                          {...getScriptContainerProps(secondaryEditionMeta.lang)}
+                          style={{
+                            ...getScriptTextStyle(secondaryEditionMeta.lang, { secondary: true }),
+                            color: palette.textSecondary,
+                          }}
+                        >
+                          {secondaryR2Text}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              ))}
+                    ) : null}
+
+                    {!primaryR2Text
+                      ? ayah.translations.map((tr) => (
+                          <div key={tr.edition_id} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                            <div style={{ fontSize: 11, color: palette.textMuted, letterSpacing: '0.03em' }}>
+                              {tr.edition_label} · {tr.translator}
+                            </div>
+                            <div
+                              {...getScriptContainerProps(tr.language)}
+                              style={{
+                                ...getScriptTextStyle(tr.language),
+                                color: palette.text,
+                              }}
+                            >
+                              {tr.text}
+                            </div>
+                          </div>
+                        ))
+                      : null}
+                  </div>
+                );
+              })}
             </div>
           ) : null}
 
-          {/* 4. TAFSEER (Complete Ayah / Complete Multi-Ayah only) */}
+          {/* 4. TAFSEER (Complete Ayah / Complete Multi-Ayah only — 5 Verified Languages + Honest Fallback) */}
           {effectiveTab === 'tafseer' && isCompleteScope ? (
-            <div data-testid="mushaf-tafseer-panel" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div data-testid="mushaf-tafseer-panel" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {showHonestTafsirFallback ? (
+                <div
+                  data-testid="tafseer-honest-fallback-banner"
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    backgroundColor: palette.surfaceSubtle,
+                    border: `1px solid ${palette.borderStrong}`,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 600, color: palette.text }}>
+                    {HONEST_TAFSIR_FALLBACK_MESSAGE}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {FALLBACK_QUICK_TAFSIR_CHIPS.map((chip) => {
+                      const available = tafsirOptions.some((o) => o.id === chip.editionId);
+                      const active = activeTafsirMeta?.id === chip.editionId;
+                      return (
+                        <button
+                          key={chip.editionId}
+                          type="button"
+                          data-testid={`tafseer-fallback-chip-${chip.editionId}`}
+                          disabled={!available && tafsirOptions.length > 0}
+                          onClick={() => handleChooseTafsir(chip.editionId)}
+                          style={{
+                            height: 26,
+                            padding: '0 9px',
+                            borderRadius: 6,
+                            border: `1px solid ${active ? palette.accent : palette.border}`,
+                            backgroundColor: active ? palette.accentSoft : palette.surface,
+                            color: active ? palette.accentText : palette.textSecondary,
+                            fontSize: 11,
+                            fontWeight: active ? 600 : 500,
+                            cursor: 'pointer',
+                            opacity: !available && tafsirOptions.length > 0 ? 0.55 : 1,
+                          }}
+                        >
+                          {chip.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              {tafsirOptions.length > 0 ? (
+                <div
+                  data-testid="tafseer-edition-selector"
+                  style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
+                >
+                  {tafsirOptions.map((opt) => {
+                    const active = activeTafsirMeta?.id === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-testid={`tafseer-option-${opt.id}`}
+                        onClick={() => handleChooseTafsir(opt.id)}
+                        style={{
+                          height: 26,
+                          padding: '0 9px',
+                          borderRadius: 6,
+                          border: `1px solid ${active ? palette.accent : palette.border}`,
+                          backgroundColor: active ? palette.accentSoft : palette.surfaceSubtle,
+                          color: active ? palette.accentText : palette.textSecondary,
+                          fontSize: 11,
+                          fontWeight: active ? 600 : 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {opt.lang.toUpperCase()} · {opt.title}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
               {selection.selectedAyahs.map((ayah, aIdx) => {
                 const khazain = VERIFIED_KHAZAIN_NOTES[ayah.key];
+                const r2TafsirText = r2TafsirMap?.[ayah.ayah];
                 return (
                   <div
                     key={ayah.key}
@@ -666,8 +949,45 @@ export const MushafStudyModal: React.FC<MushafStudyModalProps> = ({
                       </div>
                     ) : null}
 
+                    {r2TafsirLoading ? (
+                      <div style={{ fontSize: 13, color: palette.textMuted }}>
+                        Loading verified R2 Tafseer…
+                      </div>
+                    ) : r2TafsirText && activeTafsirMeta ? (
+                      <div
+                        data-testid={`r2-tafseer-text-${activeTafsirMeta.id}`}
+                        style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+                      >
+                        <div style={{ fontSize: 11.5, color: palette.accentText, fontWeight: 600 }}>
+                          {activeTafsirMeta.title} · {activeTafsirMeta.scholar} ({activeTafsirMeta.school})
+                        </div>
+                        <div
+                          {...getScriptContainerProps(activeTafsirMeta.lang)}
+                          style={{
+                            ...getScriptTextStyle(activeTafsirMeta.lang),
+                            color: palette.text,
+                            whiteSpace: 'pre-wrap',
+                          }}
+                        >
+                          {r2TafsirText}
+                        </div>
+                      </div>
+                    ) : r2TafsirError ? (
+                      <div style={{ fontSize: 12.5, color: palette.textMuted }}>
+                        {r2TafsirError}
+                      </div>
+                    ) : null}
+
                     {khazain ? (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 10,
+                          paddingTop: r2TafsirText ? 12 : 0,
+                          borderTop: r2TafsirText ? `1px solid ${palette.border}` : 'none',
+                        }}
+                      >
                         <div style={{ fontSize: 11.5, color: palette.accentText, fontWeight: 600 }}>
                           {khazain.source}
                         </div>
@@ -675,13 +995,10 @@ export const MushafStudyModal: React.FC<MushafStudyModalProps> = ({
                           {khazain.en}
                         </div>
                         <div
-                          dir="rtl"
+                          {...getScriptContainerProps('ur')}
                           style={{
-                            fontFamily: URDU_FONT,
-                            fontSize: 19,
-                            lineHeight: 2.4,
+                            ...getScriptTextStyle('ur'),
                             color: palette.textSecondary,
-                            textAlign: 'right',
                           }}
                         >
                           {khazain.ur}
@@ -689,47 +1006,9 @@ export const MushafStudyModal: React.FC<MushafStudyModalProps> = ({
                       </div>
                     ) : null}
 
-                    {enrichingSurah && ayah.commentaries.length === 0 ? (
-                      <div style={{ fontSize: 13, color: palette.textMuted }}>
-                        Loading classical Sunni Tafseer…
-                      </div>
-                    ) : ayah.commentaries.length > 0 ? (
-                      ayah.commentaries.map((c, cIdx) => (
-                        <div
-                          key={c.edition_id}
-                          style={{
-                            paddingTop: khazain || cIdx > 0 ? 12 : 0,
-                            borderTop: khazain || cIdx > 0 ? `1px solid ${palette.border}` : 'none',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 6,
-                          }}
-                        >
-                          <div style={{ fontSize: 11.5, color: palette.textMuted }}>
-                            {c.edition_label} · {c.author}
-                          </div>
-                          <div
-                            dir={c.language === 'ar' || c.language === 'ur' ? 'rtl' : 'ltr'}
-                            style={{
-                              fontFamily:
-                                c.language === 'ar'
-                                  ? ARABIC_FONT
-                                  : c.language === 'ur'
-                                    ? URDU_FONT
-                                    : SANS_FONT,
-                              fontSize: c.language === 'ar' ? 20 : c.language === 'ur' ? 19 : 14.5,
-                              lineHeight: c.language === 'ar' ? 2.1 : c.language === 'ur' ? 2.4 : 1.75,
-                              color: palette.text,
-                              textAlign: c.language === 'ar' || c.language === 'ur' ? 'right' : 'left',
-                            }}
-                          >
-                            {c.text}
-                          </div>
-                        </div>
-                      ))
-                    ) : !khazain ? (
+                    {!r2TafsirText && !r2TafsirLoading && !khazain && ayah.commentaries.length === 0 ? (
                       <div style={{ fontSize: 13.5, color: palette.textSecondary, lineHeight: 1.7 }}>
-                        Classical Tafseer for {pack.name_en} {ayah.key} is currently unavailable offline.
+                        Classical Tafseer for {pack.name_en} {ayah.key} is currently unavailable offline. Download the pack from Offline Packs for Airplane-Mode reading.
                       </div>
                     ) : null}
                   </div>
@@ -738,41 +1017,116 @@ export const MushafStudyModal: React.FC<MushafStudyModalProps> = ({
             </div>
           ) : null}
 
-          {/* 5. SHAN-E-NUZUL (Shown ONLY when verified record exists) */}
-          {effectiveTab === 'shan_e_nuzul' && isCompleteScope && hasVerifiedShan ? (
-            <div data-testid="mushaf-shan-panel" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {selection.selectedAyahs.map((ayah) => {
-                const note = VERIFIED_SHAN_E_NUZUL[ayah.key];
-                const packShan =
-                  ayah.shan_e_nuzul?.disposition === 'verified_present' && ayah.shan_e_nuzul.text
-                    ? ayah.shan_e_nuzul
-                    : null;
-                if (!note && !packShan) return null;
-                return (
-                  <div key={ayah.key} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div style={{ fontSize: 11.5, color: palette.accentText, fontWeight: 600 }}>
-                      {note ? note.source : packShan?.source_label || 'Verified Shan-e-Nuzul'} · {ayah.key}
-                    </div>
-                    <div style={{ fontSize: 14.5, lineHeight: 1.75, color: palette.text }}>
-                      {note ? note.en : packShan?.text}
-                    </div>
-                    {note?.ur ? (
-                      <div
-                        dir="rtl"
+          {/* 5. SHAN-E-NUZUL (Imam al-Wahidi AR/EN + Dignified Empty State) */}
+          {effectiveTab === 'shan_e_nuzul' && isCompleteScope ? (
+            <div data-testid="mushaf-shan-panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {asbabOptions.length > 0 ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {asbabOptions.map((opt) => {
+                    const active = activeAsbabMeta?.id === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-testid={`asbab-option-${opt.id}`}
+                        onClick={() => handleChooseAsbab(opt.id)}
                         style={{
-                          fontFamily: URDU_FONT,
-                          fontSize: 19,
-                          lineHeight: 2.4,
-                          color: palette.textSecondary,
-                          textAlign: 'right',
+                          height: 26,
+                          padding: '0 9px',
+                          borderRadius: 6,
+                          border: `1px solid ${active ? palette.accent : palette.border}`,
+                          backgroundColor: active ? palette.accentSoft : palette.surfaceSubtle,
+                          color: active ? palette.accentText : palette.textSecondary,
+                          fontSize: 11,
+                          fontWeight: active ? 600 : 500,
+                          cursor: 'pointer',
                         }}
                       >
-                        {note.ur}
+                        {opt.lang.toUpperCase()} · {opt.title}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {r2AsbabLoading ? (
+                <div style={{ fontSize: 13, color: palette.textMuted }}>
+                  Checking Imam al-Wahidi&apos;s Asbab al-Nuzul…
+                </div>
+              ) : (
+                selection.selectedAyahs.map((ayah) => {
+                  const r2AsbabText = r2AsbabMap?.[ayah.ayah];
+                  const note = VERIFIED_SHAN_E_NUZUL[ayah.key];
+                  const packShan =
+                    ayah.shan_e_nuzul?.disposition === 'verified_present' && ayah.shan_e_nuzul.text
+                      ? ayah.shan_e_nuzul
+                      : null;
+
+                  if (!r2AsbabText && !note && !packShan) {
+                    return (
+                      <div
+                        key={ayah.key}
+                        data-testid={`asbab-empty-${ayah.key}`}
+                        style={{
+                          padding: '14px 16px',
+                          borderRadius: 8,
+                          backgroundColor: palette.surfaceSubtle,
+                          border: `1px solid ${palette.border}`,
+                          fontSize: 13.5,
+                          lineHeight: 1.7,
+                          color: palette.textSecondary,
+                        }}
+                      >
+                        {ASBAB_EMPTY_STATE_MESSAGE}
                       </div>
-                    ) : null}
-                  </div>
-                );
-              })}
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={ayah.key}
+                      data-testid={`asbab-record-${ayah.key}`}
+                      style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+                    >
+                      <div style={{ fontSize: 11.5, color: palette.accentText, fontWeight: 600 }}>
+                        {r2AsbabText && activeAsbabMeta
+                          ? `${activeAsbabMeta.title} · ${activeAsbabMeta.scholar}`
+                          : note
+                            ? note.source
+                            : packShan?.source_label || 'Verified Shan-e-Nuzul'}{' '}
+                        · {ayah.key}
+                      </div>
+                      {r2AsbabText && activeAsbabMeta ? (
+                        <div
+                          {...getScriptContainerProps(activeAsbabMeta.lang)}
+                          style={{
+                            ...getScriptTextStyle(activeAsbabMeta.lang),
+                            color: palette.text,
+                            whiteSpace: 'pre-wrap',
+                          }}
+                        >
+                          {r2AsbabText}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: 14.5, lineHeight: 1.75, color: palette.text }}>
+                          {note ? note.en : packShan?.text}
+                        </div>
+                      )}
+                      {note?.ur ? (
+                        <div
+                          {...getScriptContainerProps('ur')}
+                          style={{
+                            ...getScriptTextStyle('ur'),
+                            color: palette.textSecondary,
+                          }}
+                        >
+                          {note.ur}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })
+              )}
             </div>
           ) : null}
         </div>

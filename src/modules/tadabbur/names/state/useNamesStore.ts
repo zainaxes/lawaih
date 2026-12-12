@@ -244,6 +244,7 @@ export interface UseNamesStoreOptions {
   storage?: NamesStorageAdapter;
   seedPack?: NamesCorePackV1;
   apiBaseUrl?: string;
+  r2BaseUrl?: string;
   fetchImpl?: typeof fetch;
   /** Deterministic online override for tests / offline preview. */
   isOnline?: boolean;
@@ -254,6 +255,10 @@ export interface UseNamesStoreOptions {
 export interface UseNamesStoreReturn {
   service: NamesHybridService;
   coreEntries: readonly NameEntry[];
+  corePackSource: 'r2_synced' | 'golden_seed';
+  isDegraded: boolean;
+  degradedMessage: string | null;
+  retrySync: () => void;
   filters: NamesFilterState;
   isFiltering: boolean;
   results: NameEntry[];
@@ -313,6 +318,7 @@ export function useNamesStore(options: UseNamesStoreOptions = {}): UseNamesStore
     const svcOptions: NamesHybridServiceOptions = {
       storage: options.storage,
       apiBaseUrl: options.apiBaseUrl,
+      r2BaseUrl: options.r2BaseUrl,
       fetchImpl: options.fetchImpl,
       seedPack,
       isOnline: () => effectiveOnline,
@@ -322,6 +328,11 @@ export function useNamesStore(options: UseNamesStoreOptions = {}): UseNamesStore
   const service = serviceRef.current;
 
   const [coreEntries, setCoreEntries] = useState<NameEntry[]>(() => [...seedPack.entries]);
+  const [corePackSource, setCorePackSource] = useState<'r2_synced' | 'golden_seed'>('golden_seed');
+  const [coreDegradedError, setCoreDegradedError] = useState<string | null>(null);
+  const [edgeDegradedError, setEdgeDegradedError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState<number>(0);
+
   const [filters, setFilters] = useState<NamesFilterState>(() =>
     createInitialNamesFilterState(options.initialFilters)
   );
@@ -341,7 +352,7 @@ export function useNamesStore(options: UseNamesStoreOptions = {}): UseNamesStore
     new Map(seedPack.entries.map((entry) => [entry.id, entry]))
   );
 
-  // Hydrate IndexedDB core pack + shortlist on mount (zero network calls)
+  // Hydrate IndexedDB core pack + shortlist instantly on mount, then upgrade from R2 when online
   useEffect(() => {
     let mounted = true;
     void (async () => {
@@ -354,14 +365,28 @@ export function useNamesStore(options: UseNamesStoreOptions = {}): UseNamesStore
         knownEntriesMapRef.current.set(entry.id, entry);
       }
       setCoreEntries(boot.entries);
+      setCorePackSource(boot.source);
       if (!options.initialShortlist) {
         setShortlistState(savedShortlist);
+      }
+
+      if (effectiveOnline) {
+        const hydration = await service.hydrateCorePackFromR2({ force: retryNonce > 0 });
+        if (!mounted) return;
+        for (const entry of hydration.entries) {
+          knownEntriesMapRef.current.set(entry.id, entry);
+        }
+        setCoreEntries(hydration.entries);
+        setCorePackSource(hydration.source);
+        setCoreDegradedError(
+          hydration.error && hydration.source === 'golden_seed' ? hydration.error : null
+        );
       }
     })();
     return () => {
       mounted = false;
     };
-  }, [service, options.initialShortlist]);
+  }, [service, options.initialShortlist, effectiveOnline, retryNonce]);
 
   // Synchronous <16ms local Core Pack results — ALWAYS renders before any edge query resolves
   const localComputation = useMemo(
@@ -413,6 +438,11 @@ export function useNamesStore(options: UseNamesStoreOptions = {}): UseNamesStore
         for (const item of page.items) {
           knownEntriesMapRef.current.set(item.id, item);
         }
+        if (page.degraded && page.error) {
+          setEdgeDegradedError(page.error);
+        } else {
+          setEdgeDegradedError(null);
+        }
         if (page.source === 'hybrid_merged' || page.source === 'd1_edge') {
           setRemoteEntries(page.items);
           setNextCursor(page.nextCursor);
@@ -426,7 +456,7 @@ export function useNamesStore(options: UseNamesStoreOptions = {}): UseNamesStore
     return () => {
       cancelled = true;
     };
-  }, [filters, isFiltering, effectiveOnline, options.apiBaseUrl, service]);
+  }, [filters, isFiltering, effectiveOnline, options.apiBaseUrl, service, retryNonce]);
 
   const results = useMemo(() => {
     if (remoteEntries.length === 0) return localComputation.items;
@@ -573,9 +603,22 @@ export function useNamesStore(options: UseNamesStoreOptions = {}): UseNamesStore
     [coreEntries, filters.gender]
   );
 
+  const retrySync = useCallback(() => {
+    setCoreDegradedError(null);
+    setEdgeDegradedError(null);
+    setRetryNonce((n) => n + 1);
+  }, []);
+
+  const degradedMessage = edgeDegradedError || coreDegradedError;
+  const isDegraded = Boolean(degradedMessage);
+
   return {
     service,
     coreEntries,
+    corePackSource,
+    isDegraded,
+    degradedMessage,
+    retrySync,
     filters,
     isFiltering,
     results,

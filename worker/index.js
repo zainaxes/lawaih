@@ -2427,7 +2427,7 @@ async function routeWorkerRequest(request, env, ctx, url, pathname) {
     }
 
     if (pathname.startsWith('/api/profile/') || pathname.startsWith('/api/uploads/')) {
-      const studioRes = await handleStudioUploadsRoutes(request, env, url, pathname);
+      const studioRes = await handleStudioUploadsRoutes(request, env, url, pathname, ctx);
       if (studioRes) return studioRes;
     }
 

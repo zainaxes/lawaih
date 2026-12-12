@@ -274,5 +274,11 @@ export function resolveSafeR2PdfUrl(
   }
 
   const safePdfId = String(pdfId || 'bahar-e-shariat-en-v1').replace(/[^a-zA-Z0-9._-]/g, '');
-  return `${cleanBase}/tadabbur/books/${safePdfId}.pdf`;
+  const volMatch = safePdfId.match(/^(.+?)-(?:v|vol[_-]?)(\d+)$/i);
+  if (volMatch) {
+    const slug = volMatch[1];
+    const volPadded = String(Number.parseInt(volMatch[2], 10)).padStart(2, '0');
+    return `${cleanBase}/tadabbur/books/${slug}/vol_${volPadded}.pdf`;
+  }
+  return `${cleanBase}/tadabbur/books/${safePdfId}/vol_01.pdf`;
 }

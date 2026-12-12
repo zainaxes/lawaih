@@ -81,8 +81,8 @@ function sliceLyricsForWindow(rawDoc, clipStartSec, clipEndSec, trackId, trackDu
     return null;
   }
 
-  const winStart = Math.max(0, Number(clipStartSec || 0) - 2);
-  const winEnd = Math.max(winStart + 15, Number(clipEndSec || winStart + 30) + 4);
+  const winStart = Math.max(0, Number(clipStartSec || 0));
+  const winEnd = Math.max(winStart + 10, Number(clipEndSec || winStart + 45));
 
   const sliced = [];
   for (const line of rawDoc.lines) {
@@ -95,7 +95,7 @@ function sliceLyricsForWindow(rawDoc, clipStartSec, clipEndSec, trackId, trackDu
       : Number(line.end ?? line.endSec ?? st + 3.5);
     const en = Math.max(st + 0.2, rawEn);
 
-    if (en >= winStart && st <= winEnd) {
+    if (en > winStart + 0.05 && st < winEnd - 0.05) {
       const text = String(line.t ?? line.text ?? '').trim();
       if (!text) continue;
 
@@ -120,11 +120,17 @@ function sliceLyricsForWindow(rawDoc, clipStartSec, clipEndSec, trackId, trackDu
             : Number(w?.end ?? en);
           return { word, start: ws, end: Math.max(ws + 0.05, we) };
         })
-        .filter((w) => w.word.length > 0);
+        .filter((w) => {
+          if (!w.word.length) return false;
+          const mid = (w.start + w.end) / 2;
+          return mid >= winStart && mid <= winEnd;
+        });
+
+      if (rawWords.length > 0 && words.length === 0) continue;
 
       sliced.push({
-        start: st,
-        end: en,
+        start: Math.max(winStart, st),
+        end: Math.min(winEnd, en),
         text,
         ...(tr ? { tr, translation: tr } : {}),
         ...(words.length > 0 ? { words } : {}),
@@ -337,23 +343,15 @@ export async function onRequestGet(context) {
     })
   );
 
-  // Boost clips that have ready lyrics_slice toward the top, preserving explicit seedTrackId at index 0
-  const seedClips = [];
-  const readyClips = [];
-  const pendingClips = [];
-
-  for (const clip of hydratedClips) {
-    if (!clip) continue;
-    if (seedTrackId && String(clip.track_id) === seedTrackId) {
-      seedClips.push(clip);
-    } else if (clip.lyrics_slice && Array.isArray(clip.lyrics_slice.lines) && clip.lyrics_slice.lines.length > 0) {
-      readyClips.push(clip);
-    } else {
-      pendingClips.push(clip);
+  // Preserve Worker's 5-swipe anti-clumped order; only guarantee explicit seedTrackId at index 0
+  const orderedClips = hydratedClips.filter(Boolean);
+  if (seedTrackId) {
+    const seedIdx = orderedClips.findIndex((c) => String(c.track_id) === seedTrackId);
+    if (seedIdx > 0) {
+      const [pinned] = orderedClips.splice(seedIdx, 1);
+      orderedClips.unshift(pinned);
     }
   }
-
-  const orderedClips = [...seedClips, ...readyClips, ...pendingClips];
 
   return new Response(
     JSON.stringify({

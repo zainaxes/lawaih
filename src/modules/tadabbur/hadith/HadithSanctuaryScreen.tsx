@@ -16,6 +16,11 @@ import type { TadabburColorScheme } from '../tadabburState';
 import { useContinueStrip, useSavedHadiths } from '../vaults/useTadabburVaults';
 import { HadithCard } from './HadithCard';
 import { HadithFilterDrawer } from './HadithFilterDrawer';
+import {
+  HADITH_LANGUAGE_OPTIONS,
+  toPackBookSlug,
+  VERIFIED_TRANSLATION_PENDING_NOTE,
+} from './hadithI18nService';
 import { formatClassicalGradingLabel, type HadithEntry } from './types';
 import { useHadithSearch } from './useHadithSearch';
 
@@ -275,6 +280,105 @@ export const HadithSanctuaryScreen: React.FC<HadithSanctuaryScreenProps> = ({
             gap: 20,
           }}
         >
+          {/* Explicit Degraded / Offline Banner */}
+          {search.usingFallback && (
+            <div
+              role="status"
+              data-testid="hadith-degraded-banner"
+              style={{
+                padding: '10px 14px',
+                borderRadius: 10,
+                border: `1px solid ${isLight ? 'rgba(217,119,6,0.3)' : 'rgba(245,158,11,0.34)'}`,
+                backgroundColor: isLight ? 'rgba(254,243,199,0.7)' : 'rgba(245,158,11,0.12)',
+                color: isLight ? '#92400E' : '#FDE68A',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                flexWrap: 'wrap',
+                fontSize: 12.5,
+              }}
+            >
+              <span>
+                {search.degradedReason ||
+                  'Offline preview catalog active — live Hadith server unavailable.'}
+              </span>
+              <button
+                type="button"
+                data-testid="hadith-degraded-retry"
+                onClick={search.retry}
+                style={{
+                  height: 30,
+                  padding: '0 12px',
+                  borderRadius: 7,
+                  border: `1px solid ${isLight ? 'rgba(146,64,14,0.35)' : 'rgba(253,230,138,0.4)'}`,
+                  backgroundColor: 'transparent',
+                  color: 'inherit',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {/* Multilingual Hadith Selector (AR / EN / UR / TR / BN) */}
+          <div
+            role="group"
+            aria-label="Hadith language"
+            data-testid="hadith-language-bar"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              {HADITH_LANGUAGE_OPTIONS.map((opt) => {
+                const active = search.activeLang === opt.code;
+                return (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    data-testid={`hadith-lang-${opt.code}`}
+                    aria-pressed={active}
+                    onClick={() => search.setActiveLang(opt.code)}
+                    style={{
+                      height: 30,
+                      padding: '0 10px',
+                      borderRadius: 7,
+                      border: `1px solid ${active ? accent : border}`,
+                      backgroundColor: active
+                        ? isLight
+                          ? 'rgba(20,184,166,0.12)'
+                          : 'rgba(20,184,166,0.2)'
+                        : surfaceBg,
+                      color: active ? (isLight ? '#0F766E' : '#5EEAD4') : textSecondary,
+                      fontSize: 12,
+                      fontWeight: active ? 600 : 500,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {opt.nativeLabel}
+                  </button>
+                );
+              })}
+            </div>
+            {search.editionsLoaded && search.activeLang !== 'ar' && (
+              <span style={{ fontSize: 11.5, color: textMuted }}>
+                {search.availableEditions.length > 0
+                  ? `${search.availableEditions.length} verified ${search.activeLang.toUpperCase()} editions live`
+                  : `${VERIFIED_TRANSLATION_PENDING_NOTE} for ${search.activeLang.toUpperCase()}`}
+              </span>
+            )}
+          </div>
+
           {/* Sticky Search Bar + Filter Button */}
           <div
             style={{
@@ -912,9 +1016,29 @@ export const HadithSanctuaryScreen: React.FC<HadithSanctuaryScreenProps> = ({
                               fontVariantNumeric: 'tabular-nums',
                             }}
                           >
-                            {locked
-                              ? `${book.total_hadiths.toLocaleString()} narrations · Wave 2`
-                              : `${book.total_hadiths.toLocaleString()} narrations · Browse chapters →`}
+                            {(() => {
+                              const packSlug = toPackBookSlug(book.slug);
+                              const matchingEdition = search.availableEditions.find(
+                                (ed) => ed.book_slug === packSlug
+                              );
+                              const countToDisplay =
+                                matchingEdition && matchingEdition.hadith_count > 0
+                                  ? matchingEdition.hadith_count
+                                  : book.total_hadiths;
+                              const langPending =
+                                search.editionsLoaded &&
+                                search.activeLang !== 'ar' &&
+                                search.activeLang !== 'en' &&
+                                search.activeLang !== 'ur' &&
+                                !matchingEdition;
+                              if (locked) {
+                                return `${countToDisplay.toLocaleString()} narrations · Wave 2`;
+                              }
+                              if (langPending) {
+                                return `${countToDisplay.toLocaleString()} narrations · ${VERIFIED_TRANSLATION_PENDING_NOTE}`;
+                              }
+                              return `${countToDisplay.toLocaleString()} narrations · Browse chapters →`;
+                            })()}
                           </div>
                         </div>
                       </button>

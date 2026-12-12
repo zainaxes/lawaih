@@ -31,8 +31,10 @@ import type {
   QuranWordToken,
 } from '../types/r2QuranPack.types';
 
+import { getSurahNameMetadata } from '../data/surahNamesTable';
+
 export const DEFAULT_R2_PUBLIC_BASE_URL =
-  'https://tadabbur-storage.lawaih.zainaxes.com';
+  'https://pub-f18a420606b44f68bb6029fc2ecafc26.r2.dev';
 
 export const DEFAULT_QARI_SLUG = 'al-husary-murattal';
 
@@ -160,11 +162,15 @@ function readConfiguredBaseUrl(): string {
   const metaEnv = (
     import.meta as unknown as { env?: Record<string, string | undefined> }
   )?.env;
-  if (metaEnv?.VITE_QURAN_R2_BASE_URL) {
-    return metaEnv.VITE_QURAN_R2_BASE_URL;
-  }
+  if (metaEnv?.VITE_QURAN_R2_BASE_URL) return metaEnv.VITE_QURAN_R2_BASE_URL;
+  if (metaEnv?.VITE_R2_PUBLIC_BASE_URL) return metaEnv.VITE_R2_PUBLIC_BASE_URL;
+  if (metaEnv?.EXPO_PUBLIC_R2_PUBLIC_BASE_URL) return metaEnv.EXPO_PUBLIC_R2_PUBLIC_BASE_URL;
+  if (metaEnv?.EXPO_PUBLIC_TADABBUR_R2_BASE_URL) return metaEnv.EXPO_PUBLIC_TADABBUR_R2_BASE_URL;
   if (typeof process !== 'undefined' && process.env) {
     if (process.env.VITE_QURAN_R2_BASE_URL) return process.env.VITE_QURAN_R2_BASE_URL;
+    if (process.env.VITE_R2_PUBLIC_BASE_URL) return process.env.VITE_R2_PUBLIC_BASE_URL;
+    if (process.env.EXPO_PUBLIC_R2_PUBLIC_BASE_URL) return process.env.EXPO_PUBLIC_R2_PUBLIC_BASE_URL;
+    if (process.env.EXPO_PUBLIC_TADABBUR_R2_BASE_URL) return process.env.EXPO_PUBLIC_TADABBUR_R2_BASE_URL;
     if (process.env.R2_PUBLIC_BASE_URL) return process.env.R2_PUBLIC_BASE_URL;
   }
   return DEFAULT_R2_PUBLIC_BASE_URL;
@@ -372,14 +378,16 @@ export function convertBundledSurahToCorePack(
     };
   });
 
+  const meta = getSurahNameMetadata(surahNumber);
+
   return {
     schemaVersion: '1.0',
-    sourceMode: 'qul_verified',
+    sourceMode: 'bundled_fallback',
     id: surahNumber,
     surahPadded: padSurah(surahNumber),
-    nameArabic: `سورة ${surahNumber}`,
-    nameSimple: `Surah ${surahNumber}`,
-    revelationPlace: 'makkah',
+    nameArabic: meta.nameArabic,
+    nameSimple: meta.nameSimple,
+    revelationPlace: meta.revelationPlace,
     ayahCount: ayahs.length,
     juzNumbers: Array.from(juzSet).sort((a, b) => a - b),
     hanafiSajdahAyahs,

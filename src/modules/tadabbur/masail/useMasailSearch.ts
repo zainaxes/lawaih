@@ -49,6 +49,8 @@ export interface UseMasailSearchResult {
   hasMore: boolean;
   error: string | null;
   usingFallback: boolean;
+  degradedReason: string | null;
+  retry: () => void;
   setQuery: (next: string) => void;
   submitQueryNow: (overrideQuery?: string) => void;
   selectFilter: (categorySlug: string | null, subcategorySlug: string | null) => void;
@@ -144,6 +146,7 @@ export function useMasailSearch(options: UseMasailSearchOptions = {}): UseMasail
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [usingFallback, setUsingFallback] = useState(false);
+  const [degradedReason, setDegradedReason] = useState<string | null>(null);
   const [searchTick, setSearchTick] = useState(0);
 
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -163,11 +166,15 @@ export function useMasailSearch(options: UseMasailSearchOptions = {}): UseMasail
         if (active && data?.ok && Array.isArray(data.categories) && data.categories.length > 0) {
           setCategories(data.categories);
           setUsingFallback(false);
+          setDegradedReason(null);
         }
-      } catch {
+      } catch (err) {
         if (active) {
           setCategories(buildFallbackMasailCategories());
           setUsingFallback(true);
+          setDegradedReason(
+            err instanceof Error ? `Live Masail API unreachable (${err.message}).` : 'Live Masail API unreachable.'
+          );
         }
       } finally {
         if (active) setCategoriesLoading(false);
@@ -178,7 +185,7 @@ export function useMasailSearch(options: UseMasailSearchOptions = {}): UseMasail
       active = false;
       ctrl.abort();
     };
-  }, [apiPrefix]);
+  }, [apiPrefix, searchTick]);
 
   // 2. Debounce query typing (300ms)
   const setQuery = useCallback((next: string) => {
@@ -305,6 +312,7 @@ export function useMasailSearch(options: UseMasailSearchOptions = {}): UseMasail
         setDisclaimer(data.disclaimer || DEFAULT_MASAIL_DISCLAIMER);
         setHasMore(nextRows.length >= PAGE_SIZE);
         setUsingFallback(false);
+        setDegradedReason(null);
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return;
 
@@ -321,6 +329,11 @@ export function useMasailSearch(options: UseMasailSearchOptions = {}): UseMasail
         setDisclaimer(DEFAULT_MASAIL_DISCLAIMER);
         setHasMore(local.results.length >= PAGE_SIZE);
         setUsingFallback(true);
+        setDegradedReason(
+          err instanceof Error
+            ? `Live Masail index unreachable (${err.message}).`
+            : 'Live Masail index unreachable.'
+        );
       } finally {
         if (!ctrl.signal.aborted) {
           setLoading(false);
@@ -378,6 +391,10 @@ export function useMasailSearch(options: UseMasailSearchOptions = {}): UseMasail
     [debouncedQuery, categorySlug, subcategorySlug]
   );
 
+  const retry = useCallback(() => {
+    setSearchTick((t) => t + 1);
+  }, []);
+
   return {
     categories,
     essentialCategories,
@@ -397,6 +414,8 @@ export function useMasailSearch(options: UseMasailSearchOptions = {}): UseMasail
     hasMore,
     error,
     usingFallback,
+    degradedReason,
+    retry,
     setQuery,
     submitQueryNow,
     selectFilter,

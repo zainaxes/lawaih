@@ -599,4 +599,30 @@ config.server = {
   },
 };
 
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const projectRootPattern = escapeRegex(path.resolve(__dirname));
+const extraBlockList = [
+  '.cache',
+  '.playwright-cli',
+  'android',
+  'src-tauri',
+  'backups',
+  'dist',
+  'worker',
+  'functions',
+  'ml',
+].map((dir) => new RegExp(`^${projectRootPattern}[/\\\\]${escapeRegex(dir)}(?:[/\\\\].*)?$`));
+
+const existingBlockList = config.resolver?.blockList;
+const normalizedExisting = Array.isArray(existingBlockList)
+  ? existingBlockList
+  : existingBlockList
+    ? [existingBlockList]
+    : [];
+
+config.resolver = {
+  ...config.resolver,
+  blockList: [...normalizedExisting, ...extraBlockList],
+};
+
 module.exports = config;

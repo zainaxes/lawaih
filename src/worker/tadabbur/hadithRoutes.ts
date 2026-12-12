@@ -745,12 +745,60 @@ export async function handleHadithEntryById(
     return tadabburError(request, env, 404, 'ENTRY_NOT_FOUND', 'Hadith entry not found.');
   }
 
+  const [prevRow, nextRow] = await Promise.all([
+    env.TADABBUR_DB.prepare(
+      `SELECT e.id, e.book_slug, e.hadith_number, e.chapter_id, c.chapter_number AS chapter_number
+       FROM hadith_entries e
+       LEFT JOIN hadith_chapters c ON c.id = e.chapter_id
+       WHERE e.verification_status = 'published'
+         AND e.book_slug = ?
+         AND (
+           e.hadith_number_int < ?
+           OR (e.hadith_number_int = ? AND e.hadith_number < ?)
+         )
+       ORDER BY e.hadith_number_int DESC, e.hadith_number DESC
+       LIMIT 1`
+    )
+      .bind(row.book_slug, row.hadith_number_int, row.hadith_number_int, row.hadith_number)
+      .first<Record<string, unknown>>(),
+    env.TADABBUR_DB.prepare(
+      `SELECT e.id, e.book_slug, e.hadith_number, e.chapter_id, c.chapter_number AS chapter_number
+       FROM hadith_entries e
+       LEFT JOIN hadith_chapters c ON c.id = e.chapter_id
+       WHERE e.verification_status = 'published'
+         AND e.book_slug = ?
+         AND (
+           e.hadith_number_int > ?
+           OR (e.hadith_number_int = ? AND e.hadith_number > ?)
+         )
+       ORDER BY e.hadith_number_int ASC, e.hadith_number ASC
+       LIMIT 1`
+    )
+      .bind(row.book_slug, row.hadith_number_int, row.hadith_number_int, row.hadith_number)
+      .first<Record<string, unknown>>(),
+  ]);
+
+  const toNeighbor = (r: Record<string, unknown> | null) =>
+    r
+      ? {
+          id: String(r.id),
+          book_slug: String(r.book_slug),
+          hadith_number: String(r.hadith_number),
+          chapter_id: r.chapter_id ? String(r.chapter_id) : null,
+          chapter_number: typeof r.chapter_number === 'number' ? r.chapter_number : null,
+        }
+      : null;
+
   return tadabburJson(
     request,
     env,
     {
       ok: true,
       entry: hydrateHadithEntry(row),
+      neighbors: {
+        prev: toNeighbor(prevRow),
+        next: toNeighbor(nextRow),
+      },
     },
     { cacheControl: 'public, max-age=300' }
   );

@@ -85,7 +85,7 @@ export const NamesShellInner: React.FC<NamesShellProps> = ({
   const [selectedEntry, setSelectedEntry] = useState<NameEntry | null>(initialSelectedEntry);
   const [shortlistOpen, setShortlistOpen] = useState<boolean>(initialShortlistOpen);
 
-  const store = useNamesStore(storeOptions);
+  const store = useNamesStore({ ...storeOptions, r2BaseUrl });
   const isUrdu = lang === 'ur';
 
   const switchTab = (nextTab: NamesShellTab) => {
@@ -179,6 +179,52 @@ export const NamesShellInner: React.FC<NamesShellProps> = ({
           );
         })}
       </nav>
+
+      {/* Explicit Degraded / Offline Notice with Retry */}
+      {store.isDegraded && (
+        <div
+          role="status"
+          data-testid="names-degraded-banner"
+          style={{
+            margin: '10px 16px 0',
+            padding: '10px 14px',
+            borderRadius: 10,
+            border: '1px solid rgba(245, 158, 11, 0.35)',
+            backgroundColor: 'rgba(245, 158, 11, 0.12)',
+            color: '#FDE68A',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+            fontSize: 12.5,
+          }}
+        >
+          <span>
+            {store.degradedMessage} — Showing {store.coreEntries.length.toLocaleString()} cached{' '}
+            {store.corePackSource === 'r2_synced' ? 'R2 core' : 'offline preview'} names.
+          </span>
+          <button
+            type="button"
+            data-testid="names-degraded-retry"
+            onClick={store.retrySync}
+            style={{
+              height: 30,
+              padding: '0 12px',
+              borderRadius: 7,
+              border: '1px solid rgba(253, 230, 138, 0.45)',
+              backgroundColor: 'transparent',
+              color: 'inherit',
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Main Active Workspace */}
       <main className="nm-body">

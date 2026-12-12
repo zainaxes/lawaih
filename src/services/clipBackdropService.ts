@@ -336,8 +336,59 @@ export function isBackdropDataSaverActive(): boolean {
 export interface ResolvedBackdrop {
   scene: BackdropSceneKey;
   item: BackdropLoopItem | null;
+  backdropType: 'video' | 'image';
   posterOnly: boolean;
   isMinimal: boolean;
+}
+
+const prefetchedBackdropUrls = new Set<string>();
+
+/**
+ * Silently preloads the backdrop asset (poster image or video metadata) for upcoming clips (N+1 / N+2).
+ */
+export function prefetchClipBackdropAsset(
+  resolved: ResolvedBackdrop | null | undefined,
+  tier: BackdropQualityTier = 'medium'
+): void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !resolved || !resolved.item) return;
+  const posterUrl = resolved.item.posterUrl;
+  if (posterUrl && !prefetchedBackdropUrls.has(posterUrl)) {
+    prefetchedBackdropUrls.add(posterUrl);
+    try {
+      const img = new window.Image();
+      img.decoding = 'async';
+      img.src = posterUrl;
+    } catch {
+      // ignore prefetch error
+    }
+  }
+  if (!resolved.posterOnly && resolved.backdropType === 'video') {
+    const videoUrl = resolveBackdropVideoUrl(resolved.item, tier);
+    if (videoUrl && !prefetchedBackdropUrls.has(videoUrl)) {
+      prefetchedBackdropUrls.add(videoUrl);
+      try {
+        const link = document.createElement('link');
+        link.rel = 'prefetch';
+        link.as = 'video';
+        link.href = videoUrl;
+        document.head.appendChild(link);
+      } catch {
+        // ignore prefetch error
+      }
+    }
+  }
+}
+
+function sceneFromBackdropId(backdropId?: string | null): BackdropSceneKey | null {
+  const id = String(backdropId || '').toLowerCase();
+  if (!id) return null;
+  if (id.includes('madinah')) return 'madinah';
+  if (id.includes('makkah')) return 'makkah';
+  if (id.includes('mosque')) return 'mosque';
+  if (id.includes('nature')) return 'nature';
+  if (id.includes('rain')) return 'rain';
+  if (id.includes('night')) return 'night';
+  return null;
 }
 
 export function resolveClipBackdrop(params: {
@@ -346,21 +397,26 @@ export function resolveClipBackdrop(params: {
   selection: BackdropSelection;
   manifest: BackdropManifest | null;
   prevLoopUrl?: string | null;
+  backdropType?: 'video' | 'image' | null;
+  backdropId?: string | null;
 }): ResolvedBackdrop {
-  const { clipId, categorySlug, selection, manifest, prevLoopUrl } = params;
+  const { clipId, categorySlug, selection, manifest, prevLoopUrl, backdropType, backdropId } = params;
   const reducedMotion = prefersReducedMotion();
   const dataSaver = isBackdropDataSaverActive();
-  const posterOnly = reducedMotion || dataSaver;
+  const forcePoster = reducedMotion || dataSaver || backdropType === 'image';
 
   if (selection === 'minimal') {
-    return { scene: 'minimal', item: null, posterOnly: false, isMinimal: true };
+    return { scene: 'minimal', item: null, backdropType: 'image', posterOnly: true, isMinimal: true };
   }
 
   const m = manifest || FALLBACK_POSTER_MANIFEST;
+  const hintedScene = selection === 'auto' ? sceneFromBackdropId(backdropId) : null;
   const targetKeys: BackdropSceneKey[] =
-    selection === 'auto'
-      ? getAutoScenePoolForCategory(categorySlug)
-      : [selection];
+    selection !== 'auto'
+      ? [selection]
+      : hintedScene
+        ? [hintedScene, ...getAutoScenePoolForCategory(categorySlug).filter((s) => s !== hintedScene)]
+        : getAutoScenePoolForCategory(categorySlug);
 
   const poolWithScene: Array<{ scene: BackdropSceneKey; item: BackdropLoopItem }> = [];
   for (const key of targetKeys) {
@@ -371,7 +427,6 @@ export function resolveClipBackdrop(params: {
     }
   }
 
-  // Fallback to any non-empty scene in manifest if requested scene is empty
   if (poolWithScene.length === 0) {
     const fallbackOrder: BackdropSceneKey[] = ['madinah', 'makkah', 'mosque', 'nature', 'rain', 'night'];
     for (const key of fallbackOrder) {
@@ -386,12 +441,14 @@ export function resolveClipBackdrop(params: {
     return {
       scene: targetKeys[0] || 'minimal',
       item: null,
-      posterOnly: false,
+      backdropType: 'image',
+      posterOnly: true,
       isMinimal: true,
     };
   }
 
-  const idx = hashClipKey(clipId || 'lawaih') % poolWithScene.length;
+  const seed = backdropId ? `${clipId}:${backdropId}` : clipId || 'lawaih';
+  const idx = hashClipKey(seed) % poolWithScene.length;
   let picked = poolWithScene[idx];
   const getItemKey = (item: BackdropLoopItem) => item.url || item.posterUrl;
   if (poolWithScene.length > 1 && prevLoopUrl && getItemKey(picked.item) === prevLoopUrl) {
@@ -401,17 +458,21 @@ export function resolveClipBackdrop(params: {
   const hasVideoUrl = Boolean(
     picked.item.url || picked.item.urls?.low || picked.item.urls?.medium || picked.item.urls?.high
   );
+  const resolvedType: 'video' | 'image' =
+    !forcePoster && hasVideoUrl && backdropType !== 'image' ? 'video' : 'image';
+
   return {
     scene: picked.scene,
     item: picked.item,
-    posterOnly: posterOnly || !hasVideoUrl,
+    backdropType: resolvedType,
+    posterOnly: resolvedType === 'image',
     isMinimal: false,
   };
 }
 
 /**
  * Snap [clipStartSec, clipEndSec] to nearest complete lyric line boundaries
- * (never cutting mid-word), capping highlight duration to 15s–35s.
+ * (never cutting mid-word), preserving the ~45s (38s–50s) virtual clip window.
  */
 export function snapClipWindowToLyricLines(
   rawStartSec: number,
@@ -419,7 +480,8 @@ export function snapClipWindowToLyricLines(
   lines?: SyncedLyricLine[] | null
 ): { startSec: number; endSec: number } {
   const baseStart = Math.max(0, Number(rawStartSec) || 0);
-  const baseDur = Math.max(15, Math.min(35, (Number(rawEndSec) || baseStart + 25) - baseStart));
+  const rawSpan = (Number(rawEndSec) || baseStart + 45) - baseStart;
+  const baseDur = Math.max(12, Math.min(57, rawSpan));
   const baseEnd = baseStart + baseDur;
 
   if (!lines || lines.length === 0) {
@@ -437,13 +499,13 @@ export function snapClipWindowToLyricLines(
     }
   }
 
-  if (bestStartDist > 8) {
+  if (bestStartDist > 5) {
     return { startSec: baseStart, endSec: baseEnd };
   }
 
   const snappedStart = Math.max(0, Number(lines[startIdx].start) || 0);
-  const minEnd = snappedStart + 15;
-  const maxEnd = snappedStart + 35;
+  const minEnd = snappedStart + 38;
+  const maxEnd = snappedStart + 50;
 
   let chosenEnd = Math.max(minEnd, Math.min(maxEnd, baseEnd));
   for (let j = startIdx; j < lines.length; j += 1) {
@@ -463,6 +525,6 @@ export function snapClipWindowToLyricLines(
 
   return {
     startSec: snappedStart,
-    endSec: Math.max(snappedStart + 15, Math.min(snappedStart + 35, chosenEnd)),
+    endSec: Math.max(snappedStart + 12, Math.min(snappedStart + 57, chosenEnd)),
   };
 }

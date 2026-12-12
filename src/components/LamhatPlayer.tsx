@@ -26,6 +26,7 @@ import {
   ResolvedBackdrop,
   fetchBackdropManifest,
   getCachedBackdropManifest,
+  prefetchClipBackdropAsset,
   prefersReducedMotion,
   resolveBackdropVideoUrl,
   resolveClipBackdrop,
@@ -57,6 +58,12 @@ import {
   type ExportJob,
 } from '../lib/backgroundExportQueue';
 import { buildShortShareMeta, formatShortClipTitle } from '../utils/clipTitleFormat';
+import { useSmartClipBuffering, type SmartBufferSnapshot } from '../hooks/useSmartClipBuffering';
+import {
+  filterWordsToClipWindow,
+  resolveFullTrackCtaLabel,
+  stripTimestampsFromTitle,
+} from '../../shared/virtualClipsEngine';
 
 interface LamhatPlayerProps {
   seedTrackId?: string;
@@ -771,6 +778,7 @@ interface ClipSlideProps {
   lyrics?: LyricsPayload;
   translationLang: string;
   isLiked: boolean;
+  isSaved: boolean;
   likeCount: number;
   windowStartSec: number;
   windowEndSec: number;
@@ -780,6 +788,8 @@ interface ClipSlideProps {
   onClickStage: (e: React.MouseEvent<HTMLDivElement>) => void;
   onUnmuteTap: () => void;
   onToggleLike: (clip: LamhatClip) => void;
+  onToggleSave: (clip: LamhatClip) => void;
+  onToggleMute: () => void;
   onShare: (clip: LamhatClip) => void;
   onOpenBackdropMenu: () => void;
   onOpenTranslateMenu: () => void;
@@ -787,10 +797,10 @@ interface ClipSlideProps {
   onListenFullTrack: (clip: LamhatClip) => void;
   onOpenCreator: (clip: LamhatClip) => void;
   onScrub: (clip: LamhatClip, frac: number) => void;
-  isBuffering: boolean;
-  streamFailed: boolean;
+  bufferState: SmartBufferSnapshot;
   backdropStallEpoch: number;
   onRetryStream: () => void;
+  onJumpNextClip: () => void;
   onNativeVideoRef: (el: HTMLVideoElement | null) => void;
   onNativeTimeTick: (curSec: number, durSec: number) => void;
   onNativeAutoplayBlocked: () => void;
@@ -814,6 +824,7 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
     lyrics,
     translationLang,
     isLiked,
+    isSaved,
     likeCount,
     windowStartSec,
     windowEndSec,
@@ -823,17 +834,15 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
     onClickStage,
     onUnmuteTap,
     onToggleLike,
+    onToggleSave,
+    onToggleMute,
     onShare,
-    onOpenBackdropMenu,
-    onOpenTranslateMenu,
-    onOpenMoreMenu,
     onListenFullTrack,
-    onOpenCreator,
     onScrub,
-    isBuffering,
-    streamFailed,
+    bufferState,
     backdropStallEpoch,
     onRetryStream,
+    onJumpNextClip,
     onNativeVideoRef,
     onNativeTimeTick,
     onNativeAutoplayBlocked,
@@ -841,42 +850,51 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
   }) => {
     const shouldHydrateVideo = isActive || isNextSlide;
     const isNativeClip = clip.clip_source === 'native_clip';
-    // Restrict coverUri strictly to native video clips so virtual audio clips NEVER flash track cover art
     const coverUri = isNativeClip ? toDisplayImageUri(clip.video_poster_url) : '';
+
+    const strictWindowLyrics = useMemo<LyricsPayload | undefined>(() => {
+      if (!lyrics || !Array.isArray(lyrics.lines) || lyrics.lines.length === 0) return lyrics;
+      const filtered = filterWordsToClipWindow(
+        lyrics.lines.map((ln) => ({
+          ...ln,
+          start_sec: Number(ln.start) || 0,
+          end_sec: Number(ln.end) || (Number(ln.start) || 0) + 3,
+        })),
+        windowStartSec,
+        windowEndSec
+      ).map((ln) => ({
+        ...ln,
+        start: ln.start_sec,
+        end: ln.end_sec,
+      }));
+      return { ...lyrics, lines: filtered as SyncedLyricLine[] };
+    }, [lyrics, windowStartSec, windowEndSec]);
 
     const hasReliableLyrics = useMemo(
       () =>
         !isNativeClip &&
         hasReliableSyncedLyricsForWindow(
-          lyrics,
+          strictWindowLyrics,
           windowStartSec,
           windowEndSec,
           clip.duration_sec
         ),
-      [isNativeClip, lyrics, windowStartSec, windowEndSec, clip.duration_sec]
+      [isNativeClip, strictWindowLyrics, windowStartSec, windowEndSec, clip.duration_sec]
     );
 
     const lyricsContainerRef = useRef<HTMLDivElement | null>(null);
     const scrubberFillRef = useRef<HTMLDivElement | null>(null);
     const draggingScrubRef = useRef(false);
-    const [scrubbingLabel, setScrubbingLabel] = useState<string | null>(null);
     const [activeLineIdx, setActiveLineIdx] = useState<number>(() =>
-      hasReliableLyrics ? findActiveLyricLineIndex(lyrics, windowStartSec) : -1
+      hasReliableLyrics ? findActiveLyricLineIndex(strictWindowLyrics, windowStartSec) : -1
     );
-
-    const formatScrubTime = (sec: number) => {
-      const s = Math.max(0, Math.floor(sec));
-      const m = Math.floor(s / 60);
-      const r = s % 60;
-      return `${m}:${r < 10 ? '0' : ''}${r}`;
-    };
 
     // 60fps requestAnimationFrame word highlight + ref-driven scrubber fill (zero React re-renders)
     useEffect(() => {
       if (!isActive) {
         if (scrubberFillRef.current) scrubberFillRef.current.style.width = '0%';
         setActiveLineIdx(
-          hasReliableLyrics ? findActiveLyricLineIndex(lyrics, windowStartSec) : -1
+          hasReliableLyrics ? findActiveLyricLineIndex(strictWindowLyrics, windowStartSec) : -1
         );
         return;
       }
@@ -899,8 +917,8 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
           scrubberFillRef.current.style.width = `${pct.toFixed(2)}%`;
         }
 
-        if (hasReliableLyrics && lyrics?.lines?.length) {
-          const nextLine = findActiveLyricLineIndex(lyrics, t);
+        if (hasReliableLyrics && strictWindowLyrics?.lines?.length) {
+          const nextLine = findActiveLyricLineIndex(strictWindowLyrics, t);
           if (nextLine !== lastLine) {
             lastLine = nextLine;
             setActiveLineIdx(nextLine);
@@ -936,7 +954,7 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
       isPlaying,
       isHiddenDoc,
       hasReliableLyrics,
-      lyrics,
+      strictWindowLyrics,
       getMediaTimeSec,
       windowStartSec,
       windowEndSec,
@@ -944,17 +962,17 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
     ]);
 
     const activeLine: SyncedLyricLine | null =
-      hasReliableLyrics && activeLineIdx >= 0 && lyrics?.lines?.[activeLineIdx]
-        ? lyrics.lines[activeLineIdx]
+      hasReliableLyrics && activeLineIdx >= 0 && strictWindowLyrics?.lines?.[activeLineIdx]
+        ? strictWindowLyrics.lines[activeLineIdx]
         : null;
 
     const hasReadyLyrics = hasReliableLyrics && Boolean(activeLine);
 
     const primaryText = activeLine?.text || '';
     const primaryScriptClass = detectScriptClass(
-      lyrics?.script,
-      lyrics?.language,
-      lyrics?.is_rtl,
+      strictWindowLyrics?.script,
+      strictWindowLyrics?.language,
+      strictWindowLyrics?.is_rtl,
       primaryText
     );
     const isUrduPrimary = primaryScriptClass === 'lawaih-script-urdu';
@@ -967,20 +985,24 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
         ? activeLine.tr || activeLine.translationEn || activeLine.translation || ''
         : '';
     const transScriptClass = detectScriptClass(
-      lyrics?.translation_script,
+      strictWindowLyrics?.translation_script,
       translationLang,
-      lyrics?.translation_is_rtl,
+      strictWindowLyrics?.translation_is_rtl,
       translationText
     );
     const isUrduTrans = transScriptClass === 'lawaih-script-urdu';
 
-    const activeLangLabel =
-      translationLang === 'off'
-        ? 'Off'
-        : translationLang.toUpperCase().slice(0, 2);
-
-    const creatorSubtitle = clip.reciter_name || 'Verified Sunni Scholar';
-    const shortDisplayTitle = formatShortClipTitle(clip.title, clip.reciter_name, 52);
+    const cleanDisplayTitle = stripTimestampsFromTitle(
+      formatShortClipTitle(clip.title, clip.reciter_name, 64)
+    );
+    const partNumber = Math.max(1, Number(clip.part_number) || 1);
+    const fullTrackCtaLabel =
+      clip.cta_label ||
+      resolveFullTrackCtaLabel(
+        clip.content_type || clip.category_slug,
+        clip.media_mode || clip.media_type || 'audio',
+        { surahNumber: clip.surah_number ?? null }
+      );
 
     return (
       <section
@@ -1072,6 +1094,7 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                       src={backdrop.item.posterUrl}
                       alt=""
                       aria-hidden="true"
+                      className="lamhat-poster-kenburns"
                       style={{
                         position: 'absolute',
                         inset: 0,
@@ -1094,108 +1117,98 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                 )
               ) : null}
 
-              {/* Subtle Full-Frame Dark Cinema Vignette */}
+              {/* Clean Dark Scrim Gradient for Crisp Contrast */}
               <div
                 aria-hidden="true"
                 style={{
                   position: 'absolute',
                   inset: 0,
-                  background: 'rgba(10, 11, 12, 0.46)',
+                  background:
+                    'linear-gradient(180deg, rgba(12, 18, 18, 0.35) 0%, rgba(10, 14, 14, 0.44) 55%, rgba(10, 14, 14, 0.85) 100%)',
                   pointerEvents: 'none',
                 }}
               />
             </>
           )}
 
-          {/* Subtle 2px Ceramic Teal top buffering bar during slow seeks/stalls */}
-          {isActive && isBuffering && !streamFailed ? (
-            <div
-              aria-hidden="true"
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 2,
-                backgroundColor: 'rgba(52, 136, 136, 0.22)',
-                overflow: 'hidden',
-                zIndex: Z_LOCAL.CONTENT_RAISED + 2,
-                pointerEvents: 'none',
-              }}
-            >
-              <div className="lamhat-buffer-bar" />
-            </div>
-          ) : null}
-
-          {/* Inline Retry Stream overlay if consecutive-skip circuit breaker trips */}
-          {isActive && streamFailed ? (
+          {/* Smart Progressive Buffering Overlay (>1.0s backup only — zero flash on fast loads) */}
+          {isActive && bufferState.visible && bufferState.message ? (
             <div
               onClick={(e) => e.stopPropagation()}
+              className={`tafarrus-buffer-overlay${bufferState.fadingOut ? ' fading-out' : ''}`}
               style={{
                 position: 'absolute',
                 inset: 0,
                 display: 'flex',
+                flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
+                gap: 14,
+                padding: '0 28px',
                 zIndex: Z_LOCAL.CONTENT_RAISED + 3,
-                pointerEvents: 'none',
+                pointerEvents: bufferState.showRecoveryActions ? 'auto' : 'none',
               }}
             >
-              <div
-                style={{
-                  pointerEvents: 'auto',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 10,
-                  padding: '16px 22px',
-                  borderRadius: 14,
-                  backgroundColor: 'rgba(20, 20, 22, 0.9)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  boxShadow: '0 16px 40px rgba(0, 0, 0, 0.6)',
-                }}
-              >
-                <span style={{ fontSize: 13, fontWeight: 600, color: '#E5E5E7' }}>
-                  Audio stream temporarily unavailable
-                </span>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRetryStream();
-                  }}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span className="tafarrus-buffer-dot" />
+                <span
                   style={{
-                    height: 34,
-                    padding: '0 18px',
-                    borderRadius: 9999,
-                    border: 'none',
-                    backgroundColor: '#348888',
-                    color: '#FFFFFF',
-                    fontSize: 13,
-                    fontWeight: 700,
-                    cursor: 'pointer',
+                    fontSize: 13.5,
+                    fontWeight: 500,
+                    color: 'rgba(255, 255, 255, 0.88)',
+                    letterSpacing: '0.01em',
+                    textShadow: '0 2px 12px rgba(0, 0, 0, 0.78)',
                   }}
                 >
-                  Retry Stream
-                </button>
+                  {bufferState.message}
+                </span>
               </div>
+
+              {bufferState.showRecoveryActions ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRetryStream();
+                    }}
+                    style={{
+                      minHeight: 40,
+                      padding: '6px 16px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(52, 136, 136, 0.55)',
+                      backgroundColor: 'transparent',
+                      color: '#FFFFFF',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Retry
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onJumpNextClip();
+                    }}
+                    style={{
+                      minHeight: 40,
+                      padding: '6px 14px',
+                      border: 'none',
+                      backgroundColor: 'transparent',
+                      color: 'rgba(255, 255, 255, 0.78)',
+                      fontSize: 13,
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Next Clip
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : null}
-
-          {/* Soft bottom-only scrim (<= 22% height) */}
-          <div
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: '22%',
-              background:
-                'linear-gradient(180deg, rgba(10,11,12,0) 0%, rgba(10,11,12,0.82) 100%)',
-              pointerEvents: 'none',
-            }}
-          />
 
           {/* ================= MODE B: MICRO-BRANDING + SAFE-ZONE LYRICS ================= */}
           {!isNativeClip ? (
@@ -1472,30 +1485,43 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
               pointerEvents: cleanView ? 'none' : 'auto',
             }}
           >
-            {/* Bottom-Left 2-Line Metadata + Listen Full Track (virtual_extract only) */}
+            {/* Bottom-Left ONLY: Part N + Clean 1-2 Line Title + Understated Dynamic CTA */}
             <div
               onClick={(e) => e.stopPropagation()}
               data-clips-lower-third="1"
               style={{
                 position: 'absolute',
-                left: 16,
-                right: 76,
+                left: 18,
+                right: 78,
                 bottom: isDesktop ? 22 : 'calc(22px + env(safe-area-inset-bottom, 0px))',
                 zIndex: Z_LOCAL.CHROME,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'flex-start',
-                gap: 6,
+                gap: 4,
               }}
             >
+              <span
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  letterSpacing: '0.07em',
+                  textTransform: 'uppercase',
+                  color: 'rgba(255, 255, 255, 0.72)',
+                  textShadow: '0 1px 8px rgba(0, 0, 0, 0.75)',
+                }}
+              >
+                Part {partNumber}
+              </span>
+
               <div
                 dir="auto"
                 style={{
                   color: '#FFFFFF',
-                  fontSize: 15,
+                  fontSize: 17,
                   fontWeight: 700,
-                  lineHeight: 1.28,
-                  textShadow: '0 1px 10px rgba(0, 0, 0, 0.8)',
+                  lineHeight: 1.25,
+                  textShadow: '0 2px 12px rgba(0, 0, 0, 0.8)',
                   display: '-webkit-box',
                   WebkitLineClamp: 2,
                   WebkitBoxOrient: 'vertical',
@@ -1503,72 +1529,47 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                   maxWidth: '100%',
                 }}
               >
-                {shortDisplayTitle}
+                {cleanDisplayTitle}
               </div>
 
               <button
                 type="button"
-                onClick={() => onOpenCreator(clip)}
+                onClick={() => onListenFullTrack(clip)}
                 style={{
-                  background: 'transparent',
+                  marginTop: 4,
+                  minHeight: 34,
+                  padding: '2px 0',
                   border: 'none',
-                  padding: 0,
-                  margin: 0,
-                  color: 'rgba(229, 229, 231, 0.84)',
-                  fontSize: 12.5,
-                  fontWeight: 500,
-                  textShadow: '0 1px 8px rgba(0, 0, 0, 0.8)',
+                  background: 'transparent',
+                  color: '#6AC4C4',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  letterSpacing: '0.01em',
                   cursor: 'pointer',
-                  textAlign: 'left',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  maxWidth: '100%',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  textShadow: '0 1px 10px rgba(0, 0, 0, 0.8)',
                 }}
               >
-                {creatorSubtitle}
+                <span>{fullTrackCtaLabel}</span>
+                <Ionicons name="arrow-forward" size={13} color="#6AC4C4" />
               </button>
-
-              {!isNativeClip ? (
-                <button
-                  type="button"
-                  onClick={() => onListenFullTrack(clip)}
-                  style={{
-                    marginTop: 2,
-                    height: 28,
-                    padding: '0 12px',
-                    borderRadius: 9999,
-                    border: '1px solid rgba(255, 255, 255, 0.16)',
-                    backgroundColor: 'rgba(20, 20, 22, 0.72)',
-                    backdropFilter: 'blur(10px)',
-                    color: '#FFFFFF',
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                  }}
-                >
-                  <Ionicons name="musical-notes-outline" size={13} color="#348888" />
-                  <span>Listen Full Track</span>
-                </button>
-              ) : null}
             </div>
 
-            {/* Right Action Rail (Monochrome Icons + Translucent Backdrop & Translate Pills for Virtual) */}
+            {/* Right Rail ONLY: Ultra-minimal thin-stroke icons (>=44x44px hitboxes, zero circular containers) */}
             <div
               onClick={(e) => e.stopPropagation()}
               data-clips-action-rail="1"
               style={{
                 position: 'absolute',
-                right: 12,
+                right: 10,
                 bottom: isDesktop ? 22 : 'calc(22px + env(safe-area-inset-bottom, 0px))',
                 zIndex: Z_LOCAL.CHROME,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                gap: 14,
+                gap: 8,
               }}
             >
               <button
@@ -1576,9 +1577,12 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                 aria-label="Like clip"
                 onClick={() => onToggleLike(clip)}
                 style={{
+                  minWidth: 44,
+                  minHeight: 44,
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
+                  justifyContent: 'center',
                   gap: 2,
                   background: 'transparent',
                   border: 'none',
@@ -1590,12 +1594,39 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
               >
                 <Ionicons
                   name={isLiked ? 'heart' : 'heart-outline'}
-                  size={25}
+                  size={24}
                   color={isLiked ? '#348888' : '#FFFFFF'}
                 />
-                <span style={{ ...TABULAR_NUMS_STYLE, fontSize: 11, fontWeight: 600 }}>
-                  {formatCompactCount(likeCount)}
-                </span>
+                {likeCount > 0 ? (
+                  <span style={{ ...TABULAR_NUMS_STYLE, fontSize: 11, fontWeight: 600 }}>
+                    {formatCompactCount(likeCount)}
+                  </span>
+                ) : null}
+              </button>
+
+              <button
+                type="button"
+                aria-label={isSaved ? 'Remove saved clip' : 'Save clip'}
+                onClick={() => onToggleSave(clip)}
+                style={{
+                  minWidth: 44,
+                  minHeight: 44,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background: 'transparent',
+                  border: 'none',
+                  color: isSaved ? '#348888' : '#FFFFFF',
+                  cursor: 'pointer',
+                  padding: 0,
+                  filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.75))',
+                }}
+              >
+                <Ionicons
+                  name={isSaved ? 'bookmark' : 'bookmark-outline'}
+                  size={23}
+                  color={isSaved ? '#348888' : '#FFFFFF'}
+                />
               </button>
 
               <button
@@ -1603,10 +1634,11 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                 aria-label="Share clip"
                 onClick={() => onShare(clip)}
                 style={{
+                  minWidth: 44,
+                  minHeight: 44,
                   display: 'flex',
-                  flexDirection: 'column',
                   alignItems: 'center',
-                  gap: 2,
+                  justifyContent: 'center',
                   background: 'transparent',
                   border: 'none',
                   color: '#FFFFFF',
@@ -1616,47 +1648,18 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                 }}
               >
                 <Ionicons name="share-social-outline" size={23} color="#FFFFFF" />
-                <span style={{ fontSize: 10.5, fontWeight: 600 }}>Share</span>
               </button>
-
-              {!isNativeClip ? (
-                <button
-                  type="button"
-                  aria-label="Translation language"
-                  onClick={onOpenTranslateMenu}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 2,
-                    minWidth: 44,
-                    minHeight: 44,
-                    background: 'transparent',
-                    border: 'none',
-                    padding: 0,
-                    color: '#FFFFFF',
-                    cursor: 'pointer',
-                    filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.75))',
-                  }}
-                >
-                  <Ionicons name="language-outline" size={22} color="#FFFFFF" />
-                  <span style={{ ...TABULAR_NUMS_STYLE, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em' }}>
-                    {activeLangLabel}
-                  </span>
-                </button>
-              ) : null}
 
               <button
                 type="button"
-                aria-label="More clip options"
-                onClick={() => onOpenMoreMenu(clip)}
+                aria-label={isMuted ? 'Unmute clip' : 'Mute clip'}
+                onClick={onToggleMute}
                 style={{
+                  minWidth: 44,
+                  minHeight: 44,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  minWidth: 44,
-                  minHeight: 44,
                   background: 'transparent',
                   border: 'none',
                   color: '#FFFFFF',
@@ -1665,35 +1668,15 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                   filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.75))',
                 }}
               >
-                <Ionicons name="ellipsis-vertical" size={21} color="#FFFFFF" />
+                <Ionicons
+                  name={isMuted ? 'volume-mute-outline' : 'volume-medium-outline'}
+                  size={23}
+                  color="#FFFFFF"
+                />
               </button>
             </div>
 
-            {/* Interactive Scrubber Floating Timestamp Pill */}
-            {scrubbingLabel ? (
-              <div
-                style={{
-                  position: 'absolute',
-                  left: '50%',
-                  bottom: isDesktop ? 22 : 'calc(22px + env(safe-area-inset-bottom, 0px))',
-                  transform: 'translateX(-50%)',
-                  zIndex: Z_LOCAL.CHROME,
-                  padding: '4px 10px',
-                  borderRadius: 9999,
-                  backgroundColor: 'rgba(14, 15, 17, 0.9)',
-                  border: '1px solid rgba(52, 136, 136, 0.45)',
-                  color: '#E5E5E7',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  pointerEvents: 'none',
-                  ...TABULAR_NUMS_STYLE,
-                }}
-              >
-                {scrubbingLabel}
-              </div>
-            ) : null}
-
-            {/* Razor-Thin 2px -> 6px Ceramic-Teal Interactive Progress Scrubber */}
+            {/* Hairline 2px Progress Bar (zero numbers or timestamps) */}
             <div
               className="lawaih-clip-scrubber"
               onClick={(e) => e.stopPropagation()}
@@ -1705,10 +1688,6 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                 if (rect.width > 0) {
                   const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
                   if (scrubberFillRef.current) scrubberFillRef.current.style.width = `${(frac * 100).toFixed(2)}%`;
-                  const totalSpan = isNativeClip
-                    ? Math.max(1, clip.duration_sec || 30)
-                    : Math.max(1, windowEndSec - windowStartSec);
-                  setScrubbingLabel(`${formatScrubTime(frac * totalSpan)} / ${formatScrubTime(totalSpan)}`);
                   onScrub(clip, frac);
                 }
               }}
@@ -1718,16 +1697,11 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                 if (rect.width > 0) {
                   const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
                   if (scrubberFillRef.current) scrubberFillRef.current.style.width = `${(frac * 100).toFixed(2)}%`;
-                  const totalSpan = isNativeClip
-                    ? Math.max(1, clip.duration_sec || 30)
-                    : Math.max(1, windowEndSec - windowStartSec);
-                  setScrubbingLabel(`${formatScrubTime(frac * totalSpan)} / ${formatScrubTime(totalSpan)}`);
                   onScrub(clip, frac);
                 }
               }}
               onPointerUp={(e) => {
                 draggingScrubRef.current = false;
-                setScrubbingLabel(null);
                 try {
                   (e.currentTarget as HTMLDivElement).releasePointerCapture(e.pointerId);
                 } catch {
@@ -1736,7 +1710,6 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
               }}
               onPointerCancel={() => {
                 draggingScrubRef.current = false;
-                setScrubbingLabel(null);
               }}
               style={{
                 position: 'absolute',
@@ -1882,8 +1855,19 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
   const nativeVideoRef = useRef<HTMLVideoElement | null>(null);
   const seenClipIdsRef = useRef<Set<string>>(new Set());
   const cursorRef = useRef<number>(0);
+  const cursorRkRef = useRef<number | null>(null);
   const prefetchingRef = useRef<boolean>(false);
-  const categoryFeedCacheRef = useRef<Map<string, { clips: LamhatClip[]; nextCursor: number }>>(new Map());
+  const [savedClipIds, setSavedClipIds] = useState<Set<string>>(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return new Set();
+    try {
+      const raw = window.localStorage.getItem('tafarrus_saved_virtual_clips_v1');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+  const categoryFeedCacheRef = useRef<Map<string, { clips: LamhatClip[]; nextCursor: number; nextCursorRk?: number }>>(new Map());
   const activeClipStartWallRef = useRef<number>(Date.now());
   const watchAccumSecRef = useRef<number>(0);
   const lastTimeUpdateWallRef = useRef<number>(Date.now());
@@ -1912,6 +1896,45 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
   const likedSet = useMemo(() => new Set(likedTrackIds), [likedTrackIds]);
   const activeClip = clips[activeIndex] || null;
   activeClipRef.current = activeClip;
+
+  const activeBufferState = useSmartClipBuffering(
+    activeClip ? `${activeClip.clip_id || activeClip.track_id}::${streamRetryNonce}` : null,
+    isBuffering,
+    isPaused,
+    Boolean(activeClip && streamFailedClipKey === (activeClip.clip_id || activeClip.track_id))
+  );
+
+  const handleToggleSave = useCallback(
+    (clip: LamhatClip) => {
+      const cid = clip.clip_id || clip.track_id;
+      setSavedClipIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(cid)) {
+          next.delete(cid);
+          showToast('Removed from saved clips');
+        } else {
+          next.add(cid);
+          showToast('Saved clip');
+        }
+        try {
+          if (Platform.OS === 'web' && typeof window !== 'undefined') {
+            window.localStorage.setItem(
+              'tafarrus_saved_virtual_clips_v1',
+              JSON.stringify(Array.from(next).slice(-400))
+            );
+          }
+        } catch {
+          // ignore storage errors
+        }
+        return next;
+      });
+    },
+    [showToast]
+  );
+
+  const handleToggleMute = useCallback(() => {
+    setIsMuted((prev) => !prev);
+  }, []);
 
   // Fetch curated 9:16 R2 backdrop manifest once
   useEffect(() => {
@@ -2008,12 +2031,15 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     setActiveIndex(0);
     activeIndexRef.current = 0;
     cursorRef.current = 0;
+    cursorRkRef.current = null;
     prefetchingRef.current = false;
     seenClipIdsRef.current.clear();
 
     fetchClipsFeedPage({
       category: activeMood || undefined,
       cursor: 0,
+      cursorRk: null,
+      recentSources: [],
       seedTrackId: activeMood ? undefined : seedTrackId,
       seed: refreshSeed,
       preferredScholars: onboarding.scholarIds,
@@ -2024,11 +2050,13 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
       .then((page) => {
         if (!alive) return;
         cursorRef.current = page.nextCursor;
+        if (typeof page.nextCursorRk === 'number') cursorRkRef.current = page.nextCursorRk;
         page.clips.forEach((c) => seenClipIdsRef.current.add(c.clip_id || c.track_id));
         if (!seedTrackId && page.clips.length > 0) {
           categoryFeedCacheRef.current.set(cacheKey, {
             clips: page.clips,
             nextCursor: page.nextCursor,
+            nextCursorRk: page.nextCursorRk,
           });
         }
         setClips(page.clips);
@@ -2045,14 +2073,20 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     };
   }, [activeMood, seedTrackId, refreshSeed, catalog?.tracks, onboarding.scholarIds, onboarding.languages]);
 
-  // Cursor-based infinite prefetch
+  // Indexed random_key cursor pagination + cross-page 5-swipe anti-clumping
   useEffect(() => {
     if (clips.length === 0 || activeIndex < clips.length - 4 || prefetchingRef.current) return;
     let alive = true;
     prefetchingRef.current = true;
+    const recentSources = clips
+      .slice(-5)
+      .map((c) => String(c.source_id || c.source_track_id || c.track_id || ''))
+      .filter(Boolean);
     fetchClipsFeedPage({
       category: activeMood || undefined,
       cursor: cursorRef.current,
+      cursorRk: cursorRkRef.current,
+      recentSources,
       exclude: Array.from(seenClipIdsRef.current),
       seed: refreshSeed,
       preferredScholars: onboarding.scholarIds,
@@ -2063,6 +2097,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
       .then((page) => {
         if (!alive || page.clips.length === 0) return;
         cursorRef.current = page.nextCursor;
+        if (typeof page.nextCursorRk === 'number') cursorRkRef.current = page.nextCursorRk;
         setClips((prev) => {
           const existing = new Set(prev.map((c) => c.clip_id || c.track_id));
           const fresh = page.clips.filter((c) => {
@@ -2357,14 +2392,14 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     };
   }, [activeIndex, clips.length, requestedTransLang]);
 
-  // Compute deterministic resolved backdrops for all loaded slides (skipping immediately previous URL)
+  // Compute deterministic resolved backdrops (~50% video / ~50% image) and silently preload N+1 & N+2
   const resolvedBackdrops = useMemo(() => {
     const out: ResolvedBackdrop[] = [];
     let prevUrl: string | null = null;
     for (let i = 0; i < clips.length; i += 1) {
       const c = clips[i];
       if (c.clip_source === 'native_clip') {
-        out.push({ scene: 'minimal', item: null, posterOnly: false, isMinimal: true });
+        out.push({ scene: 'minimal', item: null, backdropType: 'image', posterOnly: true, isMinimal: true });
         continue;
       }
       const res = resolveClipBackdrop({
@@ -2373,6 +2408,8 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
         selection: backdropSelection,
         manifest: backdropManifest,
         prevLoopUrl: prevUrl,
+        backdropType: c.backdrop_type ?? null,
+        backdropId: c.backdrop_id ?? null,
       });
       const nextKey = res.item?.url || res.item?.posterUrl;
       if (nextKey) prevUrl = nextKey;
@@ -2380,6 +2417,12 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     }
     return out;
   }, [clips, backdropSelection, backdropManifest]);
+
+  useEffect(() => {
+    const tier = selectInitialBackdropTier();
+    prefetchClipBackdropAsset(resolvedBackdrops[activeIndex + 1], tier);
+    prefetchClipBackdropAsset(resolvedBackdrops[activeIndex + 2], tier);
+  }, [activeIndex, resolvedBackdrops]);
 
   // Line-boundary snapped [startSec, endSec] for the active `virtual_extract` clip
   const activeClipWindow = useMemo(() => {
@@ -2789,7 +2832,17 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
         }).catch(() => {});
       }
 
-      if (t >= win.endSec - 0.08) {
+      // Seamless 300ms fade-out at clip boundary -> direct seek to start_sec -> 300ms fade-in
+      if (t >= win.endSec - 0.32 && t < win.endSec - 0.06 && !el.muted) {
+        const remainRatio = Math.max(0, (win.endSec - t) / 0.3);
+        try {
+          el.volume = Math.max(0.05, Math.min(1, remainRatio));
+        } catch {
+          // ignore
+        }
+      }
+
+      if (t >= win.endSec - 0.06) {
         loopCountRef.current += 1;
         try {
           el.currentTime = win.startSec;
@@ -2803,6 +2856,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     el.addEventListener('loadedmetadata', onLoadedMetadata);
     el.addEventListener('seeked', onCanPlayOrSeeked);
     el.addEventListener('canplay', onCanPlayOrSeeked);
+    el.addEventListener('canplaythrough', onCanPlayOrSeeked);
     el.addEventListener('playing', onPlaying);
     el.addEventListener('waiting', onWaitingOrStalled);
     el.addEventListener('stalled', onWaitingOrStalled);
@@ -2819,7 +2873,6 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
     } else {
       setIsBuffering(true);
       startInitialLoadTimer();
-      // Do NOT call el.play() before loadedmetadata + seek to startSec completes (prevents 0:00 audio blip)
       el.load();
     }
 
@@ -2829,6 +2882,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
       el.removeEventListener('loadedmetadata', onLoadedMetadata);
       el.removeEventListener('seeked', onCanPlayOrSeeked);
       el.removeEventListener('canplay', onCanPlayOrSeeked);
+      el.removeEventListener('canplaythrough', onCanPlayOrSeeked);
       el.removeEventListener('playing', onPlaying);
       el.removeEventListener('waiting', onWaitingOrStalled);
       el.removeEventListener('stalled', onWaitingOrStalled);
@@ -3509,19 +3563,16 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                   setRefreshSeed(makeSeed());
                 }}
                 style={{
-                  height: 30,
-                  padding: '0 12px',
-                  borderRadius: 9999,
-                  border: selected
-                    ? '1px solid rgba(52, 136, 136, 0.85)'
-                    : '1px solid rgba(255, 255, 255, 0.14)',
-                  backgroundColor: selected
-                    ? 'rgba(52, 136, 136, 0.24)'
-                    : 'rgba(20, 20, 22, 0.72)',
-                  backdropFilter: 'blur(10px)',
-                  color: selected ? '#6FB3B3' : '#E5E5E7',
-                  fontSize: 12,
-                  fontWeight: 700,
+                  height: 32,
+                  padding: '0 8px',
+                  borderRadius: 0,
+                  border: 'none',
+                  borderBottom: selected ? '2px solid #348888' : '2px solid transparent',
+                  backgroundColor: 'transparent',
+                  color: selected ? '#FFFFFF' : 'rgba(229, 229, 231, 0.65)',
+                  fontSize: 13,
+                  fontWeight: selected ? 700 : 500,
+                  textShadow: '0 1px 8px rgba(0, 0, 0, 0.75)',
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
                   flexShrink: 0,
@@ -3775,10 +3826,19 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                 cleanView={cleanView}
                 autoplayMutedNotice={autoplayMutedNotice}
                 tapPulse={isActiveSlide ? tapPulse : null}
-                backdrop={resolvedBackdrops[idx] || { scene: 'minimal', item: null, posterOnly: false, isMinimal: true }}
+                backdrop={
+                  resolvedBackdrops[idx] || {
+                    scene: 'minimal',
+                    item: null,
+                    backdropType: 'image',
+                    posterOnly: true,
+                    isMinimal: true,
+                  }
+                }
                 lyrics={resolvedSlideLyrics}
                 translationLang={translationLang}
                 isLiked={likedSet.has(clip.track_id)}
+                isSaved={savedClipIds.has(clip.clip_id || clip.track_id)}
                 likeCount={likesByTrackId[clip.track_id] ?? 0}
                 windowStartSec={winStart}
                 windowEndSec={winEnd}
@@ -3788,6 +3848,8 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                 onClickStage={handleStageClick}
                 onUnmuteTap={handleUnmuteTap}
                 onToggleLike={handleToggleLike}
+                onToggleSave={handleToggleSave}
+                onToggleMute={handleToggleMute}
                 onShare={handleShareClip}
                 onOpenBackdropMenu={handleOpenBackdropMenu}
                 onOpenTranslateMenu={handleOpenTranslateMenu}
@@ -3795,12 +3857,14 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                 onListenFullTrack={handleConvertToFullTrack}
                 onOpenCreator={handleOpenCreator}
                 onScrub={handleScrubClip}
-                isBuffering={isActiveSlide && isBuffering}
-                streamFailed={
-                  isActiveSlide && streamFailedClipKey === (clip.clip_id || clip.track_id)
+                bufferState={
+                  isActiveSlide
+                    ? activeBufferState
+                    : { visible: false, fadingOut: false, message: null, stageIndex: 0, showRecoveryActions: false }
                 }
                 backdropStallEpoch={backdropStallEpoch}
                 onRetryStream={handleRetryStream}
+                onJumpNextClip={() => jumpToClip(activeIndex + 1)}
                 onNativeVideoRef={handleNativeVideoRef}
                 onNativeTimeTick={handleNativeTimeTick}
                 onNativeAutoplayBlocked={handleNativeAutoplayBlocked}

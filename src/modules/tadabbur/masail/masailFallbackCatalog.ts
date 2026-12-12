@@ -261,7 +261,7 @@ export const FALLBACK_MASAIL_ENTRIES: ReadonlyArray<MasailEntry> = [
     is_essential: true,
     pdf_ref: {
       pdf_id: 'bahar-e-shariat-en-v1',
-      r2_key: 'tadabbur/books/bahar-e-shariat-en/v1.pdf',
+      r2_key: 'tadabbur/books/bahar-e-shariat-en/vol_01.pdf',
       volume: 1,
       part: 2,
       printed_page: 304,
@@ -302,7 +302,7 @@ export const FALLBACK_MASAIL_ENTRIES: ReadonlyArray<MasailEntry> = [
     is_essential: true,
     pdf_ref: {
       pdf_id: 'bahar-e-shariat-en-v1',
-      r2_key: 'tadabbur/books/bahar-e-shariat-en/v1.pdf',
+      r2_key: 'tadabbur/books/bahar-e-shariat-en/vol_01.pdf',
       volume: 1,
       part: 4,
       printed_page: 708,
@@ -343,7 +343,7 @@ export const FALLBACK_MASAIL_ENTRIES: ReadonlyArray<MasailEntry> = [
     is_essential: true,
     pdf_ref: {
       pdf_id: 'bahar-e-shariat-en-v1',
-      r2_key: 'tadabbur/books/bahar-e-shariat-en/v1.pdf',
+      r2_key: 'tadabbur/books/bahar-e-shariat-en/vol_01.pdf',
       volume: 1,
       part: 5,
       printed_page: 982,
@@ -384,7 +384,7 @@ export const FALLBACK_MASAIL_ENTRIES: ReadonlyArray<MasailEntry> = [
     is_essential: true,
     pdf_ref: {
       pdf_id: 'bahar-e-shariat-en-v1',
-      r2_key: 'tadabbur/books/bahar-e-shariat-en/v1.pdf',
+      r2_key: 'tadabbur/books/bahar-e-shariat-en/vol_01.pdf',
       volume: 1,
       part: 5,
       printed_page: 926,
@@ -425,7 +425,7 @@ export const FALLBACK_MASAIL_ENTRIES: ReadonlyArray<MasailEntry> = [
     is_essential: true,
     pdf_ref: {
       pdf_id: 'bahar-e-shariat-en-v2',
-      r2_key: 'tadabbur/books/bahar-e-shariat-en/v2.pdf',
+      r2_key: 'tadabbur/books/bahar-e-shariat-en/vol_02.pdf',
       volume: 2,
       part: 7,
       printed_page: 18,
@@ -466,7 +466,7 @@ export const FALLBACK_MASAIL_ENTRIES: ReadonlyArray<MasailEntry> = [
     is_essential: true,
     pdf_ref: {
       pdf_id: 'bahar-e-shariat-en-v1',
-      r2_key: 'tadabbur/books/bahar-e-shariat-en/v1.pdf',
+      r2_key: 'tadabbur/books/bahar-e-shariat-en/vol_01.pdf',
       volume: 1,
       part: 2,
       printed_page: 402,
@@ -506,7 +506,7 @@ export const FALLBACK_MASAIL_ENTRIES: ReadonlyArray<MasailEntry> = [
     is_essential: true,
     pdf_ref: {
       pdf_id: 'bahar-e-shariat-en-v2',
-      r2_key: 'tadabbur/books/bahar-e-shariat-en/v2.pdf',
+      r2_key: 'tadabbur/books/bahar-e-shariat-en/vol_02.pdf',
       volume: 2,
       part: 11,
       printed_page: 938,
@@ -547,7 +547,7 @@ export const FALLBACK_MASAIL_ENTRIES: ReadonlyArray<MasailEntry> = [
     is_essential: false,
     pdf_ref: {
       pdf_id: 'qanoon-e-shariat-en-v1',
-      r2_key: 'tadabbur/books/qanoon-e-shariat-en/v1.pdf',
+      r2_key: 'tadabbur/books/qanoon-e-shariat-en/vol_01.pdf',
       volume: 1,
       part: 1,
       printed_page: 172,
@@ -588,7 +588,7 @@ export const FALLBACK_MASAIL_ENTRIES: ReadonlyArray<MasailEntry> = [
     is_essential: true,
     pdf_ref: {
       pdf_id: 'bahar-e-shariat-en-v2',
-      r2_key: 'tadabbur/books/bahar-e-shariat-en/v2.pdf',
+      r2_key: 'tadabbur/books/bahar-e-shariat-en/vol_02.pdf',
       volume: 2,
       part: 11,
       printed_page: 684,

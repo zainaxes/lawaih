@@ -121,6 +121,114 @@ async function teardownActiveSession(drain: boolean): Promise<IdentifyCandidateC
   return latestCandidates;
 }
 
+interface TilawaModelStorage {
+  get(key: string): Promise<Uint8Array | null>;
+  put(key: string, bytes: Uint8Array): Promise<void>;
+  delete(key: string): Promise<void>;
+  keys(): Promise<string[]>;
+}
+
+/**
+ * Wraps browser Cache API (`cacheStorage`) with automatic in-memory fallback so
+ * sandboxed iframes, private browsing, or quota limits (`SecurityError` / `QuotaExceededError`)
+ * never crash the offline recognizer initialization.
+ */
+function createSafeTilawaStorage(cacheName: string): TilawaModelStorage {
+  const memory = new Map<string, Uint8Array>();
+  let cacheDisabled = typeof caches === 'undefined';
+  const primary = cacheDisabled ? null : cacheStorage(cacheName || 'tilawa-models');
+
+  return {
+    async get(key: string): Promise<Uint8Array | null> {
+      const memHit = memory.get(key);
+      if (memHit) return memHit;
+      if (!cacheDisabled && primary) {
+        try {
+          const cached = await primary.get(key);
+          if (cached) {
+            memory.set(key, cached);
+            return cached;
+          }
+        } catch {
+          cacheDisabled = true;
+        }
+      }
+      return null;
+    },
+
+    async put(key: string, bytes: Uint8Array): Promise<void> {
+      memory.set(key, bytes);
+      if (!cacheDisabled && primary) {
+        try {
+          await primary.put(key, bytes);
+        } catch {
+          cacheDisabled = true;
+        }
+      }
+    },
+
+    async delete(key: string): Promise<void> {
+      memory.delete(key);
+      if (!cacheDisabled && primary) {
+        try {
+          await primary.delete(key);
+        } catch {
+          cacheDisabled = true;
+        }
+      }
+    },
+
+    async keys(): Promise<string[]> {
+      if (!cacheDisabled && primary) {
+        try {
+          return await primary.keys();
+        } catch {
+          cacheDisabled = true;
+        }
+      }
+      return Array.from(memory.keys());
+    },
+  };
+}
+
+async function verifyLocalWasmReachable(
+  wasmPaths: string | undefined,
+  signal: AbortSignal
+): Promise<boolean> {
+  if (!wasmPaths) return false;
+  try {
+    const base = wasmPaths.endsWith('/') ? wasmPaths : `${wasmPaths}/`;
+    const res = await fetch(`${base}ort-wasm-simd-threaded.wasm`, {
+      method: 'GET',
+      headers: { Range: 'bytes=0-3' },
+      signal,
+    });
+    if (!res.ok) return false;
+    let header: Uint8Array;
+    if (res.body && typeof res.body.getReader === 'function') {
+      const reader = res.body.getReader();
+      try {
+        const { value } = await reader.read();
+        header = value ?? new Uint8Array(0);
+      } finally {
+        void reader.cancel().catch(() => undefined);
+      }
+    } else {
+      header = new Uint8Array(await res.arrayBuffer());
+    }
+    // Verify genuine WebAssembly magic bytes (`\0asm` = 0x00 0x61 0x73 0x6d), not HTML SPA fallback
+    return (
+      header.byteLength >= 4 &&
+      header[0] === 0x00 &&
+      header[1] === 0x61 &&
+      header[2] === 0x73 &&
+      header[3] === 0x6d
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function ensureTilawaReady(
   config: Extract<IdentifyWorkerInMessage, { type: 'INIT_AND_START' }>['config']
 ): Promise<{ tilawa: Tilawa; fromCache: boolean }> {
@@ -147,15 +255,18 @@ async function ensureTilawaReady(
   let modelWasCached = true;
   let maxFraction = 0;
 
-  const storage =
-    typeof caches !== 'undefined' ? cacheStorage(config.cacheName || 'tilawa-models') : undefined;
+  const storage = createSafeTilawaStorage(config.cacheName || 'tilawa-models');
+  const localWasmOk = await verifyLocalWasmReachable(config.wasmPaths, controller.signal);
+  const effectiveWasmPaths = localWasmOk
+    ? config.wasmPaths
+    : 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
 
   const instance = await createTilawa({
     models: config.models,
     tier: config.tier,
     ...(config.assetBaseUrl ? { assetBase: config.assetBaseUrl } : {}),
-    ...(config.wasmPaths ? { wasmPaths: config.wasmPaths } : {}),
-    ...(storage ? { storage } : {}),
+    ...(effectiveWasmPaths ? { wasmPaths: effectiveWasmPaths } : {}),
+    storage,
     providers: ['wasm'],
     threads: 1,
     telemetry: false,

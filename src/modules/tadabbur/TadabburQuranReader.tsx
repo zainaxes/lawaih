@@ -69,6 +69,18 @@ import { notifyContinueStripUpdated } from './vaults/continueProgressStore';
 import { MushafSelectionBar, MushafStudyModal } from './MushafStudySheet';
 
 import { IdentifyTriggerButton } from './identify/IdentifyQuranModal';
+import {
+  OfflinePacksModal,
+  TranslationPickerModal,
+  ensureThaanaFontLoaded,
+  getScriptContainerProps,
+  getScriptTextStyle,
+  globalQuranLoader,
+  readGlobalQuranReaderPrefs,
+  writeGlobalQuranReaderPrefs,
+  type GlobalQuranManifest,
+  type GlobalQuranReaderPrefs,
+} from '../quran';
 
 export interface TadabburQuranReaderProps {
   theme: TadabburColorScheme;
@@ -184,9 +196,18 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [enrichingSurah, setEnrichingSurah] = useState<boolean>(false);
 
-  // Corner controls (manifest-driven languages & Qaris)
+  // Corner controls (manifest-driven 13-language R2 translations & Qaris)
   const [translationOn, setTranslationOn] = useState<boolean>(false);
   const [translationLang, setTranslationLang] = useState<string>('en');
+  const [globalPrefs, setGlobalPrefs] = useState<GlobalQuranReaderPrefs>(() =>
+    readGlobalQuranReaderPrefs()
+  );
+  const [globalManifest, setGlobalManifest] = useState<GlobalQuranManifest | null>(null);
+  const [primaryR2Map, setPrimaryR2Map] = useState<Record<number, string> | null>(null);
+  const [secondaryR2Map, setSecondaryR2Map] = useState<Record<number, string> | null>(null);
+  const [translationPickerOpen, setTranslationPickerOpen] = useState<boolean>(false);
+  const [offlinePacksOpen, setOfflinePacksOpen] = useState<boolean>(false);
+  const [offlineReadyIds, setOfflineReadyIds] = useState<Set<string>>(() => new Set());
   const [availableLanguages, setAvailableLanguages] = useState<ResolvedLanguageOption[]>(() =>
     getResolvedLanguages()
   );
@@ -196,6 +217,103 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
   const [surahPickerOpen, setSurahPickerOpen] = useState<boolean>(false);
   const [qariPickerOpen, setQariPickerOpen] = useState<boolean>(false);
   const [surahQuery, setSurahQuery] = useState<string>('');
+
+  const updateGlobalPrefs = useCallback((patch: Partial<GlobalQuranReaderPrefs>) => {
+    setGlobalPrefs((prev) => {
+      const next: GlobalQuranReaderPrefs = {
+        ...prev,
+        ...patch,
+      };
+      if (next.secondaryEditionId === next.primaryEditionId) {
+        (next as { secondaryEditionId: string | null }).secondaryEditionId = null;
+      }
+      writeGlobalQuranReaderPrefs(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    globalQuranLoader
+      .getManifest()
+      .then((manifest) => {
+        if (!active) return;
+        setGlobalManifest(manifest);
+        Promise.all(
+          manifest.translations.map(async (ed) => {
+            const st = await globalQuranLoader.getOfflinePackStatus('translations', ed.id, manifest);
+            return st.status === 'offline_ready' ? ed.id : null;
+          })
+        )
+          .then((ids) => {
+            if (!active) return;
+            setOfflineReadyIds(new Set(ids.filter((x): x is string => Boolean(x))));
+          })
+          .catch(() => {});
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const primaryEditionMeta = useMemo(() => {
+    if (!globalManifest) return null;
+    return (
+      globalManifest.translations.find((t) => t.id === globalPrefs.primaryEditionId) ??
+      globalManifest.translations.find((t) => t.lang === translationLang) ??
+      globalManifest.translations[0] ??
+      null
+    );
+  }, [globalManifest, globalPrefs.primaryEditionId, translationLang]);
+
+  const secondaryEditionMeta = useMemo(() => {
+    if (!globalManifest || !globalPrefs.secondaryEditionId) return null;
+    return (
+      globalManifest.translations.find((t) => t.id === globalPrefs.secondaryEditionId) ?? null
+    );
+  }, [globalManifest, globalPrefs.secondaryEditionId]);
+
+  useEffect(() => {
+    if (primaryEditionMeta?.lang === 'dv' || secondaryEditionMeta?.lang === 'dv') {
+      ensureThaanaFontLoaded();
+    }
+  }, [primaryEditionMeta?.lang, secondaryEditionMeta?.lang]);
+
+  useEffect(() => {
+    if (!globalManifest || !primaryEditionMeta) return;
+    let active = true;
+    globalQuranLoader
+      .loadTranslationSurah(primaryEditionMeta.id, surahNumber)
+      .then((map) => {
+        if (active) setPrimaryR2Map(map);
+      })
+      .catch(() => {
+        if (active) setPrimaryR2Map(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [globalManifest, primaryEditionMeta?.id, surahNumber]);
+
+  useEffect(() => {
+    if (!globalManifest || !secondaryEditionMeta) {
+      setSecondaryR2Map(null);
+      return;
+    }
+    let active = true;
+    globalQuranLoader
+      .loadTranslationSurah(secondaryEditionMeta.id, surahNumber)
+      .then((map) => {
+        if (active) setSecondaryR2Map(map);
+      })
+      .catch(() => {
+        if (active) setSecondaryR2Map(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [globalManifest, secondaryEditionMeta?.id, surahNumber]);
   const [reciterId, setReciterId] = useState<string>(() => {
     try {
       const saved =
@@ -1864,13 +1982,16 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
           ) : null}
         </button>
 
-        {/* Single Minimal Corner Control Cluster: Translation (+ UR/EN) & Stateful Recite */}
+        {/* Single Minimal Corner Control Cluster: Translation (+ UR/EN/13 Langs/Offline) & Stateful Recite */}
         <div
           data-testid="mushaf-corner-controls"
           onClick={(e) => e.stopPropagation()}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
+            flexWrap: 'wrap',
+            maxWidth: '100%',
+            boxSizing: 'border-box',
             gap: 2,
             padding: 3,
             borderRadius: 8,
@@ -1926,7 +2047,7 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
             }}
           >
             {availableLanguages.map((lang) => {
-              const active = translationLang === lang.code;
+              const active = (primaryEditionMeta?.lang ?? translationLang) === lang.code;
               return (
                 <button
                   key={lang.code}
@@ -1938,6 +2059,9 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
                     setToolbarPos(null);
                     setTouchHandlesVisible(false);
                     setTranslationLang(lang.code);
+                    updateGlobalPrefs({
+                      primaryEditionId: lang.code === 'ur' ? 'ur.kanzuliman' : 'en.ahmedraza',
+                    });
                     if (!translationOn) setTranslationOn(true);
                   }}
                   style={{
@@ -1958,6 +2082,58 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
                 </button>
               );
             })}
+
+            <button
+              type="button"
+              data-testid="mushaf-global-lang-picker"
+              title="Choose from 13 verified Ahl-us-Sunnah languages"
+              onClick={() => {
+                setSurahPickerOpen(false);
+                setQariPickerOpen(false);
+                setTranslationPickerOpen(true);
+              }}
+              style={{
+                height: 26,
+                padding: '0 8px',
+                border: 'none',
+                borderLeft: `1px solid ${palette.border}`,
+                borderRadius: 4,
+                background: 'transparent',
+                color: palette.accentText,
+                fontSize: 11,
+                fontWeight: 600,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {primaryEditionMeta ? `${primaryEditionMeta.lang.toUpperCase()} · 13 Langs` : '13 Langs'}
+            </button>
+
+            <button
+              type="button"
+              data-testid="mushaf-offline-packs-trigger"
+              title="Manage Offline Quran Language Packs"
+              onClick={() => {
+                setSurahPickerOpen(false);
+                setQariPickerOpen(false);
+                setOfflinePacksOpen(true);
+              }}
+              style={{
+                height: 26,
+                padding: '0 8px',
+                border: 'none',
+                borderLeft: `1px solid ${palette.border}`,
+                borderRadius: 4,
+                background: 'transparent',
+                color: palette.textSecondary,
+                fontSize: 11,
+                fontWeight: 500,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Offline
+            </button>
           </div>
 
           {/* Stateful Main Recite Button (Recite -> Pause -> Resume, never resets on pause) */}
@@ -2515,27 +2691,50 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
                         </button>
                       </div>
 
-                      {trans?.text ? (
-                        <div
-                          data-testid={`mushaf-translation-${ayah.key}`}
-                          dir={translationLang === 'ur' ? 'rtl' : 'ltr'}
-                          style={{
-                            marginTop: 10,
-                            fontFamily: translationLang === 'ur' ? URDU_FONT : SANS_FONT,
-                            fontSize: translationLang === 'ur' ? 19 : 14.5,
-                            lineHeight: translationLang === 'ur' ? 2.4 : 1.7,
-                            letterSpacing: translationLang === 'ur' ? 0 : '-0.005em',
-                            textAlign: translationLang === 'ur' ? 'right' : 'left',
-                            color: palette.textSecondary,
-                          }}
-                        >
-                          {trans.text}
-                        </div>
-                      ) : null}
+                      {(() => {
+                        const activeLang = primaryEditionMeta?.lang ?? translationLang;
+                        const primaryText = primaryR2Map?.[ayah.ayah] ?? trans?.text ?? '';
+                        const secondaryText = secondaryEditionMeta
+                          ? secondaryR2Map?.[ayah.ayah] ?? ''
+                          : '';
+                        return (
+                          <>
+                            {primaryText ? (
+                              <div
+                                data-testid={`mushaf-translation-${ayah.key}`}
+                                {...getScriptContainerProps(activeLang)}
+                                style={{
+                                  marginTop: 10,
+                                  ...getScriptTextStyle(activeLang),
+                                  color: palette.textSecondary,
+                                }}
+                              >
+                                {primaryText}
+                              </div>
+                            ) : null}
+                            {secondaryEditionMeta && secondaryText ? (
+                              <div
+                                data-testid={`mushaf-translation-secondary-${ayah.key}`}
+                                {...getScriptContainerProps(secondaryEditionMeta.lang)}
+                                style={{
+                                  marginTop: 8,
+                                  paddingTop: 8,
+                                  borderTop: `1px dashed ${palette.border}`,
+                                  ...getScriptTextStyle(secondaryEditionMeta.lang, { secondary: true }),
+                                  color: palette.textMuted,
+                                }}
+                              >
+                                {secondaryText}
+                              </div>
+                            ) : null}
+                          </>
+                        );
+                      })()}
                     </div>
                   );
                 })}
                 <div
+                  data-testid="mushaf-translation-attribution"
                   style={{
                     fontSize: 11,
                     color: palette.textMuted,
@@ -2543,7 +2742,12 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
                     letterSpacing: '0.02em',
                   }}
                 >
-                  Kanzul Iman · Imam Ahmad Raza Khan
+                  {primaryEditionMeta
+                    ? `${primaryEditionMeta.title} · ${primaryEditionMeta.scholar}`
+                    : 'Kanzul Iman · Imam Ahmad Raza Khan'}
+                  {secondaryEditionMeta
+                    ? `  |  Compare: ${secondaryEditionMeta.title} (${secondaryEditionMeta.lang.toUpperCase()})`
+                    : ''}
                 </div>
               </div>
             )}
@@ -3035,12 +3239,61 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
           pack={pack}
           selection={selection}
           activeTab={activeModalTab}
-          translationLang={translationLang}
+          translationLang={primaryEditionMeta?.lang ?? translationLang}
           enrichingSurah={enrichingSurah}
+          globalManifest={globalManifest}
+          primaryEditionMeta={primaryEditionMeta}
+          secondaryEditionMeta={secondaryEditionMeta}
+          primaryTranslationMap={primaryR2Map}
+          secondaryTranslationMap={secondaryR2Map}
+          selectedTafsirId={globalPrefs.preferredTafsirId}
+          selectedAsbabId={globalPrefs.preferredAsbabId}
+          onSelectTafsirId={(id) => updateGlobalPrefs({ preferredTafsirId: id })}
+          onSelectAsbabId={(id) => updateGlobalPrefs({ preferredAsbabId: id })}
           onChangeTab={handleOpenStudyTab}
           onClose={() => setActiveModalTab(null)}
         />
       ) : null}
+
+      {/* Global 13-Language Translation & Comparison Picker */}
+      <TranslationPickerModal
+        open={translationPickerOpen}
+        palette={palette}
+        manifest={globalManifest}
+        primaryEditionId={globalPrefs.primaryEditionId}
+        secondaryEditionId={globalPrefs.secondaryEditionId}
+        offlineReadyIds={offlineReadyIds}
+        onSelectPrimary={(editionId) => {
+          const ed = globalManifest?.translations.find((t) => t.id === editionId);
+          updateGlobalPrefs({ primaryEditionId: editionId });
+          if (ed) {
+            setTranslationLang(ed.lang);
+            showToast(`${ed.title} (${ed.lang.toUpperCase()})`);
+          }
+          if (!translationOn) setTranslationOn(true);
+        }}
+        onSelectSecondary={(editionId) => {
+          updateGlobalPrefs({ secondaryEditionId: editionId });
+          if (editionId) {
+            const ed = globalManifest?.translations.find((t) => t.id === editionId);
+            if (ed) showToast(`Comparing with ${ed.title}`);
+            if (!translationOn) setTranslationOn(true);
+          } else {
+            showToast('Comparison translation cleared');
+          }
+        }}
+        onOpenOfflineManager={() => setOfflinePacksOpen(true)}
+        onClose={() => setTranslationPickerOpen(false)}
+      />
+
+      {/* Offline Quran Language Pack Manager */}
+      <OfflinePacksModal
+        open={offlinePacksOpen}
+        palette={palette}
+        manifest={globalManifest}
+        onOfflineStatusChanged={(ids) => setOfflineReadyIds(ids)}
+        onClose={() => setOfflinePacksOpen(false)}
+      />
 
       {/* One-Time Skippable Demo Overlay (First visit only) */}
       {showDemo && !continuity.showReminderOptInPrompt ? (

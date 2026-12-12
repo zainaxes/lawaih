@@ -314,6 +314,57 @@ export const MasailDeskScreen: React.FC<MasailDeskScreenProps> = ({
             />
           </div>
 
+          {/* Offline / Degraded Fallback Banner (Zero Silent Fallback) */}
+          {search.usingFallback && (
+            <div
+              data-testid="masail-degraded-banner"
+              role="status"
+              style={{
+                padding: '10px 14px',
+                borderRadius: 10,
+                border: `1px solid ${
+                  isLight ? 'rgba(217, 119, 6, 0.28)' : 'rgba(245, 158, 11, 0.32)'
+                }`,
+                backgroundColor: isLight
+                  ? 'rgba(217, 119, 6, 0.08)'
+                  : 'rgba(245, 158, 11, 0.12)',
+                color: isLight ? '#92400E' : '#FDE68A',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                flexWrap: 'wrap',
+                fontSize: 12.5,
+                lineHeight: 1.45,
+              }}
+            >
+              <span>
+                Offline preview mode: showing bundled Hanafi Masail sample rulings (
+                {search.results.length} shown).{' '}
+                {search.degradedReason || 'Live Masail library could not be reached.'}
+              </span>
+              <button
+                type="button"
+                data-testid="masail-retry-btn"
+                onClick={search.retry}
+                style={{
+                  minHeight: 30,
+                  padding: '0 12px',
+                  borderRadius: 7,
+                  border: `1px solid ${accent}`,
+                  backgroundColor: surfaceBg,
+                  color: isLight ? '#0F766E' : '#5EEAD4',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
           {/* Active Filter Chip Bar */}
           {(search.activeCategory || search.activeSubcategory) && (
             <div

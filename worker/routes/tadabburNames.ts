@@ -121,24 +121,44 @@ export function parsePageLimit(raw: string | null): number {
   return Math.min(MAX_NAMES_PAGE_LIMIT, parsed);
 }
 
-export function encodeOffsetCursor(offset: number): string {
-  const payload = JSON.stringify({ o: Math.max(0, Math.floor(offset)) });
+export function encodeUtf8Base64Url(payload: string): string {
+  const bytes = new TextEncoder().encode(payload);
   if (typeof btoa === 'function') {
-    return btoa(payload).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 1) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
   }
-  return Buffer.from(payload, 'utf8').toString('base64url');
+  return Buffer.from(bytes).toString('base64url');
+}
+
+export function decodeUtf8Base64Url(cursor: string): string {
+  if (typeof atob === 'function') {
+    const normalized = cursor.replace(/-/g, '+').replace(/_/g, '/');
+    const padLen = (4 - (normalized.length % 4)) % 4;
+    const binary = atob(normalized + '='.repeat(padLen));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+  }
+  return Buffer.from(cursor, 'base64url').toString('utf8');
+}
+
+export function encodeOffsetCursor(offset: number, queryContext?: string): string {
+  const obj: { o: number; q?: string } = { o: Math.max(0, Math.floor(offset)) };
+  if (queryContext) {
+    obj.q = queryContext.slice(0, 64);
+  }
+  return encodeUtf8Base64Url(JSON.stringify(obj));
 }
 
 export function decodeOffsetCursor(cursor: string | null): number {
   if (!cursor) return 0;
   try {
-    let raw: string;
-    if (typeof atob === 'function') {
-      const padded = cursor.replace(/-/g, '+').replace(/_/g, '/');
-      raw = atob(padded);
-    } else {
-      raw = Buffer.from(cursor, 'base64url').toString('utf8');
-    }
+    const raw = decodeUtf8Base64Url(cursor);
     const parsed = JSON.parse(raw) as { o?: unknown };
     if (typeof parsed.o === 'number' && Number.isInteger(parsed.o) && parsed.o >= 0) {
       return Math.min(parsed.o, 100_000);

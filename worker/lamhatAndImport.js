@@ -13,6 +13,16 @@
  *  - POST /api/import/commit     : Creates Taffarus playlist, records import_jobs, synthesizes long_term_vector
  */
 
+import {
+  enforceAntiClumpingWindow,
+  filterWordsToClipWindow,
+  hashSessionSeedToFloat,
+  normalizeContentType,
+  paginateByRandomKey,
+  sliceTrackIntoVirtualClips,
+  stripTimestampsFromTitle,
+} from '../shared/virtualClipsEngine.js';
+
 const DEFAULT_SUPABASE_URL = 'https://nnfziizfwyicqfddckyk.supabase.co';
 const DEFAULT_SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5uZnppaXpmd3lpY3FmZGRja3lrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTg2MDcsImV4cCI6MjExMTk3NDYwN30.TULRK4Z_kQVaKJEQ-15wSEK8pKHiDcK0mrNSUBT2brg';
@@ -727,12 +737,19 @@ export async function handleLamhatFeedApi(request, env, ctx) {
   const sessionSeed =
     String(reqUrl.searchParams.get('seed') || '').trim().slice(0, 64) ||
     `${Date.now()}-${Math.random()}`;
-  const preferredScholars = new Set(
-    String(reqUrl.searchParams.get('preferred_scholars') || '')
-      .split(',')
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean)
-  );
+  const seedFloat = hashSessionSeedToFloat(sessionSeed);
+  const rawCursorRk = reqUrl.searchParams.get('cursor_rk');
+  const cursorRk =
+    rawCursorRk !== null && rawCursorRk !== '' && Number.isFinite(Number(rawCursorRk))
+      ? Math.min(0.999999, Math.max(0, Number(rawCursorRk)))
+      : seedFloat;
+
+  const recentSources = String(reqUrl.searchParams.get('recent_sources') || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(-10);
+
   const excludeIds = new Set(
     String(reqUrl.searchParams.get('exclude') || reqUrl.searchParams.get('exclude_ids') || '')
       .split(',')
@@ -740,157 +757,242 @@ export async function handleLamhatFeedApi(request, env, ctx) {
       .filter(Boolean)
   );
 
-  const clips = [];
-  const seenClipIds = new Set();
+  // Map requested tab/mood to canonical clips.content_type filter when applicable
+  const contentTypeFilter = (() => {
+    if (!mood) return '';
+    if (mood === 'quran') return '&content_type=eq.quran';
+    if (mood === 'naats' || mood === 'naat') return '&content_type=in.(naat,nasheed)';
+    if (mood === 'bayans' || mood === 'bayan' || mood === 'tafsir') return '&content_type=in.(bayan,lecture,podcast)';
+    if (mood === 'calm' || mood === 'serene') return '&content_type=in.(quran,audio)';
+    return '';
+  })();
 
-  // Fetch rich catalog slice for active category tab + any RPC personalized clips in parallel
+  const fetchBatchSize = Math.min(80, Math.max(limit * 3, 36));
   const catFilter = buildLamhatCategoryQueryFilter(mood);
-  const offset = (cursor * 24) % 240;
-  const [rpcRes, tracksRes, relatedRes, seedRowRes] = await Promise.all([
-    cursor === 0
-      ? sbFetch(env, 'rpc/get_lamhat_feed', {
-          method: 'POST',
-          body: {
-            p_user_id: userId,
-            p_limit_n: limit,
-            p_mood: mood,
-            p_seed_track_id: seedTrackId,
-          },
-          useService: Boolean(env.SUPABASE_SERVICE_ROLE_KEY),
-        }).catch(() => ({ ok: false, data: null }))
-      : Promise.resolve({ ok: false, data: null }),
-    fetchClipViewRows(
+
+  // 1. Primary path: O(log N) indexed `random_key` range scan on `public.clips` (upper + wrap-around lower)
+  const [upperClipsRes, lowerClipsRes, seedRowRes] = await Promise.all([
+    sbFetch(
       env,
-      `public_verified_tracks?is_live_stream=eq.false${catFilter}&order=is_featured.desc,created_at.desc&limit=150&offset=${offset}`
-    ),
-    mood
-      ? fetchClipViewRows(
-          env,
-          `public_verified_tracks?is_live_stream=eq.false&order=is_featured.desc,created_at.desc&limit=80`
-        )
-      : Promise.resolve({ ok: false, data: null }),
+      `clips?random_key=gte.${cursorRk.toFixed(6)}${contentTypeFilter}&order=random_key.asc&limit=${fetchBatchSize}`
+    ).catch(() => ({ ok: false, data: null })),
+    sbFetch(
+      env,
+      `clips?random_key=lt.${cursorRk.toFixed(6)}${contentTypeFilter}&order=random_key.asc&limit=${fetchBatchSize}`
+    ).catch(() => ({ ok: false, data: null })),
     cursor === 0 && seedTrackId
       ? fetchClipViewRows(env, `public_verified_tracks?id=eq.${encodeURIComponent(seedTrackId)}&limit=1`)
       : Promise.resolve({ ok: false, data: null }),
   ]);
 
-  const baseSlice = cursor === 0 ? 0 : (cursor % 4);
-  const seedRow = Array.isArray(seedRowRes?.data) ? seedRowRes.data[0] : null;
-  if (seedRow && seedRow.id && !isExcludedLamhatItem(seedRow) && (seedRow.audio_320k_url || seedRow.audio_64k_url || seedRow.video_url)) {
-    const seedClip = trackRowToLamhatClip(seedRow, 0, 10, 0);
-    seenClipIds.add(seedClip.clip_id);
-    clips.push(seedClip);
-  }
+  const rawTableClips = [
+    ...(Array.isArray(upperClipsRes?.data) ? upperClipsRes.data : []),
+    ...(Array.isArray(lowerClipsRes?.data) ? lowerClipsRes.data : []),
+  ];
 
-  if (rpcRes.ok && Array.isArray(rpcRes.data)) {
-    for (const c of rpcRes.data) {
-      if (isExcludedLamhatItem(c)) continue;
-      if (!matchesLamhatMood(c.category_slug, mood)) continue;
-      if (!c.track_id) continue;
-      const cid = c.clip_id || c.track_id;
-      if (seenClipIds.has(cid) || excludeIds.has(cid)) continue;
-      seenClipIds.add(cid);
-      const isNative = c.clip_source === 'native_clip' || (c.media_type === 'video' && Boolean(c.video_url));
-      const isHardcodedSlice =
-        !isNative && Number(c.clip_start_sec) === 24 && Number(c.clip_end_sec) === 54;
-      const win = isHardcodedSlice
-        ? computeLamhatClipWindow({
-            trackId: c.track_id,
-            durationSec: c.duration_sec,
-            categorySlug: c.category_slug,
-          })
-        : null;
-      const cleanTitle = cleanLamhatTitle(c.title);
-      clips.push({
-        ...c,
-        clip_id: cid,
-        title: cleanTitle,
-        caption_preview: cleanLamhatTitle(c.caption_preview || cleanTitle),
-        media_type: isNative ? 'video' : (c.media_type || 'audio'),
-        clip_source: isNative ? 'native_clip' : 'virtual_extract',
-        source_track_id: isNative ? null : (c.source_track_id || c.track_id),
-        video_url: c.video_url || null,
-        video_poster_url: c.video_poster_url || c.artwork_url || null,
-        clip_start_sec: isNative ? 0 : (win ? win.clip_start_sec : c.clip_start_sec),
-        clip_end_sec: isNative
-          ? Math.max(1, Math.min(45, Number(c.duration_sec) || 30))
-          : (win ? win.clip_end_sec : c.clip_end_sec),
-        hook_source: isNative ? 'native_clip' : (win ? win.hook_source : c.hook_source),
+  let candidateClips = [];
+  let nextCursorRk = cursorRk;
+  const seenClipIds = new Set();
+
+  const seedRow = Array.isArray(seedRowRes?.data) ? seedRowRes.data[0] : null;
+  if (
+    seedRow &&
+    seedRow.id &&
+    !isExcludedLamhatItem(seedRow) &&
+    (seedRow.audio_320k_url || seedRow.audio_64k_url || seedRow.video_url)
+  ) {
+    const seedParts = sliceTrackIntoVirtualClips(seedRow, { randomSalt: sessionSeed });
+    const firstPart = seedParts[0];
+    if (firstPart) {
+      seenClipIds.add(firstPart.id);
+      candidateClips.push({
+        clip_id: firstPart.id,
+        id: firstPart.id,
+        track_id: seedRow.id,
+        source_id: firstPart.source_id,
+        source_url: firstPart.source_url,
+        title: firstPart.title,
+        content_type: firstPart.content_type,
+        media_mode: firstPart.media_mode,
+        media_type: firstPart.media_mode,
+        part_number: firstPart.part_number,
+        total_parts: firstPart.total_parts,
+        start_sec: firstPart.start_sec,
+        end_sec: firstPart.end_sec,
+        clip_start_sec: firstPart.start_sec,
+        clip_end_sec: firstPart.end_sec,
+        backdrop_type: firstPart.backdrop_type,
+        backdrop_id: firstPart.backdrop_id,
+        random_key: firstPart.random_key,
+        reciter_id: seedRow.reciter_id || null,
+        reciter_name: seedRow.reciter_name || 'Verified Sunni Scholar',
+        reciter_slug: seedRow.reciter_slug || null,
+        reciter_avatar_url: seedRow.reciter_avatar_url || null,
+        category_slug: seedRow.category_slug || firstPart.content_type,
+        duration_sec: Number(seedRow.duration_sec) || 180,
+        audio_url: seedRow.audio_320k_url || seedRow.audio_64k_url || firstPart.source_url,
+        r2_audio_url: seedRow.audio_320k_url || seedRow.audio_64k_url || firstPart.source_url,
+        video_url: firstPart.media_mode === 'video' ? firstPart.source_url : (seedRow.video_url || null),
+        artwork_url: seedRow.cover_url || seedRow.reciter_avatar_url || null,
+        clip_source: firstPart.media_mode === 'video' && (Number(seedRow.duration_sec) || 0) <= 45 ? 'native_clip' : 'virtual_extract',
+        source_track_id: seedRow.id,
+        hook_source: 'virtual_auto_clip',
+        deep_link: `https://taffarus.com/clips/${encodeURIComponent(seedRow.id)}`,
       });
     }
   }
 
-  const primaryRows = Array.isArray(tracksRes.data) ? tracksRes.data : [];
-  const relatedRows = Array.isArray(relatedRes?.data) ? relatedRes.data : [];
-
-  // Pass 1..4: try unseen segments across window slices (w0 -> w4) on primary category tracks first,
-  // then seamlessly expand to related catalog tracks so infinite pagination never terminates.
-  const pushFromPool = (poolRows, sliceIdx, requireMoodMatch) => {
-    for (let i = 0; i < poolRows.length; i += 1) {
-      const t = poolRows[i];
-      const hasMedia = Boolean(t?.audio_320k_url || t?.audio_64k_url || (t?.clip_source === 'native_clip' && t?.video_url));
-      if (!t?.id || !hasMedia) continue;
-      if (isExcludedLamhatItem(t)) continue;
-      if (requireMoodMatch && !matchesLamhatMood(t.category_slug, mood)) continue;
-      const isNative = t.clip_source === 'native_clip';
-      if (isNative && sliceIdx > 0) continue;
-      const cid = !isNative && sliceIdx > 0 ? `${t.id}::w${sliceIdx}` : t.id;
-      if (seenClipIds.has(cid) || excludeIds.has(cid)) continue;
-      seenClipIds.add(cid);
-      clips.push(trackRowToLamhatClip(t, clips.length, null, sliceIdx));
-      if (clips.length >= limit * 3) return;
+  if (rawTableClips.length > 0) {
+    // Hydrate reciter/artwork metadata for the returned clips' source_ids in a single batch query
+    const sourceIds = Array.from(
+      new Set(rawTableClips.map((c) => String(c?.source_id || '')).filter((id) => UUID_RE.test(id)))
+    ).slice(0, 60);
+    const trackMetaMap = new Map();
+    if (sourceIds.length > 0) {
+      const inList = sourceIds.map((id) => encodeURIComponent(id)).join(',');
+      const metaRes = await fetchClipViewRows(
+        env,
+        `public_verified_tracks?id=in.(${inList})&limit=${sourceIds.length}`
+      ).catch(() => ({ ok: false, data: null }));
+      if (metaRes.ok && Array.isArray(metaRes.data)) {
+        for (const t of metaRes.data) {
+          if (t?.id) trackMetaMap.set(String(t.id), t);
+        }
+      }
     }
-  };
 
-  pushFromPool(primaryRows, baseSlice, true);
-  if (clips.length < limit) {
-    for (let w = 0; w <= 4 && clips.length < limit * 2; w += 1) {
-      if (w !== baseSlice) pushFromPool(primaryRows, w, true);
+    for (const row of rawTableClips) {
+      if (!row?.id || !row?.source_id || !row?.source_url) continue;
+      if (seenClipIds.has(row.id) || excludeIds.has(row.id)) continue;
+      const meta = trackMetaMap.get(String(row.source_id));
+      if (meta && isExcludedLamhatItem(meta)) continue;
+      seenClipIds.add(row.id);
+
+      const mediaMode = row.media_mode === 'video' ? 'video' : 'audio';
+      const cleanTitle = stripTimestampsFromTitle(row.title);
+      candidateClips.push({
+        clip_id: row.id,
+        id: row.id,
+        track_id: row.source_id,
+        source_id: row.source_id,
+        source_url: row.source_url,
+        title: cleanTitle,
+        content_type: normalizeContentType(row.content_type, mediaMode, cleanTitle),
+        media_mode: mediaMode,
+        media_type: mediaMode,
+        part_number: Math.max(1, Number(row.part_number) || 1),
+        total_parts: Math.max(1, Number(row.total_parts) || 1),
+        start_sec: Math.max(0, Number(row.start_sec) || 0),
+        end_sec: Math.max(12, Number(row.end_sec) || 45),
+        clip_start_sec: Math.max(0, Number(row.start_sec) || 0),
+        clip_end_sec: Math.max(12, Number(row.end_sec) || 45),
+        backdrop_type: row.backdrop_type === 'video' ? 'video' : 'image',
+        backdrop_id: String(row.backdrop_id || 'img_madinah_1'),
+        random_key: Number(row.random_key) || 0.5,
+        reciter_id: meta?.reciter_id || null,
+        reciter_name: meta?.reciter_name || 'Verified Sunni Scholar',
+        reciter_slug: meta?.reciter_slug || null,
+        reciter_avatar_url: meta?.reciter_avatar_url || null,
+        category_slug: meta?.category_slug || row.content_type || 'audio',
+        surah_number: meta?.surah_number ?? null,
+        duration_sec: Number(meta?.duration_sec) || Math.max(45, Number(row.end_sec) || 180),
+        audio_url: mediaMode === 'audio' ? row.source_url : (meta?.audio_320k_url || row.source_url),
+        r2_audio_url: mediaMode === 'audio' ? row.source_url : (meta?.audio_320k_url || row.source_url),
+        video_url: mediaMode === 'video' ? row.source_url : (meta?.video_url || null),
+        artwork_url: meta?.cover_url || meta?.reciter_avatar_url || null,
+        clip_source: 'virtual_extract',
+        source_track_id: row.source_id,
+        hook_source: 'virtual_auto_clip',
+        deep_link: `https://taffarus.com/clips/${encodeURIComponent(row.source_id)}`,
+      });
     }
   }
-  if (clips.length < limit && relatedRows.length > 0) {
-    for (let w = 0; w <= 3 && clips.length < limit * 2; w += 1) {
-      pushFromPool(relatedRows, w, false);
+
+  // 2. Fallback path when `public.clips` table hasn't been backfilled yet:
+  //    Slice verified catalog tracks on the fly into virtual ~45s parts and paginate by `random_key`
+  if (candidateClips.length < limit) {
+    const offset = (cursor * 24) % 240;
+    const [tracksRes, relatedRes] = await Promise.all([
+      fetchClipViewRows(
+        env,
+        `public_verified_tracks?is_live_stream=eq.false${catFilter}&order=is_featured.desc,created_at.desc&limit=120&offset=${offset}`
+      ),
+      mood
+        ? fetchClipViewRows(
+            env,
+            `public_verified_tracks?is_live_stream=eq.false&order=is_featured.desc,created_at.desc&limit=60`
+          )
+        : Promise.resolve({ ok: false, data: null }),
+    ]);
+
+    const poolRows = [
+      ...(Array.isArray(tracksRes?.data) ? tracksRes.data : []),
+      ...(Array.isArray(relatedRes?.data) ? relatedRes.data : []),
+    ];
+
+    const onTheFly = [];
+    for (const t of poolRows) {
+      const hasMedia = Boolean(t?.audio_320k_url || t?.audio_64k_url || t?.video_url);
+      if (!t?.id || !hasMedia || isExcludedLamhatItem(t)) continue;
+      const parts = sliceTrackIntoVirtualClips(t, { randomSalt: sessionSeed });
+      for (const p of parts) {
+        if (seenClipIds.has(p.id) || excludeIds.has(p.id)) continue;
+        seenClipIds.add(p.id);
+        onTheFly.push({
+          clip_id: p.id,
+          id: p.id,
+          track_id: t.id,
+          source_id: p.source_id,
+          source_url: p.source_url,
+          title: p.title,
+          content_type: p.content_type,
+          media_mode: p.media_mode,
+          media_type: p.media_mode,
+          part_number: p.part_number,
+          total_parts: p.total_parts,
+          start_sec: p.start_sec,
+          end_sec: p.end_sec,
+          clip_start_sec: p.start_sec,
+          clip_end_sec: p.end_sec,
+          backdrop_type: p.backdrop_type,
+          backdrop_id: p.backdrop_id,
+          random_key: p.random_key,
+          reciter_id: t.reciter_id || null,
+          reciter_name: t.reciter_name || 'Verified Sunni Scholar',
+          reciter_slug: t.reciter_slug || null,
+          reciter_avatar_url: t.reciter_avatar_url || null,
+          category_slug: t.category_slug || p.content_type,
+          surah_number: t.surah_number ?? null,
+          duration_sec: Number(t.duration_sec) || 180,
+          audio_url: t.audio_320k_url || t.audio_64k_url || p.source_url,
+          r2_audio_url: t.audio_320k_url || t.audio_64k_url || p.source_url,
+          video_url: p.media_mode === 'video' ? p.source_url : (t.video_url || null),
+          artwork_url: t.cover_url || t.reciter_avatar_url || null,
+          clip_source: 'virtual_extract',
+          source_track_id: t.id,
+          hook_source: 'virtual_auto_clip',
+          deep_link: `https://taffarus.com/clips/${encodeURIComponent(t.id)}`,
+        });
+      }
+    }
+
+    const pagedFallback = paginateByRandomKey(onTheFly, seedFloat, cursorRk, Math.max(limit * 3, 36));
+    candidateClips.push(...pagedFallback.items);
+    nextCursorRk = pagedFallback.nextCursorFloat;
+  }
+
+  // 3. Enforce strict 5-swipe Anti-Clumping rule across the batch & cross-page boundary
+  const antiClumped = enforceAntiClumpingWindow(candidateClips, 5, recentSources);
+  const ordered = antiClumped.slice(0, limit);
+
+  if (ordered.length > 0 && rawTableClips.length > 0) {
+    const lastRk = Number(ordered[ordered.length - 1].random_key);
+    if (Number.isFinite(lastRk)) {
+      nextCursorRk = Number(((lastRk + 0.000001) % 1).toFixed(6));
     }
   }
-  // Final reshuffle safety if user excluded every pre-sliced segment
-  if (clips.length === 0 && primaryRows.length > 0) {
-    const fallbackSlice = cursor + 5;
-    for (let i = 0; i < primaryRows.length && clips.length < limit; i += 1) {
-      const t = primaryRows[i];
-      const hasMedia = Boolean(t?.audio_320k_url || t?.audio_64k_url || (t?.clip_source === 'native_clip' && t?.video_url));
-      if (!t?.id || !hasMedia) continue;
-      if (isExcludedLamhatItem(t)) continue;
-      clips.push(trackRowToLamhatClip(t, clips.length, null, fallbackSlice));
-    }
-  }
 
-  // Score by 55% Taste/Prefs + 25% Trending/Featured + 20% Seeded Freshness, keeping unseen ahead of seen
-  const scored = clips.map((c) => {
-    const cid = c.clip_id || c.track_id;
-    const isPrefScholar =
-      preferredScholars.has(String(c.reciter_id || '').toLowerCase()) ||
-      preferredScholars.has(String(c.reciter_slug || '').toLowerCase());
-    const baseTaste = Number(c.rank_score) || 1.2;
-    const tasteScore = (isPrefScholar ? 1.0 : 0.4) * Math.min(1, baseTaste / 3) * 0.55;
-    const trendingScore = (c.is_featured ? 1.0 : 0.45) * 0.25;
-    const seededExploration = ((hashStr(`${sessionSeed}:${cursor}:${cid}`) % 1000) / 1000) * 0.2;
-    const seenPenalty = excludeIds.has(cid) || excludeIds.has(c.track_id) ? -1.5 : 0;
-    const seedBonus = seedTrackId && c.track_id === seedTrackId && cursor === 0 ? 10 : 0;
-    return {
-      ...c,
-      _rank: seedBonus + tasteScore + trendingScore + seededExploration + seenPenalty,
-    };
-  });
-  scored.sort((a, b) => b._rank - a._rank);
-
-  const ordered = interleaveLamhatFeed(scored, limit).map((c) => ({
-    ...c,
-    r2_audio_url: c.audio_url,
-    deep_link: `https://taffarus.com/clips/${encodeURIComponent(c.track_id)}`,
-  }));
-
-  // Guarantee seedTrackId is slide 0 when requested at cursor 0
+  // Guarantee explicit seedTrackId is slide 0 on initial load
   if (cursor === 0 && seedTrackId) {
     const idx = ordered.findIndex((c) => c.track_id === seedTrackId);
     if (idx > 0) {
@@ -899,7 +1001,7 @@ export async function handleLamhatFeedApi(request, env, ctx) {
     }
   }
 
-  // Hydrate denormalized like_count + active clip lyrics_slice in parallel (eliminates per-clip client waterfall)
+  // 4. Hydrate like_count + strictly windowed lyrics_slice ([start_sec, end_sec])
   if (ordered.length > 0) {
     const uniqueTrackIds = Array.from(
       new Set(ordered.map((c) => c.track_id).filter((id) => UUID_RE.test(String(id || ''))))
@@ -944,7 +1046,7 @@ export async function handleLamhatFeedApi(request, env, ctx) {
                 });
               }
             } catch {
-              // ignore R2 read/parse failure for individual clip
+              // ignore individual R2 read error
             }
           })
         );
@@ -956,21 +1058,28 @@ export async function handleLamhatFeedApi(request, env, ctx) {
         }
         const fullLyrics = lyricsPayloadByTrackId.get(clip.track_id);
         if (fullLyrics && Array.isArray(fullLyrics.lines)) {
-          const winStart = Math.max(0, Number(clip.clip_start_sec || 0) - 1);
-          const winEnd = Math.max(winStart + 15, Number(clip.clip_end_sec || winStart + 25) + 1);
-          const slicedLines = fullLyrics.lines.filter((line) => {
-            const ls = Number(line?.start ?? 0);
-            const le = Number(line?.end ?? ls + 4);
-            return le >= winStart && ls <= winEnd;
-          });
-          if (slicedLines.length > 0) {
+          const normalizedLines = fullLyrics.lines.map((line) => ({
+            ...line,
+            start_sec: Number(line?.start_sec ?? line?.start ?? 0),
+            end_sec: Number(line?.end_sec ?? line?.end ?? Number(line?.start ?? 0) + 3.5),
+          }));
+          const strictLines = filterWordsToClipWindow(
+            normalizedLines,
+            clip.start_sec,
+            clip.end_sec
+          ).map((line) => ({
+            ...line,
+            start: line.start_sec,
+            end: line.end_sec,
+          }));
+          if (strictLines.length > 0) {
             clip.lyrics_slice = {
               track_id: clip.track_id,
               language: fullLyrics.language || 'en',
               script: fullLyrics.script || null,
               is_rtl: Boolean(fullLyrics.is_rtl),
-              sync_type: fullLyrics.sync_type || 'word',
-              lines: slicedLines,
+              sync_type: strictLines.some((l) => Array.isArray(l.words) && l.words.length > 0) ? 'word' : 'line',
+              lines: strictLines,
             };
           }
         }
@@ -978,12 +1087,12 @@ export async function handleLamhatFeedApi(request, env, ctx) {
     }
   }
 
-  // Log served clip impressions asynchronously for SNIPS & anti-repeat cooldown
+  // Log served clip impressions asynchronously
   if (env.SUPABASE_SERVICE_ROLE_KEY && ordered.length > 0 && userId !== 'anon_guest') {
     const impRows = ordered.slice(0, 15).map((c, idx) => ({
       user_id: userId,
       item_id: c.track_id,
-      item_type: c.category_slug === 'quran' ? 'quran' : c.category_slug === 'naats' ? 'naat' : 'lecture',
+      item_type: c.content_type === 'quran' ? 'quran' : c.content_type === 'naat' ? 'naat' : 'lecture',
       surface: 'reflection_clips',
       shelf_id: 'clips_vertical',
       position: idx,
@@ -1005,9 +1114,11 @@ export async function handleLamhatFeedApi(request, env, ctx) {
     ok: true,
     cursor,
     next_cursor: cursor + 1,
+    cursor_rk: cursorRk,
+    next_cursor_rk: nextCursorRk,
+    session_seed: sessionSeed,
     has_more: true,
     count: ordered.length,
-    explorationCount: ordered.filter((c) => c.is_exploration).length,
     clips: ordered,
     items: ordered,
   });

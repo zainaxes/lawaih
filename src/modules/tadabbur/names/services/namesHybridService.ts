@@ -33,9 +33,18 @@ import { validateNamesCorePack } from '../validators/hanafiNameAuditLock';
 export interface NamesHybridServiceOptions {
   storage?: NamesStorageAdapter;
   apiBaseUrl?: string;
+  r2BaseUrl?: string;
   fetchImpl?: typeof fetch;
   isOnline?: () => boolean;
   seedPack?: NamesCorePackV1;
+}
+
+export interface NamesCoreHydrationResult {
+  entries: NameEntry[];
+  hydratedFromR2: boolean;
+  source: 'r2_synced' | 'golden_seed';
+  packVersion: string;
+  error: string | null;
 }
 
 interface WorkerNamesApiPayload {
@@ -44,8 +53,83 @@ interface WorkerNamesApiPayload {
   hasMore?: boolean;
 }
 
+interface EdgeFetchResult {
+  payload: WorkerNamesApiPayload | null;
+  error: string | null;
+}
+
+interface NamesCoreManifestPayload {
+  version?: string;
+  sha256?: string;
+  count?: number;
+}
+
+export const DEFAULT_NAMES_R2_PUBLIC_BASE_URL =
+  'https://pub-f18a420606b44f68bb6029fc2ecafc26.r2.dev';
+export const NAMES_CORE_PACK_R2_KEY = 'names/names_core_v1.json.gz';
+export const NAMES_CORE_MANIFEST_R2_KEY = 'names/names_core_manifest.json';
+
 const DEFAULT_PAGE_LIMIT = 30;
 const MAX_PAGE_LIMIT = 50;
+
+export function resolveNamesR2BaseUrl(override?: string): string {
+  if (override && override.trim()) {
+    return override.trim().replace(/\/+$/, '');
+  }
+  const metaEnv = (
+    import.meta as unknown as { env?: Record<string, string | undefined> }
+  )?.env;
+  const procEnv =
+    typeof process !== 'undefined' && process.env ? process.env : undefined;
+
+  const configured =
+    metaEnv?.VITE_R2_PUBLIC_BASE_URL ||
+    metaEnv?.VITE_TADABBUR_R2_BASE_URL ||
+    procEnv?.EXPO_PUBLIC_R2_PUBLIC_BASE_URL ||
+    procEnv?.EXPO_PUBLIC_TADABBUR_R2_BASE_URL ||
+    procEnv?.VITE_R2_PUBLIC_BASE_URL ||
+    procEnv?.R2_PUBLIC_BASE_URL ||
+    DEFAULT_NAMES_R2_PUBLIC_BASE_URL;
+
+  return configured.trim().replace(/\/+$/, '');
+}
+
+function isGzipMagicBytes(bytes: Uint8Array): boolean {
+  return bytes.byteLength >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+}
+
+async function decodeJsonOrGzipPayload<T>(response: Response): Promise<T> {
+  const buf = await response.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  if (isGzipMagicBytes(bytes)) {
+    if (typeof DecompressionStream !== 'function') {
+      throw new Error('DecompressionStream("gzip") is unavailable in this runtime.');
+    }
+    const stream = new DecompressionStream('gzip');
+    const writer = stream.writable.getWriter();
+    const writeDone = writer.write(bytes as unknown as BufferSource).then(() => writer.close());
+    const reader = stream.readable.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        chunks.push(value);
+        total += value.byteLength;
+      }
+    }
+    await writeDone;
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return JSON.parse(new TextDecoder('utf-8').decode(merged)) as T;
+  }
+  return JSON.parse(new TextDecoder('utf-8').decode(bytes)) as T;
+}
 
 function nowMs(): number {
   return typeof performance !== 'undefined' && typeof performance.now === 'function'
@@ -97,36 +181,49 @@ function appendFilterParams(searchParams: URLSearchParams, filters: NamesFilterO
 export class NamesHybridService {
   private readonly storage: NamesStorageAdapter;
   private readonly apiBaseUrl: string;
+  private readonly r2BaseUrl: string;
   private readonly fetchImpl: typeof fetch;
   private readonly checkOnline: () => boolean;
   private readonly seedPack: NamesCorePackV1;
   private coreEntries: NameEntry[];
+  private corePackSource: 'r2_synced' | 'golden_seed' = 'golden_seed';
+  private corePackVersion: string;
   private booted = false;
 
   constructor(options: NamesHybridServiceOptions = {}) {
     this.storage = options.storage ?? createIndexedDbNamesStorage();
     this.apiBaseUrl = (options.apiBaseUrl ?? '').replace(/\/+$/, '');
+    this.r2BaseUrl = resolveNamesR2BaseUrl(options.r2BaseUrl);
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch;
     this.checkOnline =
       options.isOnline ??
       (() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
     this.seedPack = options.seedPack ?? GOLDEN_NAMES_CORE_PACK;
     this.coreEntries = [...this.seedPack.entries];
+    this.corePackVersion = this.seedPack.version;
   }
 
   /**
    * Boots the local offline core pack from IndexedDB (falling back immediately to bundled seed).
    * Zero network calls — guaranteed instant Airplane-Mode readiness.
    */
-  async bootOffline(): Promise<{ entries: NameEntry[]; elapsedMs: number }> {
+  async bootOffline(): Promise<{
+    entries: NameEntry[];
+    elapsedMs: number;
+    source: 'r2_synced' | 'golden_seed';
+  }> {
     const t0 = nowMs();
     try {
       const cached = await this.storage.readCorePack();
       if (cached && cached.pack.entries.length > 0) {
         this.coreEntries = [...cached.pack.entries];
+        this.corePackSource = cached.meta?.source === 'r2_synced' ? 'r2_synced' : 'golden_seed';
+        this.corePackVersion = cached.meta?.packVersion || cached.pack.version || this.seedPack.version;
       } else {
         validateNamesCorePack(this.seedPack);
         this.coreEntries = [...this.seedPack.entries];
+        this.corePackSource = 'golden_seed';
+        this.corePackVersion = this.seedPack.version;
         await this.storage.writeCorePack(this.seedPack, {
           packVersion: this.seedPack.version,
           sha256: 'golden-seed',
@@ -137,16 +234,148 @@ export class NamesHybridService {
       }
     } catch {
       this.coreEntries = [...this.seedPack.entries];
+      this.corePackSource = 'golden_seed';
+      this.corePackVersion = this.seedPack.version;
     }
     this.booted = true;
     return {
       entries: this.coreEntries,
       elapsedMs: nowMs() - t0,
+      source: this.corePackSource,
     };
+  }
+
+  /**
+   * Hydrates the full R2 core pack (`names/names_core_v1.json.gz`) into IndexedDB when online
+   * so local search/filtering queries the full 2,500+ verified catalog instead of only the
+   * 32-name emergency golden seed.
+   */
+  async hydrateCorePackFromR2(
+    options: { force?: boolean } = {}
+  ): Promise<NamesCoreHydrationResult> {
+    if (!this.booted) {
+      await this.bootOffline();
+    }
+
+    if (!this.checkOnline() || typeof this.fetchImpl !== 'function') {
+      return {
+        entries: this.coreEntries,
+        hydratedFromR2: false,
+        source: this.corePackSource,
+        packVersion: this.corePackVersion,
+        error: null,
+      };
+    }
+
+    let remoteManifest: NamesCoreManifestPayload | null = null;
+    try {
+      const cached = await this.storage.readCorePack();
+      const hasR2Synced = cached?.meta?.source === 'r2_synced' && cached.pack.entries.length > 0;
+
+      if (!options.force && hasR2Synced) {
+        // Check lightweight manifest for version upgrades when already R2-synced
+        try {
+          const manifestRes = await this.fetchImpl(
+            `${this.r2BaseUrl}/${NAMES_CORE_MANIFEST_R2_KEY}`,
+            { method: 'GET', headers: { Accept: 'application/json' } }
+          );
+          if (manifestRes.ok) {
+            remoteManifest = (await manifestRes.json()) as NamesCoreManifestPayload;
+            if (
+              remoteManifest?.version &&
+              cached.meta.packVersion === remoteManifest.version
+            ) {
+              return {
+                entries: this.coreEntries,
+                hydratedFromR2: false,
+                source: 'r2_synced',
+                packVersion: cached.meta.packVersion,
+                error: null,
+              };
+            }
+          } else {
+            return {
+              entries: this.coreEntries,
+              hydratedFromR2: false,
+              source: 'r2_synced',
+              packVersion: cached.meta.packVersion,
+              error: null,
+            };
+          }
+        } catch {
+          return {
+            entries: this.coreEntries,
+            hydratedFromR2: false,
+            source: 'r2_synced',
+            packVersion: cached.meta.packVersion,
+            error: null,
+          };
+        }
+      }
+
+      const packUrl = `${this.r2BaseUrl}/${NAMES_CORE_PACK_R2_KEY}`;
+      const res = await this.fetchImpl(packUrl, {
+        method: 'GET',
+        headers: { Accept: 'application/json, application/gzip' },
+      });
+      if (!res.ok) {
+        throw new Error(`Names R2 core pack fetch failed (HTTP ${res.status})`);
+      }
+
+      const decoded = await decodeJsonOrGzipPayload<
+        NamesCorePackV1 | { entries?: NameEntry[]; version?: string; generatedAtIso?: string }
+      >(res);
+
+      const entries = Array.isArray(decoded?.entries) ? decoded.entries : [];
+      if (entries.length === 0) {
+        throw new Error('Names R2 core pack contained 0 entries.');
+      }
+
+      const normalizedPack: NamesCorePackV1 = {
+        schemaVersion: '1.0',
+        version: decoded.version || remoteManifest?.version || 'r2-core-v1',
+        generatedAtIso: decoded.generatedAtIso || new Date().toISOString(),
+        entries,
+      };
+
+      await this.storage.writeCorePack(normalizedPack, {
+        packVersion: normalizedPack.version,
+        sha256: remoteManifest?.sha256 || 'r2-synced',
+        source: 'r2_synced',
+        storedAtIso: new Date().toISOString(),
+        count: normalizedPack.entries.length,
+      });
+
+      this.coreEntries = [...normalizedPack.entries];
+      this.corePackSource = 'r2_synced';
+      this.corePackVersion = normalizedPack.version;
+
+      return {
+        entries: this.coreEntries,
+        hydratedFromR2: true,
+        source: 'r2_synced',
+        packVersion: this.corePackVersion,
+        error: null,
+      };
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to hydrate full Names R2 core pack.';
+      return {
+        entries: this.coreEntries,
+        hydratedFromR2: false,
+        source: this.corePackSource,
+        packVersion: this.corePackVersion,
+        error: msg,
+      };
+    }
   }
 
   getCoreEntriesSync(): readonly NameEntry[] {
     return this.coreEntries;
+  }
+
+  getCorePackSource(): 'r2_synced' | 'golden_seed' {
+    return this.corePackSource;
   }
 
   /**
@@ -164,6 +393,7 @@ export class NamesHybridService {
       totalEstimated: allMatches.length,
       source: 'offline_core',
       elapsedMs: nowMs() - t0,
+      corePackSource: this.corePackSource,
     };
   }
 
@@ -171,19 +401,37 @@ export class NamesHybridService {
     return Boolean(this.apiBaseUrl && this.checkOnline() && typeof this.fetchImpl === 'function');
   }
 
-  private async fetchEdgePage(pathAndQuery: string): Promise<WorkerNamesApiPayload | null> {
-    if (!this.canQueryEdge()) return null;
+  private async fetchEdgePage(pathAndQuery: string): Promise<EdgeFetchResult> {
+    if (!this.canQueryEdge()) {
+      return { payload: null, error: null };
+    }
     try {
       const res = await this.fetchImpl(`${this.apiBaseUrl}${pathAndQuery}`, {
         method: 'GET',
         headers: { Accept: 'application/json' },
       });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        return {
+          payload: null,
+          error: `Live Names API returned HTTP ${res.status}`,
+        };
+      }
       const data = (await res.json()) as WorkerNamesApiPayload;
-      if (!Array.isArray(data.items)) return null;
-      return data;
-    } catch {
-      return null;
+      if (!Array.isArray(data.items)) {
+        return {
+          payload: null,
+          error: 'Live Names API returned an unexpected payload.',
+        };
+      }
+      return { payload: data, error: null };
+    } catch (err) {
+      return {
+        payload: null,
+        error:
+          err instanceof Error
+            ? `Live Names API unreachable: ${err.message}`
+            : 'Live Names API unreachable.',
+      };
     }
   }
 
@@ -209,6 +457,9 @@ export class NamesHybridService {
         totalEstimated: localHits.length,
         source: 'offline_core',
         elapsedMs: nowMs() - t0,
+        degraded: false,
+        error: null,
+        corePackSource: this.corePackSource,
       };
     }
 
@@ -218,8 +469,8 @@ export class NamesHybridService {
     sp.set('limit', String(limit));
     appendFilterParams(sp, params);
 
-    const edge = await this.fetchEdgePage(`/api/tadabbur/names/search?${sp.toString()}`);
-    if (!edge) {
+    const edgeRes = await this.fetchEdgePage(`/api/tadabbur/names/search?${sp.toString()}`);
+    if (!edgeRes.payload) {
       return {
         items: localHits.slice(0, limit),
         nextCursor: null,
@@ -227,10 +478,13 @@ export class NamesHybridService {
         totalEstimated: localHits.length,
         source: 'offline_core',
         elapsedMs: nowMs() - t0,
+        degraded: Boolean(edgeRes.error),
+        error: edgeRes.error,
+        corePackSource: this.corePackSource,
       };
     }
 
-    // If paginating beyond page 1, return exact D1 edge page; on page 1 merge with local hits
+    const edge = edgeRes.payload;
     const items = params.cursor
       ? edge.items ?? []
       : mergeUniqueEntries(edge.items ?? [], localHits).slice(0, limit);
@@ -242,6 +496,9 @@ export class NamesHybridService {
       totalEstimated: Math.max(items.length, localHits.length),
       source: params.cursor ? 'd1_edge' : 'hybrid_merged',
       elapsedMs: nowMs() - t0,
+      degraded: false,
+      error: null,
+      corePackSource: this.corePackSource,
     };
   }
 
@@ -289,6 +546,9 @@ export class NamesHybridService {
         totalEstimated: localHits.length,
         source: cachedBucket ? 'offline_letter_cache' : 'offline_core',
         elapsedMs: nowMs() - t0,
+        degraded: false,
+        error: null,
+        corePackSource: this.corePackSource,
       };
     }
 
@@ -301,8 +561,8 @@ export class NamesHybridService {
     if (params.cursor) sp.set('cursor', params.cursor);
     if (params.filters) appendFilterParams(sp, params.filters);
 
-    const edge = await this.fetchEdgePage(`/api/tadabbur/names/by-letter?${sp.toString()}`);
-    if (!edge) {
+    const edgeRes = await this.fetchEdgePage(`/api/tadabbur/names/by-letter?${sp.toString()}`);
+    if (!edgeRes.payload) {
       return {
         items: localHits.slice(0, limit),
         nextCursor: null,
@@ -310,9 +570,13 @@ export class NamesHybridService {
         totalEstimated: localHits.length,
         source: cachedBucket ? 'offline_letter_cache' : 'offline_core',
         elapsedMs: nowMs() - t0,
+        degraded: Boolean(edgeRes.error),
+        error: edgeRes.error,
+        corePackSource: this.corePackSource,
       };
     }
 
+    const edge = edgeRes.payload;
     const edgeItems = edge.items ?? [];
     const mergedForCache = mergeUniqueEntries(cachedBucket?.items ?? [], edgeItems);
     await this.storage.writeLetterBucket({
@@ -336,6 +600,9 @@ export class NamesHybridService {
       totalEstimated: Math.max(items.length, mergedForCache.length),
       source: params.cursor ? 'd1_edge' : 'hybrid_merged',
       elapsedMs: nowMs() - t0,
+      degraded: false,
+      error: null,
+      corePackSource: this.corePackSource,
     };
   }
 
@@ -396,6 +663,9 @@ export class NamesHybridService {
         totalEstimated: localHits.length,
         source: cachedItems.length > 0 ? 'offline_letter_cache' : 'offline_core',
         elapsedMs: nowMs() - t0,
+        degraded: false,
+        error: null,
+        corePackSource: this.corePackSource,
       };
     }
 
@@ -409,8 +679,8 @@ export class NamesHybridService {
       sp.set('origin', params.origin);
     }
 
-    const edge = await this.fetchEdgePage(`/api/tadabbur/names/by-letter?${sp.toString()}`);
-    if (!edge) {
+    const edgeRes = await this.fetchEdgePage(`/api/tadabbur/names/by-letter?${sp.toString()}`);
+    if (!edgeRes.payload) {
       return {
         items: localHits.slice(0, limit),
         nextCursor: null,
@@ -418,9 +688,13 @@ export class NamesHybridService {
         totalEstimated: localHits.length,
         source: cachedItems.length > 0 ? 'offline_letter_cache' : 'offline_core',
         elapsedMs: nowMs() - t0,
+        degraded: Boolean(edgeRes.error),
+        error: edgeRes.error,
+        corePackSource: this.corePackSource,
       };
     }
 
+    const edge = edgeRes.payload;
     const edgeItems = edge.items ?? [];
     const edgeBoys = edgeItems.filter((item) => item.gender === 'boy');
     const edgeGirls = edgeItems.filter((item) => item.gender === 'girl');
@@ -466,6 +740,9 @@ export class NamesHybridService {
       totalEstimated: Math.max(items.length, localHits.length),
       source: params.cursor ? 'd1_edge' : 'hybrid_merged',
       elapsedMs: nowMs() - t0,
+      degraded: false,
+      error: null,
+      corePackSource: this.corePackSource,
     };
   }
 
@@ -500,6 +777,9 @@ export class NamesHybridService {
         totalEstimated: localHits.length,
         source: 'offline_core',
         elapsedMs: nowMs() - t0,
+        degraded: false,
+        error: null,
+        corePackSource: this.corePackSource,
       };
     }
 
@@ -511,8 +791,8 @@ export class NamesHybridService {
     if (params.cursor) sp.set('cursor', params.cursor);
     if (params.filters) appendFilterParams(sp, params.filters);
 
-    const edge = await this.fetchEdgePage(`/api/tadabbur/names/by-tier?${sp.toString()}`);
-    if (!edge) {
+    const edgeRes = await this.fetchEdgePage(`/api/tadabbur/names/by-tier?${sp.toString()}`);
+    if (!edgeRes.payload) {
       return {
         items: localHits.slice(0, limit),
         nextCursor: null,
@@ -520,9 +800,13 @@ export class NamesHybridService {
         totalEstimated: localHits.length,
         source: 'offline_core',
         elapsedMs: nowMs() - t0,
+        degraded: Boolean(edgeRes.error),
+        error: edgeRes.error,
+        corePackSource: this.corePackSource,
       };
     }
 
+    const edge = edgeRes.payload;
     const items = params.cursor
       ? edge.items ?? []
       : mergeUniqueEntries(edge.items ?? [], localHits).slice(0, limit);
@@ -534,6 +818,9 @@ export class NamesHybridService {
       totalEstimated: Math.max(items.length, localHits.length),
       source: params.cursor ? 'd1_edge' : 'hybrid_merged',
       elapsedMs: nowMs() - t0,
+      degraded: false,
+      error: null,
+      corePackSource: this.corePackSource,
     };
   }
 

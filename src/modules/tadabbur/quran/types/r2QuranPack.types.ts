@@ -13,7 +13,7 @@
 
 export type QuranRevelationPlace = 'makkah' | 'madinah';
 
-export type QuranCoreSourceMode = 'qul_verified' | 'fixture_test';
+export type QuranCoreSourceMode = 'qul_verified' | 'fixture_test' | 'bundled_fallback';
 
 /**
  * Single Arabic Quranic word token inside a Surah Core Pack.

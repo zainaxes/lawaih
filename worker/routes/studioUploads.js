@@ -18,6 +18,7 @@ import {
   checkNewAccountUploadLimit,
   dispatchAutoModeration,
 } from './moderation.js';
+import { sliceTrackIntoVirtualClips } from '../../shared/virtualClipsEngine.js';
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024; // 2 MB
 const MAX_AUDIO_BYTES = 150 * 1024 * 1024; // 150 MB
@@ -120,7 +121,30 @@ async function ensureCreatorAndReciter(env, user) {
   return profile;
 }
 
-export async function handleStudioUploadsRoutes(request, env, url, pathname) {
+export async function generateAndUpsertVirtualClipsForTrack(env, track) {
+  if (!track || !track.id) return { ok: false, count: 0 };
+  const virtualClips = sliceTrackIntoVirtualClips({
+    id: track.id,
+    title: track.title,
+    audio_320k_url: track.audio_320k_url,
+    audio_64k_url: track.audio_64k_url,
+    video_url: track.video_url,
+    duration_sec: track.duration_sec,
+    category_slug: track.category_slug,
+    media_type: track.media_type,
+    created_at: track.created_at,
+  });
+  if (!virtualClips.length) return { ok: true, count: 0 };
+
+  const res = await supabaseServiceFetch(env, 'clips?on_conflict=source_id,part_number', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+    body: JSON.stringify(virtualClips),
+  });
+  return { ok: Boolean(res?.ok), count: virtualClips.length };
+}
+
+export async function handleStudioUploadsRoutes(request, env, url, pathname, ctx = null) {
   // 1. Handle availability check
   if (pathname === '/api/profile/handle-check' && request.method === 'GET') {
     const auth = await requireAuth(request, env);
@@ -427,7 +451,15 @@ export async function handleStudioUploadsRoutes(request, env, url, pathname) {
     const createdRows = await insRes.json();
     const createdTrack = Array.isArray(createdRows) ? createdRows[0] : null;
     if (createdTrack?.id) {
-      await dispatchAutoModeration(env, createdTrack.id).catch(() => {});
+      const postCommitWork = Promise.allSettled([
+        dispatchAutoModeration(env, createdTrack.id),
+        generateAndUpsertVirtualClipsForTrack(env, createdTrack),
+      ]);
+      if (ctx && typeof ctx.waitUntil === 'function') {
+        ctx.waitUntil(postCommitWork);
+      } else {
+        await postCommitWork;
+      }
     }
 
     return v1Json(request, { ok: true, data: { track: createdTrack } }, 201);

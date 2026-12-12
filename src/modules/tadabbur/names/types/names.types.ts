@@ -121,6 +121,9 @@ export interface NamesPageResult {
   totalEstimated: number;
   source: 'offline_core' | 'offline_letter_cache' | 'd1_edge' | 'hybrid_merged';
   elapsedMs: number;
+  degraded?: boolean;
+  error?: string | null;
+  corePackSource?: 'r2_synced' | 'golden_seed';
 }
 
 export interface NamesCorePackV1 {
