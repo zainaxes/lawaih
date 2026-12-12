@@ -1,5 +1,5 @@
 /**
- * Lawaih Unified Audio Identifier — Dedicated Tilawa Web Worker
+ * Taffarus Unified Audio Identifier — Dedicated Tilawa Web Worker
  *
  * Architecture:
  *  - Runs `@tilawa/core/web` (`createTilawa`) + `onnxruntime-web` strictly off the React UI thread.

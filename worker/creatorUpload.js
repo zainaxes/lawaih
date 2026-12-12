@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 0 — Module 2: Internet Archive IAS3 Creator Upload Pipeline,
+ * Taffarus Phase 0 — Module 2: Internet Archive IAS3 Creator Upload Pipeline,
  * Derive Metadata Poller, User Reports, & Admin Moderation API
  *
  * Routes handled:
@@ -627,7 +627,7 @@ export async function handleCreatorSyncDerive(request, env, ctx, trackId) {
   let metaJson = null;
   try {
     const metaRes = await fetch(`https://archive.org/metadata/${encodeURIComponent(iaId)}`, {
-      headers: { Accept: 'application/json', 'User-Agent': 'LawaihWorker/2.0' },
+      headers: { Accept: 'application/json', 'User-Agent': 'TaffarusWorker/2.0' },
     });
     if (!metaRes.ok) {
       return v1Json(

@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Deterministic Dual-Mode Scan Flow State Machine
+ * Taffarus Tadabbur — Deterministic Dual-Mode Scan Flow State Machine
  *
  * Orchestrates:
  * 1. Layer 1 GS1 729 offline short-circuit (<1ms, zero network calls)

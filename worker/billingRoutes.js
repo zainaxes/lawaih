@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 6 — Module 4: Ethical Monetization ("Lawaih Plus"),
+ * Taffarus Phase 6 — Module 4: Ethical Monetization ("Taffarus Plus"),
  * Verified Billing Webhooks & User-Centric Monthly Scholar Payouts
  *
  * Core Ethics:
@@ -23,13 +23,13 @@ import { timingSafeEqualStr } from './streamGuard.js';
 export const PLANS = {
   plus_monthly: {
     tier: 'plus',
-    name: 'Lawaih Plus',
+    name: 'Taffarus Plus',
     monthly_amount_cents: 499,
     currency: 'USD',
   },
   patron_monthly: {
     tier: 'patron',
-    name: 'Lawaih Patron',
+    name: 'Taffarus Patron',
     monthly_amount_cents: 999,
     currency: 'USD',
   },
@@ -223,7 +223,7 @@ export async function handleBillingV1Route(request, env, pathname, url) {
     });
   }
 
-  // POST /api/v1/billing/checkout (Lawaih Plus / Patron web checkout)
+  // POST /api/v1/billing/checkout (Taffarus Plus / Patron web checkout)
   if (pathname === '/api/v1/billing/checkout' && request.method === 'POST') {
     const auth = await requireAuth(request, env);
     if (!auth.ok) return auth.response;
@@ -256,8 +256,8 @@ export async function handleBillingV1Route(request, env, pathname, url) {
     // Create real server-side Stripe Checkout Session
     const form = new URLSearchParams();
     form.set('mode', 'subscription');
-    form.set('success_url', 'https://lawaih.zainaxes.com/?plus=success');
-    form.set('cancel_url', 'https://lawaih.zainaxes.com/?plus=canceled');
+    form.set('success_url', 'https://taffarus.com/?plus=success');
+    form.set('cancel_url', 'https://taffarus.com/?plus=canceled');
     form.set('client_reference_id', auth.user.id);
     form.set('metadata[user_id]', auth.user.id);
     form.set('metadata[tier]', plan.tier);
@@ -319,13 +319,13 @@ export async function handleBillingV1Route(request, env, pathname, url) {
 
     const form = new URLSearchParams();
     form.set('mode', 'payment');
-    form.set('success_url', `https://lawaih.zainaxes.com/scholar/${encodeURIComponent(scholarId)}?patronage=thanks`);
-    form.set('cancel_url', `https://lawaih.zainaxes.com/scholar/${encodeURIComponent(scholarId)}`);
+    form.set('success_url', `https://taffarus.com/scholar/${encodeURIComponent(scholarId)}?patronage=thanks`);
+    form.set('cancel_url', `https://taffarus.com/scholar/${encodeURIComponent(scholarId)}`);
     form.set('metadata[type]', 'scholar_patronage');
     form.set('metadata[donor_user_id]', auth.user.id);
     form.set('metadata[scholar_id]', scholarId);
     form.set('line_items[0][price_data][currency]', 'usd');
-    form.set('line_items[0][price_data][product_data][name]', 'Direct Scholar Support (Lawaih Patronage)');
+    form.set('line_items[0][price_data][product_data][name]', 'Direct Scholar Support (Taffarus Patronage)');
     form.set('line_items[0][price_data][unit_amount]', String(amountCents));
     form.set('line_items[0][quantity]', '1');
 

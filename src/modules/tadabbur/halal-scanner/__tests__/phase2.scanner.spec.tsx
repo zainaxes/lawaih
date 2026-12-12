@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3, Phase 2 Regression Test Suite
+ * Taffarus Tadabbur — Feature #3, Phase 2 Regression Test Suite
  *
  * Ensures Phase 2 scan flow, GS1 729 offline short-circuit, Hanafi E-code engine,
  * 50-item offline history, camera track cleanup, and DualResultSheet remain 100% green.

@@ -51,7 +51,7 @@ export async function runTrendAndMaintenanceCron(env: EnvLike, cronExpr = ''): P
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 3500);
       const rssRes = await fetch(`https://trends.google.com/trending/rss?geo=${geo}`, {
-        headers: { 'User-Agent': 'LawaihDiscoveryBot/1.0 (+https://lawaih.zainaxes.com)' },
+        headers: { 'User-Agent': 'TaffarusDiscoveryBot/1.0 (+https://taffarus.com)' },
         signal: controller.signal,
       });
       clearTimeout(timer);

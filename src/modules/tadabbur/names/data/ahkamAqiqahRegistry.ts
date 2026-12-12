@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Hanafi Naming & Newborn Guides Registry (`ahkamAqiqahRegistry.ts`)
+ * Taffarus Tadabbur — Feature #4: Hanafi Naming & Newborn Guides Registry (`ahkamAqiqahRegistry.ts`)
  *
  * Locks the 4 canonical Ahl-us-Sunnah wal-Jama'ah (Hanafi) Guides:
  *  1. Hanafi Naming Sunnahs & Myths (Preferred names, debunking "bhari/heavy naam", astrology prohibition)

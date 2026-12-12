@@ -8,6 +8,8 @@
  * stale static files. Falls back to R2 `releases/latest.json` if GitHub is unavailable.
  */
 
+import { getDomainConfig } from '../../shared/domains.js';
+
 const GITHUB_LATEST_API = 'https://api.github.com/repos/zainaxes/lawaih/releases/latest';
 
 const CORS_HEADERS = {
@@ -21,7 +23,7 @@ async function fetchTextSafe(url, timeoutMs = 4500) {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
-      headers: { 'User-Agent': 'LawaihUpdaterEdge/1.0' },
+      headers: { 'User-Agent': 'TaffarusUpdaterEdge/1.0' },
       signal: controller.signal,
     });
     if (!res.ok) return '';
@@ -47,7 +49,7 @@ function parseVersionCode(version, fallbackId) {
 async function buildLiveGithubManifest(env) {
   const ghHeaders = {
     Accept: 'application/vnd.github+json',
-    'User-Agent': 'LawaihUpdaterEdge/1.0',
+    'User-Agent': 'TaffarusUpdaterEdge/1.0',
   };
   if (env && env.GITHUB_TOKEN) {
     ghHeaders.Authorization = `Bearer ${env.GITHUB_TOKEN}`;
@@ -135,7 +137,7 @@ async function buildLiveGithubManifest(env) {
 
   return {
     version,
-    notes: String(release.body || `Lawaih ${tag} multi-platform release`).trim(),
+    notes: String(release.body || `Taffarus ${tag} multi-platform release`).trim(),
     pub_date: release.published_at || new Date().toISOString(),
     android: {
       version_code: parseVersionCode(version, release.id),
@@ -147,7 +149,7 @@ async function buildLiveGithubManifest(env) {
     ios: {
       version,
       ...(iosIpa?.browser_download_url ? { ipa_url: iosIpa.browser_download_url } : {}),
-      download_url: 'https://lawaih.zainaxes.com/download',
+      download_url: `${getDomainConfig(env).siteOrigin}/download`,
     },
     platforms,
   };
@@ -198,7 +200,8 @@ export async function onRequest(context) {
     }
   }
 
-  const fallback = await fetch('https://lawaihassets.zainaxes.com/releases/latest.json').catch(
+  const { assetsOrigin } = getDomainConfig(env);
+  const fallback = await fetch(`${assetsOrigin}/releases/latest.json`).catch(
     () => null
   );
   if (fallback && fallback.ok) {
@@ -214,7 +217,7 @@ export async function onRequest(context) {
   return new Response(
     JSON.stringify({
       version: '1.0.32',
-      notes: 'Lawaih multi-platform release',
+      notes: 'Taffarus multi-platform release',
       android: { version_code: 10032, apk_url: 'https://github.com/zainaxes/lawaih/releases/latest/download/Lawaih-Android.apk' },
       platforms: {},
     }),

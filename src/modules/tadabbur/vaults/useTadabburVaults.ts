@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Reactive Vault & Continuity Hooks
+ * Taffarus Tadabbur — Reactive Vault & Continuity Hooks
  *
  * Clean, reusable React hooks ready for Phase A (Hub + Saved Vaults),
  * Phase B (Masail), and Phase C (Hadith).

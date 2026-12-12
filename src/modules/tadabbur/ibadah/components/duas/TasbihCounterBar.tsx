@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Tactile Haptic Tasbih Counter Bar (`TasbihCounterBar`)
+ * Taffarus Tadabbur — Tactile Haptic Tasbih Counter Bar (`TasbihCounterBar`)
  *
  * Thumb-friendly interactive bottom bar rendered on counted Duas (`repetitions > 1`):
  *  - Displays `remaining / total` with tabular numerals & thin brand-accent progress fill

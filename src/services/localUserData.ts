@@ -195,7 +195,7 @@ export async function importLibraryBackup(
 ): Promise<UserBackupPayload> {
   const parsed = JSON.parse(jsonString) as Partial<UserBackupPayload>;
   if (!parsed || typeof parsed !== 'object') {
-    throw new Error('Invalid Lawaih backup JSON.');
+    throw new Error('Invalid Taffarus backup JSON.');
   }
 
   const likedTrackIds = Array.isArray(parsed.likedTrackIds)

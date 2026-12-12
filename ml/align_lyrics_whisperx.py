@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Lawaih Offline Phoneme-Level Forced Alignment Pipeline (WhisperX).
+"""Taffarus Offline Phoneme-Level Forced Alignment Pipeline (WhisperX).
 
 Aligns long-form Naats, Bayans, Lectures, or creator-submitted Urdu/Arabic/English text
-at millisecond phoneme precision, normalizes into Lawaih Lyrics Schema v2, and optionally
+at millisecond phoneme precision, normalizes into Taffarus Lyrics Schema v2, and optionally
 uploads to Cloudflare R2 (`lyrics/<trackId>/original.json`) and commits status to Supabase.
 """
 
@@ -386,7 +386,7 @@ def commit_to_supabase(
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Lawaih Offline WhisperX Word-Level Alignment Pipeline"
+        description="Taffarus Offline WhisperX Word-Level Alignment Pipeline"
     )
     parser.add_argument("--track-id", required=True, help="Track UUID in public.tracks")
     parser.add_argument("--audio-url", help="Override audio URL (otherwise loaded from Supabase)")

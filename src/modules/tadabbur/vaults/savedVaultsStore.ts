@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — 3 Strictly Isolated Saved Vault Stores
+ * Taffarus Tadabbur — 3 Strictly Isolated Saved Vault Stores
  *
  * Independent versioned localStorage keys:
  *  - `lawaih_tadabbur_saved_ayahs_v1`

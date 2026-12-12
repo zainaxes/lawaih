@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Instant Synchronous Offline Search Bar (`IbadahSearchBar`)
+ * Taffarus Tadabbur — Instant Synchronous Offline Search Bar (`IbadahSearchBar`)
  *
  * Queries Phase 1's `<16ms` multilingual `OfflineIbadahSearchIndex`
  * across Arabic, Urdu, English, and Roman Urdu with zero debounce lag,

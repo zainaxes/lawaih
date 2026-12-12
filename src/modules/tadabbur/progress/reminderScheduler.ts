@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Platform-Agnostic 20-Hour Local Reminder Scheduler
+ * Taffarus Tadabbur — Platform-Agnostic 20-Hour Local Reminder Scheduler
  *
  * - Exact constant delay: 20 hours (72,000,000 ms)
  * - Fixed single notification ID: 2001 (cancels/overwrites prior schedule; never stacks)

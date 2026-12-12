@@ -1,5 +1,5 @@
 /**
- * Lawaih Guide — Versioned Edge Endpoint
+ * Taffarus Guide — Versioned Edge Endpoint
  * Route: POST /api/guide/ask
  *
  * Security & privacy invariants:
@@ -15,8 +15,8 @@ const MAX_QUERY_CHARS = 2000;
 const MAX_CONTEXT_TURNS = 3;
 const ALLOWED_LOCALES = new Set(['en', 'ur', 'roman_ur']);
 const ALLOWED_ORIGINS = new Set([
-  'https://lawaih.zainaxes.com',
-  'https://creator.lawaih.zainaxes.com',
+  'https://taffarus.com',
+  'https://creator.taffarus.com',
   'http://localhost:3000',
   'http://127.0.0.1:3000',
 ]);
@@ -132,7 +132,7 @@ export async function onRequestPost({ request, env }) {
       corpus_version: env?.TADABBUR_CORPUS_VERSION || '0-content-hold',
       display_cards: [],
       referral_notice:
-        'This topic requires direct human guidance from a qualified Sunni Hanafi Mufti or local support helpline. Lawaih Guide does not issue personal verdicts.',
+        'This topic requires direct human guidance from a qualified Sunni Hanafi Mufti or local support helpline. Taffarus Guide does not issue personal verdicts.',
     });
   }
 

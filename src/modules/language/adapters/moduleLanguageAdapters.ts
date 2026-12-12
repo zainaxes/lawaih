@@ -1,9 +1,9 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 4
+ * Taffarus Internationalization & Script Isolation Engine — Phase 4
  * Typed Non-Breaking Module Language Adapters (`src/modules/language/adapters/moduleLanguageAdapters.ts`)
  *
  * Pure, zero-side-effect adapters bridging global/screen `activeLang` into all 6 existing
- * Lawaih knowledge modules without mutating existing module data contracts or layouts:
+ * Taffarus knowledge modules without mutating existing module data contracts or layouts:
  *  1. Quran Mushaf (`adaptQuranAyahForLanguage`)
  *  2. Hadith Sanctuary (`adaptHadithForLanguage`)
  *  3. Masail Lookup Desk (`adaptMasailForLanguage`)

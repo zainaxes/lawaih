@@ -228,7 +228,7 @@ export const LamhatScreen: React.FC<LamhatScreenProps> = ({
   };
 
   const handleShare = async (item: RecommendedFeedItem) => {
-    const shareUrl = `${typeof window !== 'undefined' ? window.location.origin : 'https://lawaih.zainaxes.com'}/lamhat/${item.track_id}`;
+    const shareUrl = `${typeof window !== 'undefined' ? window.location.origin : 'https://taffarus.com'}/lamhat/${item.track_id}`;
     void recommendationSdk.track({
       track_id: item.track_id,
       surface: 'lamhat',

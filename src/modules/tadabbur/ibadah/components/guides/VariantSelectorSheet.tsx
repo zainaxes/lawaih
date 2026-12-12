@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Guide Variant Selector Sheet (`VariantSelectorSheet`)
+ * Taffarus Tadabbur — Guide Variant Selector Sheet (`VariantSelectorSheet`)
  */
 
 import React, { useEffect } from 'react';

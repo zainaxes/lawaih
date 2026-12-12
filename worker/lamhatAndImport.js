@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 2 — "Lamhat" Vertical Clips Flywheel & Zero-Friction Spotify/YouTube Importer
+ * Taffarus Phase 2 — "Lamhat" Vertical Clips Flywheel & Zero-Friction Spotify/YouTube Importer
  * Cloudflare Worker Module (`worker/lamhatAndImport.js`)
  *
  * Endpoints:
@@ -10,7 +10,7 @@
  *  - POST /api/import/parse      : Zero-OAuth parser for public Spotify / YouTube / YTM playlist URLs,
  *                                  raw pasted tracklists, or scholar picker tuples (strict SSRF-safe allowlist)
  *  - POST /api/import/match      : Triple-Hybrid Catalog Matcher (transliteration pg_trgm + @cf/baai/bge-m3 pgvector)
- *  - POST /api/import/commit     : Creates Lawaih playlist, records import_jobs, synthesizes long_term_vector
+ *  - POST /api/import/commit     : Creates Taffarus playlist, records import_jobs, synthesizes long_term_vector
  */
 
 const DEFAULT_SUPABASE_URL = 'https://nnfziizfwyicqfddckyk.supabase.co';
@@ -559,7 +559,7 @@ async function fetchSafePublicPlaylistHtml(validatedUrl, timeoutMs = 6000) {
         redirect: 'manual',
         signal: controller.signal,
         headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; LawaihImporter/2.0; +https://lawaih.zainaxes.com)',
+          'User-Agent': 'Mozilla/5.0 (compatible; TaffarusImporter/2.0; +https://taffarus.com)',
           Accept: 'text/html,application/json;q=0.9,*/*;q=0.8',
           'Accept-Language': 'en-US,en;q=0.9',
         },
@@ -887,7 +887,7 @@ export async function handleLamhatFeedApi(request, env, ctx) {
   const ordered = interleaveLamhatFeed(scored, limit).map((c) => ({
     ...c,
     r2_audio_url: c.audio_url,
-    deep_link: `https://lawaih.zainaxes.com/clips/${encodeURIComponent(c.track_id)}`,
+    deep_link: `https://taffarus.com/clips/${encodeURIComponent(c.track_id)}`,
   }));
 
   // Guarantee seedTrackId is slide 0 when requested at cursor 0
@@ -1192,7 +1192,7 @@ export async function handleImportParseApi(request) {
     return p2Json({
       ok: true,
       source_platform: 'picker',
-      playlistTitle: 'My Lawaih Starter Mix',
+      playlistTitle: 'My Taffarus Starter Mix',
       rawCount: items.length,
       items,
     });
@@ -1337,7 +1337,7 @@ export async function handleImportMatchApi(request, env) {
 
 // ============================================================================
 // 7. ROUTE 5: POST /api/import/commit
-//    Creates Lawaih playlist, logs import_jobs, synthesizes long_term_vector!
+//    Creates Taffarus playlist, logs import_jobs, synthesizes long_term_vector!
 // ============================================================================
 export async function handleImportCommitApi(request, env, ctx) {
   if (request.method !== 'POST') return p2Json({ error: 'Method not allowed' }, 405);
@@ -1356,7 +1356,7 @@ export async function handleImportCommitApi(request, env, ctx) {
   const sourcePlatform = allowedPlatforms.has(String(body?.source_platform || ''))
     ? String(body.source_platform)
     : 'text';
-  const playlistTitle = String(body?.playlistTitle || 'Imported on Lawaih').trim().slice(0, 120) || 'Imported on Lawaih';
+  const playlistTitle = String(body?.playlistTitle || 'Imported on Taffarus').trim().slice(0, 120) || 'Imported on Taffarus';
 
   // Accept either pre-matched track_ids OR raw items to match & commit in one round-trip
   let matches = Array.isArray(body?.matches) ? body.matches : null;
@@ -1378,7 +1378,7 @@ export async function handleImportCommitApi(request, env, ctx) {
 
   const finalTrackIds = Array.from(new Set([...matchedTrackIds, ...explicitIds])).slice(0, MAX_IMPORT_ITEMS);
   if (finalTrackIds.length === 0) {
-    return p2Json({ error: 'No verified Lawaih tracks were matched to commit.' }, 400);
+    return p2Json({ error: 'No verified Taffarus tracks were matched to commit.' }, 400);
   }
 
   const rawCount = clampInt(body?.rawCount ?? matches?.length ?? finalTrackIds.length, 1, 200, finalTrackIds.length);

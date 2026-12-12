@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Unified Continue Progress Bridge
+ * Taffarus Tadabbur — Unified Continue Progress Bridge
  *
  * - Quran Continue: SINGLE SOURCE OF TRUTH directly reading `resolveStartupTarget()`
  *   from `lawaih_tadabbur_reading_progress_v1` (never duplicates Quran state!).

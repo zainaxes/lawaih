@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 1
+ * Taffarus Internationalization & Script Isolation Engine — Phase 1
  * Zero-Breakage Cross-Platform React Safety Primitives
  * (`src/modules/language/components/SafetyPrimitives.tsx`)
  *

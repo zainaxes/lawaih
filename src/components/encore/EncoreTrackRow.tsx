@@ -237,7 +237,7 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
                   unicodeBidi: 'isolate',
                 }}
               >
-                {track.reciter?.name || track.album_or_collection || 'Lawaih'}
+                {track.reciter?.name || track.album_or_collection || 'Taffarus'}
               </bdi>
             </div>
           </div>
@@ -400,7 +400,7 @@ export const EncoreTrackRow: React.FC<EncoreTrackRowProps> = ({
           {track.title}
         </Text>
         <Text style={styles.nativeSub} numberOfLines={1}>
-          {track.reciter?.name || 'Lawaih'} · {durationText}
+          {track.reciter?.name || 'Taffarus'} · {durationText}
         </Text>
       </View>
       <TouchableOpacity

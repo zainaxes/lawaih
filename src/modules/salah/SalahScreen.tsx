@@ -657,7 +657,7 @@ export const SalahScreen: React.FC<SalahScreenProps> = ({
                   }}
                 >
                   <VolumeX size={14} strokeWidth={1.5} color={C.textMuted} />
-                  <span>Auto-Silent available on Lawaih Android app</span>
+                  <span>Auto-Silent available on Taffarus Android app</span>
                 </div>
               )}
 

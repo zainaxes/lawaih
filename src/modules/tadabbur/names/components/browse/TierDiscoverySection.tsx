@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Browse Discovery Rails (`TierDiscoverySection.tsx`)
+ * Taffarus Tadabbur — Feature #4: Browse Discovery Rails (`TierDiscoverySection.tsx`)
  *
  * Renders the 4 clean discovery sections when no search query or filter is active:
  *  - Section A: 5 Historical Tiers (Exact Priority Order)

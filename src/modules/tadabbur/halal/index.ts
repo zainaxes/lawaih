@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3: Halal Scanner Public Module Exports (Phase 1)
+ * Taffarus Tadabbur — Feature #3: Halal Scanner Public Module Exports (Phase 1)
  */
 
 export * from './types/halal.types';

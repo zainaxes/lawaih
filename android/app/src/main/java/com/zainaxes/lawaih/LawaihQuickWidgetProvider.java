@@ -26,7 +26,7 @@ public class LawaihQuickWidgetProvider extends AppWidgetProvider {
     private PendingIntent routePi(Context ctx, String path, int reqCode) {
         Intent intent = new Intent(
             Intent.ACTION_VIEW,
-            Uri.parse("https://lawaih.zainaxes.com" + path),
+            Uri.parse("https://taffarus.com" + path),
             ctx,
             MainActivity.class
         );
@@ -39,7 +39,7 @@ public class LawaihQuickWidgetProvider extends AppWidgetProvider {
 
     private PendingIntent voicePi(Context ctx, int reqCode) {
         Intent intent = new Intent(MainActivity.ACTION_VOICE_SEARCH, null, ctx, MainActivity.class);
-        intent.setData(Uri.parse("lawaih://voice-search"));
+        intent.setData(Uri.parse("taffarus://voice-search"));
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(
             ctx, reqCode, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE

@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 1
+ * Taffarus Internationalization & Script Isolation Engine — Phase 1
  * 3-Script Font Lock & Nastaleeq Anti-Clipping Token Matrix
  * (`src/modules/language/registry/typographyTokens.ts`)
  *

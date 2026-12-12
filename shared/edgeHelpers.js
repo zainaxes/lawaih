@@ -3,7 +3,7 @@
  * Used by Cloudflare Pages Functions (`functions/**`) and `worker/index.js`.
  */
 
-export const CANONICAL_ORIGIN = 'https://lawaih.zainaxes.com';
+export const CANONICAL_ORIGIN = 'https://taffarus.com';
 export const DEFAULT_SUPABASE_URL = 'https://nnfziizfwyicqfddckyk.supabase.co';
 export const DEFAULT_SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5uZnppaXpmd3lpY3FmZGRja3lrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTg2MDcsImV4cCI6MjExMTk3NDYwN30.TULRK4Z_kQVaKJEQ-15wSEK8pKHiDcK0mrNSUBT2brg';
@@ -65,113 +65,113 @@ export const REDIRECT_ALIASES = {
 
 export const CATEGORY_SEO_META = {
   quran: {
-    title: 'Quran Tilawat — Complete Verified Recitations | Lawaih',
+    title: 'Quran Tilawat — Complete Verified Recitations | Taffarus',
     description:
       'Listen to complete Surah-by-Surah Quran recitations from renowned Ahl-us-Sunnah Qaris with word-by-word synced Ayah text and Kanz-ul-Iman translation.',
     image: `${CANONICAL_ORIGIN}/categories/quran-tilawat.jpg`,
   },
   naats: {
-    title: 'Naat Sharif & Kalam — Ala Hazrat & Classical Poets | Lawaih',
+    title: 'Naat Sharif & Kalam — Ala Hazrat & Classical Poets | Taffarus',
     description:
-      'Stream classical Naat Sharif, Hamd, Manqabat, and Salaam with verified Urdu and Arabic kalam lyrics on Lawaih.',
+      'Stream classical Naat Sharif, Hamd, Manqabat, and Salaam with verified Urdu and Arabic kalam lyrics on Taffarus.',
     image: `${CANONICAL_ORIGIN}/categories/naat-madinah.jpg`,
   },
   bayans: {
-    title: 'Sunni Bayans & Islamic Lectures | Lawaih',
+    title: 'Sunni Bayans & Islamic Lectures | Taffarus',
     description:
       'Explore thousands of verified Ahl-us-Sunnah bayans, Tafsir, Seerah, and Fiqh lectures in Urdu, Arabic, and English.',
     image: `${CANONICAL_ORIGIN}/categories/bayan-lectures.jpg`,
   },
   books: {
-    title: 'Sunni Kutub — Classical Islamic PDF Library | Lawaih',
+    title: 'Sunni Kutub — Classical Islamic PDF Library | Taffarus',
     description:
       'Read thousands of classical Ahl-us-Sunnah Arabic and Urdu books with fast byte-range streaming, search, bookmarks, and offline reading.',
     image: `${CANONICAL_ORIGIN}/categories/sunni-kutub.jpg`,
   },
   azkar: {
-    title: 'Morning & Evening Azkar, Dua & Durood | Lawaih',
+    title: 'Morning & Evening Azkar, Dua & Durood | Taffarus',
     description:
       'Listen to verified Masnoon Duas, Morning & Evening Azkar, and Durood Shareef recitations free with zero ads.',
     image: `${CANONICAL_ORIGIN}/categories/dua-ramzan.jpg`,
   },
   nasheeds: {
-    title: 'Vocals-Only Islamic Nasheeds | Lawaih',
+    title: 'Vocals-Only Islamic Nasheeds | Taffarus',
     description:
-      'Stream pure vocals-only Islamic nasheeds and spiritual poetry free without musical instruments on Lawaih.',
+      'Stream pure vocals-only Islamic nasheeds and spiritual poetry free without musical instruments on Taffarus.',
     image: `${CANONICAL_ORIGIN}/categories/madinah-courtyard.jpg`,
   },
   radios: {
-    title: 'Live Islamic Radio Streams — Makkah & Madinah | Lawaih',
+    title: 'Live Islamic Radio Streams — Makkah & Madinah | Taffarus',
     description:
-      'Tune in 24/7 to live Makkah, Madinah, Quran Radio, and Ahl-us-Sunnah audio broadcasts on Lawaih.',
+      'Tune in 24/7 to live Makkah, Madinah, Quran Radio, and Ahl-us-Sunnah audio broadcasts on Taffarus.',
     image: `${CANONICAL_ORIGIN}/categories/haramain-hajj.jpg`,
   },
 };
 
 export const STATIC_PAGE_SEO = {
   '/': {
-    title: 'Lawaih — Free Ahl-us-Sunnah Islamic Audio & Sunni Kutub Library',
+    title: 'Taffarus — Free Ahl-us-Sunnah Islamic Audio & Sunni Kutub Library',
     description:
-      'Lawaih is a free, ad-free Ahl-us-Sunnah Islamic digital library for Quran Tilawat, Naat Sharif, Bayans, Live Islamic Radios, and Sunni Kutub.',
+      'Taffarus is a free, ad-free Ahl-us-Sunnah Islamic digital library for Quran Tilawat, Naat Sharif, Bayans, Live Islamic Radios, and Sunni Kutub.',
   },
   '/search': {
-    title: 'Search Quran, Naats, Scholars & Sunni Kutub | Lawaih',
+    title: 'Search Quran, Naats, Scholars & Sunni Kutub | Taffarus',
     description:
       'Search thousands of verified Quran recitations, Naat Sharif, bayans, scholars, and classical Sunni books across Arabic, Urdu, and English.',
   },
   '/library': {
-    title: 'Your Library — Favorites, History & Saved Books | Lawaih',
+    title: 'Your Library — Favorites, History & Saved Books | Taffarus',
     description:
-      'Access your saved Sunni books, favorite tracks, offline downloads, playlists, and Islamic companion tools on Lawaih.',
+      'Access your saved Sunni books, favorite tracks, offline downloads, playlists, and Islamic companion tools on Taffarus.',
   },
   '/offline': {
-    title: 'Offline Downloads — Lawaih',
-    description: 'Listen and read your saved offline Islamic audio tracks and books on Lawaih.',
+    title: 'Offline Downloads — Taffarus',
+    description: 'Listen and read your saved offline Islamic audio tracks and books on Taffarus.',
   },
   '/scholars': {
-    title: 'Verified Ahl-us-Sunnah Scholars & Qaris | Lawaih',
+    title: 'Verified Ahl-us-Sunnah Scholars & Qaris | Taffarus',
     description:
-      'Browse verified Quran Qaris, Naat Khwans, and classical & contemporary Ahl-us-Sunnah scholars on Lawaih.',
+      'Browse verified Quran Qaris, Naat Khwans, and classical & contemporary Ahl-us-Sunnah scholars on Taffarus.',
   },
   '/tools/salah': {
-    title: 'Salah Prayer Times & Qibla Compass | Lawaih',
+    title: 'Salah Prayer Times & Qibla Compass | Taffarus',
     description:
       'Accurate Hanafi & standard Islamic prayer times, next-Salah countdown, and Qibla direction compass powered by Adhan.',
   },
   '/tools/tasbih': {
-    title: 'Digital Tasbih Counter & Daily Azkar | Lawaih',
+    title: 'Digital Tasbih Counter & Daily Azkar | Taffarus',
     description:
       'Track SubhanAllah, Alhamdulillah, Allahu Akbar, and Durood Shareef with preset dhikr targets and persistent counts.',
   },
   '/tools/hijri': {
-    title: 'Hijri Islamic Calendar & Blessed Dates | Lawaih',
+    title: 'Hijri Islamic Calendar & Blessed Dates | Taffarus',
     description:
-      'Convert Hijri and Gregorian dates and view upcoming blessed Islamic dates cleanly on Lawaih.',
+      'Convert Hijri and Gregorian dates and view upcoming blessed Islamic dates cleanly on Taffarus.',
   },
   '/about': {
-    title: 'About Lawaih — Free Halal Islamic Media Library | ZainAxes',
+    title: 'About Taffarus — Free Halal Islamic Media Library | ZainAxes',
     description:
-      'Learn about Lawaih by ZainAxes — a 100% free, zero-ads Ahl-us-Sunnah platform preserving classical Islamic books, Quran, Naat, and bayans.',
+      'Learn about Taffarus by ZainAxes — a 100% free, zero-ads Ahl-us-Sunnah platform preserving classical Islamic books, Quran, Naat, and bayans.',
   },
   '/privacy': {
-    title: 'Privacy Policy | Lawaih',
+    title: 'Privacy Policy | Taffarus',
     description:
-      'Lawaih stores listening history, bookmarks, and preferences locally with zero ad trackers or invasive telemetry.',
+      'Taffarus stores listening history, bookmarks, and preferences locally with zero ad trackers or invasive telemetry.',
   },
   '/terms': {
-    title: 'Terms & Conditions | Lawaih',
+    title: 'Terms & Conditions | Taffarus',
     description:
-      'Usage terms and religious content guidelines for Lawaih free Ahl-us-Sunnah audio and digital book library.',
+      'Usage terms and religious content guidelines for Taffarus free Ahl-us-Sunnah audio and digital book library.',
   },
   '/dmca': {
-    title: 'Copyright & Content Removal (DMCA) | Lawaih',
+    title: 'Copyright & Content Removal (DMCA) | Taffarus',
     description:
-      'Submit copyright or scholarly content review requests to Lawaih at report@zainaxes.com.',
+      'Submit copyright or scholarly content review requests to Taffarus at report@zainaxes.com.',
   },
   '/contact': {
-    title: 'Contact & Feedback | Lawaih',
+    title: 'Contact & Feedback | Taffarus',
     description:
-      'Contact the Lawaih team at ZainAxes for technical support, book submissions, or scholarly corrections.',
+      'Contact the Taffarus team at ZainAxes for technical support, book submissions, or scholarly corrections.',
   },
 };
 
@@ -297,8 +297,8 @@ export async function resolveRouteSeo(pathname, env, origin = CANONICAL_ORIGIN) 
   if (!isValidSpaRoute(norm)) {
     return {
       status: 404,
-      title: 'Page Not Found (404) — Lawaih',
-      description: 'The requested page could not be found on Lawaih. Search Quran, Naats, Scholars, or Sunni Kutub.',
+      title: 'Page Not Found (404) — Taffarus',
+      description: 'The requested page could not be found on Taffarus. Search Quran, Naats, Scholars, or Sunni Kutub.',
       canonical: null,
       robots: 'noindex, nofollow',
       image: defaultImg,
@@ -314,7 +314,7 @@ export async function resolveRouteSeo(pathname, env, origin = CANONICAL_ORIGIN) 
         ? {
             '@context': 'https://schema.org',
             '@type': 'WebSite',
-            name: 'Lawaih',
+            name: 'Taffarus',
             url: origin,
             description: s.description,
             potentialAction: {
@@ -375,7 +375,7 @@ export async function resolveRouteSeo(pathname, env, origin = CANONICAL_ORIGIN) 
       if (!book) {
         return {
           status: 404,
-          title: 'Book Not Found — Lawaih',
+          title: 'Book Not Found — Taffarus',
           description: 'This book is unavailable or removed.',
           canonical: null,
           robots: 'noindex, nofollow',
@@ -384,11 +384,11 @@ export async function resolveRouteSeo(pathname, env, origin = CANONICAL_ORIGIN) 
           jsonLd: null,
         };
       }
-      const desc = book.description || `Read ${book.title} by ${book.author_name} (${book.language}) free on Lawaih.`;
+      const desc = book.description || `Read ${book.title} by ${book.author_name} (${book.language}) free on Taffarus.`;
       const img = absolutizeCover(book.cover_url, origin);
       return {
         status: 200,
-        title: `${book.title} — ${book.author_name} | Lawaih`,
+        title: `${book.title} — ${book.author_name} | Taffarus`,
         description: desc.slice(0, 158),
         canonical: `${origin}/book/${encodeURIComponent(book.id)}`,
         robots: 'index, follow',
@@ -416,7 +416,7 @@ export async function resolveRouteSeo(pathname, env, origin = CANONICAL_ORIGIN) 
       if (!track) {
         return {
           status: 404,
-          title: 'Track Not Found — Lawaih',
+          title: 'Track Not Found — Taffarus',
           description: 'This audio track is unavailable.',
           canonical: null,
           robots: 'noindex, nofollow',
@@ -425,11 +425,11 @@ export async function resolveRouteSeo(pathname, env, origin = CANONICAL_ORIGIN) 
           jsonLd: null,
         };
       }
-      const desc = `Listen to ${track.title} by ${track.reciter_name} in ${track.category_name} on Lawaih.`;
+      const desc = `Listen to ${track.title} by ${track.reciter_name} in ${track.category_name} on Taffarus.`;
       const img = absolutizeCover(track.cover_url, origin);
       return {
         status: 200,
-        title: `${track.title} — ${track.reciter_name} | Lawaih`,
+        title: `${track.title} — ${track.reciter_name} | Taffarus`,
         description: desc.slice(0, 158),
         canonical: `${origin}/track/${encodeURIComponent(track.id)}`,
         robots: 'index, follow',
@@ -454,11 +454,11 @@ export async function resolveRouteSeo(pathname, env, origin = CANONICAL_ORIGIN) 
       );
       const rec = Array.isArray(data) && data[0];
       if (rec) {
-        const desc = rec.bio || `Stream verified audio and lectures by ${rec.name} on Lawaih.`;
+        const desc = rec.bio || `Stream verified audio and lectures by ${rec.name} on Taffarus.`;
         const img = absolutizeCover(rec.avatar_url, origin);
         return {
           status: 200,
-          title: `${rec.name} — Verified Scholar & Reciter | Lawaih`,
+          title: `${rec.name} — Verified Scholar & Reciter | Taffarus`,
           description: desc.slice(0, 158),
           canonical: `${origin}/scholar/${encodeURIComponent(rec.slug || rec.id)}`,
           robots: 'index, follow',
@@ -480,8 +480,8 @@ export async function resolveRouteSeo(pathname, env, origin = CANONICAL_ORIGIN) 
 
   return {
     status: 200,
-    title: 'Lawaih — Free Ahl-us-Sunnah Islamic Audio & Sunni Kutub',
-    description: 'Listen to Quran Tilawat, Naat Sharif, Bayans, and read classical Sunni books free on Lawaih.',
+    title: 'Taffarus — Free Ahl-us-Sunnah Islamic Audio & Sunni Kutub',
+    description: 'Listen to Quran Tilawat, Naat Sharif, Bayans, and read classical Sunni books free on Taffarus.',
     canonical: `${origin}${norm}`,
     robots: norm.startsWith('/playlist/') ? 'noindex, follow' : 'index, follow',
     image: defaultImg,
@@ -504,7 +504,7 @@ export function rewriteHtmlWithSeo(html, seo) {
     `<meta name="description" content="${escapeHtml(seo.description)}" />`,
     `<meta name="robots" content="${escapeHtml(seo.robots || 'index, follow')}" />`,
     seo.canonical ? `<link rel="canonical" href="${escapeHtml(seo.canonical)}" />` : '',
-    `<meta property="og:site_name" content="Lawaih" />`,
+    `<meta property="og:site_name" content="Taffarus" />`,
     `<meta property="og:type" content="${escapeHtml(seo.ogType || 'website')}" />`,
     `<meta property="og:title" content="${escapeHtml(seo.title)}" />`,
     `<meta property="og:description" content="${escapeHtml(seo.description)}" />`,
@@ -535,8 +535,8 @@ export const HTML_SECURITY_HEADERS = {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' https: data: blob:",
-    "media-src 'self' https://lawaihmedia.zainaxes.com https: data: blob:",
-    "connect-src 'self' https://*.supabase.co https://lawaihmedia.zainaxes.com https://fonts.googleapis.com https://fonts.gstatic.com https://api.alquran.cloud https://api.quran.com https://cdn.islamic.network https://challenges.cloudflare.com https://lrclib.net https://archive.org https://*.archive.org https://huggingface.co https://*.hf.co",
+    "media-src 'self' https://media.tafarrus.com https://media.taffarus.com https://lawaihmedia.zainaxes.com https: data: blob:",
+    "connect-src 'self' https://*.supabase.co https://media.tafarrus.com https://media.taffarus.com https://lawaihmedia.zainaxes.com https://storage.tafarrus.com https://fonts.googleapis.com https://fonts.gstatic.com https://api.alquran.cloud https://api.quran.com https://cdn.islamic.network https://challenges.cloudflare.com https://lrclib.net https://archive.org https://*.archive.org https://huggingface.co https://*.hf.co",
     "worker-src 'self' blob:",
     "frame-src https://challenges.cloudflare.com",
     "frame-ancestors 'none'",
@@ -553,7 +553,13 @@ export const API_CORS_HEADERS = {
 };
 
 const ALLOWED_TURNSTILE_HOSTS = new Set([
-  'lawaih.zainaxes.com',
+  'tafarrus.com',
+  'www.tafarrus.com',
+  'creator.tafarrus.com',
+  'taffarus.com',
+  'www.taffarus.com',
+  'creator.taffarus.com',
+  'tafarrus.pages.dev',
   'lawaih.pages.dev',
   'localhost',
   '127.0.0.1',
@@ -591,6 +597,9 @@ export async function verifyTurnstileToken({ token, ip, secret, expectedAction }
   if (
     host &&
     !ALLOWED_TURNSTILE_HOSTS.has(host) &&
+    !host.endsWith('.tafarrus.com') &&
+    !host.endsWith('.taffarus.com') &&
+    !host.endsWith('.tafarrus.pages.dev') &&
     !host.endsWith('.lawaih.pages.dev')
   ) {
     return { ok: false, error: 'Verification hostname mismatch.' };

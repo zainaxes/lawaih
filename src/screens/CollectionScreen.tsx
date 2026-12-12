@@ -202,9 +202,9 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
       return {
         kicker: target.category?.name || 'Single Recording',
         title: target.title,
-        subtitle: `${target.reciter?.name || 'Lawaih'} · ${
+        subtitle: `${target.reciter?.name || 'Taffarus'} · ${
           rawCollection ||
-          (target.reciter?.is_verified_sunni === true ? 'Verified Ahl-us-Sunnah' : 'Lawaih')
+          (target.reciter?.is_verified_sunni === true ? 'Verified Ahl-us-Sunnah' : 'Taffarus')
         }`,
         tracks: [target],
         fromCollectionTracks,
@@ -235,7 +235,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
     return {
       kicker: 'Series & Collection',
       title,
-      subtitle: `${items[0].reciter?.name || 'Lawaih'} · ${items.length} ${items.length === 1 ? 'track' : 'tracks'}`,
+      subtitle: `${items[0].reciter?.name || 'Taffarus'} · ${items.length} ${items.length === 1 ? 'track' : 'tracks'}`,
       tracks: items,
       fromCollectionTracks: [] as Track[],
       moreFromCreatorTracks: [] as Track[],
@@ -369,8 +369,8 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
     if (typeof navigator !== 'undefined' && typeof (navigator as any).share === 'function') {
       try {
         await (navigator as any).share({
-          title: `${pl.name} — Lawaih Playlist`,
-          text: `Listen to "${pl.name}" free on Lawaih`,
+          title: `${pl.name} — Taffarus Playlist`,
+          text: `Listen to "${pl.name}" free on Taffarus`,
           url: shareUrl,
         });
         return;
@@ -392,7 +392,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
     if (typeof navigator !== 'undefined' && typeof (navigator as any).share === 'function' && !isDesktop) {
       try {
         await (navigator as any).share({
-          title: `${resolved.title} — Lawaih`,
+          title: `${resolved.title} — Taffarus`,
           url: targetUrl,
         });
         return;

@@ -1,5 +1,5 @@
 /**
- * Lawaih Unified Audio Identifier — Tier 1 + Tier 2 Seamless Waterfall Orchestrator
+ * Taffarus Unified Audio Identifier — Tier 1 + Tier 2 Seamless Waterfall Orchestrator
  *
  * State Machine:
  *   idle -> downloading_model -> listening -> narrowing -> checking_catalog | cloud_boost
@@ -13,7 +13,7 @@
  *    of captured speech — the rolling WAV clip (`<= 260 KB`) is sent to `POST /api/identify/audio`.
  *  - 1-Tap Noisy-Quran Cloud Boost: On `no_match` with buffered audio, users can tap
  *    `Try Cloud Boost` to re-run `mode: 'quran_cloud_boost'` returning ONLY integer
- *    `(surah, ayah)` coordinates hydrated strictly from Lawaih's verified Mushaf store.
+ *    `(surah, ayah)` coordinates hydrated strictly from Taffarus's verified Mushaf store.
  *  - Instant Cleanup: Mic tracks + AudioWorklet + active fetch `AbortController` + RAM ring
  *    buffer are torn down on Close, Backdrop click, Esc, Back, or unmount.
  */
@@ -74,7 +74,7 @@ export interface UseIdentifyOrchestratorOptions {
   requestWakeLock?: () => Promise<() => void>;
   /** Called when a verified Ayah is locked (after 450ms) or tapped in disambiguation */
   onNavigateToAyah: (target: { surah: number; ayah: number; word?: number }) => void;
-  /** Called to hand off a matched Lawaih Naat/Bayan/Nasheed track to the host player */
+  /** Called to hand off a matched Taffarus Naat/Bayan/Nasheed track to the host player */
   onPlayExternalTrack?: (trackId: string, startSec: number) => Promise<void> | void;
 }
 
@@ -91,9 +91,9 @@ export interface UseIdentifyOrchestratorReturn extends IdentifyOrchestratorSnaps
   cancel: () => Promise<void>;
   /** Immediately navigates to a chosen verified Mushaf candidate (locked or disambiguated) */
   selectCandidate: (candidate: VerifiedMushafCandidate) => void;
-  /** Cancels the 600ms auto-handoff countdown on a matched Lawaih track */
+  /** Cancels the 600ms auto-handoff countdown on a matched Taffarus track */
   cancelTrackHandoff: () => void;
-  /** Immediately plays a matched Lawaih track in the host player at matched_ms */
+  /** Immediately plays a matched Taffarus track in the host player at matched_ms */
   playMatchedTrackNow: (track?: LawaihMatchedTrack) => void;
 }
 

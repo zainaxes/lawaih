@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "Lawaih",
-    "description": "Lawaih — Free Halal Islamic Audio & Video Streaming",
-    "scheme": "lawaih",
-    "slug": "lawaih",
+    "name": "Taffarus",
+    "description": "Taffarus — Free Halal Islamic Audio & Video Streaming",
+    "scheme": "taffarus",
+    "slug": "taffarus",
     "privacy": "public",
     "version": "1.0.32",
     "platforms": [
@@ -23,7 +23,7 @@
     "runtimeVersion": "1.0.0",
     "updates": {
       "enabled": true,
-      "url": "https://lawaih.zainaxes.com/api/ota/manifest",
+      "url": "https://taffarus.com/api/ota/manifest",
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
     },

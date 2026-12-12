@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Ibadah Phase 1 Automated Verification Suite
+ * Taffarus Tadabbur — Ibadah Phase 1 Automated Verification Suite
  *
  * Tests all non-negotiable Phase 1 invariants:
  * 1. Zero-Duplicate Quranic Text & Mushaf Pointer Hydration (Manzil + Ayat-ul-Kursi)
@@ -398,7 +398,7 @@ test('IbadahPackSyncService boots offline in <30ms with zero network access and 
   const bootService = new IbadahPackSyncService({
     storage,
     fetchImpl: failingFetch,
-    manifestUrl: 'https://cdn.lawaih.com/tadabbur/ibadah/manifest.json',
+    manifestUrl: 'https://cdn.taffarus.com/tadabbur/ibadah/manifest.json',
   });
 
   const boot = await bootService.bootOffline();
@@ -421,7 +421,7 @@ test('IbadahPackSyncService boots offline in <30ms with zero network access and 
     packVersion: '1.1.0',
     generatedAtIso: '2026-12-10T00:00:00.000Z',
     sha256: v110Sha,
-    r2PackUrl: 'https://cdn.lawaih.com/tadabbur/ibadah/pack_v1.1.0.json',
+    r2PackUrl: 'https://cdn.taffarus.com/tadabbur/ibadah/pack_v1.1.0.json',
     counts: { duas: v110Pack.duas.length, guides: v110Pack.guides.length },
   };
 
@@ -442,7 +442,7 @@ test('IbadahPackSyncService boots offline in <30ms with zero network access and 
   const syncService = new IbadahPackSyncService({
     storage,
     fetchImpl: mockValidFetch,
-    manifestUrl: 'https://cdn.lawaih.com/tadabbur/ibadah/manifest.json',
+    manifestUrl: 'https://cdn.taffarus.com/tadabbur/ibadah/manifest.json',
   });
 
   const updated = await syncService.syncFromR2();
@@ -458,7 +458,7 @@ test('IbadahPackSyncService boots offline in <30ms with zero network access and 
   // 3. Tampered checksum MUST be rejected without overwriting v1.1.0 cache
   const badHashService = new IbadahPackSyncService({
     storage,
-    manifestUrl: 'https://cdn.lawaih.com/tadabbur/ibadah/manifest.json',
+    manifestUrl: 'https://cdn.taffarus.com/tadabbur/ibadah/manifest.json',
     fetchImpl: async (input) => {
       const url = String(input);
       if (url.endsWith('manifest.json')) {
@@ -489,7 +489,7 @@ test('IbadahPackSyncService boots offline in <30ms with zero network access and 
 
   const pollutedService = new IbadahPackSyncService({
     storage,
-    manifestUrl: 'https://cdn.lawaih.com/tadabbur/ibadah/manifest.json',
+    manifestUrl: 'https://cdn.taffarus.com/tadabbur/ibadah/manifest.json',
     fetchImpl: async (input) => {
       const url = String(input);
       if (url.endsWith('manifest.json')) {

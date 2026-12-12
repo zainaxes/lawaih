@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Quran Pillar Phase 3
+ * Taffarus Tadabbur — Quran Pillar Phase 3
  * Urdu Ahl-us-Sunnah Tafsir (Khazain-ul-Irfan, Noor-ul-Irfan, Sirat-ul-Jinan)
  * OCR Quality Gate, Ayah-Bounds, PDF Fallback & Audit Gate Test Suite
  * (`src/modules/tadabbur/quran/__tests__/phase3.quran-r2-urdu-tafsir.spec.ts`)

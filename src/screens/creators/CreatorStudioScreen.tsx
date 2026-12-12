@@ -389,7 +389,7 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
       publicUrl: res.publicUrl,
       notice:
         res.propagationNotice ||
-        'Finalizing archive (~20–30 seconds). Your file is live in Lawaih and Internet Archive edge nodes are completing propagation.',
+        'Finalizing archive (~20–30 seconds). Your file is live in Taffarus and Internet Archive edge nodes are completing propagation.',
     });
     setFile(null);
     setIsVideoFile(false);
@@ -486,8 +486,8 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
     }
     setContentNotice(
       res.status === 'pending_ia_delete'
-        ? 'Hidden immediately from Lawaih. Internet Archive cleanup queued for retry.'
-        : 'Release permanently removed from Lawaih and Internet Archive.'
+        ? 'Hidden immediately from Taffarus. Internet Archive cleanup queued for retry.'
+        : 'Release permanently removed from Taffarus and Internet Archive.'
     );
     loadUploads();
   };
@@ -633,7 +633,7 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
             <LawaihMarkSvg size={26} />
             <div>
               <div style={{ fontSize: 15, fontWeight: 800, letterSpacing: '-0.03em' }}>
-                Lawaih Studio
+                Taffarus Studio
               </div>
               <div style={{ fontSize: 11, color: ENCORE.textSubdued, fontWeight: 600 }}>
                 For Creators
@@ -827,7 +827,7 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <LawaihMarkSvg size={24} />
-            <span style={{ fontSize: 15, fontWeight: 800 }}>Lawaih Studio</span>
+            <span style={{ fontSize: 15, fontWeight: 800 }}>Taffarus Studio</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {profile.role === 'admin' ? (
@@ -1026,7 +1026,7 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                 {
                   label: 'Verification Status',
                   value: profile.is_verified ? 'Verified' : 'Standard',
-                  sub: profile.is_verified ? 'Blue Tick active' : 'Reviewed by Lawaih',
+                  sub: profile.is_verified ? 'Blue Tick active' : 'Reviewed by Taffarus',
                 },
               ].map((stat) => (
                 <div
@@ -1163,7 +1163,7 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
         {section === 'upload' ? (
           <div style={{ maxWidth: 760 }}>
             <h1 style={{ margin: '0 0 8px', fontSize: 32, fontWeight: 800, letterSpacing: '-0.035em' }}>
-              Publish to Lawaih
+              Publish to Taffarus
             </h1>
             <p style={{ margin: '0 0 20px', color: ENCORE.textSecondary, fontSize: 13.5 }}>
               Daily quota remaining: <strong style={{ color: LAWAIH_TOKENS.textPrimary }}>{Math.max(0, profile.daily_upload_limit - todayUploadsCount)}</strong> of {profile.daily_upload_limit}
@@ -1253,7 +1253,7 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                       alignItems: 'center',
                     }}
                   >
-                    Open on Lawaih
+                    Open on Taffarus
                   </a>
                   <button
                     type="button"
@@ -2416,14 +2416,14 @@ export const CreatorStudioScreen: React.FC<CreatorStudioScreenProps> = ({
                   Permanent Scholar URL
                 </div>
                 <div style={{ fontSize: 14.5, fontWeight: 700, marginTop: 4 }}>
-                  https://lawaih.zainaxes.com/scholar/{profile.slug || 'unclaimed'}
+                  https://taffarus.com/scholar/{profile.slug || 'unclaimed'}
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard?.writeText(`https://lawaih.zainaxes.com/scholar/${profile.slug || ''}`);
+                    navigator.clipboard?.writeText(`https://taffarus.com/scholar/${profile.slug || ''}`);
                     setCopiedUrl(true);
                     window.setTimeout(() => setCopiedUrl(false), 1800);
                   }}

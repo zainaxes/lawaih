@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 1
+ * Taffarus Internationalization & Script Isolation Engine — Phase 1
  * Extensible Plug-and-Play Language Registry
  * (`src/modules/language/registry/languageRegistry.ts`)
  *
@@ -38,7 +38,7 @@ export const APP_LANGUAGES: Readonly<
     scriptProfile: 'urdu_nastaleeq',
     isEnabled: true,
     bcp47: 'ur-PK',
-    samplePreview: 'لوائح کا پُرسکون اردو انٹرفیس',
+    samplePreview: 'تفرس کا پُرسکون اردو انٹرفیس',
   }),
 });
 

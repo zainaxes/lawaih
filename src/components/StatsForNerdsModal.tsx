@@ -71,7 +71,7 @@ export const StatsForNerdsModal: React.FC<StatsForNerdsModalProps> = ({
   const rows: { label: string; value: string; mono?: boolean }[] = [
     { label: 'Track ID', value: track.id, mono: true },
     { label: 'Title', value: track.title || 'Untitled' },
-    { label: roleLabel, value: track.reciter?.name || 'Lawaih Archive' },
+    { label: roleLabel, value: track.reciter?.name || 'Taffarus Archive' },
     { label: 'Category', value: track.category?.name || track.category_slug || 'General' },
     {
       label: 'Duration',

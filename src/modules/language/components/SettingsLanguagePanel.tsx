@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 3
+ * Taffarus Internationalization & Script Isolation Engine — Phase 3
  * Settings Language Panel (`src/modules/language/components/SettingsLanguagePanel.tsx`)
  *
  * Drop-in Settings card enabling independent live switching of:

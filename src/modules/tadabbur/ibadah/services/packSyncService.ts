@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Ibadah R2 Pack Sync Service (Offline-First / Stale-While-Revalidate)
+ * Taffarus Tadabbur — Ibadah R2 Pack Sync Service (Offline-First / Stale-While-Revalidate)
  *
  * Guarantees:
  * 1. Offline boot from IndexedDB or goldenSeedPack in < 30ms with ZERO network calls.

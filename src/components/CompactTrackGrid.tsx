@@ -223,7 +223,7 @@ export const CompactTrackGrid: React.FC<CompactTrackGridProps> = ({
           {tracks.map((track, idx) => {
             const isActive = currentTrackId === track.id;
             const isActivePlaying = isActive && isPlaying;
-            const creatorName = track.reciter?.name || 'Lawaih';
+            const creatorName = track.reciter?.name || 'Taffarus';
             const playsOrDur =
               formatPlaysLabel(track.play_count) ||
               (track.duration_sec > 0 ? formatDuration(track.duration_sec, false) : null);

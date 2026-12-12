@@ -44,21 +44,22 @@
                     android:pathPrefix="/callback" />
             </intent-filter>
 
-            <!-- Android App Links (https://lawaih.zainaxes.com/*) -->
+            <!-- Android App Links (https://taffarus.com/*) -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="lawaih.zainaxes.com" />
+                    android:host="taffarus.com" />
             </intent-filter>
 
-            <!-- Custom Lawaih Deep Link Scheme (lawaih://*) -->
+            <!-- Custom Taffarus Deep Link Scheme (taffarus://* & legacy lawaih://*) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="taffarus" />
                 <data android:scheme="lawaih" />
             </intent-filter>
         </activity>
@@ -101,7 +102,7 @@
         <!-- Widget 1: Quick Search & Shortcuts (4x2) -->
         <receiver
             android:name=".LawaihQuickWidgetProvider"
-            android:label="Lawaih Quick Search"
+            android:label="Taffarus Quick Search"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -114,7 +115,7 @@
         <!-- Widget 2: Now Playing (4x1 / Resizable 4x2) -->
         <receiver
             android:name=".LawaihNowPlayingWidgetProvider"
-            android:label="Lawaih Now Playing"
+            android:label="Taffarus Now Playing"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Dedicated Saved Vault Screen (/tadabbur/saved/:vaultType)
+ * Taffarus Tadabbur — Dedicated Saved Vault Screen (/tadabbur/saved/:vaultType)
  *
  * Adapts strictly to `vaultType` ('quran' | 'hadith' | 'masail'):
  *  - Header: Back button to Tadabbur Hub, clear vault title, live item count

@@ -19,7 +19,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({ onNavigate }) => {
 
   return (
     <footer
-      aria-label="Lawaih Footer"
+      aria-label="Taffarus Footer"
       style={{
         backgroundColor: LAWAIH_TOKENS.bgCanvas,
         borderTop: '1px solid rgba(229, 229, 231, 0.06)',
@@ -41,7 +41,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({ onNavigate }) => {
         }}
       >
         <a
-          href="https://creator.lawaih.zainaxes.com/dashboard"
+          href="https://creator.taffarus.com/dashboard"
           target="_blank"
           rel="noopener noreferrer"
           className="encore-link-hover"
@@ -52,7 +52,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({ onNavigate }) => {
             textDecoration: 'none',
           }}
         >
-          Lawaih for Creators
+          Taffarus for Creators
         </a>
 
         {INTERNAL_LINKS.map((link) => (
@@ -82,7 +82,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({ onNavigate }) => {
           fontSize: 12,
         }}
       >
-        © 2026 Lawaih
+        © 2026 Taffarus
       </span>
     </footer>
   );

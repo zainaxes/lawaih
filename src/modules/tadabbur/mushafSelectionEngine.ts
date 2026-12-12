@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Interactive Mushaf Selection, Scope-Gated Study Tabs & Audio State Machine
+ * Taffarus Tadabbur — Interactive Mushaf Selection, Scope-Gated Study Tabs & Audio State Machine
  *
  * Pure, deterministic, zero-DOM-dependency core logic (unit-tested via node:test).
  */

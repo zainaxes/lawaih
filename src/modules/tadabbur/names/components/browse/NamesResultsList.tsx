@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Filtered & Searched Names Results List (`NamesResultsList.tsx`)
+ * Taffarus Tadabbur — Feature #4: Filtered & Searched Names Results List (`NamesResultsList.tsx`)
  *
  * Features:
  *  - Active filter chip strip with 1-tap remove per filter + `Clear All`

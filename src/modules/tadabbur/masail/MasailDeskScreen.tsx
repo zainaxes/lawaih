@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur Phase 4 — Answer-First Masail Lookup Desk (/tadabbur/masail)
+ * Taffarus Tadabbur Phase 4 — Answer-First Masail Lookup Desk (/tadabbur/masail)
  *
  * - Sticky Header: Back to /tadabbur + Masail title + Saved (N) vault button + Theme toggle
  * - Sticky Search Bar + Filter Drawer button (30x5 single-accordion)
@@ -517,7 +517,7 @@ export const MasailDeskScreen: React.FC<MasailDeskScreenProps> = ({
                   lineHeight: 1.6,
                 }}
               >
-                Lawaih only displays verified Hanafi rulings from indexed books. Try clearing active
+                Taffarus only displays verified Hanafi rulings from indexed books. Try clearing active
                 filters, rephrasing in simpler terms, or browsing the 30 jurisprudence topics.
               </p>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>

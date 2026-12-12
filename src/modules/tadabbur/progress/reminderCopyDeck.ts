@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Non-Repeating Fisher-Yates Shuffle-Bag Copy Engine
+ * Taffarus Tadabbur — Non-Repeating Fisher-Yates Shuffle-Bag Copy Engine
  *
  * 15 dignified, human-crafted reminder templates (Title + Body) with
  * Ayah-level interpolation and clean Page-only fallbacks.

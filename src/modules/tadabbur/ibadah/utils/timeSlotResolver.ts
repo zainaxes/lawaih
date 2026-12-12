@@ -1,9 +1,9 @@
 /**
- * Lawaih Tadabbur — Deterministic Salah-Aware Time Slot Resolver
+ * Taffarus Tadabbur — Deterministic Salah-Aware Time Slot Resolver
  *
  * Resolves the active `TimeSlotContext` (`fajr_morning`, `asr_evening`,
  * `post_isha_sleep`, `anytime`) using injected Salah times when available
- * (e.g. from Lawaih's offline Hanafi Salah Engine), with a deterministic
+ * (e.g. from Taffarus's offline Hanafi Salah Engine), with a deterministic
  * local-clock fallback:
  *  - 04:00 – 09:00 -> `fajr_morning`
  *  - 15:30 – 19:00 -> `asr_evening`

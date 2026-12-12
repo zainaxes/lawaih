@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Hybrid Offline-First + Cloudflare D1 Edge Query Service
+ * Taffarus Tadabbur — Feature #4: Hybrid Offline-First + Cloudflare D1 Edge Query Service
  * (`namesHybridService.ts`)
  *
  * Architecture:

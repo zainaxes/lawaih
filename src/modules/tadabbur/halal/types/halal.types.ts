@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3: Halal Scanner (Hanafi Fiqh Engine)
+ * Taffarus Tadabbur — Feature #3: Halal Scanner (Hanafi Fiqh Engine)
  * Phase 1 Data Contracts & Domain Types
  *
  * Strictly standalone & subpath-agnostic: zero imports from host LawaihContext,

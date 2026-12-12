@@ -1,5 +1,5 @@
 /**
- * Lawaih Guide — Closed-Book Retrieval, Safety Routing, Validation & Circuit-Breaker Engine
+ * Taffarus Guide — Closed-Book Retrieval, Safety Routing, Validation & Circuit-Breaker Engine
  *
  * Strictly enforces GUIDE.md & Phase 3 invariants:
  * - Parses Arabic/Urdu/ASCII ayah references (1:5 vs 5:1, ۱:۵, invalid refs rejected)
@@ -139,9 +139,9 @@ const SURAH_MAX_AYAH: Record<number, number> = {
 };
 
 const MUFTI_REMINDER: Record<GuideLocale, string> = {
-  en: 'Lawaih Guide shows verified texts only. For personal religious rulings (fatwa), consult a qualified Sunni Hanafi Mufti.',
-  ur: 'لوائح گائیڈ صرف تصدیق شدہ متون دکھاتا ہے۔ ذاتی شرعی فتوے کے لیے مستند سنی حنفی مفتی سے رجوع کریں۔',
-  roman_ur: 'Lawaih Guide sirf tasdeeq shuda matn dikhata hai. Zaati sharai fatwa ke liye mustanad Sunni Hanafi Mufti se ruju karein.',
+  en: 'Taffarus Guide shows verified texts only. For personal religious rulings (fatwa), consult a qualified Sunni Hanafi Mufti.',
+  ur: 'تفرس گائیڈ صرف تصدیق شدہ متون دکھاتا ہے۔ ذاتی شرعی فتوے کے لیے مستند سنی حنفی مفتی سے رجوع کریں۔',
+  roman_ur: 'Taffarus Guide sirf tasdeeq shuda matn dikhata hai. Zaati sharai fatwa ke liye mustanad Sunni Hanafi Mufti se ruju karein.',
 };
 
 const SENSITIVE_PATTERNS = {
@@ -293,7 +293,7 @@ function buildReferralNotice(category: 'distress' | 'divorce' | 'inheritance', l
     if (locale === 'roman_ur') {
       return 'Talaq, khula aur iddat ke zaati mamlaat mein alfaaz, niyyat aur halaat ke mutabiq hukm badalta hai. Barah-e-karam mustanad Sunni Hanafi Dar-ul-Ifta ya Mufti se barah-e-rast ruju karein.';
     }
-    return 'Personal divorce (talaq), khula, and iddah cases depend on exact wording, intent, and circumstances. Lawaih Guide does not issue personal verdicts — please consult a qualified Sunni Hanafi Dar-ul-Ifta directly.';
+    return 'Personal divorce (talaq), khula, and iddah cases depend on exact wording, intent, and circumstances. Taffarus Guide does not issue personal verdicts — please consult a qualified Sunni Hanafi Dar-ul-Ifta directly.';
   }
   if (locale === 'ur') {
     return 'وراثت اور ترکہ کی تقسیم تمام زندہ ورثاء، قرضوں اور وصیت کی تفصیل پر موقوف ہے۔ براہ کرم مستند سنی حنفی مفتی یا دارالافتاء سے حساب کروائیں۔';

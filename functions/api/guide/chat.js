@@ -1,5 +1,5 @@
 /**
- * Lawaih Guide — Cloudflare Pages Edge Streaming Endpoint
+ * Taffarus Guide — Cloudflare Pages Edge Streaming Endpoint
  * Route: POST /api/guide/chat
  *
  * Uses @google/genai server-side (env.GEMINI_API_KEY) with model 'gemini-4-hydrogen'
@@ -13,13 +13,13 @@ const MAX_HISTORY_TURNS = 16;
 const MAX_CONTEXT_CHARS = 1800;
 
 const ALLOWED_ORIGINS = new Set([
-  'https://lawaih.zainaxes.com',
-  'https://creator.lawaih.zainaxes.com',
+  'https://taffarus.com',
+  'https://creator.taffarus.com',
   'http://localhost:3000',
   'http://127.0.0.1:3000',
 ]);
 
-const SYSTEM_INSTRUCTION = `You are Lawaih Guide, a serious, concise, scholarly Islamic study companion for the Lawaih platform.
+const SYSTEM_INSTRUCTION = `You are Taffarus Guide, a serious, concise, scholarly Islamic study companion for the Taffarus platform.
 
 STRICT DOCTRINAL & SOURCE GUARDRAILS:
 1. Ground every explanation strictly in verified Ahl-us-Sunnah wal-Jama'ah (Sunni Hanafi / Maturidi / Ash'ari) classical scholarship:
@@ -139,7 +139,7 @@ export async function onRequestPost({ request, env }) {
   const apiKey = String(env?.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
     return jsonError(
-      'Lawaih Guide AI is not configured on this server (GEMINI_API_KEY is missing).',
+      'Taffarus Guide AI is not configured on this server (GEMINI_API_KEY is missing).',
       503,
       'GEMINI_API_KEY_MISSING'
     );

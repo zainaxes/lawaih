@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Ibadah Module Public Exports (Phases 1–4)
+ * Taffarus Tadabbur — Ibadah Module Public Exports (Phases 1–4)
  */
 
 export * from './types/ibadah.types';

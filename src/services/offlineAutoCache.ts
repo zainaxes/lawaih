@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 4 — Smart Wi-Fi Background Auto-Cacher & Safe LRU Eviction
+ * Taffarus Phase 4 — Smart Wi-Fi Background Auto-Cacher & Safe LRU Eviction
  *
  * Hard Preservation Rules:
  *  - Reuses existing `lawaih_offline_media` (`blob_<trackId>`) IndexedDB store

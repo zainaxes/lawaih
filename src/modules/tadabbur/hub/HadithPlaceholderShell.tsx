@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Phase C Hadith Mount Shell (/tadabbur/hadith/*)
+ * Taffarus Tadabbur — Phase C Hadith Mount Shell (/tadabbur/hadith/*)
  *
  * Clean, minimal mount point with header, back navigation to Tadabbur Hub,
  * and direct access to Saved Hadith so Phase C (3-portion Hadith library)

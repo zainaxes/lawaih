@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur Phase 5 — Hadith Sanctuary & Sihah Sitta Book Reader Types
+ * Taffarus Tadabbur Phase 5 — Hadith Sanctuary & Sihah Sitta Book Reader Types
  *
  * Mirrors Phase 3 `/api/tadabbur/hadith/*` Worker responses plus pure citation,
  * classical Sunni grading guard, and persisted script preference helpers.

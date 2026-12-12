@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3: Multilingual Offline Halal Search Index (<16ms Engine)
+ * Taffarus Tadabbur — Feature #3: Multilingual Offline Halal Search Index (<16ms Engine)
  *
  * Pre-indexes inverted prefix buckets across:
  *  - E-codes & INS codes ("E471", "e-471", "471", "INS 471", "e472e")

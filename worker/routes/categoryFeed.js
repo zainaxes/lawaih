@@ -280,7 +280,7 @@ export async function handleCategoryFeedApi(request, env, ctx, url, corsHeaders 
 
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   const cacheKey = new Request(
-    `https://lawaih.help-zyd.workers.dev/__cat_feed_v1/${encodeURIComponent(category)}?limit=${limit}`,
+    `${url.origin}/__cat_feed_v1/${encodeURIComponent(category)}?limit=${limit}`,
     { method: 'GET' }
   );
   if (cache) {

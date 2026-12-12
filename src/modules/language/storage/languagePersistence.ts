@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 1
+ * Taffarus Internationalization & Script Isolation Engine — Phase 1
  * Offline-First Persistence & Non-Blocking Cloud Sync
  * (`src/modules/language/storage/languagePersistence.ts`)
  *

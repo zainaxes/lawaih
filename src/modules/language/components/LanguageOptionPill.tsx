@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 3
+ * Taffarus Internationalization & Script Isolation Engine — Phase 3
  * Accessible Native-Script Language Option Pill
  * (`src/modules/language/components/LanguageOptionPill.tsx`)
  *

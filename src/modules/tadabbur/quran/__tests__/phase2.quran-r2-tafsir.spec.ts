@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Quran Pillar Phase 2
+ * Taffarus Tadabbur — Quran Pillar Phase 2
  * Classical Sunni Tafsir & Asbab al-Nuzul Allowlist, Sanitizer, Deduplication & Audit Test Suite
  * (`src/modules/tadabbur/quran/__tests__/phase2.quran-r2-tafsir.spec.ts`)
  */

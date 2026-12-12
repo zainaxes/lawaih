@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 4 — "Lawaih Connect" Cross-Device Handoff & Remote Control Client
+ * Taffarus Phase 4 — "Taffarus Connect" Cross-Device Handoff & Remote Control Client
  *
  * Connects to Cloudflare Durable Object (`UserConnectDO`) over WebSocket Hibernation API:
  *  - Auto-reconnect with exponential backoff + heartbeat & NTP clock offset

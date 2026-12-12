@@ -223,7 +223,7 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onNavigate }) => {
       <div style={{ maxWidth: 640, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: '#FFFFFF' }}>
-            Upload to Lawaih
+            Upload to Taffarus
           </h1>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <button
@@ -430,7 +430,7 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onNavigate }) => {
                 }}
               >
                 {committedTrack.moderation_status === 'published'
-                  ? 'Live on Lawaih'
+                  ? 'Live on Taffarus'
                   : committedTrack.moderation_status === 'rejected'
                   ? `Rejected: ${committedTrack.moderation_reason || 'Policy check failed'}`
                   : 'Review in progress…'}

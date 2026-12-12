@@ -1,13 +1,18 @@
 /**
- * Central CORS middleware for Lawaih Cloudflare Worker & Pages Functions.
+ * Central CORS middleware for Taffarus Cloudflare Worker & Pages Functions.
  * Ensures explicit mobile/web allowlist + Access-Control-Allow-Credentials on auth routes,
  * wildcard `*` on public read-only catalog/media routes, and populated headers on 200/204/4xx/5xx.
  */
 
 const EXACT_ALLOWED_ORIGINS = new Set([
-  'https://lawaih.zainaxes.com',
-  'https://creator.lawaih.zainaxes.com',
-  'https://creators.lawaih.zainaxes.com',
+  'https://tafarrus.com',
+  'https://www.tafarrus.com',
+  'https://creator.tafarrus.com',
+  'https://creators.tafarrus.com',
+  'https://taffarus.com',
+  'https://www.taffarus.com',
+  'https://creator.taffarus.com',
+  'https://creators.taffarus.com',
   'https://lawaih.help-zyd.workers.dev',
   'capacitor://localhost',
   'ionic://localhost',
@@ -52,8 +57,8 @@ export function isAllowedOrigin(origin) {
   if (!s) return false;
   if (EXACT_ALLOWED_ORIGINS.has(s)) return true;
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(s)) return true;
-  if (/^https:\/\/[a-z0-9-]+\.lawaih\.zainaxes\.com$/i.test(s)) return true;
-  if (/^https:\/\/[a-z0-9-]+\.lawaih(-creators)?\.pages\.dev$/i.test(s)) return true;
+  if (/^https:\/\/[a-z0-9-]+\.(tafarrus|taffarus)\.com$/i.test(s)) return true;
+  if (/^https:\/\/[a-z0-9-]+\.(tafarrus|lawaih)(-creators)?\.pages\.dev$/i.test(s)) return true;
   if (/^https:\/\/ais-(dev|pre)-[a-z0-9-]+\.[a-z0-9.-]+\.run\.app$/i.test(s)) return true;
   return false;
 }

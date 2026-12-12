@@ -47,7 +47,7 @@ export const EmbedTrackPage: React.FC<EmbedTrackPageProps> = ({ trackId }) => {
   }
 
   const audioUrl = track?.audio_320k_url || track?.audio_64k_url || '';
-  const canonicalUrl = `https://lawaih.zainaxes.com/track/${encodeURIComponent(track?.id || trackId)}`;
+  const canonicalUrl = `https://taffarus.com/track/${encodeURIComponent(track?.id || trackId)}`;
   const effectiveDur = duration > 0 ? duration : track?.duration_sec || 0;
   const pct = effectiveDur > 0 ? Math.min(100, (currentTime / effectiveDur) * 100) : 0;
 
@@ -91,7 +91,7 @@ export const EmbedTrackPage: React.FC<EmbedTrackPageProps> = ({ trackId }) => {
       >
         {loading && !track ? (
           <div style={{ fontSize: 13, color: LAWAIH_TOKENS.textSubdued }}>
-            Loading recording from Lawaih...
+            Loading recording from Taffarus...
           </div>
         ) : !track ? (
           <div style={{ fontSize: 13, color: LAWAIH_TOKENS.textSubdued }}>
@@ -102,7 +102,7 @@ export const EmbedTrackPage: React.FC<EmbedTrackPageProps> = ({ trackId }) => {
               rel="noopener noreferrer"
               style={{ color: LAWAIH_TOKENS.accentPrimaryHover }}
             >
-              Listen on Lawaih
+              Listen on Taffarus
             </a>
           </div>
         ) : (
@@ -140,7 +140,7 @@ export const EmbedTrackPage: React.FC<EmbedTrackPageProps> = ({ trackId }) => {
                     marginTop: 2,
                   }}
                 >
-                  {track.reciter?.name || 'Lawaih'}
+                  {track.reciter?.name || 'Taffarus'}
                 </div>
               </div>
 
@@ -210,7 +210,7 @@ export const EmbedTrackPage: React.FC<EmbedTrackPageProps> = ({ trackId }) => {
                 color: LAWAIH_TOKENS.textSubdued,
               }}
             >
-              <span>Lawaih · Ad-Free Islamic Audio</span>
+              <span>Taffarus · Ad-Free Islamic Audio</span>
               <a
                 href={canonicalUrl}
                 target="_blank"
@@ -221,7 +221,7 @@ export const EmbedTrackPage: React.FC<EmbedTrackPageProps> = ({ trackId }) => {
                   textDecoration: 'none',
                 }}
               >
-                Listen on Lawaih
+                Listen on Taffarus
               </a>
             </div>
 

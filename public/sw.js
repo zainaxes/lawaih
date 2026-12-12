@@ -1,6 +1,6 @@
-const SHELL_CACHE = 'lawaih-shell-v9';
-const FONT_CACHE = 'lawaih-fonts-v2';
-const ASSETS_CACHE = 'lawaih-assets-v1';
+const SHELL_CACHE = 'taffarus-shell-v1';
+const FONT_CACHE = 'taffarus-fonts-v1';
+const ASSETS_CACHE = 'taffarus-assets-v1';
 const MAX_ASSET_ENTRIES = 40;
 
 const STATIC_ASSETS = [

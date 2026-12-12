@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Responsive 9-Category Brand Grid (`DuaCategoryGrid`)
+ * Taffarus Tadabbur — Responsive 9-Category Brand Grid (`DuaCategoryGrid`)
  *
  * 2 columns on mobile, 3 columns on tablet/desktop covering all 9
  * `DuaCategoryId` buckets with 1.5px stroke icons, localized EN/UR titles,

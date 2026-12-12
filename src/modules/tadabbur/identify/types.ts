@@ -1,9 +1,9 @@
 /**
- * Lawaih Unified Audio Identifier — Canonical 3-Tier Contracts
+ * Taffarus Unified Audio Identifier — Canonical 3-Tier Contracts
  *
  * Phase 1 Scope Lock:
  *  - Tier 1 (On-Device Offline Quran Recognition via @tilawa/core/web) is ACTIVE.
- *  - Tier 2 (Lawaih Naat/Bayan/Reciter Catalog Match) is a typed no-op stub for Phase 2.
+ *  - Tier 2 (Taffarus Naat/Bayan/Reciter Catalog Match) is a typed no-op stub for Phase 2.
  *  - Tier 3 (Internet Fallback Search) is a typed no-op stub for Phase 3.
  *
  * Quran Integrity Law:
@@ -48,16 +48,16 @@ export interface IdentifyCandidateCoordinate {
 }
 
 /**
- * Enriched candidate strictly hydrated from Lawaih's verified Mushaf store
+ * Enriched candidate strictly hydrated from Taffarus's verified Mushaf store
  * (`quran-kanzuliman-all.json` + `surahs-meta.json`).
  */
 export interface VerifiedMushafCandidate extends IdentifyCandidateCoordinate {
   ayahKey: string;
   surahNameEn: string;
   surahNameAr: string;
-  /** Verbatim Uthmani Arabic text of the matched Ayah from Lawaih's verified Mushaf store */
+  /** Verbatim Uthmani Arabic text of the matched Ayah from Taffarus's verified Mushaf store */
   arabicVerse: string;
-  /** Up to 5 verified continuation Arabic words from Lawaih's Mushaf store (may cross into next Ayah) */
+  /** Up to 5 verified continuation Arabic words from Taffarus's Mushaf store (may cross into next Ayah) */
   nextWordsArabic: string;
   /** Optional verified English translation (Kanzul Iman) */
   translationEn?: string;

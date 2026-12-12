@@ -183,7 +183,7 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
         >
           <LawaihMarkSvg size={28} />
           <span style={{ fontSize: 17, fontWeight: 800, letterSpacing: '-0.03em' }}>
-            Lawaih for Creators
+            Taffarus for Creators
           </span>
         </button>
 
@@ -246,7 +246,7 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
             }}
           >
             {step === 'email'
-              ? 'Sign in or claim your free Creator Studio profile on Lawaih.'
+              ? 'Sign in or claim your free Creator Studio profile on Taffarus.'
               : info || 'Enter the 6-digit code sent to your inbox.'}
           </p>
 
@@ -507,7 +507,7 @@ export const CreatorLoginScreen: React.FC<CreatorLoginScreenProps> = ({
               color: ENCORE.textSubdued,
             }}
           >
-            By continuing, you agree to Lawaih&apos;s{' '}
+            By continuing, you agree to Taffarus&apos;s{' '}
             <a href={buildMainSiteHref('/terms')} style={{ color: ENCORE.textSecondary }}>
               Terms
             </a>

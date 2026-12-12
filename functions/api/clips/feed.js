@@ -1,7 +1,7 @@
 /**
  * Cloudflare Pages Function: GET /api/clips/feed
  *
- * Proxies the upstream Lawaih Clips recommendation feed and fixes two critical latency issues:
+ * Proxies the upstream Taffarus Clips recommendation feed and fixes two critical latency issues:
  *  1. Hydrates missing `lyrics_slice` directly from R2 v2 millisecond lyrics payloads
  *     (`{ s, e, t, words: [{ w, s, e }] }`) AND v1 second payloads (`{ start, end, text }`),
  *     edge-cached in `caches.default`, so LamhatPlayer paints word-by-word lyrics on frame 0
@@ -10,27 +10,12 @@
  *     explicit `seedTrackId` at index 0).
  */
 
-const WORKER_ORIGIN = 'https://lawaih.help-zyd.workers.dev';
+import { getDomainConfig, isAllowedDomainOrigin } from '../../../shared/domains.js';
 
-const ALLOWED_ORIGINS = new Set([
-  'https://lawaih.zainaxes.com',
-  'https://creator.lawaih.zainaxes.com',
-  'https://localhost',
-  'http://localhost',
-  'http://localhost:3000',
-  'http://localhost:8081',
-  'capacitor://localhost',
-  'tauri://localhost',
-  'http://tauri.localhost',
-  'https://tauri.localhost',
-]);
-
-function buildCorsHeaders(request) {
+function buildCorsHeaders(request, env) {
   const origin = request.headers.get('Origin') || '';
-  const allowOrigin =
-    ALLOWED_ORIGINS.has(origin) || origin.endsWith('.zainaxes.com')
-      ? origin
-      : 'https://lawaih.zainaxes.com';
+  const { siteOrigin } = getDomainConfig(env);
+  const allowOrigin = isAllowedDomainOrigin(origin, env) ? origin : siteOrigin;
   return {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'GET, OPTIONS',
@@ -171,7 +156,7 @@ function sliceLyricsForWindow(rawDoc, clipStartSec, clipEndSec, trackId, trackDu
   };
 }
 
-async function fetchWorkerLyricsDoc(clip, originUrl, cache, waitUntil) {
+async function fetchWorkerLyricsDoc(clip, originUrl, cache, waitUntil, workerOrigin) {
   const trackId = String(clip.track_id || '').trim();
   const safeId = encodeURIComponent(trackId);
   const cacheKey = new Request(`${originUrl}/__edge_cache/worker_lyrics_v3/${safeId}`, {
@@ -198,7 +183,7 @@ async function fetchWorkerLyricsDoc(clip, originUrl, cache, waitUntil) {
 
   try {
     const res = await fetchWithTimeout(
-      `${WORKER_ORIGIN}/api/lyrics/${safeId}?${qs.toString()}`,
+      `${workerOrigin}/api/lyrics/${safeId}?${qs.toString()}`,
       { method: 'GET', headers: { Accept: 'application/json' } },
       1300
     );
@@ -255,15 +240,16 @@ async function fetchWorkerLyricsDoc(clip, originUrl, cache, waitUntil) {
   return null;
 }
 
-export async function onRequestOptions({ request }) {
-  return new Response(null, { status: 204, headers: buildCorsHeaders(request) });
+export async function onRequestOptions({ request, env }) {
+  return new Response(null, { status: 204, headers: buildCorsHeaders(request, env) });
 }
 
 export async function onRequestGet(context) {
-  const { request, waitUntil } = context;
-  const corsHeaders = buildCorsHeaders(request);
+  const { request, env, waitUntil } = context;
+  const corsHeaders = buildCorsHeaders(request, env);
+  const { workerOrigin } = getDomainConfig(env);
   const incomingUrl = new URL(request.url);
-  const upstreamUrl = `${WORKER_ORIGIN}${incomingUrl.pathname}${incomingUrl.search}`;
+  const upstreamUrl = `${workerOrigin}${incomingUrl.pathname}${incomingUrl.search}`;
 
   const upstreamHeaders = new Headers({ Accept: 'application/json' });
   const userHeader = request.headers.get('X-Lawaih-User');
@@ -341,7 +327,7 @@ export async function onRequestGet(context) {
         return clip;
       }
 
-      const rawDoc = await fetchWorkerLyricsDoc(clip, incomingUrl.origin, cache, waitUntil);
+      const rawDoc = await fetchWorkerLyricsDoc(clip, incomingUrl.origin, cache, waitUntil, workerOrigin);
       if (!rawDoc) return clip;
 
       const slice = sliceLyricsForWindow(rawDoc, clipStart, clipEnd, trackId, trackDur);

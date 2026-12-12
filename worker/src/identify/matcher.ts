@@ -1,13 +1,13 @@
 /**
- * Lawaih Unified Audio Identifier — Worker Dual Matching Orchestrator
+ * Taffarus Unified Audio Identifier — Worker Dual Matching Orchestrator
  *
  * Path A (`mode === 'quran_cloud_boost'` OR Arabic-script transcript):
- *  - Runs normalized 3-gram inverted index + Levenshtein matcher over Lawaih's
+ *  - Runs normalized 3-gram inverted index + Levenshtein matcher over Taffarus's
  *    verified 6,236-Ayah corpus (`quran-kanzuliman-all.json`), enforcing strict
  *    Mutashabihat lock gating (`>= 0.78`, margin `>= 0.30`).
  *
  * Path B (`mode === 'ecosystem'`):
- *  - Queries Lawaih's verified catalog in parallel under a strict 2.5s timeout guard:
+ *  - Queries Taffarus's verified catalog in parallel under a strict 2.5s timeout guard:
  *      1. `track_lyrics` (ready rows -> R2 `lyrics/<trackId>/original.json`) for exact
  *         lyric-line timestamp (`matched_ms`) matching.
  *      2. `public_verified_tracks` (sanitized title / scholar search) for chorus/title hits.
@@ -136,7 +136,7 @@ export async function loadWorkerQuranIndex(
     if (env.ASSETS) {
       try {
         const assetReq = new Request(
-          `${(originUrl || 'https://lawaih.zainaxes.com').replace(/\/+$/, '')}/tadabbur-data/quran-kanzuliman-all.json`
+          `${(originUrl || 'https://taffarus.com').replace(/\/+$/, '')}/tadabbur-data/quran-kanzuliman-all.json`
         );
         const res = await env.ASSETS.fetch(assetReq);
         if (res.ok) {

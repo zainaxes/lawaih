@@ -104,7 +104,7 @@ fn setup_media_controls(app: &AppHandle) -> Option<MediaControls> {
 
     let config = PlatformConfig {
         dbus_name: "com.zainaxes.lawaih",
-        display_name: "Lawaih",
+        display_name: "Taffarus",
         hwnd,
     };
 
@@ -161,11 +161,11 @@ pub fn run() {
             });
 
             // Build system tray menu (Open / Play-Pause / Next / Quit)
-            let open_i = MenuItem::with_id(app, "open", "Open Lawaih", true, None::<&str>)?;
+            let open_i = MenuItem::with_id(app, "open", "Open Taffarus", true, None::<&str>)?;
             let toggle_i =
                 MenuItem::with_id(app, "toggle", "Play / Pause", true, None::<&str>)?;
             let next_i = MenuItem::with_id(app, "next", "Next Track", true, None::<&str>)?;
-            let quit_i = MenuItem::with_id(app, "quit", "Quit Lawaih", true, None::<&str>)?;
+            let quit_i = MenuItem::with_id(app, "quit", "Quit Taffarus", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open_i, &toggle_i, &next_i, &quit_i])?;
 
             if let Ok(icon_bytes) = std::fs::read("icons/tray.png")
@@ -175,7 +175,7 @@ pub fn run() {
                 if let Ok(tray_img) = tauri::image::Image::from_bytes(&icon_bytes) {
                     let _ = TrayIconBuilder::with_id("lawaih-tray")
                         .icon(tray_img)
-                        .tooltip("Lawaih")
+                        .tooltip("Taffarus")
                         .menu(&menu)
                         .show_menu_on_left_click(false)
                         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -238,5 +238,5 @@ pub fn run() {
             update_playback_state
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Lawaih desktop application");
+        .expect("error while running Taffarus desktop application");
 }

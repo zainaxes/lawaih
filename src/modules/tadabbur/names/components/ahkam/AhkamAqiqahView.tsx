@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: 4-Card Hanafi Ahkam & Aqiqah Hub (`AhkamAqiqahView.tsx`)
+ * Taffarus Tadabbur — Feature #4: 4-Card Hanafi Ahkam & Aqiqah Hub (`AhkamAqiqahView.tsx`)
  *
  * Powers the 4 verified Ahl-us-Sunnah wal-Jama'ah (Hanafi) naming & newborn guidance cards:
  *  1. Hanafi Naming Sunnahs & Myths (Preferred names, debunking "bhari/heavy naam", astrology ban)

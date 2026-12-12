@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Lazy On-Demand Ingredient Label OCR Hook
+ * Taffarus Tadabbur — Lazy On-Demand Ingredient Label OCR Hook
  *
  * CRITICAL BUNDLE HYGIENE:
  * `tesseract.js` is NEVER imported on module boot — only dynamically imported

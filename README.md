@@ -1,10 +1,10 @@
-# Lawaih (لوائح)
+# Taffarus (تفرس)
 
-**Lawaih** is a free, ad-free Ahl-us-Sunnah wal-Jama'ah audio and Islamic literature streaming platform.
+**Taffarus** is a free, ad-free Ahl-us-Sunnah wal-Jama'ah audio and Islamic literature streaming platform.
 
-- **Web Platform:** [https://lawaih.zainaxes.com](https://lawaih.zainaxes.com)
-- **Native Downloads:** [https://lawaih.zainaxes.com/download](https://lawaih.zainaxes.com/download)
-- **Creator Studio:** [https://creators.lawaih.zainaxes.com](https://creators.lawaih.zainaxes.com)
+- **Web Platform:** [https://taffarus.com](https://taffarus.com)
+- **Native Downloads:** [https://taffarus.com/download](https://taffarus.com/download)
+- **Creator Studio:** [https://creators.taffarus.com](https://creators.taffarus.com)
 
 ---
 
@@ -13,9 +13,9 @@
 - **Quran Tilawat & Synced Mushaf:** 114-Surah Quran recitations with ayah-level audio synchronization and Urdu/English *Kanz-ul-Iman* translations.
 - **Bayans, Naat Sharif & Nasheeds:** Strictly curated Ahl-us-Sunnah lectures, vocals-only Naat Sharif with Urdu kalam display, Dua & Azkar, and 24/7 Haramain live radio streams.
 - **Classical Sunni Kutub:** Classical Islamic PDF library with byte-range streaming, bookmarks, and offline downloads.
-- **Lawaih Connect & Halqah:** Real-time synced listening rooms and cross-device playback handoff powered by Cloudflare Durable Objects.
+- **Taffarus Connect & Halqah:** Real-time synced listening rooms and cross-device playback handoff powered by Cloudflare Durable Objects.
 - **Companion Utilities:** Built-in Salah times & Qibla compass, Digital Tasbih, and Hijri calendar.
-- **Lawaih for Creators:** Dedicated portal for verified Qaris, Naat Khawans, scholars, and publishers to publish and manage audio and PDF releases.
+- **Taffarus for Creators:** Dedicated portal for verified Qaris, Naat Khawans, scholars, and publishers to publish and manage audio and PDF releases.
 
 ---
 
@@ -35,7 +35,7 @@ All targets share a single TypeScript / React UI bundle built into `dist/`:
 ## Project Structure
 
 ```text
-Lawaih/
+Taffarus/
 ├── src/
 │   ├── components/         # Shared UI shell, audio player bar, drawers, readers
 │   ├── constants/          # Design tokens and catalog constants
@@ -100,7 +100,7 @@ npx tauri build
 Pushing to `main` triggers [.github/workflows/release-all-platforms.yml](.github/workflows/release-all-platforms.yml):
 1. Builds `dist/` and generates the mobile OTA zip & manifest (`dist/ota/manifest.json`), deploying web + OTA assets to Cloudflare Pages.
 2. Compiles native binaries in parallel across **Android** (`.apk`, `.aab`), **iOS & iPadOS** (`.ipa`), **Windows** (`.exe`, `.msi`), **macOS Universal** (`.dmg`), and **Linux** (`.AppImage`, `.deb`).
-3. Publishes all release binaries and `SHA256SUMS.txt` to **GitHub Releases**, surfacing them on [lawaih.zainaxes.com/download](https://lawaih.zainaxes.com/download).
+3. Publishes all release binaries and `SHA256SUMS.txt` to **GitHub Releases**, surfacing them on [taffarus.com/download](https://taffarus.com/download).
 
 ---
 

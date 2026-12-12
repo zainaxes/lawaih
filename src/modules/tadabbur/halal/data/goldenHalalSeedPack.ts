@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3: Halal Scanner Golden Offline Seed Pack (v1.0.0)
+ * Taffarus Tadabbur — Feature #3: Halal Scanner Golden Offline Seed Pack (v1.0.0)
  *
  * Bundled directly in the client for <30ms Airplane-Mode boot with ZERO network calls.
  * Contains 44 verified high-frequency E-numbers & critical label ingredients plus

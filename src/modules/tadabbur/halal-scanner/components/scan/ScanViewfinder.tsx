@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Live Camera Barcode Viewfinder
+ * Taffarus Tadabbur — Live Camera Barcode Viewfinder
  *
  * Zero-CLS framing with corner reticles, flashlight toggle, manual keypad trigger,
  * OCR fallback button, and offline history trigger.

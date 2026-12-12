@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4, Phase 4: Isolated Names Module Error Boundary
+ * Taffarus Tadabbur — Feature #4, Phase 4: Isolated Names Module Error Boundary
  *
  * Isolates render, virtualization, or IndexedDB failures inside the Islamic Names
  * module without crashing the parent Tadabbur shell.

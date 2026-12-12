@@ -75,7 +75,7 @@ export { HalqahRoomDO } from './halqahRoomDO.js';
 export { UserConnectDO } from './userConnectDO.js';
 
 
-const SITE_ORIGIN = 'https://lawaih.zainaxes.com';
+const SITE_ORIGIN = 'https://taffarus.com';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -158,31 +158,31 @@ const ALLOWED_MEDIA_HOST_SUFFIXES = [
 
 const CATEGORY_SEO_META = {
   quran: {
-    title: 'Quran Tilawat — Free Ad-Free Recitations | Lawaih',
-    description: 'Listen to complete Surah recitations and Murattal Quran Tilawat by renowned Sunni Qaris, 100% free and ad-free on Lawaih.',
+    title: 'Quran Tilawat — Free Ad-Free Recitations | Taffarus',
+    description: 'Listen to complete Surah recitations and Murattal Quran Tilawat by renowned Sunni Qaris, 100% free and ad-free on Taffarus.',
   },
   bayans: {
-    title: 'Ahl-us-Sunnah Bayans & Lectures | Lawaih',
+    title: 'Ahl-us-Sunnah Bayans & Lectures | Taffarus',
     description: 'Authentic Ahl-us-Sunnah wal-Jamaah Islamic lectures, tafsir, and spiritual discourses with zero ads.',
   },
   naats: {
-    title: 'Naat Sharif & Vocals-Only Nasheeds | Lawaih',
-    description: 'Pure vocal Naat Sharif, Hamd, and Manqabat without musical instruments on Lawaih.',
+    title: 'Naat Sharif & Vocals-Only Nasheeds | Taffarus',
+    description: 'Pure vocal Naat Sharif, Hamd, and Manqabat without musical instruments on Taffarus.',
   },
   nasheeds: {
-    title: 'Vocals-Only Nasheeds & Qasidah | Lawaih',
-    description: 'Classical Arabic, Urdu, and English instrument-free vocal nasheeds on Lawaih.',
+    title: 'Vocals-Only Nasheeds & Qasidah | Taffarus',
+    description: 'Classical Arabic, Urdu, and English instrument-free vocal nasheeds on Taffarus.',
   },
   radios: {
-    title: '24/7 Haramain & Islamic Live Radios | Lawaih',
+    title: '24/7 Haramain & Islamic Live Radios | Taffarus',
     description: 'Continuous 24/7 Makkah Haram, Madinah Tilawat, and Ahl-us-Sunnah Quran live audio streams.',
   },
   azkar: {
-    title: 'Morning & Evening Dua & Azkar | Lawaih',
+    title: 'Morning & Evening Dua & Azkar | Taffarus',
     description: 'Listen to authentic prophetic supplications, Durood Sharif, and daily Azkar.',
   },
   books: {
-    title: 'Books — Classical Islamic PDF Library | Lawaih',
+    title: 'Books — Classical Islamic PDF Library | Taffarus',
     description: 'Read and download verified classical Islamic books in Urdu, Arabic, and English — 100% free and ad-free.',
   },
 };
@@ -365,7 +365,7 @@ async function handleImageProxy(request) {
     {
       method: 'GET',
       headers: {
-        'User-Agent': 'LawaihMediaProxy/1.0 (+https://lawaih.zainaxes.com)',
+        'User-Agent': 'TaffarusMediaProxy/1.0 (+https://taffarus.com)',
         Accept: 'image/avif,image/webp,image/apng,image/jpeg,image/png,*/*;q=0.8',
       },
     },
@@ -432,7 +432,7 @@ async function handleMediaProxy(request, options = {}) {
     hostLower.endsWith('quranradio.org');
 
   const upstreamHeaders = {
-    'User-Agent': 'LawaihAudioStream/1.0 (+https://lawaih.zainaxes.com)',
+    'User-Agent': 'TaffarusAudioStream/1.0 (+https://taffarus.com)',
   };
   if (isLiveRadio) {
     upstreamHeaders['Icy-MetaData'] = '0';
@@ -504,10 +504,10 @@ async function handleMediaProxy(request, options = {}) {
     }
     if (reqUrl.searchParams.get('download') === '1') {
       const safeFile =
-        String(reqUrl.searchParams.get('filename') || 'lawaih-audio.mp3')
+        String(reqUrl.searchParams.get('filename') || 'taffarus-audio.mp3')
           .replace(/[\r\n"\\/]+/g, '')
           .trim()
-          .slice(0, 120) || 'lawaih-audio.mp3';
+          .slice(0, 120) || 'taffarus-audio.mp3';
       respHeaders.set('Content-Disposition', `attachment; filename="${safeFile}"`);
     }
   }
@@ -788,7 +788,7 @@ async function handleSitemaps(pathname, env, hostname = '') {
 
   if (pathname === '/llms.txt') {
     const llmsBody = [
-      '# Lawaih (لوائح)',
+      '# Taffarus (تفرس)',
       '',
       '> 100% Free, Zero-Ads Ahl-us-Sunnah wal-Jama\'ah Islamic Audio, Quran Tilawat, Bayans, Vocals-Only Naats & Islamic Books platform.',
       '',
@@ -845,7 +845,7 @@ async function handleSitemaps(pathname, env, hostname = '') {
           'Disallow: /profile',
           'Disallow: /api/',
           '',
-          'Sitemap: https://creator.lawaih.zainaxes.com/sitemap.xml',
+          'Sitemap: https://creator.taffarus.com/sitemap.xml',
           '',
         ].join('\n')
       : [
@@ -895,7 +895,7 @@ async function handleSitemaps(pathname, env, hostname = '') {
   if (pathname === '/sitemap.xml') {
     const today = new Date().toISOString().slice(0, 10);
     if (isCreatorHost) {
-      const creatorOrigin = 'https://creator.lawaih.zainaxes.com';
+      const creatorOrigin = 'https://creator.taffarus.com';
       const creatorPages = [
         { path: '/', changefreq: 'weekly', priority: '1.0' },
         { path: '/marketing/events/', changefreq: 'weekly', priority: '0.9' },
@@ -1051,7 +1051,7 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
   const defaultImage = `${SITE_ORIGIN}/og-image.png`;
   const defaultMeta = {
     status: 200,
-    title: 'Lawaih — Free Ahl-us-Sunnah Audio, Quran & Books',
+    title: 'Taffarus — Free Ahl-us-Sunnah Audio, Quran & Books',
     description:
       '100% Free, Zero-Ads Ahl-us-Sunnah wal-Jamaah Islamic Audio, Quran Tilawat, Bayans, Naats, and Islamic Books platform.',
     canonical,
@@ -1062,7 +1062,7 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
       '@graph': [
         {
           '@type': 'WebSite',
-          name: 'Lawaih',
+          name: 'Taffarus',
           url: SITE_ORIGIN,
           potentialAction: {
             '@type': 'SearchAction',
@@ -1072,7 +1072,7 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
         },
         {
           '@type': 'Organization',
-          name: 'Lawaih',
+          name: 'Taffarus',
           url: SITE_ORIGIN,
           logo: `${SITE_ORIGIN}/pwa-512x512.png`,
         },
@@ -1083,18 +1083,18 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
                 mainEntity: [
                   {
                     '@type': 'Question',
-                    name: 'Is Lawaih completely free and ad-free?',
+                    name: 'Is Taffarus completely free and ad-free?',
                     acceptedAnswer: {
                       '@type': 'Answer',
-                      text: 'Yes. Lawaih is 100% free with zero advertisements and supports offline downloads for Quran Tilawat, Bayans, Naats, and classical Sunni PDF books.',
+                      text: 'Yes. Taffarus is 100% free with zero advertisements and supports offline downloads for Quran Tilawat, Bayans, Naats, and classical Sunni PDF books.',
                     },
                   },
                   {
                     '@type': 'Question',
-                    name: 'What Islamic content is verified on Lawaih?',
+                    name: 'What Islamic content is verified on Taffarus?',
                     acceptedAnswer: {
                       '@type': 'Answer',
-                      text: 'Lawaih exclusively curates authentic mainstream Ahl-us-Sunnah wal-Jamaah Quran recitations, lectures, vocals-only Naats without musical instruments, 24/7 Haramain live streams, and over 10,000 classical Sunni books.',
+                      text: 'Taffarus exclusively curates authentic mainstream Ahl-us-Sunnah wal-Jamaah Quran recitations, lectures, vocals-only Naats without musical instruments, 24/7 Haramain live streams, and over 10,000 classical Sunni books.',
                     },
                   },
                 ],
@@ -1107,35 +1107,35 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
 
   const LEGAL_SEO_META = {
     '/about': {
-      title: 'About Lawaih — ZainAxes',
-      description: 'Lawaih by ZainAxes (Zain Ul Abidin) — free, ad-free Ahl-us-Sunnah Islamic audio and classical books.',
+      title: 'About Taffarus — ZainAxes',
+      description: 'Taffarus by ZainAxes (Zain Ul Abidin) — free, ad-free Ahl-us-Sunnah Islamic audio and classical books.',
     },
     '/privacy': {
-      title: 'Privacy Policy — Lawaih',
-      description: 'Privacy Policy for Lawaih: no account required, local device storage, zero ads.',
+      title: 'Privacy Policy — Taffarus',
+      description: 'Privacy Policy for Taffarus: no account required, local device storage, zero ads.',
     },
     '/privacy-policy': {
-      title: 'Privacy Policy — Lawaih',
-      description: 'Privacy Policy for Lawaih: no account required, local device storage, zero ads.',
+      title: 'Privacy Policy — Taffarus',
+      description: 'Privacy Policy for Taffarus: no account required, local device storage, zero ads.',
     },
     '/terms': {
-      title: 'Terms & Conditions — Lawaih',
-      description: 'Terms & Conditions for Lawaih. All licenses belong to respective owners; no third-party media is hosted.',
+      title: 'Terms & Conditions — Taffarus',
+      description: 'Terms & Conditions for Taffarus. All licenses belong to respective owners; no third-party media is hosted.',
     },
     '/terms-and-conditions': {
-      title: 'Terms & Conditions — Lawaih',
-      description: 'Terms & Conditions for Lawaih. All licenses belong to respective owners; no third-party media is hosted.',
+      title: 'Terms & Conditions — Taffarus',
+      description: 'Terms & Conditions for Taffarus. All licenses belong to respective owners; no third-party media is hosted.',
     },
     '/dmca': {
-      title: 'Copyright, Licensing & Removal — Lawaih',
-      description: 'Copyright notices and content removal requests for Lawaih via report@zainaxes.com.',
+      title: 'Copyright, Licensing & Removal — Taffarus',
+      description: 'Copyright notices and content removal requests for Taffarus via report@zainaxes.com.',
     },
     '/copyright': {
-      title: 'Copyright, Licensing & Removal — Lawaih',
-      description: 'Copyright notices and content removal requests for Lawaih via report@zainaxes.com.',
+      title: 'Copyright, Licensing & Removal — Taffarus',
+      description: 'Copyright notices and content removal requests for Taffarus via report@zainaxes.com.',
     },
     '/contact': {
-      title: 'Contact — Lawaih (ZainAxes)',
+      title: 'Contact — Taffarus (ZainAxes)',
       description: 'Contact ZainAxes at contact@zainaxes.com or report content to report@zainaxes.com.',
     },
   };
@@ -1153,8 +1153,8 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
     return {
       ...defaultMeta,
       status: 200,
-      title: 'Settings · Lawaih',
-      description: 'Manage Lawaih playback preferences, audio quality, account sync, and offline storage.',
+      title: 'Settings · Taffarus',
+      description: 'Manage Taffarus playback preferences, audio quality, account sync, and offline storage.',
       noindex: true,
     };
   }
@@ -1191,7 +1191,7 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
       return {
         ...defaultMeta,
         status: 404,
-        title: 'Scholar Not Found — Lawaih',
+        title: 'Scholar Not Found — Taffarus',
         noindex: true,
       };
     }
@@ -1200,8 +1200,8 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
       const img = toSocialImage(rec.avatar_url);
       return {
         ...defaultMeta,
-        title: `${rec.name} — Verified Ahl-us-Sunnah Scholar | Lawaih`,
-        description: rec.bio || `Listen to verified Quran recitations, bayans, and lectures by ${rec.name} free on Lawaih.`,
+        title: `${rec.name} — Verified Ahl-us-Sunnah Scholar | Taffarus`,
+        description: rec.bio || `Listen to verified Quran recitations, bayans, and lectures by ${rec.name} free on Taffarus.`,
         image: img,
         jsonLd: {
           '@context': 'https://schema.org',
@@ -1226,7 +1226,7 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
         return {
           ...defaultMeta,
           status: 404,
-          title: 'Book Not Found — Lawaih',
+          title: 'Book Not Found — Taffarus',
           noindex: true,
         };
       }
@@ -1235,10 +1235,10 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
         const img = toSocialImage(book.cover_url);
         return {
           ...defaultMeta,
-          title: `${book.title} by ${book.author_name || 'Classical Scholar'} · Lawaih Books`,
+          title: `${book.title} by ${book.author_name || 'Classical Scholar'} · Taffarus Books`,
           description:
             book.description ||
-            `Read and download ${book.title} (${book.language || 'Urdu'}) free in the Lawaih Books PDF reader.`,
+            `Read and download ${book.title} (${book.language || 'Urdu'}) free in the Taffarus Books PDF reader.`,
           image: img,
           jsonLd: {
             '@context': 'https://schema.org',
@@ -1275,12 +1275,12 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
       const tr = Array.isArray(rows) ? rows[0] : null;
       if (tr) {
         const img = toSocialImage(tr.video_poster_url || tr.cover_url || tr.reciter_avatar_url);
-        const creatorName = tr.reciter_name || 'Lawaih';
+        const creatorName = tr.reciter_name || 'Taffarus';
         const isNativeVideo = tr.clip_source === 'native_clip' || tr.media_type === 'video';
-        const desc = `Watch & listen to ${tr.title} by ${creatorName} (${tr.category_name || 'Lawaih Clips'}) — 100% free and ad-free on Lawaih.`;
+        const desc = `Watch & listen to ${tr.title} by ${creatorName} (${tr.category_name || 'Taffarus Clips'}) — 100% free and ad-free on Taffarus.`;
         return {
           ...defaultMeta,
-          title: `${tr.title} — ${creatorName} | Lawaih Clips`.replace(/\s+/g, ' ').trim(),
+          title: `${tr.title} — ${creatorName} | Taffarus Clips`.replace(/\s+/g, ' ').trim(),
           description: desc.replace(/\s+/g, ' ').trim(),
           canonical: `${SITE_ORIGIN}/clips/${encodeURIComponent(tr.id)}`,
           image: img,
@@ -1299,8 +1299,8 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
     }
     return {
       ...defaultMeta,
-      title: 'Lawaih Clips — Short Islamic Reflections',
-      description: 'Watch and share vertical 9:16 Quran Tilawat, Naat Sharif, and Bayan reflection clips on Lawaih — 100% free and ad-free.',
+      title: 'Taffarus Clips — Short Islamic Reflections',
+      description: 'Watch and share vertical 9:16 Quran Tilawat, Naat Sharif, and Bayan reflection clips on Taffarus — 100% free and ad-free.',
       canonical: `${SITE_ORIGIN}/clips`,
     };
   }
@@ -1320,7 +1320,7 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
         return {
           ...defaultMeta,
           status: 404,
-          title: 'Track Not Found — Lawaih',
+          title: 'Track Not Found — Taffarus',
           noindex: true,
         };
       }
@@ -1332,10 +1332,10 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
         const tsLabel = startSec > 0 ? ` (${mins}:${secs})` : '';
         return {
           ...defaultMeta,
-          title: `${tr.title}${tsLabel} — ${tr.reciter_name || 'Lawaih'} | Free Audio`,
+          title: `${tr.title}${tsLabel} — ${tr.reciter_name || 'Taffarus'} | Free Audio`,
           description: isClip
-            ? `Tap to hear this ${startSec > 0 ? `${mins}:${secs} ` : ''}reflection highlight from ${tr.title} by ${tr.reciter_name || 'Lawaih'} — 100% free and ad-free on Lawaih.`
-            : `Listen free to ${tr.title} by ${tr.reciter_name || 'Lawaih'} (${tr.category_name || 'Islamic Audio'}) with zero ads.`,
+            ? `Tap to hear this ${startSec > 0 ? `${mins}:${secs} ` : ''}reflection highlight from ${tr.title} by ${tr.reciter_name || 'Taffarus'} — 100% free and ad-free on Taffarus.`
+            : `Listen free to ${tr.title} by ${tr.reciter_name || 'Taffarus'} (${tr.category_name || 'Islamic Audio'}) with zero ads.`,
           image: img,
           jsonLd: {
             '@context': 'https://schema.org',
@@ -1355,8 +1355,8 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
   if (cleanPath === '/halqah' || cleanPath.startsWith('/halqah/')) {
     return {
       ...defaultMeta,
-      title: 'Lawaih Halqah — Live Synced Listening Room',
-      description: 'Join a live synchronized Quran, Bayan, or Naat listening circle with friends and family — 100% free and ad-free on Lawaih.',
+      title: 'Taffarus Halqah — Live Synced Listening Room',
+      description: 'Join a live synchronized Quran, Bayan, or Naat listening circle with friends and family — 100% free and ad-free on Taffarus.',
       noindex: true,
     };
   }
@@ -1364,8 +1364,8 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
   if (cleanPath === '/blend' || cleanPath.startsWith('/blend/')) {
     return {
       ...defaultMeta,
-      title: 'Lawaih Blend — Shared Spiritual Taste Mix',
-      description: 'Fuse your favorite Sunni Qaris, scholars, and Naat Khawans into a shared 50/50 Lawaih Blend playlist.',
+      title: 'Taffarus Blend — Shared Spiritual Taste Mix',
+      description: 'Fuse your favorite Sunni Qaris, scholars, and Naat Khawans into a shared 50/50 Taffarus Blend playlist.',
       noindex: true,
     };
   }
@@ -1373,8 +1373,8 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
   if (cleanPath === '/recap' || cleanPath.startsWith('/recap/')) {
     return {
       ...defaultMeta,
-      title: 'Lawaih Reflection Recap — Your Listening Journey',
-      description: 'Explore your Monthly, Ramadan, and Annual Quran, Bayan, and Naat listening recap on Lawaih.',
+      title: 'Taffarus Reflection Recap — Your Listening Journey',
+      description: 'Explore your Monthly, Ramadan, and Annual Quran, Bayan, and Naat listening recap on Taffarus.',
       noindex: true,
     };
   }
@@ -1382,7 +1382,7 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
   if (cleanPath === '/studio') {
     return {
       ...defaultMeta,
-      title: 'Lawaih Scholar & Creator Studio — Algorithmic Health & Clips',
+      title: 'Taffarus Scholar & Creator Studio — Algorithmic Health & Clips',
       description: 'Transparent algorithmic distribution tiers, rewind heatmaps, and one-tap Lamhat clip publishing for verified Ahl-us-Sunnah scholars.',
       noindex: true,
     };
@@ -1391,8 +1391,8 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
   if (cleanPath === '/import') {
     return {
       ...defaultMeta,
-      title: 'Import from Spotify & YouTube · Lawaih',
-      description: 'Migrate your playlists or favorite Sunni Qaris and scholars into Lawaih in 15 seconds — no login required.',
+      title: 'Import from Spotify & YouTube · Taffarus',
+      description: 'Migrate your playlists or favorite Sunni Qaris and scholars into Taffarus in 15 seconds — no login required.',
       noindex: true,
     };
   }
@@ -1400,23 +1400,23 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
   if (cleanPath === '/explore') {
     return {
       ...defaultMeta,
-      title: 'Explore — New Releases, Charts & Spiritual Moods | Lawaih',
-      description: 'Discover new verified Sunni releases, Global & country listening charts, and curated moods & occasions on Lawaih — 100% free and ad-free.',
+      title: 'Explore — New Releases, Charts & Spiritual Moods | Taffarus',
+      description: 'Discover new verified Sunni releases, Global & country listening charts, and curated moods & occasions on Taffarus — 100% free and ad-free.',
     };
   }
 
   if (cleanPath === '/explore/new-releases') {
     return {
       ...defaultMeta,
-      title: 'New Releases — Albums, Series, Mushafs & Books | Lawaih',
-      description: 'Browse the latest verified Quran Mushafs, Bayan lecture series, Naat releases, and Islamic Books added to Lawaih.',
+      title: 'New Releases — Albums, Series, Mushafs & Books | Taffarus',
+      description: 'Browse the latest verified Quran Mushafs, Bayan lecture series, Naat releases, and Islamic Books added to Taffarus.',
     };
   }
 
   if (cleanPath === '/explore/charts') {
     return {
       ...defaultMeta,
-      title: 'Charts — Daily, Weekly & Monthly Top Tracks & Creators | Lawaih',
+      title: 'Charts — Daily, Weekly & Monthly Top Tracks & Creators | Taffarus',
       description: 'Explore Global and country-specific Top 100 Quran, Naat, and Bayan charts alongside top verified Qaris and Scholars.',
     };
   }
@@ -1428,8 +1428,8 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
     const label = slug ? slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : 'Moods & Genres';
     return {
       ...defaultMeta,
-      title: `${label} — Explore | Lawaih`,
-      description: `Listen to verified Ahl-us-Sunnah Quran tilawat, Naat Sharif, and Bayans curated for ${label} on Lawaih.`,
+      title: `${label} — Explore | Taffarus`,
+      description: `Listen to verified Ahl-us-Sunnah Quran tilawat, Naat Sharif, and Bayans curated for ${label} on Taffarus.`,
     };
   }
 
@@ -1438,8 +1438,8 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
     const label = slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     return {
       ...defaultMeta,
-      title: `${label} — Official Release | Lawaih`,
-      description: `Stream ${label} free and ad-free on Lawaih.`,
+      title: `${label} — Official Release | Taffarus`,
+      description: `Stream ${label} free and ad-free on Taffarus.`,
     };
   }
 
@@ -1448,8 +1448,8 @@ async function resolveRouteSeo(pathname, env, searchParams = null) {
     const label = slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     return {
       ...defaultMeta,
-      title: `${label} — Verified Creator | Lawaih`,
-      description: `Explore verified recordings, albums, and collections by ${label} on Lawaih.`,
+      title: `${label} — Verified Creator | Taffarus`,
+      description: `Explore verified recordings, albums, and collections by ${label} on Taffarus.`,
     };
   }
 
@@ -1593,7 +1593,7 @@ async function handleBookCoverApi(request, ctx) {
   if (hfMatch) {
     const treeRes = await fetch(
       `https://huggingface.co/api/datasets/ieasybooks-org/waqfeya-library/tree/main/${hfMatch[1]}`,
-      { headers: { 'User-Agent': 'LawaihBookCover/1.0 (+https://lawaih.zainaxes.com)' } }
+      { headers: { 'User-Agent': 'TaffarusBookCover/1.0 (+https://taffarus.com)' } }
     );
     if (treeRes.ok) {
       const items = await treeRes.json();
@@ -1652,7 +1652,7 @@ async function handleBookCoverApi(request, ctx) {
   const imgRes = await fetch(coverUrl, {
     redirect: 'follow',
     headers: {
-      'User-Agent': 'LawaihBookCover/1.0 (+https://lawaih.zainaxes.com)',
+      'User-Agent': 'TaffarusBookCover/1.0 (+https://taffarus.com)',
       Accept: 'image/avif,image/webp,image/jpeg,image/png,*/*;q=0.8',
     },
   });
@@ -1891,9 +1891,9 @@ async function checkSupabaseConnectivity(env) {
 async function routeWorkerRequest(request, env, ctx, url, pathname) {
   const hostname = url.hostname.toLowerCase();
 
-    // Redirect legacy creators.lawaih.zainaxes.com -> creator.lawaih.zainaxes.com
-    if (hostname === 'creators.lawaih.zainaxes.com' && !pathname.startsWith('/api/')) {
-      return Response.redirect(`https://creator.lawaih.zainaxes.com${pathname}${url.search}`, 301);
+    // Redirect legacy creators.taffarus.com -> creator.taffarus.com
+    if (hostname === 'creators.taffarus.com' && !pathname.startsWith('/api/')) {
+      return Response.redirect(`https://creator.taffarus.com${pathname}${url.search}`, 301);
     }
 
     if (pathname === '/.well-known/apple-app-site-association' || pathname === '/.well-known/assetlinks.json') {
@@ -1980,7 +1980,7 @@ async function routeWorkerRequest(request, env, ctx, url, pathname) {
         JSON.stringify(
           {
             ok: dbConnected,
-            app: 'Lawaih',
+            app: 'Taffarus',
             apiVersion: 'v1',
             r2Connected,
             dbConnected,
@@ -2017,7 +2017,7 @@ async function routeWorkerRequest(request, env, ctx, url, pathname) {
         return assetRes;
       }
       return new Response(
-        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><title>404 — Not Found | Lawaih</title><meta name="robots" content="noindex, follow"/></head><body style="background:#162424;color:#E5E5E7;font-family:sans-serif;padding:48px"><h1>404 — Page not found</h1><p><a href="https://creator.lawaih.zainaxes.com/" style="color:#6FB3B3">Back to Lawaih</a></p></body></html>',
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><title>404 — Not Found | Taffarus</title><meta name="robots" content="noindex, follow"/></head><body style="background:#162424;color:#E5E5E7;font-family:sans-serif;padding:48px"><h1>404 — Page not found</h1><p><a href="https://creator.taffarus.com/" style="color:#6FB3B3">Back to Taffarus</a></p></body></html>',
         { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, follow', ...SECURITY_HEADERS } }
       );
     }
@@ -2031,39 +2031,39 @@ async function routeWorkerRequest(request, env, ctx, url, pathname) {
         return assetRes;
       }
       return new Response(
-        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><title>404 — Not Found | Lawaih</title><meta name="robots" content="noindex, follow"/></head><body style="background:#162424;color:#E5E5E7;font-family:sans-serif;padding:48px"><h1>404 — Page not found</h1><p><a href="https://creator.lawaih.zainaxes.com/" style="color:#6FB3B3">Back to Lawaih</a></p></body></html>',
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><title>404 — Not Found | Taffarus</title><meta name="robots" content="noindex, follow"/></head><body style="background:#162424;color:#E5E5E7;font-family:sans-serif;padding:48px"><h1>404 — Page not found</h1><p><a href="https://creator.taffarus.com/" style="color:#6FB3B3">Back to Taffarus</a></p></body></html>',
         { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, follow', ...SECURITY_HEADERS } }
       );
     }
 
     if (normMarketingPath === '/marketing/listen') {
-      return Response.redirect(`https://creator.lawaih.zainaxes.com/marketing/events/${url.search}`, 301);
+      return Response.redirect(`https://creator.taffarus.com/marketing/events/${url.search}`, 301);
     }
 
-    // Serve the clean static marketing site & redirects on creator.lawaih.zainaxes.com
+    // Serve the clean static marketing site & redirects on creator.taffarus.com
     if (
-      hostname === 'creator.lawaih.zainaxes.com' &&
+      hostname === 'creator.taffarus.com' &&
       (request.method === 'GET' || request.method === 'HEAD') &&
       !url.searchParams.has('code') &&
       !url.searchParams.has('error')
     ) {
       const creatorRedirects = {
-        '/privacy': 'https://lawaih.zainaxes.com/privacy',
-        '/privacy-policy': 'https://lawaih.zainaxes.com/privacy',
-        '/terms': 'https://lawaih.zainaxes.com/terms',
-        '/terms-and-conditions': 'https://lawaih.zainaxes.com/terms',
-        '/dmca': 'https://lawaih.zainaxes.com/dmca',
-        '/copyright': 'https://lawaih.zainaxes.com/dmca',
-        '/license': 'https://lawaih.zainaxes.com/dmca',
-        '/events': 'https://creator.lawaih.zainaxes.com/marketing/events/',
-        '/events/index.html': 'https://creator.lawaih.zainaxes.com/marketing/events/',
-        '/listen': 'https://creator.lawaih.zainaxes.com/marketing/events/',
-        '/about-us': 'https://creator.lawaih.zainaxes.com/marketing/about-us/',
-        '/about-us/index.html': 'https://creator.lawaih.zainaxes.com/marketing/about-us/',
-        '/legal-notice': 'https://creator.lawaih.zainaxes.com/marketing/legal-notice/',
-        '/legal-notice/index.html': 'https://creator.lawaih.zainaxes.com/marketing/legal-notice/',
-        '/index.html': 'https://creator.lawaih.zainaxes.com/',
-        '/marketing': 'https://creator.lawaih.zainaxes.com/',
+        '/privacy': 'https://taffarus.com/privacy',
+        '/privacy-policy': 'https://taffarus.com/privacy',
+        '/terms': 'https://taffarus.com/terms',
+        '/terms-and-conditions': 'https://taffarus.com/terms',
+        '/dmca': 'https://taffarus.com/dmca',
+        '/copyright': 'https://taffarus.com/dmca',
+        '/license': 'https://taffarus.com/dmca',
+        '/events': 'https://creator.taffarus.com/marketing/events/',
+        '/events/index.html': 'https://creator.taffarus.com/marketing/events/',
+        '/listen': 'https://creator.taffarus.com/marketing/events/',
+        '/about-us': 'https://creator.taffarus.com/marketing/about-us/',
+        '/about-us/index.html': 'https://creator.taffarus.com/marketing/about-us/',
+        '/legal-notice': 'https://creator.taffarus.com/marketing/legal-notice/',
+        '/legal-notice/index.html': 'https://creator.taffarus.com/marketing/legal-notice/',
+        '/index.html': 'https://creator.taffarus.com/',
+        '/marketing': 'https://creator.taffarus.com/',
       };
       if (creatorRedirects[normMarketingPath]) {
         return Response.redirect(creatorRedirects[normMarketingPath], 301);
@@ -2075,19 +2075,19 @@ async function routeWorkerRequest(request, env, ctx, url, pathname) {
 
     if (pathname === '/marketing' || pathname === '/marketing/' || pathname.startsWith('/marketing/')) {
       if (pathname === '/marketing' || pathname === '/marketing/' || pathname === '/marketing/index.html') {
-        return Response.redirect('https://creator.lawaih.zainaxes.com/', 301);
+        return Response.redirect('https://creator.taffarus.com/', 301);
       }
       if (pathname === '/marketing/events/index.html') {
-        return Response.redirect(`https://creator.lawaih.zainaxes.com/marketing/events/${url.search}`, 301);
+        return Response.redirect(`https://creator.taffarus.com/marketing/events/${url.search}`, 301);
       }
       if (pathname === '/marketing/about-us/index.html') {
-        return Response.redirect(`https://creator.lawaih.zainaxes.com/marketing/about-us/${url.search}`, 301);
+        return Response.redirect(`https://creator.taffarus.com/marketing/about-us/${url.search}`, 301);
       }
       if (pathname === '/marketing/legal-notice/index.html') {
-        return Response.redirect(`https://creator.lawaih.zainaxes.com/marketing/legal-notice/${url.search}`, 301);
+        return Response.redirect(`https://creator.taffarus.com/marketing/legal-notice/${url.search}`, 301);
       }
       if (pathname === '/marketing/events' || pathname === '/marketing/about-us' || pathname === '/marketing/legal-notice') {
-        return Response.redirect(`https://creator.lawaih.zainaxes.com${pathname}/${url.search}`, 301);
+        return Response.redirect(`https://creator.taffarus.com${pathname}/${url.search}`, 301);
       }
       const validMarketing = {
         '/marketing/events/': '/marketing/events/index.html',
@@ -2105,7 +2105,7 @@ async function routeWorkerRequest(request, env, ctx, url, pathname) {
         }
       }
       return new Response(
-        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><title>404 — Not Found | Lawaih</title><meta name="robots" content="noindex, follow"/></head><body style="background:#162424;color:#E5E5E7;font-family:sans-serif;padding:48px"><h1>404 — Page not found</h1><p><a href="https://creator.lawaih.zainaxes.com/" style="color:#6FB3B3">Back to Lawaih</a></p></body></html>',
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><title>404 — Not Found | Taffarus</title><meta name="robots" content="noindex, follow"/></head><body style="background:#162424;color:#E5E5E7;font-family:sans-serif;padding:48px"><h1>404 — Page not found</h1><p><a href="https://creator.taffarus.com/" style="color:#6FB3B3">Back to Taffarus</a></p></body></html>',
         { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, follow', ...SECURITY_HEADERS } }
       );
     }
@@ -2498,7 +2498,7 @@ async function routeWorkerRequest(request, env, ctx, url, pathname) {
         latestVersionCode: 1,
         latestVersionName: '1.0.0',
         updateAvailable: false,
-        releaseNotes: 'Initial Lawaih release.',
+        releaseNotes: 'Initial Taffarus release.',
       });
       return jsonResponse(versionMeta, 200, 60);
     }
@@ -2527,25 +2527,25 @@ async function routeWorkerRequest(request, env, ctx, url, pathname) {
             version: 1,
             fallback: true,
             madinah: [
-              { id: 'fb-madinah-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/naat-madinah.webp', durationSec: 18, width: 720, height: 1280 },
-              { id: 'fb-madinah-2', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/madinah-courtyard.webp', durationSec: 18, width: 720, height: 1280 },
+              { id: 'fb-madinah-1', url: '', posterUrl: 'https://taffarus.com/categories/naat-madinah.webp', durationSec: 18, width: 720, height: 1280 },
+              { id: 'fb-madinah-2', url: '', posterUrl: 'https://taffarus.com/categories/madinah-courtyard.webp', durationSec: 18, width: 720, height: 1280 },
             ],
             makkah: [
-              { id: 'fb-makkah-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/haramain-hajj.webp', durationSec: 18, width: 720, height: 1280 },
+              { id: 'fb-makkah-1', url: '', posterUrl: 'https://taffarus.com/categories/haramain-hajj.webp', durationSec: 18, width: 720, height: 1280 },
             ],
             mosque: [
-              { id: 'fb-mosque-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/islamic-arch.webp', durationSec: 18, width: 720, height: 1280 },
-              { id: 'fb-mosque-2', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/aulia-architecture.webp', durationSec: 18, width: 720, height: 1280 },
-              { id: 'fb-mosque-3', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/azan-minaret.webp', durationSec: 18, width: 720, height: 1280 },
+              { id: 'fb-mosque-1', url: '', posterUrl: 'https://taffarus.com/categories/islamic-arch.webp', durationSec: 18, width: 720, height: 1280 },
+              { id: 'fb-mosque-2', url: '', posterUrl: 'https://taffarus.com/categories/aulia-architecture.webp', durationSec: 18, width: 720, height: 1280 },
+              { id: 'fb-mosque-3', url: '', posterUrl: 'https://taffarus.com/categories/azan-minaret.webp', durationSec: 18, width: 720, height: 1280 },
             ],
             nature: [
-              { id: 'fb-nature-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/dua-ramzan.webp', durationSec: 18, width: 720, height: 1280 },
+              { id: 'fb-nature-1', url: '', posterUrl: 'https://taffarus.com/categories/dua-ramzan.webp', durationSec: 18, width: 720, height: 1280 },
             ],
             rain: [
-              { id: 'fb-rain-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/namaz-prayer.webp', durationSec: 18, width: 720, height: 1280 },
+              { id: 'fb-rain-1', url: '', posterUrl: 'https://taffarus.com/categories/namaz-prayer.webp', durationSec: 18, width: 720, height: 1280 },
             ],
             night: [
-              { id: 'fb-night-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/meraj-aqsa.webp', durationSec: 18, width: 720, height: 1280 },
+              { id: 'fb-night-1', url: '', posterUrl: 'https://taffarus.com/categories/meraj-aqsa.webp', durationSec: 18, width: 720, height: 1280 },
             ],
             minimal: [],
           },
@@ -2684,19 +2684,19 @@ async function routeWorkerRequest(request, env, ctx, url, pathname) {
             if (CREATOR_STUDIO_PREFIXES.some((p) => cleanPath === p || cleanPath.startsWith(`${p}/`))) {
               seo = {
                 status: 200,
-                title: 'Creator Studio · Lawaih for Creators',
-                description: 'Manage your Lawaih scholar profile, audio recordings, and Islamic Books uploads.',
+                title: 'Creator Studio · Taffarus for Creators',
+                description: 'Manage your Taffarus scholar profile, audio recordings, and Islamic Books uploads.',
                 canonical: null,
                 noindex: true,
                 ogType: 'website',
-                ogImage: 'https://creator.lawaih.zainaxes.com/assets/og-lawaih.png',
+                ogImage: 'https://creator.taffarus.com/assets/og-taffarus.png',
                 jsonLd: null,
               };
             } else {
               seo = {
                 status: 404,
-                title: 'Page Not Found · Lawaih for Creators',
-                description: 'The requested page could not be found on Lawaih for Creators.',
+                title: 'Page Not Found · Taffarus for Creators',
+                description: 'The requested page could not be found on Taffarus for Creators.',
                 canonical: null,
                 noindex: true,
                 ogType: 'website',
@@ -2728,8 +2728,8 @@ async function routeWorkerRequest(request, env, ctx, url, pathname) {
             } else {
               seo = {
                 status: 404,
-                title: 'Page Not Found · Lawaih',
-                description: 'This page could not be found on Lawaih.',
+                title: 'Page Not Found · Taffarus',
+                description: 'This page could not be found on Taffarus.',
                 canonical: null,
                 noindex: true,
                 ogType: 'website',

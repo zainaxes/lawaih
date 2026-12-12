@@ -128,14 +128,14 @@ export const GuideDrawer: React.FC<GuideDrawerProps> = ({
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <View>
-          <Text style={{ color: palette.text, fontSize: 16, fontWeight: '600' }}>Lawaih Guide (Closed-Book)</Text>
+          <Text style={{ color: palette.text, fontSize: 16, fontWeight: '600' }}>Taffarus Guide (Closed-Book)</Text>
           <Text style={{ color: palette.muted, fontSize: 12 }}>
             {localOnly ? 'Local 114-Surah lookup' : 'Online verified lookup'} · {incognito ? 'Incognito' : 'Session memory'}
           </Text>
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Close Lawaih Guide"
+          accessibilityLabel="Close Taffarus Guide"
           onPress={onClose}
           style={{
             minHeight: 44,
@@ -321,7 +321,7 @@ export const GuideDrawer: React.FC<GuideDrawerProps> = ({
       {/* Input row */}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <TextInput
-          accessibilityLabel="Ask Lawaih Guide"
+          accessibilityLabel="Ask Taffarus Guide"
           value={query}
           onChangeText={setQuery}
           onSubmitEditing={() => void submitQuery(query)}

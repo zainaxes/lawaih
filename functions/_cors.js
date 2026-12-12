@@ -1,51 +1,17 @@
 /**
- * Strict CORS utility for Lawaih Cloudflare Pages Functions.
+ * Strict CORS utility for Taffarus Cloudflare Pages Functions.
  * Explicitly allows the main app, Creator Studio subdomains, Capacitor WebView,
  * Tauri desktop, and local development origins — never wildcarding authenticated routes.
  */
 
-const ALLOWED_EXACT_ORIGINS = new Set([
-  'https://lawaih.zainaxes.com',
-  'https://www.lawaih.zainaxes.com',
-  'https://creator.lawaih.zainaxes.com',
-  'https://creators.lawaih.zainaxes.com',
-  'https://localhost',
-  'http://localhost',
-  'http://localhost:3000',
-  'http://localhost:8081',
-  'http://127.0.0.1:3000',
-  'capacitor://localhost',
-  'tauri://localhost',
-  'https://tauri.localhost',
-]);
+import { DEFAULT_SITE_ORIGIN, isAllowedDomainOrigin } from '../shared/domains.js';
 
-export function resolveAllowedOrigin(request) {
+export function resolveAllowedOrigin(request, env) {
   const origin = request?.headers?.get?.('Origin') || '';
-  if (!origin) return 'https://lawaih.zainaxes.com';
+  if (!origin) return DEFAULT_SITE_ORIGIN;
   const normalized = origin.trim();
-  if (ALLOWED_EXACT_ORIGINS.has(normalized)) {
+  if (isAllowedDomainOrigin(normalized, env)) {
     return normalized;
-  }
-  try {
-    const parsed = new URL(normalized);
-    const host = parsed.hostname.toLowerCase();
-    if (
-      parsed.protocol === 'https:' &&
-      (host.endsWith('.lawaih.zainaxes.com') ||
-        host.endsWith('.zainaxes.com') ||
-        host.endsWith('.pages.dev') ||
-        host.endsWith('.run.app'))
-    ) {
-      return normalized;
-    }
-    if (
-      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
-      (host === 'localhost' || host === '127.0.0.1')
-    ) {
-      return normalized;
-    }
-  } catch {
-    // Invalid Origin header
   }
   return null;
 }

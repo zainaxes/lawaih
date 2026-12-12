@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Sticky Single-Video Dock (`StickyVideoDock`)
+ * Taffarus Tadabbur — Sticky Single-Video Dock (`StickyVideoDock`)
  *
  * Mounts a single native `<video preload="metadata" playsInline>` element backed by
  * Cloudflare R2 fast-start MP4 streams (`R2_PUBLIC_BASE_URL`). Zero YouTube embeds.

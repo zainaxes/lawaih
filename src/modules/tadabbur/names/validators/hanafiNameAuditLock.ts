@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Hanafi Name Audit Lock (`hanafiNameAuditLock.ts`)
+ * Taffarus Tadabbur — Feature #4: Hanafi Name Audit Lock (`hanafiNameAuditLock.ts`)
  *
  * Deterministic Ahl-us-Sunnah wal-Jama'ah (Hanafi) Shariah validation gate for Baby Names:
  *  1. Hard-rejects unprefixed Allah-exclusive names (`Rahman`, `Khaliq`, `Quddus`, `Razzaq`,

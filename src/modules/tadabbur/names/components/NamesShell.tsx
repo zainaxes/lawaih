@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Islamic Names Shell (`NamesShell.tsx`)
+ * Taffarus Tadabbur — Feature #4: Islamic Names Shell (`NamesShell.tsx`)
  *
  * Phase 2 Scope:
  *  - Compact header: Title + `EN | اردو` display toggle + `Shortlist` badge button with live saved count
@@ -8,7 +8,7 @@
  *  - Full `Browse` discovery experience: `NamesSearchBar`, `TierDiscoverySection`, `NamesResultsList`
  *  - `NameDetailSheet` & `ShortlistSheet` drawers
  *
- * Design tokens strictly inherit Lawaih CSS custom properties (`--bg-surface`, `--bg-elevated`,
+ * Design tokens strictly inherit Taffarus CSS custom properties (`--bg-surface`, `--bg-elevated`,
  * `--text-primary`, `--text-secondary`, `--brand-accent`, `--border-subtle`).
  */
 

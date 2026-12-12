@@ -40,7 +40,7 @@ async function resolveCoverImageUrl(pdfUrl) {
     const encodedFolder = hfMatch[1];
     const treeRes = await fetch(
       `https://huggingface.co/api/datasets/ieasybooks-org/waqfeya-library/tree/main/${encodedFolder}`,
-      { headers: { 'User-Agent': 'LawaihBookCover/1.0 (+https://lawaih.zainaxes.com)' } }
+      { headers: { 'User-Agent': 'TaffarusBookCover/1.0 (+https://taffarus.com)' } }
     );
     if (treeRes.ok) {
       const items = await treeRes.json();
@@ -72,7 +72,7 @@ async function resolveCoverImageUrl(pdfUrl) {
     try {
       const metaRes = await fetch(
         `https://archive.org/metadata/${encodeURIComponent(item)}`,
-        { headers: { 'User-Agent': 'LawaihBookCover/1.0 (+https://lawaih.zainaxes.com)' } }
+        { headers: { 'User-Agent': 'TaffarusBookCover/1.0 (+https://taffarus.com)' } }
       );
       if (metaRes.ok) {
         const meta = await metaRes.json();
@@ -161,7 +161,7 @@ export async function onRequestGet(context) {
   const imgRes = await fetch(coverUrl, {
     redirect: 'follow',
     headers: {
-      'User-Agent': 'LawaihBookCover/1.0 (+https://lawaih.zainaxes.com)',
+      'User-Agent': 'TaffarusBookCover/1.0 (+https://taffarus.com)',
       Accept: 'image/avif,image/webp,image/jpeg,image/png,*/*;q=0.8',
     },
   });

@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 4 Integration Test Suite
+ * Taffarus Internationalization & Script Isolation Engine — Phase 4 Integration Test Suite
  * (`src/modules/language/__tests__/phase4.module-wiring.spec.tsx`)
  *
  * Verifies:
@@ -355,7 +355,7 @@ test('4. All 6 Module Adapters enforce script isolation, fallback badges, video 
     { appLang: 'ur', contentLang: 'en' },
   ];
 
-  // Sample domain records for all 6 Lawaih modules
+  // Sample domain records for all 6 Taffarus modules
   const sampleAyah = {
     surahNumber: 1,
     ayahNumber: 2,

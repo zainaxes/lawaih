@@ -75,7 +75,7 @@ export const RestoreBackupModal: React.FC<RestoreBackupModalProps> = ({
     }
 
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      setErrorMsg('Backup JSON must be an object exported from Lawaih.');
+      setErrorMsg('Backup JSON must be an object exported from Taffarus.');
       setSuccessMsg(null);
       return;
     }
@@ -213,7 +213,7 @@ export const RestoreBackupModal: React.FC<RestoreBackupModalProps> = ({
                     : 'Choose .json backup file'}
                 </span>
                 <span style={{ fontSize: 12, color: ENCORE.textSecondary }}>
-                  Select a backup exported from Lawaih Settings or Your Library
+                  Select a backup exported from Taffarus Settings or Your Library
                 </span>
               </button>
             </View>
@@ -222,7 +222,7 @@ export const RestoreBackupModal: React.FC<RestoreBackupModalProps> = ({
               <TextInput
                 style={styles.textArea}
                 multiline
-                placeholder="Paste exported Lawaih backup JSON..."
+                placeholder="Paste exported Taffarus backup JSON..."
                 placeholderTextColor={ENCORE.textSubdued}
                 value={pasteText}
                 onChangeText={(val) => {

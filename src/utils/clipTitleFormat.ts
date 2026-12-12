@@ -118,7 +118,7 @@ export function formatShortClipTitle(
   maxLen = 45
 ): string {
   const normalized = normalizeWhitespace(rawTitle || '');
-  if (!normalized) return 'Lawaih Clip';
+  if (!normalized) return 'Taffarus Clip';
 
   // Split on common catalog delimiters: ·, •, |, ||, spaced "ll", —, –, spaced " - "
   const segments = normalized
@@ -153,8 +153,8 @@ export function formatShortClipTitle(
 }
 
 /**
- * Builds a short, word-boundary-truncated filename slug (max ~24 chars) prefixed with `lawaih-`.
- * Example: "Dr Suleman Misbahi Emotional · Baap Ki Shan · ..." -> "lawaih-baap-ki-shan.mp4"
+ * Builds a short, word-boundary-truncated filename slug (max ~24 chars) prefixed with `taffarus-`.
+ * Example: "Dr Suleman Misbahi Emotional · Baap Ki Shan · ..." -> "taffarus-baap-ki-shan.mp4"
  */
 export function buildShortClipFilename(
   rawTitle?: string | null,
@@ -181,7 +181,7 @@ export function buildShortClipFilename(
   }
 
   const finalSlug = slug || 'clip';
-  return `lawaih-${finalSlug}.${ext}`;
+  return `taffarus-${finalSlug}.${ext}`;
 }
 
 /**
@@ -211,8 +211,8 @@ export function buildShortShareMeta(
   }
 
   const shareText = cleanReciter && !alreadyHasReciter
-    ? `${shortTitle} — ${cleanReciter} on Lawaih`
-    : `${shortTitle} on Lawaih`;
+    ? `${shortTitle} — ${cleanReciter} on Taffarus`
+    : `${shortTitle} on Taffarus`;
 
   return {
     shortTitle,

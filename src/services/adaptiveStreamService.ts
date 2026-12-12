@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 4 — Adaptive Bitrate & Network-Aware Streaming Service
+ * Taffarus Phase 4 — Adaptive Bitrate & Network-Aware Streaming Service
  *
  * Zero-buffer guarantee on weak 3G/4G networks:
  *  - Reads `navigator.connection` (`effectiveType`, `downlink`, `saveData`)

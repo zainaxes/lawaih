@@ -96,7 +96,7 @@ public class LawaihNowPlayingWidgetProvider extends AppWidgetProvider {
 
     private static RemoteViews buildViews(Context context, Bitmap coverBitmap) {
         SharedPreferences prefs = context.getSharedPreferences("lawaih_np", Context.MODE_PRIVATE);
-        String title = prefs.getString("title", "Lawaih Audio");
+        String title = prefs.getString("title", "Taffarus Audio");
         String creator = prefs.getString("creator", "Tap to listen");
         boolean isPlaying = prefs.getBoolean("is_playing", false);
 
@@ -117,7 +117,7 @@ public class LawaihNowPlayingWidgetProvider extends AppWidgetProvider {
 
         Intent openApp = new Intent(
             Intent.ACTION_VIEW,
-            Uri.parse("https://lawaih.zainaxes.com/"),
+            Uri.parse("https://taffarus.com/"),
             context,
             MainActivity.class
         );
@@ -152,7 +152,7 @@ public class LawaihNowPlayingWidgetProvider extends AppWidgetProvider {
             conn.setInstanceFollowRedirects(true);
             conn.setConnectTimeout(6000);
             conn.setReadTimeout(6000);
-            conn.setRequestProperty("User-Agent", "LawaihWidget/1.0");
+            conn.setRequestProperty("User-Agent", "TaffarusWidget/1.0");
             if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return null;
 
             byte[] data;

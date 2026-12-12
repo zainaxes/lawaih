@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Name Detail Bottom Sheet (`NameDetailSheet.tsx`)
+ * Taffarus Tadabbur — Feature #4: Name Detail Bottom Sheet (`NameDetailSheet.tsx`)
  *
  * Slide-up sheet displaying:
  *  - Script Header: Large Arabic (`dir="rtl" lang="ar"`), Urdu (`dir="rtl" lang="ur"`),

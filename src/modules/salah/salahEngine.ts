@@ -1,5 +1,5 @@
 /**
- * Lawaih Verified Sunni (Hanafi) Offline Astronomical Salah Engine.
+ * Taffarus Verified Sunni (Hanafi) Offline Astronomical Salah Engine.
  *
  * Uses `adhan` for 100% offline deterministic prayer math with zero network calls.
  * Default preset: SUNNI_PK_HANAFI — University of Islamic Sciences, Karachi (Fajr 18°, Isha 18°),

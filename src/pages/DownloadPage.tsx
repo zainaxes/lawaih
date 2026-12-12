@@ -43,7 +43,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
-    fetch('https://lawaih.zainaxes.com/releases/latest.json')
+    fetch('https://taffarus.com/releases/latest.json')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data) setManifest(data);
@@ -54,11 +54,11 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
   const handleInstallClick = async () => {
     const result = await pwa.install();
     if (result === 'accepted') {
-      setInstallFeedback('Lawaih has been installed to your device.');
+      setInstallFeedback('Taffarus has been installed to your device.');
     } else if (result === 'dismissed') {
       setInstallFeedback('Installation dismissed. You can install anytime from your browser menu.');
     } else {
-      setInstallFeedback('Use your browser menu ("Install app" or "Add to Home Screen") to install Lawaih.');
+      setInstallFeedback('Use your browser menu ("Install app" or "Add to Home Screen") to install Taffarus.');
     }
   };
 
@@ -69,10 +69,10 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
         contentContainerStyle={{ padding: 20, gap: 14 }}
       >
         <Text style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 24, fontWeight: '800' }}>
-          Download Lawaih App
+          Download Taffarus App
         </Text>
         <Text style={{ color: LAWAIH_TOKENS.textSubdued, fontSize: 14 }}>
-          You are using the native Lawaih mobile experience.
+          You are using the native Taffarus mobile experience.
         </Text>
       </ScrollView>
     );
@@ -156,7 +156,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
               letterSpacing: -0.7,
             }}
           >
-            Download Lawaih {manifest?.version ? `v${manifest.version}` : ''}
+            Download Taffarus {manifest?.version ? `v${manifest.version}` : ''}
           </h1>
           <p
             style={{
@@ -324,8 +324,8 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
             ) : (
               <div style={{ fontSize: 13, color: LAWAIH_TOKENS.textSubdued }}>
                 {pwa.isIOS
-                  ? 'iOS Safari: Tap Share -> Add to Home Screen to install Lawaih.'
-                  : 'Open your browser menu and choose "Install Lawaih" anytime.'}
+                  ? 'iOS Safari: Tap Share -> Add to Home Screen to install Taffarus.'
+                  : 'Open your browser menu and choose "Install Taffarus" anytime.'}
               </div>
             )}
           </div>
@@ -354,7 +354,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
             }}
           >
             <Ionicons name="arrow-back" size={15} color="currentColor" />
-            <span>Back to Lawaih Web Player</span>
+            <span>Back to Taffarus Web Player</span>
           </button>
         </div>
       </div>

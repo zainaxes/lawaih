@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Manifest-Driven Pack Discovery & Resolution
+ * Taffarus Tadabbur — Manifest-Driven Pack Discovery & Resolution
  *
  * Pure, standalone module (zero React / host imports) so adding Surahs 2–114,
  * new Qaris, new classical Tafseers, or new translation languages requires

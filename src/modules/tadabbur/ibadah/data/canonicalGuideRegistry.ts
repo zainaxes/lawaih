@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Canonical 17 Hanafi Worship Guides Registry
+ * Taffarus Tadabbur — Canonical 17 Hanafi Worship Guides Registry
  *
  * Locks the exact self-hosted Cloudflare R2 fast-start MP4 keys (`tadabbur-storage`),
  * variant routing modes, scholar attributions, and Hanafi Fard/Wajib/Sunnah summary counts

@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Multi-Alternative Chips Strip (PK + Global)
+ * Taffarus Tadabbur — Multi-Alternative Chips Strip (PK + Global)
  *
  * Shared across Phase 2 `DualResultSheet` and Phase 3 `BoycottBrandSearchView`.
  * Never shows a single-brand endorsement — always surfaces multiple verified local (PK) & global alternatives.

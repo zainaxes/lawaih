@@ -388,7 +388,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                               textOverflow: 'ellipsis',
                             }}
                           >
-                            {entry.track.reciter?.name || 'Lawaih'} · {formatRelativePlayedAt(entry.playedAt)}
+                            {entry.track.reciter?.name || 'Taffarus'} · {formatRelativePlayedAt(entry.playedAt)}
                           </div>
                         </div>
                       </div>
@@ -470,7 +470,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                         textOverflow: 'ellipsis',
                       }}
                     >
-                      {track.reciter?.name || 'Lawaih'}
+                      {track.reciter?.name || 'Taffarus'}
                     </div>
                   </div>
                 </div>
@@ -641,7 +641,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                                 textOverflow: 'ellipsis',
                               }}
                             >
-                              {item.reciter?.name || 'Lawaih'}
+                              {item.reciter?.name || 'Taffarus'}
                             </div>
                           </div>
                           <div
@@ -791,7 +791,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                   cursor: scholarPath ? 'pointer' : 'default',
                 }}
               >
-                {track.reciter?.name || track.album_or_collection || 'Lawaih'}
+                {track.reciter?.name || track.album_or_collection || 'Taffarus'}
               </div>
             </div>
 
@@ -1089,7 +1089,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                       {track.reciter.monthly_listeners_display ||
                         (track.reciter.is_verified_sunni === true
                           ? 'Verified Ahl-us-Sunnah'
-                          : 'Creator on Lawaih')}
+                          : 'Creator on Taffarus')}
                     </div>
                   </div>
                 </div>
@@ -1218,7 +1218,7 @@ export const RightNowPlayingPanel: React.FC<RightNowPlayingPanelProps> = ({
                       textOverflow: 'ellipsis',
                     }}
                   >
-                    {upcomingQueue[0].item.reciter?.name || 'Lawaih'}
+                    {upcomingQueue[0].item.reciter?.name || 'Taffarus'}
                   </div>
                 </div>
               </div>

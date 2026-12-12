@@ -72,10 +72,10 @@ export const MobileAuthReturnPage: React.FC = () => {
         </div>
 
         <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#FFFFFF' }}>
-          Signed in to Lawaih
+          Signed in to Taffarus
         </h1>
         <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: '#8E9696' }}>
-          Returning you to the Lawaih app automatically. If your browser did not switch back, tap
+          Returning you to the Taffarus app automatically. If your browser did not switch back, tap
           the button below.
         </p>
 
@@ -96,7 +96,7 @@ export const MobileAuthReturnPage: React.FC = () => {
             letterSpacing: '0.02em',
           }}
         >
-          Open Lawaih App
+          Open Taffarus App
         </a>
       </div>
     </div>

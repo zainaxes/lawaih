@@ -215,8 +215,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPath, onNavigate }) => 
       >
         <a
           href="/"
-          aria-label="Lawaih Home"
-          title="Lawaih"
+          aria-label="Taffarus Home"
+          title="Taffarus"
           onClick={(e) => {
             e.preventDefault();
             onNavigate('/');
@@ -240,7 +240,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPath, onNavigate }) => 
                 color: LAWAIH_TOKENS.textPrimary,
               }}
             >
-              Lawaih
+              Taffarus
             </span>
           ) : null}
         </a>

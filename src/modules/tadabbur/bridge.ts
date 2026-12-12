@@ -1,8 +1,8 @@
 /**
- * Lawaih Tadabbur & Guide — Host Isolation Contract (tadabbur-bridge/v1)
+ * Taffarus Tadabbur & Guide — Host Isolation Contract (tadabbur-bridge/v1)
  *
  * CRITICAL ISOLATION RULE:
- * Files inside `src/modules/tadabbur/` MUST NEVER import Lawaih Home, Clips,
+ * Files inside `src/modules/tadabbur/` MUST NEVER import Taffarus Home, Clips,
  * Creator Studio, LawaihContext, or global media engines directly.
  * All host capabilities flow exclusively through this typed bridge.
  */
@@ -176,7 +176,7 @@ export function validateRouteBase(routeBase: string): string {
 }
 
 /**
- * Global kill switch for Lawaih Tadabbur & Guide.
+ * Global kill switch for Taffarus Tadabbur & Guide.
  * Public entry points stay OFF by default until explicitly enabled by the owner.
  */
 export function isTadabburEnabled(): boolean {

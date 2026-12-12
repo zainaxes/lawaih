@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Zero-Noise Dual-Mode Scan Result Sheet
+ * Taffarus Tadabbur — Zero-Noise Dual-Mode Scan Result Sheet
  *
  * Strictly separates:
  * - Shariah Fiqh Verdict (`Halal / Haram`: HALAL, MASHBOOH, HARAM, INSUFFICIENT_DATA)

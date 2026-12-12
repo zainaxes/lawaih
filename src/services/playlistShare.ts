@@ -20,8 +20,8 @@ export function encodeSharedPlaylist(playlist: CustomPlaylist): {
   );
   return {
     encoded: compressed,
-    deepLink: `lawaih://playlist?data=${compressed}`,
-    webUrl: `https://lawaih.zainaxes.com/?playlist=${compressed}`,
+    deepLink: `taffarus://playlist?data=${compressed}`,
+    webUrl: `https://taffarus.com/?playlist=${compressed}`,
   };
 }
 
@@ -42,7 +42,7 @@ export function decodeSharedPlaylist(
     const parsed = JSON.parse(json) as Partial<SharedPlaylistPayload>;
     if (!parsed || !Array.isArray(parsed.t)) return null;
     return {
-      name: typeof parsed.n === 'string' && parsed.n.trim() ? parsed.n.trim() : 'Shared Lawaih Playlist',
+      name: typeof parsed.n === 'string' && parsed.n.trim() ? parsed.n.trim() : 'Shared Taffarus Playlist',
       trackIds: parsed.t.filter((x): x is string => typeof x === 'string'),
     };
   } catch {

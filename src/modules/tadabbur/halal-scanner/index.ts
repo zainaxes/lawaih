@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3: Halal Scanner & Boycott Check Public Module Exports
+ * Taffarus Tadabbur — Feature #3: Halal Scanner & Boycott Check Public Module Exports
  */
 
 export * from './types/scanner.types';

@@ -1057,7 +1057,7 @@ export const LawaihProvider: React.FC<{ children: React.ReactNode }> = ({
       visibility: PlaylistVisibility = 'private',
       description = ''
     ) => {
-      const cleanName = name.trim() || 'My Lawaih Playlist';
+      const cleanName = name.trim() || 'My Taffarus Playlist';
       const ids = initialTrackIds
         ? Array.from(new Set(initialTrackIds))
         : initialTrackId

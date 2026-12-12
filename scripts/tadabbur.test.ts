@@ -1053,9 +1053,9 @@ import {
 } from '../src/modules/tadabbur/realCorpusService';
 
 test('Phase 2: Manifest-driven pack discovery supports arbitrary Surahs (2-114), new Qaris, Tafseers, and languages with zero UI changes', () => {
-  const r2Origin = 'https://cdn.lawaih.zainaxes.com';
+  const r2Origin = 'https://cdn.taffarus.com';
   assert.deepEqual(buildManifestCandidateUrls(r2Origin), [
-    'https://cdn.lawaih.zainaxes.com/tadabbur/packs/manifest.json',
+    'https://cdn.taffarus.com/tadabbur/packs/manifest.json',
     '/tadabbur-data/manifest.json',
   ]);
 
@@ -1108,7 +1108,7 @@ test('Phase 2: Manifest-driven pack discovery supports arbitrary Surahs (2-114),
   assert.ok(minshawi, 'New Qari from manifest must be discovered automatically');
   assert.equal(
     resolveReciterAudioUrl(minshawi, 36, 1, r2Origin),
-    'https://cdn.lawaih.zainaxes.com/tadabbur/audio/minshawi/036001.mp3'
+    'https://cdn.taffarus.com/tadabbur/audio/minshawi/036001.mp3'
   );
 
   // New Language appears automatically alongside UR/EN
@@ -1124,21 +1124,21 @@ test('Phase 2: Manifest-driven pack discovery supports arbitrary Surahs (2-114),
   // Arbitrary Surahs 2..114 resolve cleanly (direct entry AND template fallback)
   assert.equal(
     resolveSurahEnrichmentUrl(futureR2Manifest, 36, r2Origin),
-    'https://cdn.lawaih.zainaxes.com/tadabbur/packs/surah-036-ya-sin-v2.json'
+    'https://cdn.taffarus.com/tadabbur/packs/surah-036-ya-sin-v2.json'
   );
   assert.equal(
     resolveSurahEnrichmentUrl(futureR2Manifest, 67, r2Origin),
-    'https://cdn.lawaih.zainaxes.com/tadabbur/packs/surah-067.json'
+    'https://cdn.taffarus.com/tadabbur/packs/surah-067.json'
   );
 
   // Per-surah R2 timing pack resolves for both explicit override and template
   assert.equal(
     resolveSurahTimingUrl(futureR2Manifest, minshawi, 36, r2Origin),
-    'https://cdn.lawaih.zainaxes.com/tadabbur/timings/minshawi/036-verified.json'
+    'https://cdn.taffarus.com/tadabbur/timings/minshawi/036-verified.json'
   );
   assert.equal(
     resolveSurahTimingUrl(futureR2Manifest, minshawi, 67, r2Origin),
-    'https://cdn.lawaih.zainaxes.com/tadabbur/timings/Minshawy_Murattal_128kbps/surah-067.json'
+    'https://cdn.taffarus.com/tadabbur/timings/Minshawy_Murattal_128kbps/surah-067.json'
   );
 });
 

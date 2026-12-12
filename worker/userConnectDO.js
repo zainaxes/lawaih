@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 4 — "Lawaih Connect" Cross-Device Handoff & Remote Control
+ * Taffarus Phase 4 — "Taffarus Connect" Cross-Device Handoff & Remote Control
  * Cloudflare Durable Object (`UserConnectDO`) using the WebSocket Hibernation API
  *
  * Capabilities:
@@ -17,7 +17,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 const SAFE_ID_RE = /^[a-zA-Z0-9_-]{3,80}$/;
 const ALLOWED_REMOTE_CMDS = new Set(['play', 'pause', 'next', 'prev', 'seek', 'volume', 'playback_rate']);
 
-export function sanitizeDeviceText(raw, maxLen = 64, fallback = 'Lawaih Device') {
+export function sanitizeDeviceText(raw, maxLen = 64, fallback = 'Taffarus Device') {
   const s = String(raw || '')
     .replace(/[\u0000-\u001F\u007F<>]/g, '')
     .trim()
@@ -102,7 +102,7 @@ export class UserConnectDO {
       if (!att.device_id) continue;
       byId.set(att.device_id, {
         id: att.device_id,
-        name: att.device_name || 'Lawaih Device',
+        name: att.device_name || 'Taffarus Device',
         type: att.device_type || 'web',
         last_seen_ms: att.last_seen_ms || Date.now(),
       });

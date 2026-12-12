@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Isolated Ibadah Module Error Boundary (`IbadahErrorBoundary`)
+ * Taffarus Tadabbur — Isolated Ibadah Module Error Boundary (`IbadahErrorBoundary`)
  *
  * Production safety net wrapping `IbadahShell`:
  *  - Catches any unexpected render or storage error without crashing the host Tadabbur app.

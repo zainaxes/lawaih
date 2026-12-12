@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur Phase 5 — Hadith Filter Drawer
+ * Taffarus Tadabbur Phase 5 — Hadith Filter Drawer
  *
  * - Mobile (<640px): 85vh bottom sheet with `safe-area-inset-bottom`
  * - Desktop: centered modal (max-width 760px, 80vh)

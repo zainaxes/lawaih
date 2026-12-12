@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Category, Sequence & Saved Dua List View (`DuaListView`)
+ * Taffarus Tadabbur — Category, Sequence & Saved Dua List View (`DuaListView`)
  *
  * Features:
  *  - Compact sticky header (Back button, title, sequence progress fraction + thin fill bar,

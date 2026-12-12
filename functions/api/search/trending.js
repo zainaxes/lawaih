@@ -5,7 +5,8 @@
  * for anonymous or new visitors.
  */
 
-const WORKER_ORIGIN = 'https://lawaih.help-zyd.workers.dev';
+import { getDomainConfig } from '../../../shared/domains.js';
+
 const DEFAULT_SUPABASE_URL = 'https://nnfziizfwyicqfddckyk.supabase.co';
 const DEFAULT_SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5uZnppaXpmd3lpY3FmZGRja3lrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTg2MDcsImV4cCI6MjExMTk3NDYwN30.TULRK4Z_kQVaKJEQ-15wSEK8pKHiDcK0mrNSUBT2brg';
@@ -75,7 +76,7 @@ async function fetchPopularVerifiedTracks(env) {
       out.push({
         track_id: id,
         term: title,
-        reason: r?.reciter_name ? `Popular · ${r.reciter_name}` : 'Popular on Lawaih',
+        reason: r?.reciter_name ? `Popular · ${r.reciter_name}` : 'Popular on Taffarus',
       });
       if (out.length >= 6) break;
     }
@@ -111,7 +112,8 @@ export async function onRequestGet(context) {
   let personalized = false;
 
   try {
-    const upstreamUrl = `${WORKER_ORIGIN}/api/search/trending${url.search}`;
+    const { workerOrigin } = getDomainConfig(env);
+    const upstreamUrl = `${workerOrigin}/api/search/trending${url.search}`;
     const upRes = await fetchWithTimeout(
       upstreamUrl,
       {

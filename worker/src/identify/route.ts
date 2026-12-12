@@ -1,5 +1,5 @@
 /**
- * Lawaih Unified Audio Identifier — Cloudflare Worker Endpoint (`POST /api/identify/audio`)
+ * Taffarus Unified Audio Identifier — Cloudflare Worker Endpoint (`POST /api/identify/audio`)
  *
  * Safeguards & Pipeline:
  *  1. Strict `TADABBUR_ALLOWED_ORIGINS` CORS (never wildcard with credentials).
@@ -9,7 +9,7 @@
  *     Automatic fallback on `429` / error / `> 6s` timeout: Cloudflare Workers AI
  *     (`@cf/openai/whisper-large-v3-turbo`, falling back to `@cf/openai/whisper`).
  *  5. Early `no_speech` guard (`< 3` meaningful words or `no_speech_prob > 0.75`) skips DB calls.
- *  6. Dual Matching (Path A Noisy Quran Corpus + Path B Lawaih Ecosystem Catalog).
+ *  6. Dual Matching (Path A Noisy Quran Corpus + Path B Taffarus Ecosystem Catalog).
  */
 
 import {
@@ -397,7 +397,7 @@ export async function handleIdentifyAudioApi(
     try {
       return new URL(request.url).origin;
     } catch {
-      return 'https://lawaih.zainaxes.com';
+      return 'https://taffarus.com';
     }
   })();
 

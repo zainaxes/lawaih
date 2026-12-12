@@ -17,7 +17,7 @@ export {
 };
 
 /**
- * ENCORE aliases mapped 1-to-1 to Lawaih's 5-step elevation ladder and WCAG AA text tokens.
+ * ENCORE aliases mapped 1-to-1 to Taffarus's 5-step elevation ladder and WCAG AA text tokens.
  * Preserves existing import names across components while eliminating legacy Spotify tokens.
  */
 export const ENCORE = {

@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 0 — Hot-Tier LAWAIH_R2 + Cold-Tier Internet Archive Stream Proxy
+ * Taffarus Phase 0 — Hot-Tier LAWAIH_R2 + Cold-Tier Internet Archive Stream Proxy
  * Route: GET /api/v1/stream/:trackId?tier=auto|low|high
  *
  * NEVER exposes raw archive.org URLs to Web or Android clients.
@@ -194,7 +194,7 @@ async function resolveCachedDirectIaNode(archiveDownloadUrl) {
     const probe = await fetch(current, {
       method: 'HEAD',
       redirect: 'manual',
-      headers: { 'User-Agent': 'LawaihAudioProxy/1.0 (+https://lawaih.zainaxes.com)' },
+      headers: { 'User-Agent': 'TaffarusAudioProxy/1.0 (+https://taffarus.com)' },
     }).catch(() => null);
     if (!probe) break;
 
@@ -240,7 +240,7 @@ export async function promoteToHotR2(env, track, tier, sourceUrl) {
     const existing = await env.LAWAIH_R2.head(r2Key);
     if (!existing) {
       const upstream = await fetch(sourceUrl, {
-        headers: { 'User-Agent': 'LawaihHotPromoter/1.0 (+https://lawaih.zainaxes.com)' },
+        headers: { 'User-Agent': 'TaffarusHotPromoter/1.0 (+https://taffarus.com)' },
       });
       if (!upstream.ok || !upstream.body) return false;
       const contentLen = Number(upstream.headers.get('content-length') || 0);
@@ -460,7 +460,7 @@ export async function handleV1StreamProxy(request, env, ctx, trackId) {
   }
 
   const upstreamHeaders = new Headers({
-    'User-Agent': 'LawaihAudioProxy/1.0 (+https://lawaih.zainaxes.com)',
+    'User-Agent': 'TaffarusAudioProxy/1.0 (+https://taffarus.com)',
   });
   if (rangeHeader) {
     upstreamHeaders.set('Range', rangeHeader);

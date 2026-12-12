@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Unified Hybrid Browse & Shortlist Store (`useNamesStore.ts`)
+ * Taffarus Tadabbur — Feature #4: Unified Hybrid Browse & Shortlist Store (`useNamesStore.ts`)
  *
  * Architecture:
  *  - Zero-lag local-first UX: computes `searchNamesOffline` synchronously (<16ms) from the
@@ -192,7 +192,7 @@ export function buildShareNameText(entry: NameEntry): string {
   if (entry.quranReference) {
     lines.push(`Quranic Reference: ${entry.quranReference}`);
   }
-  lines.push('— Lawaih');
+  lines.push('— Taffarus');
   return lines.join('\n');
 }
 
@@ -203,13 +203,13 @@ export function buildShareShortlistText(
   const heading =
     gender === 'boy' ? 'Islamic Baby Boy Names Shortlist' : 'Islamic Baby Girl Names Shortlist';
   if (entries.length === 0) {
-    return `${heading}\n(No names saved yet)\n— Lawaih`;
+    return `${heading}\n(No names saved yet)\n— Taffarus`;
   }
   const rows = entries.map(
     (entry, idx) =>
       `${idx + 1}. ${entry.english} (${entry.arabic} / ${entry.urdu}) — ${entry.meaning.en}`
   );
-  return [heading, '', ...rows, '', '— Lawaih'].join('\n');
+  return [heading, '', ...rows, '', '— Taffarus'].join('\n');
 }
 
 export async function shareOrCopyText(

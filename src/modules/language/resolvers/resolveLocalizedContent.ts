@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 1
+ * Taffarus Internationalization & Script Isolation Engine — Phase 1
  * Deterministic Content & Cloudflare R2 Video Priority Resolver
  * (`src/modules/language/resolvers/resolveLocalizedContent.ts`)
  *

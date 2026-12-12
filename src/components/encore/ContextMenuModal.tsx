@@ -171,10 +171,10 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
   };
 
   const handleEmbed = () => {
-    const trackUrl = `https://lawaih.zainaxes.com/track/${encodeURIComponent(track.id)}`;
-    const embedUrl = `https://lawaih.zainaxes.com/embed/track/${encodeURIComponent(track.id)}`;
-    const safeTitle = String(track.title || 'Lawaih Track').replace(/"/g, '&quot;');
-    const snippet = `<iframe src="${embedUrl}" width="100%" height="152" frameborder="0" allow="autoplay; clipboard-write" loading="lazy" title="${safeTitle} — Lawaih"></iframe>\n<p><a href="${trackUrl}" target="_blank" rel="noopener">Listen on Lawaih</a></p>`;
+    const trackUrl = `https://taffarus.com/track/${encodeURIComponent(track.id)}`;
+    const embedUrl = `https://taffarus.com/embed/track/${encodeURIComponent(track.id)}`;
+    const safeTitle = String(track.title || 'Taffarus Track').replace(/"/g, '&quot;');
+    const snippet = `<iframe src="${embedUrl}" width="100%" height="152" frameborder="0" allow="autoplay; clipboard-write" loading="lazy" title="${safeTitle} — Taffarus"></iframe>\n<p><a href="${trackUrl}" target="_blank" rel="noopener">Listen on Taffarus</a></p>`;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(snippet).catch(() => {});
       showToast('Embed snippet copied');
@@ -333,7 +333,7 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
                 textOverflow: 'ellipsis',
               }}
             >
-              {track.reciter?.name || 'Lawaih'}
+              {track.reciter?.name || 'Taffarus'}
             </div>
           </div>
         </div>
@@ -646,7 +646,7 @@ export const ContextMenuModal: React.FC<ContextMenuModalProps> = ({
                 })
               : null}
             {onOpenConnect
-              ? renderRow('hardware-chip-outline', 'Lawaih Connect & Quality', () => {
+              ? renderRow('hardware-chip-outline', 'Taffarus Connect & Quality', () => {
                   onClose();
                   onOpenConnect();
                 })

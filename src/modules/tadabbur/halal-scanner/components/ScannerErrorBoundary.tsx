@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3, Phase 4: Isolated Halal Scanner Module Error Boundary
+ * Taffarus Tadabbur — Feature #3, Phase 4: Isolated Halal Scanner Module Error Boundary
  *
  * Isolates camera, OCR, storage, or render failures inside the Halal Scanner without
  * crashing the parent Tadabbur shell. Offers a 1-tap `Reset Scanner Cache & Reload`

@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Dual Theme Tokens & Persistent Reader State
+ * Taffarus Tadabbur — Dual Theme Tokens & Persistent Reader State
  *
  * Dark Mode: Matte black (#0D0E0E), elevated (#141515), 1px hairlines rgba(255,255,255,0.07)
  * Light Mode: Warm book-paper (#FAF9F6), elevated (#FFFFFF), ink (#111212), hairlines rgba(17,18,18,0.08)

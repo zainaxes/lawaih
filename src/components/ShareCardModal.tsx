@@ -52,9 +52,9 @@ async function ensureMultilingualCanvasFonts(): Promise<void> {
   try {
     const loads = [
       document.fonts.ready,
-      document.fonts.load('600 42px "Noto Naskh Arabic"', 'لوائح بسم الله کنز الایمان'),
+      document.fonts.load('600 42px "Noto Naskh Arabic"', 'تفرس بسم الله کنز الایمان'),
       document.fonts.load('400 42px "Noto Nastaliq Urdu"', 'کنز الایمان فتاوی رضویہ'),
-      document.fonts.load('700 42px "Plus Jakarta Sans"', 'Lawaih Sunni Kutub'),
+      document.fonts.load('700 42px "Plus Jakarta Sans"', 'Taffarus Sunni Kutub'),
     ];
     await Promise.race([
       Promise.allSettled(loads),
@@ -221,16 +221,16 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
           // Proceed cleanly if logo asset fails to decode
         }
 
-        // Brand footer with explicit Arabic font for "لوائح"
+        // Brand footer with explicit Arabic font for "تفرس"
         (ctx as any).direction = 'ltr';
         ctx.fillStyle = LAWAIH_TOKENS.accentPrimaryHover;
         ctx.font = `800 30px ${ARABIC_URDU_FONT_STACK}`;
-        ctx.fillText('LAWAIH · لوائح', w / 2, h - 76);
+        ctx.fillText('TAFFARUS · تفرس', w / 2, h - 76);
 
         const pngUrl = canvas.toDataURL('image/png');
         const a = document.createElement('a');
         a.href = pngUrl;
-        a.download = `lawaih-quote-${format}.png`;
+        a.download = `taffarus-quote-${format}.png`;
         a.click();
         setStatusMsg('PNG quote card downloaded.');
         return;
@@ -259,7 +259,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
           <View style={styles.topRow}>
-            <Text style={styles.modalTitle}>Share Lawaih Card</Text>
+            <Text style={styles.modalTitle}>Share Taffarus Card</Text>
             <TouchableOpacity onPress={onClose} accessibilityLabel="Close share card">
               <Ionicons name="close" size={22} color={LAWAIH_TOKENS.textSubdued} />
             </TouchableOpacity>
@@ -362,10 +362,10 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
                         fontFamily: ARABIC_URDU_FONT_STACK,
                       }}
                     >
-                      Lawaih · لوائح
+                      Taffarus · تفرس
                     </span>
                   ) : (
-                    <Text style={styles.footerBrandText}>Lawaih · لوائح</Text>
+                    <Text style={styles.footerBrandText}>Taffarus · تفرس</Text>
                   )}
                 </View>
               </View>

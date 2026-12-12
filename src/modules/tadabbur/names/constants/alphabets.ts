@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Canonical Dual-Script Alphabets (`alphabets.ts`)
+ * Taffarus Tadabbur — Feature #4: Canonical Dual-Script Alphabets (`alphabets.ts`)
  *
  * Exact ordered arrays for:
  *  - `EN_ALPHABET`: 26 English letters (`A` – `Z`, LTR)

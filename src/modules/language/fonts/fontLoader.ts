@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 2
+ * Taffarus Internationalization & Script Isolation Engine — Phase 2
  * Offline-First Noto Nastaliq Urdu Font Pre-Warmer & Readiness Monitor
  * (`src/modules/language/fonts/fontLoader.ts`)
  *

@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — 25,000+ Verified Muslim Baby Names Truth-Gate Test Suite
+ * Taffarus Tadabbur — 25,000+ Verified Muslim Baby Names Truth-Gate Test Suite
  * (`src/modules/tadabbur/names/__tests__/names25k.truth-gate.spec.ts`)
  */
 
@@ -29,7 +29,7 @@ import {
   verifyTrueMeaningLock,
 } from '../../../../../scripts/names/verifyTrueMeaningLock';
 
-describe('Lawaih Tadabbur Names 25K Truth-Verification Lock (Gate 1 & Gate 3)', () => {
+describe('Taffarus Tadabbur Names 25K Truth-Verification Lock (Gate 1 & Gate 3)', () => {
   it('rejects empty meanings, SEO filler, Roman Urdu, bare Rahman, Yazeed, astrology tags, and عاصیة — while passing Abdul Rahman and آسیة', () => {
     const emptyMeaning = verifyTrueMeaningLock({
       gender: 'boy',
@@ -163,7 +163,7 @@ describe('Lawaih Tadabbur Names 25K Truth-Verification Lock (Gate 1 & Gate 3)', 
   });
 });
 
-describe('Lawaih Tadabbur Names 25K Compound Generator', () => {
+describe('Taffarus Tadabbur Names 25K Compound Generator', () => {
   it('produces deterministic, lexicographically accurate Urdu + English meanings strictly from verified roots with zero self-duplicates', () => {
     const run1 = buildVerifiedCompounds();
     const run2 = buildVerifiedCompounds();
@@ -208,7 +208,7 @@ describe('Lawaih Tadabbur Names 25K Compound Generator', () => {
   });
 });
 
-describe('Lawaih Tadabbur Names 25K End-to-End Pipeline & Release Gate', () => {
+describe('Taffarus Tadabbur Names 25K End-to-End Pipeline & Release Gate', () => {
   it('compiles >= 25,000 verified Boys & Girls D1 SQL chunks + <= 750 KB 2,500-name R2 Core Pack with 0 quarantined leaks', () => {
     const tempDistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lawaih-names-25k-'));
 

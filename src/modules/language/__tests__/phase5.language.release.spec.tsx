@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 5 (Final Release Gate)
+ * Taffarus Internationalization & Script Isolation Engine — Phase 5 (Final Release Gate)
  * Full 4-Matrix, Vault-Safe Recovery, Static CI Audit & Airplane-Mode Test Suite
  * (`src/modules/language/__tests__/phase5.language.release.spec.tsx`)
  */
@@ -291,7 +291,7 @@ test('2. Cold-Boot Continuity: completing EN/UR onboarding persists and skips on
     LanguageOnboardingGate({
       initialDraftAppLanguage: 'en',
       initialDraftContentLanguage: 'ur',
-      children: React.createElement('main', { 'data-testid': 'lawaih-app' }, 'Lawaih Main'),
+      children: React.createElement('main', { 'data-testid': 'lawaih-app' }, 'Taffarus Main'),
     })
   );
   assert.ok(boot1.html.includes('data-testid="language-onboarding-gate"'));
@@ -317,13 +317,13 @@ test('2. Cold-Boot Continuity: completing EN/UR onboarding persists and skips on
     React.createElement(LanguageProvider, {
       store: boot2Store,
       children: React.createElement(LanguageOnboardingGate, {
-        children: React.createElement('main', { 'data-testid': 'lawaih-app' }, 'Lawaih Main'),
+        children: React.createElement('main', { 'data-testid': 'lawaih-app' }, 'Taffarus Main'),
       }),
     })
   );
 
   // Skips onboarding on frame 1 with zero wrapper DOM
-  assert.equal(boot2Html, '<main data-testid="lawaih-app">Lawaih Main</main>');
+  assert.equal(boot2Html, '<main data-testid="lawaih-app">Taffarus Main</main>');
   assert.ok(!boot2Html.includes('language-onboarding-gate'));
 });
 

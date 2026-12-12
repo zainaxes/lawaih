@@ -1,6 +1,6 @@
 /**
  * Deterministic in-memory Fake Host Adapter for isolated Tadabbur tests
- * and standalone rehearsal. Zero external network or Lawaih host dependencies.
+ * and standalone rehearsal. Zero external network or Taffarus host dependencies.
  */
 import {
   InstalledPackRecord,
@@ -71,7 +71,7 @@ export function createFakeHostAdapter(opts?: {
     routeBase: validateRouteBase(opts?.config?.routeBase ?? '/tadabbur'),
     apiBaseUrl: validateOriginUrl(opts?.config?.apiBaseUrl ?? 'http://localhost:3000'),
     packBaseUrl: validateOriginUrl(opts?.config?.packBaseUrl ?? 'http://localhost:3000'),
-    shareBaseUrl: validateOriginUrl(opts?.config?.shareBaseUrl ?? 'https://lawaih.zainaxes.com'),
+    shareBaseUrl: validateOriginUrl(opts?.config?.shareBaseUrl ?? 'https://taffarus.com'),
     defaultLocale: opts?.config?.defaultLocale ?? 'en',
     defaultScript: opts?.config?.defaultScript ?? 'uthmani',
     publicSigningKeys: opts?.config?.publicSigningKeys ?? {},

@@ -4,8 +4,8 @@
  * overwrites server-rendered entity metadata, canonical URLs, or noindex tags.
  */
 
-const CANONICAL_ORIGIN = 'https://lawaih.zainaxes.com';
-const CREATOR_ORIGIN = 'https://creator.lawaih.zainaxes.com';
+const CANONICAL_ORIGIN = 'https://taffarus.com';
+const CREATOR_ORIGIN = 'https://creator.taffarus.com';
 
 const VALID_CATEGORY_HUBS = new Set([
   'quran',
@@ -48,28 +48,28 @@ const CREATOR_PUBLIC_PATHS = new Set([
 
 const CATEGORY_SEO: Record<string, { title: string; desc: string }> = {
   quran: {
-    title: 'Quran Tilawat with Synced Mushaf & Kanz-ul-Iman · Lawaih',
+    title: 'Quran Tilawat with Synced Mushaf & Kanz-ul-Iman · Taffarus',
     desc: 'Listen to Quran Tilawat by verified Ahl-us-Sunnah Qaris with synced Mushaf and Kanz-ul-Iman translation, 100% free and ad-free.',
   },
   bayans: {
-    title: 'Sunni Bayans & Islamic Lectures · Lawaih',
-    desc: 'Stream authentic Ahl-us-Sunnah wal-Jama’ah bayans, tafsir, seerah, and scholarly lectures free and ad-free on Lawaih.',
+    title: 'Sunni Bayans & Islamic Lectures · Taffarus',
+    desc: 'Stream authentic Ahl-us-Sunnah wal-Jama’ah bayans, tafsir, seerah, and scholarly lectures free and ad-free on Taffarus.',
   },
   naats: {
-    title: 'Naat Sharif & Urdu Kalam (Vocals Only) · Lawaih',
+    title: 'Naat Sharif & Urdu Kalam (Vocals Only) · Taffarus',
     desc: 'Listen to authentic vocals-only Sunni Naat Sharif, Hamd, and Manqabat with Urdu Nastaliq kalam, zero instruments, and zero ads.',
   },
   nasheeds: {
-    title: 'Halal Nasheeds & Qasidah (Vocals Only) · Lawaih',
-    desc: 'Stream vocals-only Islamic Nasheeds, Qasidah Burdah, and Hamd recordings without musical instruments, 100% free on Lawaih.',
+    title: 'Halal Nasheeds & Qasidah (Vocals Only) · Taffarus',
+    desc: 'Stream vocals-only Islamic Nasheeds, Qasidah Burdah, and Hamd recordings without musical instruments, 100% free on Taffarus.',
   },
   azkar: {
-    title: 'Dua, Durood Shareef & Daily Azkar · Lawaih',
-    desc: 'Listen to authentic morning and evening Azkar, Masnoon Duas, and Durood Shareef recitations free and ad-free on Lawaih.',
+    title: 'Dua, Durood Shareef & Daily Azkar · Taffarus',
+    desc: 'Listen to authentic morning and evening Azkar, Masnoon Duas, and Durood Shareef recitations free and ad-free on Taffarus.',
   },
   radios: {
-    title: '24/7 Haramain & Scholar Live Radios · Lawaih',
-    desc: 'Stream live 24/7 Masjid al-Haram Makkah, Masjid an-Nabawi Madinah, and continuous Quran Tilawat radio channels free on Lawaih.',
+    title: '24/7 Haramain & Scholar Live Radios · Taffarus',
+    desc: 'Stream live 24/7 Masjid al-Haram Makkah, Masjid an-Nabawi Madinah, and continuous Quran Tilawat radio channels free on Taffarus.',
   },
 };
 
@@ -134,8 +134,8 @@ export function getCategoryClientSeo(slug: string): { title: string; desc: strin
     .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
     .join(' ') || 'Islamic Audio';
   return {
-    title: `${label} · Lawaih`,
-    desc: `Listen to verified Ahl-us-Sunnah ${label} recordings free and ad-free on Lawaih.`,
+    title: `${label} · Taffarus`,
+    desc: `Listen to verified Ahl-us-Sunnah ${label} recordings free and ad-free on Taffarus.`,
   };
 }
 

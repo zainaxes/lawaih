@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 4
+ * Taffarus Internationalization & Script Isolation Engine — Phase 4
  * Quiet Per-Screen Content Language Override Pill
  * (`src/modules/language/components/ContentLanguageOverridePill.tsx`)
  *

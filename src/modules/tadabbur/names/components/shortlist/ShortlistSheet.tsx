@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Expecting-Parents Shortlist Vault (`ShortlistSheet.tsx`)
+ * Taffarus Tadabbur — Feature #4: Expecting-Parents Shortlist Vault (`ShortlistSheet.tsx`)
  *
  * Features:
  *  - Clean 2-pill switcher: `Boys (count)` | `Girls (count)`

@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur Phase 4 — Range-Streaming PDF.js Deep-Link Viewer
+ * Taffarus Tadabbur Phase 4 — Range-Streaming PDF.js Deep-Link Viewer
  *
  * Route:
  *   /tadabbur/masail/book/:pdfId

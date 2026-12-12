@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3, Phase 3 + Phase 4 Virtualized Offline E-Codes Directory
+ * Taffarus Tadabbur — Feature #3, Phase 3 + Phase 4 Virtualized Offline E-Codes Directory
  *
  * Instant zero-debounce (<16ms) search across SANHA & Darul Ifta Ahlesunnat E-Numbers / INS codes.
  * Phase 4 Upgrade: Lightweight spacer-based windowed virtualization activates automatically when

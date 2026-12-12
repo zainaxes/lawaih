@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Massive Baby Names Library (Phase 2 Test Suite)
+ * Taffarus Tadabbur — Feature #4: Massive Baby Names Library (Phase 2 Test Suite)
  *
  * Verifies all 6 Phase 2 acceptance criteria:
  *  1. NamesShell boots offline from goldenSeedNames, displays all 5 Historical Tiers in exact
@@ -310,7 +310,7 @@ describe('Feature #4 Phase 2 — Acceptance Test 5: NameDetailSheet Bidi, Citati
     );
     assert.ok(savedHtml.includes('Shortlisted'));
 
-    // Share Name formatted payload includes Arabic, Urdu, English, Phonetics, Meaning, and — Lawaih
+    // Share Name formatted payload includes Arabic, Urdu, English, Phonetics, Meaning, and — Taffarus
     const shareText = buildShareNameText(maryam);
     assert.ok(shareText.includes(maryam.arabic));
     assert.ok(shareText.includes(maryam.urdu));
@@ -318,7 +318,7 @@ describe('Feature #4 Phase 2 — Acceptance Test 5: NameDetailSheet Bidi, Citati
     assert.ok(shareText.includes(maryam.phonetic));
     assert.ok(shareText.includes(maryam.meaning.en));
     assert.ok(shareText.includes(maryam.meaning.ur));
-    assert.ok(shareText.includes('— Lawaih'));
+    assert.ok(shareText.includes('— Taffarus'));
   });
 });
 
@@ -402,6 +402,6 @@ describe('Feature #4 Phase 2 — Acceptance Test 6: Shortlist Boys/Girls Separat
     const sharedBoysText = buildShareShortlistText(hydratedBoys as readonly NameEntry[], 'boy');
     assert.ok(sharedBoysText.includes('1. Khalid'));
     assert.ok(sharedBoysText.includes(boyEntry.meaning.en));
-    assert.ok(sharedBoysText.includes('— Lawaih'));
+    assert.ok(sharedBoysText.includes('— Taffarus'));
   });
 });

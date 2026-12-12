@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Ibadah Module Core Data Contracts (Phase 1)
+ * Taffarus Tadabbur — Ibadah Module Core Data Contracts (Phase 1)
  *
  * Strictly typed, standalone, subpath-agnostic data definitions for
  * Duas & Azkar, Manzil Quranic Pointers, and Hanafi Worship Guides.

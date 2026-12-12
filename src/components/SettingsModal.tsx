@@ -108,7 +108,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       } else {
         await Share.share({
           message: json,
-          title: 'Lawaih Library Backup',
+          title: 'Taffarus Library Backup',
         });
         setStatusMsg({ text: 'Backup shared.', tone: 'success' });
       }
@@ -125,7 +125,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     } else if (snap.status === 'native_available') {
       showToast(`New version v${snap.latestVersion || ''} available`);
     } else if (snap.status === 'up_to_date') {
-      showToast('Lawaih is up to date');
+      showToast('Taffarus is up to date');
     }
   };
 
@@ -332,16 +332,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   if (
                     Platform.OS === 'web' &&
                     typeof window !== 'undefined' &&
-                    window.location.hostname.toLowerCase() === 'lawaih.zainaxes.com'
+                    window.location.hostname.toLowerCase() === 'taffarus.com'
                   ) {
-                    window.location.href = 'https://creator.lawaih.zainaxes.com/dashboard';
+                    window.location.href = 'https://creator.taffarus.com/dashboard';
                   } else {
                     onNavigate?.('/creators/dashboard');
                   }
                 }}
               >
                 <Ionicons name="mic-outline" size={18} color={ENCORE.textSecondary} />
-                <Text style={styles.rowTitle}>Lawaih for Creators</Text>
+                <Text style={styles.rowTitle}>Taffarus for Creators</Text>
                 <Ionicons name="chevron-forward" size={16} color={ENCORE.textSubdued} />
               </TouchableOpacity>
 
@@ -378,7 +378,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               ))}
             </View>
 
-            <Text style={styles.footerText}>Lawaih · ZainAxes</Text>
+            <Text style={styles.footerText}>Taffarus · ZainAxes</Text>
           </ScrollView>
         </Pressable>
       </Pressable>

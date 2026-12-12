@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur Phase 5 — Verbatim Classical Sunni Hadith Card
+ * Taffarus Tadabbur Phase 5 — Verbatim Classical Sunni Hadith Card
  *
  * - Top Row: `{book_title} · Hadith #{hadith_number}` pill + Classical Sunni Grading Badge
  *   (strictly rendered when `classical_grade` is non-null & passes classical guard) +

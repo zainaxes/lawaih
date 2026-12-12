@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4, Phase 4: Production Release Gate Test Suite
+ * Taffarus Tadabbur — Feature #4, Phase 4: Production Release Gate Test Suite
  * (`src/modules/tadabbur/names/__tests__/phase4.names.release.spec.ts`)
  *
  * Enforces all 6 mandatory Phase 4 release gates:

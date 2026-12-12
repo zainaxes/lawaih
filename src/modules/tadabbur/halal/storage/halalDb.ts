@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3: Halal Scanner Versioned IndexedDB & Web Crypto SHA-256 Engine
+ * Taffarus Tadabbur — Feature #3: Halal Scanner Versioned IndexedDB & Web Crypto SHA-256 Engine
  *
  * Stores:
  *  - `packs` & `meta`: atomic single-transaction persistence of verified R2 Halal packs

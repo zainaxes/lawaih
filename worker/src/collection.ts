@@ -1,5 +1,5 @@
 // ============================================================================
-// Lawaih Collection, Listener Profiles, Follow Graph & Save for Later API
+// Taffarus Collection, Listener Profiles, Follow Graph & Save for Later API
 // Routes:
 //   GET    /api/collection/mixes?actor_id=...
 //   GET    /api/collection/playlists?actor_id=...&sort=recents|az
@@ -118,7 +118,7 @@ function normalizeTrackRow(t: any) {
     category_name: t.category_name || null,
     surah_number: t.surah_number ?? null,
     release_id: t.release_id ?? null,
-    album_or_collection: t.album_or_collection || 'Lawaih',
+    album_or_collection: t.album_or_collection || 'Taffarus',
     cover_url: t.cover_url || t.reciter_avatar_url || null,
     audio_64k_url: t.audio_64k_url || null,
     audio_320k_url: t.audio_320k_url || null,
@@ -268,7 +268,7 @@ async function handleCollectionMixes(
     .filter((r) => r.entity_type === 'mix')
     .map((r) => ({
       id: r.entity_id,
-      title: r.metadata?.title || 'Lawaih Mix',
+      title: r.metadata?.title || 'Taffarus Mix',
       subtitle: r.metadata?.subtitle || 'Saved Mix',
       cover_url: r.metadata?.cover_url || null,
       created_at: r.created_at,

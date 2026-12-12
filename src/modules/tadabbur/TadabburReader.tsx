@@ -685,7 +685,7 @@ export const TadabburReader: React.FC<TadabburReaderProps> = ({
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={guideEnabled ? 'Ask Lawaih Guide' : 'Lawaih Guide unavailable'}
+              accessibilityLabel={guideEnabled ? 'Ask Taffarus Guide' : 'Taffarus Guide unavailable'}
               disabled={!guideEnabled || !onOpenGuide}
               onPress={() => onOpenGuide?.({ ayahKey: selectedAyah?.key, wordId: selectedWord?.id })}
               style={{

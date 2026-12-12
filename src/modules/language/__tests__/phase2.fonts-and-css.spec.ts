@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 2
+ * Taffarus Internationalization & Script Isolation Engine — Phase 2
  * Static CSS, Font Pipeline & Root DOM Sync Safety Audit Suite
  * (`src/modules/language/__tests__/phase2.fonts-and-css.spec.ts`)
  *
@@ -67,7 +67,7 @@ function createMockDocumentRoot(): DocumentRootLike {
   };
 }
 
-describe('Lawaih Language Engine — Phase 2 Fonts, CSS & Root Sync Audit', () => {
+describe('Taffarus Language Engine — Phase 2 Fonts, CSS & Root Sync Audit', () => {
   it('1. Static CSS Nastaleeq Integrity: every Noto Nastaliq Urdu @font-face has font-display: swap, unicode-range U+0600-06FF, and self-hosted woff2', () => {
     const fontsCss = readFileSync(resolve(STYLES_DIR, 'lawaih-fonts.css'), 'utf8');
     const blocks = parseTopLevelCssBlocks(fontsCss);

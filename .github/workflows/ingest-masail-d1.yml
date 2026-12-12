@@ -56,15 +56,15 @@ jobs:
 
       - name: Run R2-to-D1/Vectorize Masail Ingestion
         env:
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID || 'b52360a4-69c0-46ec-9d91-483a31d3f7d6' }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID || secrets.CLOUDFLARE_D1_DATABASE_ID || 'b52360a4-69c0-46ec-9d91-483a31d3f7d6' }}
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ secrets.R2_BUCKET || 'tadabbur-storage' }}
           TADABBUR_ADMIN_TOKEN: ${{ secrets.TADABBUR_ADMIN_TOKEN }}
-          TADABBUR_API_BASE_URL: ${{ vars.TADABBUR_API_BASE_URL || 'https://lawaih.zainaxes.com' }}
+          TADABBUR_API_BASE_URL: ${{ vars.TADABBUR_API_BASE_URL || 'https://tafarrus.com' }}
         run: |
           FLAGS=""
           if [ "${{ inputs.dry_run }}" = "true" ]; then FLAGS="$FLAGS --dry-run"; fi
@@ -74,7 +74,7 @@ jobs:
       - name: Render 10 Visual BBox Verification Samples
         if: ${{ inputs.render_bbox_samples == true && inputs.book != 'all' }}
         env:
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

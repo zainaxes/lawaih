@@ -120,7 +120,7 @@ export async function onRequest(context) {
   const sourceKey = initialParsed.toString();
   let currentUrl = getCachedRedirectTarget(sourceKey) || initialParsed;
 
-  const fwdHeaders = { 'User-Agent': 'LawaihAudioStream/1.0 (+https://lawaih.zainaxes.com)' };
+  const fwdHeaders = { 'User-Agent': 'TaffarusAudioStream/1.0 (+https://taffarus.com)' };
   const rangeHeader = request.headers.get('range');
   if (rangeHeader && /^bytes=\d*-\d*$/i.test(rangeHeader.trim())) {
     fwdHeaders.Range = rangeHeader.trim();

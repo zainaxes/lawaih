@@ -41,67 +41,67 @@ const EDITORIAL_PAGE_MAP: Record<string, MarketingPageKey> = {
 
 const ROUTE_META: Record<string, { title: string; desc: string }> = {
   '/': {
-    title: 'Lawaih for Creators — Publish Quran, Naat, Bayans & Sunni Kutub',
+    title: 'Taffarus for Creators — Publish Quran, Naat, Bayans & Sunni Kutub',
     desc: '100% free, zero-ads Ahl-us-Sunnah wal-Jama’ah creator portal. Claim your verified scholar profile and publish audio & PDF Kutub permanently.',
   },
   '/about-us': {
-    title: 'About Lawaih for Creators — ZainAxes',
+    title: 'About Taffarus for Creators — ZainAxes',
     desc: 'Preserving authentic Ahl-us-Sunnah voices and classical Sunni Kutub permanently without ads or paywalls.',
   },
   '/events': {
-    title: 'Contributor Halqahs & Gatherings — Lawaih for Creators',
+    title: 'Contributor Halqahs & Gatherings — Taffarus for Creators',
     desc: 'Collaborate on structured Mushaf word syncing, Nastaliq kalam, and classical Sunni archive curation.',
   },
   '/legal-notice': {
-    title: 'Legal & Publishing Notice — Lawaih for Creators',
-    desc: 'Creator publishing terms, Ahl-us-Sunnah editorial standards, and copyright notice for Lawaih Creators.',
+    title: 'Legal & Publishing Notice — Taffarus for Creators',
+    desc: 'Creator publishing terms, Ahl-us-Sunnah editorial standards, and copyright notice for Taffarus Creators.',
   },
   '/get-started': {
-    title: 'Get Started — Lawaih for Creators',
+    title: 'Get Started — Taffarus for Creators',
     desc: 'Create your free Creator Studio account, claim your verified scholar URL, and publish your first release.',
   },
   '/access': {
-    title: 'Get Access & Verification — Lawaih for Creators',
-    desc: 'How scholar profile verification and the Lawaih Blue Tick work for Qaris, Naat Khawans, and Sunni publishers.',
+    title: 'Get Access & Verification — Taffarus for Creators',
+    desc: 'How scholar profile verification and the Taffarus Blue Tick work for Qaris, Naat Khawans, and Sunni publishers.',
   },
   '/publishing': {
-    title: 'Publishing Guidelines & Formats — Lawaih for Creators',
+    title: 'Publishing Guidelines & Formats — Taffarus for Creators',
     desc: 'Ahl-us-Sunnah wal-Jama’ah content standards, attribution rules, and Internet Archive preservation.',
   },
   '/guide': {
-    title: 'Creator Handbook & Technical Specs — Lawaih for Creators',
+    title: 'Creator Handbook & Technical Specs — Taffarus for Creators',
     desc: 'Audio bitrates, PDF optimization, WebP artwork, Quran Surah sync, and Urdu Nastaliq Naat kalam formatting.',
   },
   '/support': {
-    title: 'Creator Support & FAQ — Lawaih for Creators',
-    desc: 'Answers to common Creator Studio questions and direct contact with the Lawaih moderation team.',
+    title: 'Creator Support & FAQ — Taffarus for Creators',
+    desc: 'Answers to common Creator Studio questions and direct contact with the Taffarus moderation team.',
   },
   '/login': {
-    title: 'Sign in — Lawaih for Creators',
-    desc: 'Sign in with Google or a 6-digit email verification code to access Lawaih Creator Studio.',
+    title: 'Sign in — Taffarus for Creators',
+    desc: 'Sign in with Google or a 6-digit email verification code to access Taffarus Creator Studio.',
   },
   '/onboarding': {
-    title: 'Complete Your Profile — Lawaih for Creators',
-    desc: 'Set up your public Lawaih scholar profile, portrait, and permanent URL.',
+    title: 'Complete Your Profile — Taffarus for Creators',
+    desc: 'Set up your public Taffarus scholar profile, portrait, and permanent URL.',
   },
   '/dashboard': {
-    title: 'Studio Overview — Lawaih for Creators',
+    title: 'Studio Overview — Taffarus for Creators',
     desc: 'Manage your published Quran Tilawat, Naat Sharif, Bayans, and Sunni Kutub.',
   },
   '/upload': {
-    title: 'Upload Audio or Book — Lawaih for Creators',
+    title: 'Upload Audio or Book — Taffarus for Creators',
     desc: 'Stream MP3, M4A, or PDF releases directly to permanent archive storage.',
   },
   '/content': {
-    title: 'My Content — Lawaih for Creators',
-    desc: 'Edit metadata or remove your published Lawaih releases.',
+    title: 'My Content — Taffarus for Creators',
+    desc: 'Edit metadata or remove your published Taffarus releases.',
   },
   '/profile': {
-    title: 'Public Profile — Lawaih for Creators',
-    desc: 'Customize your public Lawaih scholar profile, avatar, banner, and biography.',
+    title: 'Public Profile — Taffarus for Creators',
+    desc: 'Customize your public Taffarus scholar profile, avatar, banner, and biography.',
   },
   '/admin': {
-    title: 'Admin Console — Lawaih for Creators',
+    title: 'Admin Console — Taffarus for Creators',
     desc: 'Creator verification, moderation, and Internet Archive deletion management.',
   },
 };
@@ -274,7 +274,7 @@ export const CreatorPortalApp: React.FC<CreatorPortalAppProps> = ({
               navigateCreator('/upload');
             } else if (path === '/dmca') {
               if (typeof window !== 'undefined') {
-                window.open('https://lawaih.zainaxes.com/dmca', '_blank', 'noopener,noreferrer');
+                window.open('https://taffarus.com/dmca', '_blank', 'noopener,noreferrer');
               }
             } else {
               onNavigateAppPath(path);

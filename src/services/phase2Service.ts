@@ -155,7 +155,7 @@ export function lamhatClipToTrack(clip: LamhatClip): Track {
     surah_number: clip.surah_number ?? null,
     quran_com_reciter_id: clip.quran_com_reciter_id ?? null,
     genre_tags: clip.mood_tags && clip.mood_tags.length > 0 ? clip.mood_tags : [clip.category_slug || 'quran'],
-    album_or_collection: clip.category_slug === 'quran' ? 'Quran Tilawat' : 'Lawaih Verified Audio',
+    album_or_collection: clip.category_slug === 'quran' ? 'Quran Tilawat' : 'Taffarus Verified Audio',
     cover_url: clip.artwork_url || clip.reciter_avatar_url || null,
     audio_64k_url: audioUrl,
     audio_320k_url: audioUrl,
@@ -394,7 +394,7 @@ function buildLocalLamhatFallback(
       lufs: -14.0,
       is_exploration: isExp,
       logging_propensity: isExp ? 0.14 : 0.85,
-      deep_link: `https://lawaih.zainaxes.com/clips/${encodeURIComponent(t.id)}`,
+      deep_link: `https://taffarus.com/clips/${encodeURIComponent(t.id)}`,
     };
   });
 }
@@ -558,7 +558,7 @@ function normalizeServerClips(rawClips: LamhatClip[], cursor = 0): LamhatClip[] 
         clip_end_sec: isNative
           ? Math.max(1, Math.min(45, Number(c.duration_sec) || 30))
           : (win ? win.end : c.clip_end_sec),
-        deep_link: `https://lawaih.zainaxes.com/clips/${encodeURIComponent(c.track_id)}`,
+        deep_link: `https://taffarus.com/clips/${encodeURIComponent(c.track_id)}`,
       };
     });
 }
@@ -744,7 +744,7 @@ function localParseFallback(input: { rawText?: string; creators?: string[] }): I
     return {
       ok: true,
       source_platform: 'picker',
-      playlistTitle: 'My Lawaih Starter Mix',
+      playlistTitle: 'My Taffarus Starter Mix',
       rawCount: items.length,
       items,
     };

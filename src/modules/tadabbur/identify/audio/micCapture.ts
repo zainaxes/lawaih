@@ -1,8 +1,8 @@
 /**
- * Lawaih Unified Audio Identifier — Zero-Lag Microphone Capture Manager
+ * Taffarus Unified Audio Identifier — Zero-Lag Microphone Capture Manager
  *
  * Guarantees:
- *  1. Calls `pauseExternalAudio()` BEFORE opening the microphone so Lawaih's player
+ *  1. Calls `pauseExternalAudio()` BEFORE opening the microphone so Taffarus's player
  *     never feeds back into the microphone.
  *  2. Requests mono audio with `echoCancellation: false` and `noiseSuppression: false`
  *     (browser speech filters distort melodic Quranic Madd and Tajweed harmonics!) and
@@ -93,7 +93,7 @@ function mapGetUserMediaError(err: unknown): MicCaptureError {
 export async function startMicCapture(options: StartMicCaptureOptions): Promise<ActiveMicCapture> {
   const { pauseExternalAudio, requestWakeLock, onFrame, onVisibilityInterrupt } = options;
 
-  // 1. Always pause any active Lawaih / Mushaf audio before activating the mic
+  // 1. Always pause any active Taffarus / Mushaf audio before activating the mic
   if (pauseExternalAudio) {
     try {
       await pauseExternalAudio();

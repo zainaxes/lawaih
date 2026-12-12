@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3: Offline-First Barcode & OpenFoodFacts Lookup Service
+ * Taffarus Tadabbur — Feature #3: Offline-First Barcode & OpenFoodFacts Lookup Service
  *
  * Resolution Order:
  * 1. Validate GS1 barcode check digit (EAN-8, UPC-A, EAN-13, GTIN-14).

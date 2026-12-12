@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3: Halal Scanner & Boycott Check
+ * Taffarus Tadabbur — Feature #3: Halal Scanner & Boycott Check
  * Shared Contracts across Phases 1, 2 & 3 (`src/modules/tadabbur/halal-scanner/types/scanner.types.ts`)
  *
  * Strictly decouples Shariah Fiqh Halal/Haram rulings from corporate Boycott intelligence.

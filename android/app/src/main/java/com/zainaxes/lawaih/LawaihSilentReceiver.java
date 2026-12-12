@@ -12,7 +12,7 @@ import android.os.Build;
 import androidx.core.app.NotificationCompat;
 
 /**
- * Native Android BroadcastReceiver for Lawaih Masjid Auto-Silent & 5-Min-Early Prayer Reminders.
+ * Native Android BroadcastReceiver for Taffarus Masjid Auto-Silent & 5-Min-Early Prayer Reminders.
  *
  * Executes reliably even when the app is closed or screen is locked:
  * - ACTION_SILENT_START: saves prior interruptionFilter + ringerMode, switches to INTERRUPTION_FILTER_NONE

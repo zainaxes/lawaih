@@ -1,4 +1,4 @@
-name: 1-Click Sync ALL Lawaih Tadabbur Data (Names 47k + Hadith + Quran + Ibadah + Halal)
+name: 1-Click Sync ALL Taffarus Tadabbur Data (Names 47k + Hadith + Quran + Ibadah + Halal)
 
 on:
   workflow_dispatch:

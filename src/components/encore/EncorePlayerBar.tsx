@@ -338,7 +338,7 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
                     unicodeBidi: 'plaintext',
                   }}
                 >
-                  {track.reciter?.name || 'Lawaih'}
+                  {track.reciter?.name || 'Taffarus'}
                 </div>
               </div>
             </button>
@@ -459,7 +459,7 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
             {track.title}
           </Text>
           <Text style={nativeStyles.miniSub} numberOfLines={1}>
-            {track.reciter?.name || 'Lawaih'}
+            {track.reciter?.name || 'Taffarus'}
           </Text>
         </View>
         <TouchableOpacity onPress={togglePlayPause} style={nativeStyles.miniPlayBtn}>
@@ -475,7 +475,7 @@ export const EncorePlayerBar: React.FC<EncorePlayerBarProps> = ({
 
   if (Platform.OS !== 'web') return null;
 
-  const creatorName = track?.reciter?.name || 'Lawaih';
+  const creatorName = track?.reciter?.name || 'Taffarus';
   const creatorSlug = track?.reciter?.slug || slugifyLabel(creatorName);
   const creatorRoleLabel = track ? getScholarRoleLabel(resolveScholarRole(track.reciter)) : '';
 

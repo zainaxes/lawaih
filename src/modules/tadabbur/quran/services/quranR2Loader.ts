@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Quran Pillar Phase 4 (Final)
+ * Taffarus Tadabbur — Quran Pillar Phase 4 (Final)
  * 100% Cloudflare R2-Only Runtime Surah Pack Loader (`tadabbur-storage`)
  * (`src/modules/tadabbur/quran/services/quranR2Loader.ts`)
  *

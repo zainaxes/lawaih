@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import scholarPortraitsData from '../data/scholarPortraits.json';
 import dedupRulesData from '../data/dedupRules.json';
 
-const LIVE_ORIGIN = 'https://lawaih.zainaxes.com';
+const LIVE_ORIGIN = 'https://taffarus.com';
 
 const portraitRegistry = scholarPortraitsData as {
   byId?: Record<string, string>;
@@ -66,7 +66,7 @@ const SCAN_ARTIFACT_BOOK_TITLE_RE =
 /**
  * Flags third-party watermarked, stickered, or flatbed-scanner binder-clip book covers
  * (e.g., facebook.com/darulnawsunnat, nmusba.wordpress.com, DATA ENTERED / GIFT BOOK stamps,
- * binder-clip Archive scans) so Lawaih cleanly renders its typographic ceramic-teal editorial cover.
+ * binder-clip Archive scans) so Taffarus cleanly renders its typographic ceramic-teal editorial cover.
  */
 export function isWatermarkedCoverUrl(
   url?: string | null,
@@ -378,7 +378,7 @@ export function repairMojibakeTitle(raw: string): string {
  * - Strips leading numeric track prefixes ("0010 ", "02-", "003_")
  * - Replaces underscores and filename-style hyphen chains ("Bul-Hawas-Sunn-O") with spaces
  */
-export function cleanTrackTitle(val?: string | null, fallback = 'Lawaih Selection'): string {
+export function cleanTrackTitle(val?: string | null, fallback = 'Taffarus Selection'): string {
   if (!val) return fallback;
   let cleaned = repairMojibakeTitle(val)
     // Strip stray YouTube emojis / pictographs (e.g., 🥹, ❤️, 🔥) while keeping Arabic/Urdu/Latin text intact

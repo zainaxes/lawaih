@@ -1,9 +1,9 @@
 /**
- * Lawaih Unified Audio Identifier — Tier 1 Configuration & Lock Thresholds
+ * Taffarus Unified Audio Identifier — Tier 1 Configuration & Lock Thresholds
  *
  * Asset Hosting:
  *  - Optional `VITE_TILAWA_ASSET_BASE_URL` (or `EXPO_PUBLIC_TILAWA_ASSET_BASE_URL`)
- *    allows serving immutable Tilawa v2 models/reference/WASM from Lawaih's Cloudflare R2 CDN.
+ *    allows serving immutable Tilawa v2 models/reference/WASM from Taffarus's Cloudflare R2 CDN.
  *  - When unset, falls back cleanly to `@tilawa/core`'s default `https://tilawa.dev/v2/`.
  *
  * Model Tiering:
@@ -62,7 +62,7 @@ export const TIER2_MIN_MANUAL_STOP_SPEECH_MS = 3_500;
 /** Minimum buffered audio required to offer 1-tap Try Cloud Boost on no_match */
 export const TIER2_MIN_CLOUD_BOOST_AUDIO_MS = 1_500;
 
-/** Brief preview delay (600ms) before handing off a matched Lawaih track to the host audio player */
+/** Brief preview delay (600ms) before handing off a matched Taffarus track to the host audio player */
 export const LAWAIH_TRACK_HANDOFF_DELAY_MS = 600;
 
 /** Cloudflare Worker endpoint path for Tier 2 Catalog Match & Noisy-Quran Cloud Boost */

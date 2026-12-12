@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Mushaf-Grade Dua Reader Card (`DuaCard`)
+ * Taffarus Tadabbur — Mushaf-Grade Dua Reader Card (`DuaCard`)
  *
  * Features:
  *  - Quiet unboxed metadata header: Category · Authentic Sunni Citation · Surah:Ayah pointer ref
@@ -78,7 +78,7 @@ export function buildDuaShareText(params: {
   const citation = dua.citation.referenceDetail
     ? `${dua.citation.sourceBook} (${dua.citation.referenceDetail})`
     : dua.citation.sourceBook;
-  sections.push(`${citation} — Lawaih`);
+  sections.push(`${citation} — Taffarus`);
   return sections.join('\n\n');
 }
 

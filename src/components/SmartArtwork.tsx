@@ -444,7 +444,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
             ref={imgRef}
             key={activeSrc}
             src={activeSrc}
-            alt={title || subtitle || 'Lawaih artwork'}
+            alt={title || subtitle || 'Taffarus artwork'}
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
@@ -533,7 +533,7 @@ export const SmartArtwork: React.FC<SmartArtworkProps> = ({
   // Minimal high-craft typographic fallback cover (zero geometric clipart SVGs, zero inner double border)
   if (Platform.OS === 'web') {
     const isTiny = size < 64;
-    const rawLabel = (title || subtitle || 'Lawaih').trim();
+    const rawLabel = (title || subtitle || 'Taffarus').trim();
     const monogram = rawLabel
       .split(/\s+/)
       .filter(Boolean)

@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Reading Continuity React Hook
+ * Taffarus Tadabbur — Reading Continuity React Hook
  *
  * Cleanly decoupled from Prompt 1's gesture and audio internals.
  * Integrates via:

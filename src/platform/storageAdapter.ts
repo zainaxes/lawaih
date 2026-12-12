@@ -32,7 +32,7 @@ async function fetchBytesWithProgress(
   const isHttpsPage =
     typeof window !== 'undefined' && window.location?.protocol === 'https:';
   const proxyOrigin =
-    isCapacitorNative() || isTauriDesktop() ? 'https://lawaih.zainaxes.com' : '';
+    isCapacitorNative() || isTauriDesktop() ? 'https://taffarus.com' : '';
   const proxyUrl = `${proxyOrigin}/api/media?url=${encodeURIComponent(url)}`;
 
   let res: Response;

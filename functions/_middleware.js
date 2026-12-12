@@ -2,7 +2,7 @@
  * Cloudflare Pages Edge Middleware:
  *  - 301 canonical redirects for duplicate legal & category aliases
  *  - Strict Security Headers on HTML responses (CSP, X-Frame-Options, Permissions-Policy, HSTS)
- *  - Hostname-aware Edge SEO + JSON-LD for lawaih.zainaxes.com & creator.lawaih.zainaxes.com
+ *  - Hostname-aware Edge SEO + JSON-LD for taffarus.com & creator.taffarus.com
  *  - Real HTTP 404 + noindex (and no canonical) for unknown non-asset paths
  */
 
@@ -36,78 +36,78 @@ const VALID_CATEGORY_SLUGS = new Set([
 
 const CREATOR_PUBLIC_META = {
   '/': {
-    title: 'Lawaih for Creators — Publish Authentic Ahl-us-Sunnah Audio & Books',
+    title: 'Taffarus for Creators — Publish Authentic Ahl-us-Sunnah Audio & Books',
     description:
       'Share Quran Tilawat, Naat Sharif, Bayans, and Islamic PDF Books with listeners worldwide. 100% free, zero ads, verified scholar profiles.',
-    breadcrumbs: [{ name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' }],
+    breadcrumbs: [{ name: 'Taffarus for Creators', url: 'https://creator.taffarus.com/' }],
   },
   '/about-us': {
-    title: 'About Lawaih for Creators — ZainAxes',
+    title: 'About Taffarus for Creators — ZainAxes',
     description: 'Preserving authentic Ahl-us-Sunnah voices and Islamic Books permanently without ads or paywalls.',
     breadcrumbs: [
-      { name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' },
-      { name: 'About Us', url: 'https://creator.lawaih.zainaxes.com/about-us' },
+      { name: 'Taffarus for Creators', url: 'https://creator.taffarus.com/' },
+      { name: 'About Us', url: 'https://creator.taffarus.com/about-us' },
     ],
   },
   '/events': {
-    title: 'Contributor Halqahs & Gatherings — Lawaih for Creators',
+    title: 'Contributor Halqahs & Gatherings — Taffarus for Creators',
     description: 'Collaborate on structured Mushaf word syncing, Nastaliq kalam, and classical Sunni archive curation.',
     breadcrumbs: [
-      { name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' },
-      { name: 'Events', url: 'https://creator.lawaih.zainaxes.com/events' },
+      { name: 'Taffarus for Creators', url: 'https://creator.taffarus.com/' },
+      { name: 'Events', url: 'https://creator.taffarus.com/events' },
     ],
   },
   '/legal-notice': {
-    title: 'Legal & Publishing Notice — Lawaih for Creators',
-    description: 'Creator publishing terms, Ahl-us-Sunnah editorial standards, and copyright notice for Lawaih Creators.',
+    title: 'Legal & Publishing Notice — Taffarus for Creators',
+    description: 'Creator publishing terms, Ahl-us-Sunnah editorial standards, and copyright notice for Taffarus Creators.',
     breadcrumbs: [
-      { name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' },
-      { name: 'Legal Notice', url: 'https://creator.lawaih.zainaxes.com/legal-notice' },
+      { name: 'Taffarus for Creators', url: 'https://creator.taffarus.com/' },
+      { name: 'Legal Notice', url: 'https://creator.taffarus.com/legal-notice' },
     ],
   },
   '/get-started': {
-    title: 'Get Started — Lawaih for Creators',
+    title: 'Get Started — Taffarus for Creators',
     description:
-      'Step-by-step onboarding guide for Qaris, Naat Khawans, Sunni scholars, publishers, and archivists joining Lawaih.',
+      'Step-by-step onboarding guide for Qaris, Naat Khawans, Sunni scholars, publishers, and archivists joining Taffarus.',
     breadcrumbs: [
-      { name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' },
-      { name: 'Get Started', url: 'https://creator.lawaih.zainaxes.com/get-started' },
+      { name: 'Taffarus for Creators', url: 'https://creator.taffarus.com/' },
+      { name: 'Get Started', url: 'https://creator.taffarus.com/get-started' },
     ],
   },
   '/access': {
-    title: 'Get Access & Verification — Lawaih for Creators',
+    title: 'Get Access & Verification — Taffarus for Creators',
     description:
-      'Claim your verified scholar URL on lawaih.zainaxes.com/scholar/your-name and receive the Verified Blue Tick.',
+      'Claim your verified scholar URL on taffarus.com/scholar/your-name and receive the Verified Blue Tick.',
     breadcrumbs: [
-      { name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' },
-      { name: 'Get Access', url: 'https://creator.lawaih.zainaxes.com/access' },
+      { name: 'Taffarus for Creators', url: 'https://creator.taffarus.com/' },
+      { name: 'Get Access', url: 'https://creator.taffarus.com/access' },
     ],
   },
   '/publishing': {
-    title: 'Publishing Guidelines & Formats — Lawaih for Creators',
+    title: 'Publishing Guidelines & Formats — Taffarus for Creators',
     description:
       'Audio MP3/M4A, PDF Kutub specifications, Ahl-us-Sunnah doctrinal standards, and rights attribution rules.',
     breadcrumbs: [
-      { name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' },
-      { name: 'Publishing', url: 'https://creator.lawaih.zainaxes.com/publishing' },
+      { name: 'Taffarus for Creators', url: 'https://creator.taffarus.com/' },
+      { name: 'Publishing', url: 'https://creator.taffarus.com/publishing' },
     ],
   },
   '/guide': {
-    title: 'Creator Handbook & Kalam Formatting — Lawaih for Creators',
+    title: 'Creator Handbook & Kalam Formatting — Taffarus for Creators',
     description:
       'Best practices for Surah syncing, Urdu Nastaliq Naat kalam formatting, metadata hygiene, and cover artwork.',
     breadcrumbs: [
-      { name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' },
-      { name: 'Creator Guide', url: 'https://creator.lawaih.zainaxes.com/guide' },
+      { name: 'Taffarus for Creators', url: 'https://creator.taffarus.com/' },
+      { name: 'Creator Guide', url: 'https://creator.taffarus.com/guide' },
     ],
   },
   '/support': {
-    title: 'Support & FAQ — Lawaih for Creators',
+    title: 'Support & FAQ — Taffarus for Creators',
     description:
       'Answers on verification, Internet Archive storage, takedowns, and direct creator support from ZainAxes.',
     breadcrumbs: [
-      { name: 'Lawaih for Creators', url: 'https://creator.lawaih.zainaxes.com/' },
-      { name: 'Support', url: 'https://creator.lawaih.zainaxes.com/support' },
+      { name: 'Taffarus for Creators', url: 'https://creator.taffarus.com/' },
+      { name: 'Support', url: 'https://creator.taffarus.com/support' },
     ],
   },
 };
@@ -116,169 +116,169 @@ const CREATOR_APP_PREFIXES = ['/login', '/onboarding', '/dashboard', '/upload', 
 
 const MAIN_STATIC_META = {
   '/': {
-    title: 'Lawaih — Ahl-us-Sunnah Audio, Quran & Kutub',
+    title: 'Taffarus — Ahl-us-Sunnah Audio, Quran & Kutub',
     description:
       "Free, zero-ads Ahl-us-Sunnah wal-Jama'ah Islamic Audio, Quran Tilawat, Bayans, Naats, and Islamic Books streaming platform.",
   },
   '/listen': {
-    title: 'Web Player · Lawaih — Quran, Naat & Islamic Books',
+    title: 'Web Player · Taffarus — Quran, Naat & Islamic Books',
     description:
-      "Listen to free, zero-ads Ahl-us-Sunnah Quran Tilawat, Bayans, Naats, and Islamic Books in the Lawaih Web Player.",
+      "Listen to free, zero-ads Ahl-us-Sunnah Quran Tilawat, Bayans, Naats, and Islamic Books in the Taffarus Web Player.",
   },
   '/player': {
-    title: 'Web Player · Lawaih',
+    title: 'Web Player · Taffarus',
     description: 'Stream Quran Tilawat, Naats, Bayans, and Islamic Books.',
   },
   '/explore': {
-    title: 'Explore · Lawaih',
+    title: 'Explore · Taffarus',
     description: 'Browse curated Islamic audio, Quran recitation, and Islamic Books.',
   },
   '/explore/charts': {
-    title: 'Charts · Lawaih',
-    description: 'Explore top trending Quran recitations, Naat Sharif, Bayans, and scholars on Lawaih.',
+    title: 'Charts · Taffarus',
+    description: 'Explore top trending Quran recitations, Naat Sharif, Bayans, and scholars on Taffarus.',
   },
   '/explore/new-releases': {
-    title: 'New Releases · Lawaih',
-    description: 'Listen to newly added Quran Tilawat, Naats, Bayans, and Islamic Books on Lawaih.',
+    title: 'New Releases · Taffarus',
+    description: 'Listen to newly added Quran Tilawat, Naats, Bayans, and Islamic Books on Taffarus.',
   },
   '/clips': {
-    title: 'Clips — Short Islamic Reflections · Lawaih',
-    description: 'Discover short Quran Tilawat, Naat, and scholarly reflection clips on Lawaih.',
+    title: 'Clips — Short Islamic Reflections · Taffarus',
+    description: 'Discover short Quran Tilawat, Naat, and scholarly reflection clips on Taffarus.',
   },
   '/about-us': {
-    title: 'About Lawaih · ZainAxes',
-    description: 'Lawaih by ZainAxes — free, ad-free Ahl-us-Sunnah Islamic audio and books.',
+    title: 'About Taffarus · ZainAxes',
+    description: 'Taffarus by ZainAxes — free, ad-free Ahl-us-Sunnah Islamic audio and books.',
   },
   '/events': {
-    title: 'Halqah & Gatherings · Lawaih',
-    description: 'Join live synchronized Quran and remembrance circles on Lawaih.',
+    title: 'Halqah & Gatherings · Taffarus',
+    description: 'Join live synchronized Quran and remembrance circles on Taffarus.',
   },
   '/legal-notice': {
-    title: 'Legal Notice · Lawaih',
-    description: 'Terms, privacy, and content removal notice for Lawaih.',
+    title: 'Legal Notice · Taffarus',
+    description: 'Terms, privacy, and content removal notice for Taffarus.',
   },
   '/search': {
-    title: 'Search · Lawaih',
+    title: 'Search · Taffarus',
     description: 'Search authentic Sunni Quran Tilawat, Naat Sharif, Bayans, scholars, and classical PDF Kutub.',
   },
   '/books': {
-    title: 'Books — Classical Islamic PDF Library · Lawaih',
-    description: 'Read and save authentic classical Islamic PDF Books offline with byte-range PDF streaming on Lawaih.',
+    title: 'Books — Classical Islamic PDF Library · Taffarus',
+    description: 'Read and save authentic classical Islamic PDF Books offline with byte-range PDF streaming on Taffarus.',
   },
   '/scholars': {
-    title: 'Verified Ahl-us-Sunnah Scholars & Reciters · Lawaih',
-    description: 'Browse verified Qaris, Naat Khawans, and classical Ahl-us-Sunnah scholars on Lawaih.',
+    title: 'Verified Ahl-us-Sunnah Scholars & Reciters · Taffarus',
+    description: 'Browse verified Qaris, Naat Khawans, and classical Ahl-us-Sunnah scholars on Taffarus.',
   },
   '/quran': {
-    title: 'Quran Tilawat with Synced Mushaf & Kanz-ul-Iman · Lawaih',
+    title: 'Quran Tilawat with Synced Mushaf & Kanz-ul-Iman · Taffarus',
     description: 'Listen to Quran Tilawat with word-level Mushaf sync and Kanz-ul-Iman translation, 100% free and ad-free.',
   },
   '/naats': {
-    title: 'Naat Sharif & Urdu Kalam · Lawaih',
+    title: 'Naat Sharif & Urdu Kalam · Taffarus',
     description: 'Listen to authentic Sunni Naat Sharif with Urdu Nastaliq kalam, zero instruments, and zero ads.',
   },
   '/bayans': {
-    title: 'Sunni Bayans & Islamic Lectures · Lawaih',
-    description: 'Stream Ahl-us-Sunnah wal-Jama’ah bayans, tafsir, and scholarly speeches free on Lawaih.',
+    title: 'Sunni Bayans & Islamic Lectures · Taffarus',
+    description: 'Stream Ahl-us-Sunnah wal-Jama’ah bayans, tafsir, and scholarly speeches free on Taffarus.',
   },
   '/azkar': {
-    title: 'Dua & Azkar · Lawaih',
-    description: 'Authentic daily Duas, Durood Shareef, and Azkar recordings free on Lawaih.',
+    title: 'Dua & Azkar · Taffarus',
+    description: 'Authentic daily Duas, Durood Shareef, and Azkar recordings free on Taffarus.',
   },
   '/nasheeds': {
-    title: 'Halal Nasheeds (Vocal Only) · Lawaih',
-    description: 'Vocal-only Islamic Nasheeds and Hamd recordings, 100% ad-free on Lawaih.',
+    title: 'Halal Nasheeds (Vocal Only) · Taffarus',
+    description: 'Vocal-only Islamic Nasheeds and Hamd recordings, 100% ad-free on Taffarus.',
   },
   '/radios': {
-    title: '24/7 Haramain & Scholar Live Radios · Lawaih',
-    description: 'Continuous live Makkah, Madinah, and Quran Tilawat radio streams on Lawaih.',
+    title: '24/7 Haramain & Scholar Live Radios · Taffarus',
+    description: 'Continuous live Makkah, Madinah, and Quran Tilawat radio streams on Taffarus.',
   },
   '/library': {
-    title: 'Your Library · Lawaih',
+    title: 'Your Library · Taffarus',
     description: 'Your saved playlists, liked recordings, followed scholars, and reading bookmarks.',
   },
   '/offline': {
-    title: 'Offline Downloads · Lawaih',
+    title: 'Offline Downloads · Taffarus',
     description: 'Listen to saved recordings and read offline Islamic Books without internet.',
   },
   '/settings': {
-    title: 'Settings · Lawaih',
-    description: 'Manage Lawaih playback preferences, audio quality, account sync, and offline storage.',
+    title: 'Settings · Taffarus',
+    description: 'Manage Taffarus playback preferences, audio quality, account sync, and offline storage.',
   },
   '/tools': {
-    title: 'Islamic Companion Tools · Lawaih',
+    title: 'Islamic Companion Tools · Taffarus',
     description: 'Accurate prayer times, Qibla compass, Digital Tasbih, and Hijri Calendar.',
   },
   '/tools/salah': {
-    title: 'Salah Times & Qibla · Lawaih',
+    title: 'Salah Times & Qibla · Taffarus',
     description: 'Accurate Hanafi & Shafi’i daily prayer times and Qibla direction.',
   },
   '/tools/qibla': {
-    title: 'Qibla Compass · Lawaih',
+    title: 'Qibla Compass · Taffarus',
     description: 'Exact Great-Circle Qibla direction from anywhere worldwide.',
   },
   '/tools/tasbih': {
-    title: 'Digital Tasbih · Lawaih',
-    description: 'Distraction-free Zikr and Durood counter on Lawaih.',
+    title: 'Digital Tasbih · Taffarus',
+    description: 'Distraction-free Zikr and Durood counter on Taffarus.',
   },
   '/tools/hijri': {
-    title: 'Hijri Calendar & Islamic Events · Lawaih',
+    title: 'Hijri Calendar & Islamic Events · Taffarus',
     description: 'Hijri dates and notable Ahl-us-Sunnah Islamic occasions.',
   },
   '/about': {
-    title: 'About Lawaih · ZainAxes',
-    description: 'Lawaih by ZainAxes (Zain Ul Abidin) — free, ad-free Ahl-us-Sunnah Islamic audio and books.',
+    title: 'About Taffarus · ZainAxes',
+    description: 'Taffarus by ZainAxes (Zain Ul Abidin) — free, ad-free Ahl-us-Sunnah Islamic audio and books.',
   },
   '/privacy': {
-    title: 'Privacy Policy · Lawaih',
-    description: 'How Lawaih handles user data: zero ads, local device storage, transparent privacy practices.',
+    title: 'Privacy Policy · Taffarus',
+    description: 'How Taffarus handles user data: zero ads, local device storage, transparent privacy practices.',
   },
   '/terms': {
-    title: 'Terms & Conditions · Lawaih',
-    description: 'Terms of use for Lawaih. All licenses belong to respective owners.',
+    title: 'Terms & Conditions · Taffarus',
+    description: 'Terms of use for Taffarus. All licenses belong to respective owners.',
   },
   '/dmca': {
-    title: 'Copyright, Licensing & Removal · Lawaih',
+    title: 'Copyright, Licensing & Removal · Taffarus',
     description: 'Rights-holder copyright notices and content removal requests via report@zainaxes.com.',
   },
   '/contact': {
-    title: 'Contact · Lawaih',
+    title: 'Contact · Taffarus',
     description: 'Contact ZainAxes at contact@zainaxes.com or report content to report@zainaxes.com.',
   },
   '/download': {
-    title: 'Download Lawaih — Android, iOS, Windows, macOS & Linux',
+    title: 'Download Taffarus — Android, iOS, Windows, macOS & Linux',
     description:
-      'Download Lawaih native desktop and mobile apps for Android, iPhone, iPadOS, Windows, macOS, and Linux.',
+      'Download Taffarus native desktop and mobile apps for Android, iPhone, iPadOS, Windows, macOS, and Linux.',
   },
   '/import': {
-    title: 'Import from Spotify & YouTube · Lawaih',
+    title: 'Import from Spotify & YouTube · Taffarus',
     description:
-      'Migrate your playlists and favorite Sunni Qaris, scholars, and Naat Khawans into Lawaih in 15 seconds — no login required.',
+      'Migrate your playlists and favorite Sunni Qaris, scholars, and Naat Khawans into Taffarus in 15 seconds — no login required.',
   },
   '/lamhat': {
-    title: 'Lamhat — Reflection Clips · Lawaih',
-    description: 'Short emotional Quran recitation and scholarly reflection clips on Lawaih.',
+    title: 'Lamhat — Reflection Clips · Taffarus',
+    description: 'Short emotional Quran recitation and scholarly reflection clips on Taffarus.',
   },
   '/blend': {
-    title: 'Lawaih Blend — Shared Spiritual Taste Mix',
-    description: 'Fuse your favorite Sunni Qaris, scholars, and Naat Khawans into a shared Lawaih Blend.',
+    title: 'Taffarus Blend — Shared Spiritual Taste Mix',
+    description: 'Fuse your favorite Sunni Qaris, scholars, and Naat Khawans into a shared Taffarus Blend.',
   },
   '/halqah': {
-    title: 'Lawaih Halqah — Live Synced Listening Room',
-    description: 'Join a live synchronized Quran, Bayan, or Naat listening circle on Lawaih.',
+    title: 'Taffarus Halqah — Live Synced Listening Room',
+    description: 'Join a live synchronized Quran, Bayan, or Naat listening circle on Taffarus.',
   },
   '/recap': {
-    title: 'Lawaih Reflection Recap',
-    description: 'Explore your listening journey across Quran Tilawat, Bayans, and Naats on Lawaih.',
+    title: 'Taffarus Reflection Recap',
+    description: 'Explore your listening journey across Quran Tilawat, Bayans, and Naats on Taffarus.',
   },
   '/studio': {
-    title: 'Lawaih Creator Studio',
-    description: 'Analytics and clip publishing for verified Ahl-us-Sunnah scholars on Lawaih.',
+    title: 'Taffarus Creator Studio',
+    description: 'Analytics and clip publishing for verified Ahl-us-Sunnah scholars on Taffarus.',
   },
   '/creator-guidelines': {
-    title: 'Creator & Submission Guidelines · Lawaih',
+    title: 'Creator & Submission Guidelines · Taffarus',
     description:
-      'Accepted audio and PDF formats, Ahl-us-Sunnah verification standards, metadata rules, and copyright guidelines for Lawaih Creators.',
+      'Accepted audio and PDF formats, Ahl-us-Sunnah verification standards, metadata rules, and copyright guidelines for Taffarus Creators.',
   },
 };
 
@@ -297,8 +297,8 @@ function buildSecurityHeaders(allowFrameEmbed = false) {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
-    "media-src 'self' blob: https://lawaihmedia.zainaxes.com https:",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.quran.com https://api.alquran.cloud https://cdn.jsdelivr.net https://everyayah.com https://verses.quran.com https://lawaihmedia.zainaxes.com https://challenges.cloudflare.com https://archive.org https://*.archive.org https://lawaih.zainaxes.com https://creator.lawaih.zainaxes.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.google.com https://geocoding-api.open-meteo.com https://nominatim.openstreetmap.org",
+    "media-src 'self' blob: https://media.taffarus.com https://lawaihmedia.zainaxes.com https:",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.quran.com https://api.alquran.cloud https://cdn.jsdelivr.net https://everyayah.com https://verses.quran.com https://media.taffarus.com https://lawaihmedia.zainaxes.com https://challenges.cloudflare.com https://archive.org https://*.archive.org https://taffarus.com https://creator.taffarus.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.google.com https://geocoding-api.open-meteo.com https://nominatim.openstreetmap.org",
     "worker-src 'self' blob:",
     "frame-src 'self' https://challenges.cloudflare.com",
     allowFrameEmbed ? 'frame-ancestors *' : "frame-ancestors 'self'",
@@ -362,7 +362,7 @@ function resolvePageMeta(hostname, normPath) {
   const isCreators = hostname.startsWith('creator.') || hostname.startsWith('creators.');
 
   if (isCreators) {
-    const origin = 'https://creator.lawaih.zainaxes.com';
+    const origin = 'https://creator.taffarus.com';
     const pub = CREATOR_PUBLIC_META[normPath];
     if (pub) {
       const canonical = `${origin}${normPath === '/' ? '/' : normPath}`;
@@ -370,15 +370,15 @@ function resolvePageMeta(hostname, normPath) {
         {
           '@context': 'https://schema.org',
           '@type': 'Organization',
-          name: 'Lawaih for Creators',
+          name: 'Taffarus for Creators',
           url: origin,
-          logo: 'https://lawaih.zainaxes.com/pwa-512x512.png',
-          sameAs: ['https://lawaih.zainaxes.com', 'https://zainaxes.com'],
+          logo: 'https://taffarus.com/pwa-512x512.png',
+          sameAs: ['https://taffarus.com', 'https://zainaxes.com'],
         },
         {
           '@context': 'https://schema.org',
           '@type': 'WebSite',
-          name: 'Lawaih for Creators',
+          name: 'Taffarus for Creators',
           url: origin,
         },
         {
@@ -398,7 +398,7 @@ function resolvePageMeta(hostname, normPath) {
         description: pub.description,
         canonical,
         noindex: false,
-        ogImage: 'https://creator.lawaih.zainaxes.com/assets/og-lawaih.png',
+        ogImage: 'https://creator.taffarus.com/assets/og-taffarus.png',
         jsonLd,
       };
     }
@@ -406,32 +406,32 @@ function resolvePageMeta(hostname, normPath) {
     if (CREATOR_APP_PREFIXES.some((p) => normPath === p || normPath.startsWith(`${p}/`))) {
       return {
         status: 200,
-        title: 'Creator Studio · Lawaih for Creators',
-        description: 'Manage your Lawaih scholar profile, audio recordings, and Islamic Books uploads.',
+        title: 'Creator Studio · Taffarus for Creators',
+        description: 'Manage your Taffarus scholar profile, audio recordings, and Islamic Books uploads.',
         canonical: null,
         noindex: true,
-        ogImage: 'https://creator.lawaih.zainaxes.com/assets/og-lawaih.png',
+        ogImage: 'https://creator.taffarus.com/assets/og-taffarus.png',
         jsonLd: null,
       };
     }
 
     return {
       status: 404,
-      title: 'Page Not Found · Lawaih for Creators',
-      description: 'The requested page could not be found on Lawaih for Creators.',
+      title: 'Page Not Found · Taffarus for Creators',
+      description: 'The requested page could not be found on Taffarus for Creators.',
       canonical: null,
       noindex: true,
-      ogImage: 'https://lawaih.zainaxes.com/og-image.png',
+      ogImage: 'https://taffarus.com/og-image.png',
       jsonLd: null,
     };
   }
 
-  const origin = 'https://lawaih.zainaxes.com';
+  const origin = 'https://taffarus.com';
   if (!isKnownMainPath(normPath)) {
     return {
       status: 404,
-      title: 'Page Not Found · Lawaih',
-      description: 'This page could not be found on Lawaih.',
+      title: 'Page Not Found · Taffarus',
+      description: 'This page could not be found on Taffarus.',
       canonical: null,
       noindex: true,
       ogImage: `${origin}/og-image.png`,
@@ -466,12 +466,12 @@ function resolvePageMeta(hostname, normPath) {
   const title = staticMeta
     ? staticMeta.title
     : normPath.startsWith('/book/')
-    ? 'Book Reader · Lawaih Books'
+    ? 'Book Reader · Taffarus Books'
     : normPath.startsWith('/scholar/')
-    ? 'Scholar Profile · Lawaih'
+    ? 'Scholar Profile · Taffarus'
     : normPath.startsWith('/track/')
-    ? 'Audio Recording · Lawaih'
-    : 'Lawaih — Ahl-us-Sunnah Audio, Quran & Books';
+    ? 'Audio Recording · Taffarus'
+    : 'Taffarus — Ahl-us-Sunnah Audio, Quran & Books';
   const description = staticMeta
     ? staticMeta.description
     : "Free, zero-ads Ahl-us-Sunnah wal-Jama'ah Islamic Audio, Quran Tilawat, Bayans, Naats, and Islamic Books.";
@@ -522,7 +522,7 @@ function pickValidSeoImage(url, fallbackUrl) {
   const s = cleanSeoText(url);
   if (!s) return fallbackUrl;
   if (s.startsWith('https://') || s.startsWith('http://')) return s;
-  if (s.startsWith('/')) return `https://lawaih.zainaxes.com${s}`;
+  if (s.startsWith('/')) return `https://taffarus.com${s}`;
   return fallbackUrl;
 }
 
@@ -580,8 +580,8 @@ async function resolveDynamicEntityMeta(env, normPath, origin, ctx) {
     if (!rawId) {
       return {
         status: 404,
-        title: 'Book Not Found · Lawaih',
-        description: 'The requested book could not be found on Lawaih.',
+        title: 'Book Not Found · Taffarus',
+        description: 'The requested book could not be found on Taffarus.',
         canonical: null,
         noindex: true,
         ogType: 'website',
@@ -597,8 +597,8 @@ async function resolveDynamicEntityMeta(env, normPath, origin, ctx) {
     if (ok && rows.length === 0) {
       return {
         status: 404,
-        title: 'Book Not Found · Lawaih',
-        description: 'The requested book could not be found on Lawaih.',
+        title: 'Book Not Found · Taffarus',
+        description: 'The requested book could not be found on Taffarus.',
         canonical: null,
         noindex: true,
         ogType: 'website',
@@ -615,11 +615,11 @@ async function resolveDynamicEntityMeta(env, normPath, origin, ctx) {
       const ogImage = pickValidSeoImage(b.cover_url, defaultOgImage);
       const canonical = `${origin}/book/${encodeURIComponent(b.id)}`;
       const description = truncateSeo(
-        `Read or download ${bookTitle} by ${authorName} (${language}, ${category}) free and ad-free on Lawaih.`
+        `Read or download ${bookTitle} by ${authorName} (${language}, ${category}) free and ad-free on Taffarus.`
       );
       resolved = {
         status: 200,
-        title: `${bookTitle} by ${authorName} · Lawaih Books`,
+        title: `${bookTitle} by ${authorName} · Taffarus Books`,
         description,
         canonical,
         noindex: false,
@@ -644,8 +644,8 @@ async function resolveDynamicEntityMeta(env, normPath, origin, ctx) {
     if (!rawSlug) {
       return {
         status: 404,
-        title: 'Scholar Not Found · Lawaih',
-        description: 'The requested scholar could not be found on Lawaih.',
+        title: 'Scholar Not Found · Taffarus',
+        description: 'The requested scholar could not be found on Taffarus.',
         canonical: null,
         noindex: true,
         ogType: 'website',
@@ -675,8 +675,8 @@ async function resolveDynamicEntityMeta(env, normPath, origin, ctx) {
     if (res.ok && res.rows.length === 0) {
       return {
         status: 404,
-        title: 'Scholar Not Found · Lawaih',
-        description: 'The requested scholar could not be found on Lawaih.',
+        title: 'Scholar Not Found · Taffarus',
+        description: 'The requested scholar could not be found on Taffarus.',
         canonical: null,
         noindex: true,
         ogType: 'website',
@@ -693,10 +693,10 @@ async function resolveDynamicEntityMeta(env, normPath, origin, ctx) {
       const bioSnippet = truncateSeo(s.bio, 158);
       const description =
         bioSnippet ||
-        `Listen to authentic Quran recitations, bayans, and naats by ${name} free and ad-free on Lawaih.`;
+        `Listen to authentic Quran recitations, bayans, and naats by ${name} free and ad-free on Taffarus.`;
       resolved = {
         status: 200,
-        title: `${name} — Recitations, Bayans & Naats · Lawaih`,
+        title: `${name} — Recitations, Bayans & Naats · Taffarus`,
         description,
         canonical,
         noindex: false,
@@ -720,10 +720,10 @@ async function resolveDynamicEntityMeta(env, normPath, origin, ctx) {
     if (!rawId || !UUID_REGEX.test(rawId)) {
       return {
         status: isClipRoute ? 200 : 404,
-        title: isClipRoute ? 'Clips — Short Islamic Reflections · Lawaih' : 'Recording Not Found · Lawaih',
+        title: isClipRoute ? 'Clips — Short Islamic Reflections · Taffarus' : 'Recording Not Found · Taffarus',
         description: isClipRoute
-          ? 'Discover short Quran Tilawat, Naat, and scholarly reflection clips on Lawaih.'
-          : 'The requested audio recording could not be found on Lawaih.',
+          ? 'Discover short Quran Tilawat, Naat, and scholarly reflection clips on Taffarus.'
+          : 'The requested audio recording could not be found on Taffarus.',
         canonical: isClipRoute ? `${origin}/clips` : null,
         noindex: !isClipRoute,
         ogType: 'website',
@@ -744,10 +744,10 @@ async function resolveDynamicEntityMeta(env, normPath, origin, ctx) {
     if (ok && rows.length === 0) {
       return {
         status: isClipRoute ? 200 : 404,
-        title: isClipRoute ? 'Clips — Short Islamic Reflections · Lawaih' : 'Recording Not Found · Lawaih',
+        title: isClipRoute ? 'Clips — Short Islamic Reflections · Taffarus' : 'Recording Not Found · Taffarus',
         description: isClipRoute
-          ? 'Discover short Quran Tilawat, Naat, and scholarly reflection clips on Lawaih.'
-          : 'The requested audio recording could not be found on Lawaih.',
+          ? 'Discover short Quran Tilawat, Naat, and scholarly reflection clips on Taffarus.'
+          : 'The requested audio recording could not be found on Taffarus.',
         canonical: isClipRoute ? `${origin}/clips` : null,
         noindex: !isClipRoute,
         ogType: 'website',
@@ -764,13 +764,13 @@ async function resolveDynamicEntityMeta(env, normPath, origin, ctx) {
       const isNativeVideo = t.clip_source === 'native_clip' || t.media_type === 'video';
       const description = truncateSeo(
         isClipRoute
-          ? `Watch & listen to ${trackTitle} by ${scholarName} on Lawaih Clips — free and ad-free.`
-          : `Listen to ${trackTitle} by ${scholarName} free and ad-free on Lawaih.`
+          ? `Watch & listen to ${trackTitle} by ${scholarName} on Taffarus Clips — free and ad-free.`
+          : `Listen to ${trackTitle} by ${scholarName} free and ad-free on Taffarus.`
       );
       const isoDuration = formatIsoDuration(t.duration_sec);
       resolved = {
         status: 200,
-        title: isClipRoute ? `${trackTitle} — ${scholarName} · Lawaih Clips` : `${trackTitle} — ${scholarName} · Lawaih`,
+        title: isClipRoute ? `${trackTitle} — ${scholarName} · Taffarus Clips` : `${trackTitle} — ${scholarName} · Taffarus`,
         description,
         canonical,
         noindex: false,
@@ -813,7 +813,7 @@ function injectMeta(html, meta) {
 
 function rewriteWithHtmlRewriter(response, meta, status, headers) {
   const isNoindex = Boolean(meta.noindex || status === 404);
-  const ogImage = meta.ogImage || meta.image || 'https://lawaih.zainaxes.com/og-image.png';
+  const ogImage = meta.ogImage || meta.image || 'https://taffarus.com/og-image.png';
   const extraTags = [];
   if (!isNoindex && meta.canonical) {
     extraTags.push(`<link rel="canonical" href="${escHtml(meta.canonical)}" />`);
@@ -943,7 +943,7 @@ function buildMarketingNotFoundResponse(method) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>404 — Page Not Found | Lawaih</title>
+  <title>404 — Page Not Found | Taffarus</title>
   <meta name="robots" content="noindex, follow" />
   <meta name="theme-color" content="#162424" />
   <link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg" />
@@ -954,11 +954,11 @@ function buildMarketingNotFoundResponse(method) {
     <div class="container container--narrow">
       <p class="eyebrow">HTTP 404</p>
       <h1 class="page-hero__title">Page not found</h1>
-      <p class="page-hero__lead" style="margin-bottom: 28px;">The page you requested does not exist on Lawaih. Visit the homepage, open the ad-free Web Player, or sign in to Creator Studio.</p>
+      <p class="page-hero__lead" style="margin-bottom: 28px;">The page you requested does not exist on Taffarus. Visit the homepage, open the ad-free Web Player, or sign in to Creator Studio.</p>
       <div class="hero__actions">
-        <a class="btn btn--primary" href="https://creator.lawaih.zainaxes.com/">Back to Home</a>
-        <a class="btn btn--secondary" href="https://lawaih.zainaxes.com/">Open Web Player</a>
-        <a class="btn btn--ghost" href="https://creator.lawaih.zainaxes.com/dashboard">Creator Studio</a>
+        <a class="btn btn--primary" href="https://creator.taffarus.com/">Back to Home</a>
+        <a class="btn btn--secondary" href="https://taffarus.com/">Open Web Player</a>
+        <a class="btn btn--ghost" href="https://creator.taffarus.com/dashboard">Creator Studio</a>
       </div>
     </div>
   </main>
@@ -974,22 +974,22 @@ function buildMarketingNotFoundResponse(method) {
 }
 
 const CREATOR_EXACT_REDIRECTS = new Map([
-  ['/privacy', 'https://lawaih.zainaxes.com/privacy'],
-  ['/privacy-policy', 'https://lawaih.zainaxes.com/privacy'],
-  ['/terms', 'https://lawaih.zainaxes.com/terms'],
-  ['/terms-and-conditions', 'https://lawaih.zainaxes.com/terms'],
-  ['/dmca', 'https://lawaih.zainaxes.com/dmca'],
-  ['/copyright', 'https://lawaih.zainaxes.com/dmca'],
-  ['/license', 'https://lawaih.zainaxes.com/dmca'],
-  ['/events', 'https://creator.lawaih.zainaxes.com/marketing/events/'],
-  ['/events/index.html', 'https://creator.lawaih.zainaxes.com/marketing/events/'],
-  ['/listen', 'https://creator.lawaih.zainaxes.com/marketing/events/'],
-  ['/about-us', 'https://creator.lawaih.zainaxes.com/marketing/about-us/'],
-  ['/about-us/index.html', 'https://creator.lawaih.zainaxes.com/marketing/about-us/'],
-  ['/legal-notice', 'https://creator.lawaih.zainaxes.com/marketing/legal-notice/'],
-  ['/legal-notice/index.html', 'https://creator.lawaih.zainaxes.com/marketing/legal-notice/'],
-  ['/index.html', 'https://creator.lawaih.zainaxes.com/'],
-  ['/marketing', 'https://creator.lawaih.zainaxes.com/'],
+  ['/privacy', 'https://taffarus.com/privacy'],
+  ['/privacy-policy', 'https://taffarus.com/privacy'],
+  ['/terms', 'https://taffarus.com/terms'],
+  ['/terms-and-conditions', 'https://taffarus.com/terms'],
+  ['/dmca', 'https://taffarus.com/dmca'],
+  ['/copyright', 'https://taffarus.com/dmca'],
+  ['/license', 'https://taffarus.com/dmca'],
+  ['/events', 'https://creator.taffarus.com/marketing/events/'],
+  ['/events/index.html', 'https://creator.taffarus.com/marketing/events/'],
+  ['/listen', 'https://creator.taffarus.com/marketing/events/'],
+  ['/about-us', 'https://creator.taffarus.com/marketing/about-us/'],
+  ['/about-us/index.html', 'https://creator.taffarus.com/marketing/about-us/'],
+  ['/legal-notice', 'https://creator.taffarus.com/marketing/legal-notice/'],
+  ['/legal-notice/index.html', 'https://creator.taffarus.com/marketing/legal-notice/'],
+  ['/index.html', 'https://creator.taffarus.com/'],
+  ['/marketing', 'https://creator.taffarus.com/'],
 ]);
 
 const VALID_MARKETING_PAGES = new Set([
@@ -1002,11 +1002,11 @@ export async function onRequest(context) {
   const { request, next, env } = context;
   const url = new URL(request.url);
   const hostname = url.hostname.toLowerCase();
-  const isCreatorHost = hostname === 'creator.lawaih.zainaxes.com';
+  const isCreatorHost = hostname === 'creator.taffarus.com';
 
-  // 0. Redirect legacy creators.lawaih.zainaxes.com -> creator.lawaih.zainaxes.com
-  if (hostname === 'creators.lawaih.zainaxes.com') {
-    return Response.redirect(`https://creator.lawaih.zainaxes.com${url.pathname}${url.search}`, 301);
+  // 0. Redirect legacy creators.taffarus.com -> creator.taffarus.com
+  if (hostname === 'creators.taffarus.com') {
+    return Response.redirect(`https://creator.taffarus.com${url.pathname}${url.search}`, 301);
   }
 
   // 0b. Marketing site helper endpoints
@@ -1047,10 +1047,10 @@ export async function onRequest(context) {
 
   // 0d. Permanent 301 redirect for legacy /marketing/listen -> /marketing/events/
   if (normPath === '/marketing/listen') {
-    return Response.redirect(`https://creator.lawaih.zainaxes.com/marketing/events/${url.search}`, 301);
+    return Response.redirect(`https://creator.taffarus.com/marketing/events/${url.search}`, 301);
   }
 
-  // 0e. Creator marketing canonical redirects & static serving on creator.lawaih.zainaxes.com
+  // 0e. Creator marketing canonical redirects & static serving on creator.taffarus.com
   // Never intercept OAuth callbacks (?code=... or ?error=...)
   if (
     isCreatorHost &&
@@ -1088,19 +1088,19 @@ export async function onRequest(context) {
   // 0f. Validate all /marketing/* routes strictly (valid pages, clean assets, or real HTTP 404)
   if (url.pathname === '/marketing' || url.pathname === '/marketing/' || url.pathname.startsWith('/marketing/')) {
     if (url.pathname === '/marketing/events/index.html') {
-      return Response.redirect(`https://creator.lawaih.zainaxes.com/marketing/events/${url.search}`, 301);
+      return Response.redirect(`https://creator.taffarus.com/marketing/events/${url.search}`, 301);
     }
     if (url.pathname === '/marketing/about-us/index.html') {
-      return Response.redirect(`https://creator.lawaih.zainaxes.com/marketing/about-us/${url.search}`, 301);
+      return Response.redirect(`https://creator.taffarus.com/marketing/about-us/${url.search}`, 301);
     }
     if (url.pathname === '/marketing/legal-notice/index.html') {
-      return Response.redirect(`https://creator.lawaih.zainaxes.com/marketing/legal-notice/${url.search}`, 301);
+      return Response.redirect(`https://creator.taffarus.com/marketing/legal-notice/${url.search}`, 301);
     }
     if (url.pathname === '/marketing/events' || url.pathname === '/marketing/about-us' || url.pathname === '/marketing/legal-notice') {
-      return Response.redirect(`https://creator.lawaih.zainaxes.com${url.pathname}/${url.search}`, 301);
+      return Response.redirect(`https://creator.taffarus.com${url.pathname}/${url.search}`, 301);
     }
     if (url.pathname === '/marketing' || url.pathname === '/marketing/' || url.pathname === '/marketing/index.html') {
-      return Response.redirect('https://creator.lawaih.zainaxes.com/', 301);
+      return Response.redirect('https://creator.taffarus.com/', 301);
     }
     if (VALID_MARKETING_PAGES.has(url.pathname)) {
       const res = await next();
@@ -1249,7 +1249,7 @@ export async function onRequest(context) {
       const entityMeta = await resolveDynamicEntityMeta(
         env,
         normPath,
-        'https://lawaih.zainaxes.com',
+        'https://taffarus.com',
         context
       );
       if (entityMeta) {

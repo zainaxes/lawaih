@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 1
+ * Taffarus Internationalization & Script Isolation Engine — Phase 1
  * Decoupled Dual-Language Store & React Context
  * (`src/modules/language/store/languageStore.tsx`)
  *

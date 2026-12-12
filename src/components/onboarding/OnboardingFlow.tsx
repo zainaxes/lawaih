@@ -134,7 +134,7 @@ const OnboardingScholarAvatar: React.FC<{
   );
 };
 
-const API_BASE = Platform.OS === 'web' ? '' : 'https://lawaih.zainaxes.com';
+const API_BASE = Platform.OS === 'web' ? '' : 'https://taffarus.com';
 
 const ONBOARDING_INTENTS = [
   { id: 'quran', label: 'Quran', icon: 'book-outline' },
@@ -582,7 +582,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
               <View style={nativeStyles.screen1Footer}>
                 <View style={nativeStyles.centerBlock}>
                   <LawaihMarkSvg size={44} />
-                  <Text style={nativeStyles.h1Center}>Sacred knowledge. Free on Lawaih.</Text>
+                  <Text style={nativeStyles.h1Center}>Sacred knowledge. Free on Taffarus.</Text>
                   <Text style={nativeStyles.bodyCenter}>Zero ads. No sign-up required.</Text>
                 </View>
                 <TouchableOpacity
@@ -946,7 +946,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                 gap: 14,
               }}
             >
-              {/* Crisp 44x44 Lawaih brand mark */}
+              {/* Crisp 44x44 Taffarus brand mark */}
               <div
                 style={{
                   width: 44,
@@ -971,7 +971,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                   maxWidth: 320,
                 }}
               >
-                Sacred knowledge. Free on Lawaih.
+                Sacred knowledge. Free on Taffarus.
               </h2>
 
               <p
@@ -1504,7 +1504,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
                   letterSpacing: '0.02em',
                 }}
               >
-                What brings you to Lawaih today?
+                What brings you to Taffarus today?
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {ONBOARDING_INTENTS.map((intent) => {
@@ -2002,7 +2002,7 @@ export const OnboardingFlow: React.FC<Props> = ({ onNavigate }) => {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Lawaih Onboarding"
+      aria-label="Taffarus Onboarding"
       style={{
         position: 'fixed',
         inset: 0,

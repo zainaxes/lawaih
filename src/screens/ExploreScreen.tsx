@@ -584,7 +584,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
               }}
             >
               <h2 style={{ margin: 0, color: LAWAIH_TOKENS.textPrimary, fontSize: 20, fontWeight: 800 }}>
-                Trending on Lawaih
+                Trending on Taffarus
               </h2>
               <button
                 type="button"
@@ -1258,7 +1258,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
                             textOverflow: 'ellipsis',
                           }}
                         >
-                          {t.reciter?.name || 'Lawaih'}
+                          {t.reciter?.name || 'Taffarus'}
                           {t.category?.name ? ` · ${t.category.name}` : ''}
                         </div>
                       </div>

@@ -1600,8 +1600,8 @@ class MediaEngine {
       try {
         player.setActiveForLockScreen(true, {
           title: track.title,
-          artist: track.reciter?.name || 'Lawaih',
-          albumTitle: track.album_or_collection || 'Lawaih',
+          artist: track.reciter?.name || 'Taffarus',
+          albumTitle: track.album_or_collection || 'Taffarus',
           artworkUrl: track.cover_url || undefined,
         });
       } catch {

@@ -73,7 +73,7 @@ export const DriveModeOverlay: React.FC<DriveModeOverlayProps> = ({ visible, onC
       (track as unknown as { scholar_name?: string })?.scholar_name ||
       (track as unknown as { artist?: string })?.artist ||
       track.category?.name ||
-      'Lawaih'
+      'Taffarus'
     : 'Select a recitation or lecture';
 
   const canSeek = Boolean(track && !isLive && durMs > 0);

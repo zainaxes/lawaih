@@ -9,31 +9,31 @@ interface AboutPageProps {
 }
 
 const CANONICAL_ENTITY_DESCRIPTION =
-  'Lawaih is an Islamic knowledge and media platform founded in 2026 by Zain Ul Abidin under ZainAxes, headquartered in Layyah, Pakistan. Built to serve as a single reliable reference for Muslims worldwide, Lawaih brings together authentic Islamic audio, Quran, books, and scholarly media in one ad-free place.';
+  'Taffarus is an Islamic knowledge and media platform founded in 2026 by Zain Ul Abidin under ZainAxes, headquartered in Layyah, Pakistan. Built to serve as a single reliable reference for Muslims worldwide, Taffarus brings together authentic Islamic audio, Quran, books, and scholarly media in one ad-free place.';
 
 const TILAWA_ATTRIBUTION =
   'On-device Quran recitation recognition powered by Tilawa (@tilawa/core, MIT) and Tilawa v2 acoustic models (CC BY 4.0).';
 
 const ENTITY_FACTS = [
-  { label: 'Entity Name', value: 'Lawaih' },
+  { label: 'Entity Name', value: 'Taffarus' },
   { label: 'Founded', value: '2026' },
   { label: 'Founder', value: 'Zain Ul Abidin' },
   { label: 'Parent Organization', value: 'ZainAxes (zainaxes.com)' },
   { label: 'Headquarters', value: 'Layyah, Punjab, Pakistan' },
   { label: 'Platforms', value: 'Web, Android, iOS' },
-  { label: 'Official Website', value: 'https://lawaih.zainaxes.com' },
+  { label: 'Official Website', value: 'https://taffarus.com' },
 ];
 
 const HUB_LINKS = [
-  { label: 'Lawaih Web Player', path: '/', icon: 'play-circle-outline' as const },
+  { label: 'Taffarus Web Player', path: '/', icon: 'play-circle-outline' as const },
   { label: 'Quran Recitations', path: '/quran', icon: 'book-outline' as const },
   { label: 'Bayans & Lectures', path: '/bayans', icon: 'mic-outline' as const },
   { label: 'Naats & Nasheeds', path: '/naats', icon: 'musical-notes-outline' as const },
   { label: 'Islamic Books', path: '/books', icon: 'library-outline' as const },
-  { label: 'Download Lawaih App', path: '/download', icon: 'download-outline' as const },
+  { label: 'Download Taffarus App', path: '/download', icon: 'download-outline' as const },
   {
-    label: 'Lawaih for Creators',
-    path: 'https://creator.lawaih.zainaxes.com/',
+    label: 'Taffarus for Creators',
+    path: 'https://creator.taffarus.com/',
     icon: 'cloud-upload-outline' as const,
     external: true,
   },
@@ -50,7 +50,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
         contentContainerStyle={{ padding: 20, paddingBottom: 140, gap: 16 }}
       >
         <Text style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 26, fontWeight: '800' }}>
-          About Lawaih
+          About Taffarus
         </Text>
         <Text style={{ color: LAWAIH_TOKENS.textSubdued, fontSize: 14, lineHeight: 22 }}>
           {CANONICAL_ENTITY_DESCRIPTION}
@@ -154,7 +154,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
               letterSpacing: -0.8,
             }}
           >
-            About Lawaih
+            About Taffarus
           </h1>
           <p
             style={{
@@ -169,7 +169,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
         </header>
 
         <section
-          aria-label="Lawaih Key Facts"
+          aria-label="Taffarus Key Facts"
           style={{
             backgroundColor: LAWAIH_TOKENS.bgCanvas,
             border: `1px solid ${LAWAIH_TOKENS.borderSubtle}`,
@@ -231,7 +231,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
               fontWeight: 700,
             }}
           >
-            Explore Lawaih Hubs
+            Explore Taffarus Hubs
           </h2>
           <div
             style={{

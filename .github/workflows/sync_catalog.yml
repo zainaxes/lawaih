@@ -1,4 +1,4 @@
-name: Verify Lawaih Public Audio Catalog
+name: Verify Taffarus Public Audio Catalog
 
 on:
   schedule:

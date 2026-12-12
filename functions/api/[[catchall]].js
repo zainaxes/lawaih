@@ -1,12 +1,11 @@
 /**
  * Cloudflare Pages Catch-All for /api/* paths not handled by dedicated Pages Functions.
  * - Forwards Worker-backed API routes (/api/explore/*, /api/playlists*, /api/releases/*,
- *   /api/mix/*, /api/reports, /api/v1/*) to the deployed Lawaih Worker.
+ *   /api/mix/*, /api/reports, /api/v1/*) to the deployed Taffarus Worker.
  * - Returns HTTP 404 application/json for all other unmatched /api/* routes.
  */
 import { handleCorsPreflight, withCors } from '../_cors.js';
-
-const WORKER_ORIGIN = 'https://lawaih.help-zyd.workers.dev';
+import { getDomainConfig } from '../../shared/domains.js';
 
 const WORKER_API_PREFIXES = [
   '/api/explore',
@@ -82,15 +81,16 @@ function shouldProxyToWorker(pathname) {
   );
 }
 
-export async function onRequest({ request }) {
+export async function onRequest({ request, env }) {
   if (request.method === 'OPTIONS') {
     return handleCorsPreflight(request);
   }
 
   const incomingUrl = new URL(request.url);
+  const { workerOrigin } = getDomainConfig(env);
 
   if (shouldProxyToWorker(incomingUrl.pathname)) {
-    const upstreamUrl = `${WORKER_ORIGIN}${incomingUrl.pathname}${incomingUrl.search}`;
+    const upstreamUrl = `${workerOrigin}${incomingUrl.pathname}${incomingUrl.search}`;
     const upstreamHeaders = new Headers();
     for (const [key, value] of request.headers.entries()) {
       if (!HOP_BY_HOP_REQUEST_HEADERS.has(key.toLowerCase())) {

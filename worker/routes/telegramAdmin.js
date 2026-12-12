@@ -1,5 +1,5 @@
 /**
- * Lawaih Prompt 2 — Optional Solo-Founder Telegram Alert & 1-Tap Moderation Webhook
+ * Taffarus Prompt 2 — Optional Solo-Founder Telegram Alert & 1-Tap Moderation Webhook
  *
  * Activated only when `TELEGRAM_BOT_TOKEN` and `TELEGRAM_ADMIN_CHAT_ID` are set on the Worker.
  */
@@ -12,7 +12,7 @@ export async function sendTelegramModerationAlert(env, track, latestReason) {
   if (!botToken || !chatId || !track?.id) return;
 
   const text = [
-    'Lawaih Auto-Hide Alert (3+ Reports)',
+    'Taffarus Auto-Hide Alert (3+ Reports)',
     `Title: ${String(track.title || 'Untitled').slice(0, 140)}`,
     `Category: ${track.category_slug || 'unknown'}`,
     `Latest Reason: ${latestReason || 'community_report'}`,
@@ -131,7 +131,7 @@ export async function handleTelegramWebhook(request, env) {
         method: 'PATCH',
         body: JSON.stringify({
           is_banned: true,
-          ban_reason: 'Suspended by Lawaih admin moderation',
+          ban_reason: 'Suspended by Taffarus admin moderation',
           banned_at: new Date().toISOString(),
         }),
       });

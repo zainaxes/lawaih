@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur Phase 4 — Masail Desk & PDF Deep Viewer Contracts
+ * Taffarus Tadabbur Phase 4 — Masail Desk & PDF Deep Viewer Contracts
  *
  * Mirrors Phase 3 `/api/tadabbur/masail/*` JSON envelopes + pure URL/BBox helpers.
  */

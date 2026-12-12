@@ -54,10 +54,10 @@ function makeMultipartAudioRequest(
   copy.set(bytes);
   form.append('audio', new Blob([copy.buffer], { type: 'audio/wav' }), 'clip.wav');
   form.append('mode', mode);
-  return new Request('https://lawaih.zainaxes.com/api/identify/audio', {
+  return new Request('https://taffarus.com/api/identify/audio', {
     method: 'POST',
     headers: {
-      Origin: 'https://lawaih.zainaxes.com',
+      Origin: 'https://taffarus.com',
       'CF-Connecting-IP': '203.0.113.42',
       ...headers,
     },
@@ -166,7 +166,7 @@ test('Worker Path B Catalog Matcher returns exact lyrics matched_ms, enforces >=
     title: 'Mustafa Jaan-e-Rehmat Pe Lakhon Salam',
     reciter_name: 'Owais Raza Qadri',
     category_slug: 'naat',
-    cover_url: 'https://cdn.lawaih.zainaxes.com/covers/naat-1.webp',
+    cover_url: 'https://cdn.taffarus.com/covers/naat-1.webp',
   };
   const trackB = {
     id: '22222222-2222-4222-8222-222222222222',
@@ -185,7 +185,7 @@ test('Worker Path B Catalog Matcher returns exact lyrics matched_ms, enforces >=
     assert.equal(confident.track.id, trackA.id);
     assert.equal(confident.track.matched_ms, 134000);
     assert.equal(confident.track.category, 'naat');
-    assert.equal(confident.track.cover_url, 'https://cdn.lawaih.zainaxes.com/covers/naat-1.webp');
+    assert.equal(confident.track.cover_url, 'https://cdn.taffarus.com/covers/naat-1.webp');
   }
 
   assert.equal(
@@ -203,7 +203,7 @@ test('Worker Path B Catalog Matcher returns exact lyrics matched_ms, enforces >=
   assert.ok(scoreTrackMetadataMatch('Mustafa Jaan e Rehmat Owais Raza', trackA) >= 0.62);
   assert.equal(sanitizeSafeCoverUrl('javascript:alert(1)'), null);
   assert.equal(sanitizeSafeCoverUrl('http://insecure.example/img.jpg'), null);
-  assert.equal(sanitizeSafeCoverUrl('https://cdn.lawaih.zainaxes.com/img.webp'), 'https://cdn.lawaih.zainaxes.com/img.webp');
+  assert.equal(sanitizeSafeCoverUrl('https://cdn.taffarus.com/img.webp'), 'https://cdn.taffarus.com/img.webp');
   assert.equal(normalizeCatalogCategory('bayan', 'Bayan'), 'bayan');
   assert.equal(normalizeCatalogCategory('nasheed', 'Nasheed'), 'nasheed');
   assert.equal(normalizeCatalogCategory('hamd', 'Naat & Hamd'), 'naat');
@@ -212,24 +212,24 @@ test('Worker Path B Catalog Matcher returns exact lyrics matched_ms, enforces >=
 test('Worker Route enforces 512KB HTTP 413, 15 req/min HTTP 429, CORS allowlist, no_speech guard, and Groq->Workers AI fallback', async () => {
   const realQuranIndex = loadRealQuranIndex();
   const baseEnv: IdentifyWorkerEnv = {
-    TADABBUR_ALLOWED_ORIGINS: 'https://lawaih.zainaxes.com,https://app.lawaih.test',
+    TADABBUR_ALLOWED_ORIGINS: 'https://taffarus.com,https://app.lawaih.test',
   };
 
   const allowedPreflight = await handleIdentifyAudioApi(
-    new Request('https://lawaih.zainaxes.com/api/identify/audio', {
+    new Request('https://taffarus.com/api/identify/audio', {
       method: 'OPTIONS',
-      headers: { Origin: 'https://lawaih.zainaxes.com' },
+      headers: { Origin: 'https://taffarus.com' },
     }),
     baseEnv
   );
   assert.equal(allowedPreflight.status, 204);
   assert.equal(
     allowedPreflight.headers.get('Access-Control-Allow-Origin'),
-    'https://lawaih.zainaxes.com'
+    'https://taffarus.com'
   );
 
   const disallowedPreflight = await handleIdentifyAudioApi(
-    new Request('https://lawaih.zainaxes.com/api/identify/audio', {
+    new Request('https://taffarus.com/api/identify/audio', {
       method: 'OPTIONS',
       headers: { Origin: 'https://evil.attacker.example' },
     }),
@@ -367,7 +367,7 @@ test('Client tier2LawaihMatcher handles AbortController cancellation, lawaih_tra
             title: 'Faslon Ko Takalluf Hai Humse Agar',
             scholar_name: 'Qari Waheed Zafar Qasmi',
             category: 'naat',
-            cover_url: 'https://cdn.lawaih.zainaxes.com/art.webp',
+            cover_url: 'https://cdn.taffarus.com/art.webp',
             matched_ms: 134000,
             confidence: 0.88,
           },

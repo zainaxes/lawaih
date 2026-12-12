@@ -1,8 +1,8 @@
 /**
- * Lawaih Unified Audio Identifier — Worker Path A: Noisy Quran Corpus Matcher
+ * Taffarus Unified Audio Identifier — Worker Path A: Noisy Quran Corpus Matcher
  *
  * Runs a pure TypeScript normalized 3-gram inverted index + Levenshtein sequence matcher
- * over Lawaih's verified 6,236-Ayah corpus (`quran-kanzuliman-all.json`).
+ * over Taffarus's verified 6,236-Ayah corpus (`quran-kanzuliman-all.json`).
  *
  * Non-Negotiable Quran Integrity Law:
  *  - Outputs ONLY integer coordinates `(surah, ayah)` + confidence score.
@@ -216,7 +216,7 @@ export function scoreQuranSequenceMatch(
 }
 
 /**
- * Matches a noisy Arabic Whisper transcript against Lawaih's verified 6,236-Ayah index
+ * Matches a noisy Arabic Whisper transcript against Taffarus's verified 6,236-Ayah index
  * and enforces the Strict Lock Gate (`>= 0.78` confidence, `>= 0.30` runner-up margin).
  */
 export function matchQuranTranscript(

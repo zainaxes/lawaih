@@ -141,7 +141,7 @@ export const LawaihGuideProvider: React.FC<{ children: React.ReactNode }> = ({ c
           const msg =
             err instanceof Error && err.message
               ? err.message
-              : 'Unable to reach Lawaih Guide. Please try again.';
+              : 'Unable to reach Taffarus Guide. Please try again.';
           setError(msg);
           setMessages((prev) =>
             prev.map((m) =>

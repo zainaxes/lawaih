@@ -108,7 +108,7 @@ export const FloatingGuideChat: React.FC<FloatingGuideChatProps> = ({
       {isFloatingOpen ? (
         <section
           data-testid="floating-guide-panel"
-          aria-label="Lawaih Guide Chat"
+          aria-label="Taffarus Guide Chat"
           style={{
             pointerEvents: 'auto',
             width: isMobile ? 'min(360px, calc(100vw - 24px))' : 'min(372px, calc(100vw - 40px))',
@@ -145,7 +145,7 @@ export const FloatingGuideChat: React.FC<FloatingGuideChatProps> = ({
                 }}
               />
               <span style={{ fontSize: 13.5, fontWeight: 600, color: palette.text, letterSpacing: '-0.01em' }}>
-                Lawaih Guide
+                Taffarus Guide
               </span>
             </div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
@@ -168,7 +168,7 @@ export const FloatingGuideChat: React.FC<FloatingGuideChatProps> = ({
               <button
                 type="button"
                 data-testid="floating-guide-close"
-                aria-label="Close Lawaih Guide"
+                aria-label="Close Taffarus Guide"
                 onClick={() => setFloatingOpen(false)}
                 style={{
                   background: 'transparent',
@@ -342,7 +342,7 @@ export const FloatingGuideChat: React.FC<FloatingGuideChatProps> = ({
                     void handleSend();
                   }
                 }}
-                placeholder="Ask Lawaih Guide…"
+                placeholder="Ask Taffarus Guide…"
                 style={{
                   flex: 1,
                   height: 36,
@@ -416,7 +416,7 @@ export const FloatingGuideChat: React.FC<FloatingGuideChatProps> = ({
           type="button"
           data-testid="floating-guide-launcher"
           aria-expanded={isFloatingOpen}
-          aria-label="Open Lawaih Guide"
+          aria-label="Open Taffarus Guide"
           onClick={toggleFloatingOpen}
           style={{
             pointerEvents: 'auto',

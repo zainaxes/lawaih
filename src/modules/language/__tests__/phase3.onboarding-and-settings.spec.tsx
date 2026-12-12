@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 3 Test Suite
+ * Taffarus Internationalization & Script Isolation Engine — Phase 3 Test Suite
  * (`src/modules/language/__tests__/phase3.onboarding-and-settings.spec.tsx`)
  *
  * Covers:
@@ -160,14 +160,14 @@ test('1. LanguageOnboardingGate blocks children until Continue, commits independ
       initialDraftAppLanguage: 'en',
       initialDraftContentLanguage: 'ur',
       onComplete: (sel) => completedPayloads.push(sel),
-      children: React.createElement('main', { 'data-testid': 'app-root' }, 'Lawaih Home'),
+      children: React.createElement('main', { 'data-testid': 'app-root' }, 'Taffarus Home'),
     })
   );
 
   // Onboarding gate is visible; child app is NOT mounted yet
   assert.ok(beforeHtml.includes('data-testid="language-onboarding-gate"'));
   assert.ok(!beforeHtml.includes('data-testid="app-root"'));
-  assert.ok(!beforeHtml.includes('Lawaih Home'));
+  assert.ok(!beforeHtml.includes('Taffarus Home'));
 
   // Click the primary Deep Ceramic Teal Continue button
   const continueBtn = findByTestId(tree, 'onboarding-continue-btn');
@@ -195,10 +195,10 @@ test('1. LanguageOnboardingGate blocks children until Continue, commits independ
   // Re-rendering the gate now bypasses onboarding and renders children directly
   const { html: afterHtml } = renderWithLanguageStore(store, () =>
     LanguageOnboardingGate({
-      children: React.createElement('main', { 'data-testid': 'app-root' }, 'Lawaih Home'),
+      children: React.createElement('main', { 'data-testid': 'app-root' }, 'Taffarus Home'),
     })
   );
-  assert.equal(afterHtml, '<main data-testid="app-root">Lawaih Home</main>');
+  assert.equal(afterHtml, '<main data-testid="app-root">Taffarus Home</main>');
 });
 
 // ---------------------------------------------------------------------------

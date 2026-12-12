@@ -38,7 +38,13 @@ index_name = "tadabbur-hadith-vec"
 binding = "AI"
 
 [vars]
-TADABBUR_ALLOWED_ORIGINS = "https://lawaih.zainaxes.com,https://creator.lawaih.zainaxes.com,https://lawaih.help-zyd.workers.dev,http://localhost:3000,http://localhost:8081,capacitor://localhost,ionic://localhost,tauri://localhost"
+# NOTE: Do NOT hardcode `account_id` in wrangler.toml — supply `CLOUDFLARE_ACCOUNT_ID` via env/CI.
+# Cutover checklist: update `database_id`, `SEARCH_KV.id`, `R2_PUBLIC_BASE_URL`, `MEDIA_ORIGIN`,
+# and `WORKER_ORIGIN` after running `scripts/cf-new-account-bootstrap.sh`.
+SITE_ORIGIN = "https://tafarrus.com"
+CREATOR_ORIGIN = "https://creator.tafarrus.com"
+ENABLE_TYPO_DOMAIN_REDIRECT = "0"
+TADABBUR_ALLOWED_ORIGINS = "https://tafarrus.com,https://www.tafarrus.com,https://creator.tafarrus.com,https://taffarus.com,https://www.taffarus.com,https://creator.taffarus.com,https://lawaih.help-zyd.workers.dev,http://localhost:3000,http://localhost:8081,capacitor://localhost,ionic://localhost,tauri://localhost"
 R2_PUBLIC_BASE_URL = "https://pub-f18a420606b44f68bb6029fc2ecafc26.r2.dev"
 
 [[durable_objects.bindings]]
@@ -66,12 +72,22 @@ enabled = true
 invocation_logs = true
 
 # Required Cloudflare Worker secrets (set via `wrangler secret put <NAME>`):
+# (Guide AI / GEMINI_API_KEY is stripped — do NOT provision it on the new account)
 # - SUPABASE_URL
+# - SUPABASE_ANON_KEY
 # - SUPABASE_SERVICE_ROLE_KEY
+# - GROQ_API_KEY                 # Required for Shazam for Quran, Lyrics, & Moderation
+# - STREAM_SIGNING_SECRET
+# - TADABBUR_ADMIN_TOKEN
+# - REC_ADMIN_SECRET
+# - ADMIN_API_KEY
 # - IA_ACCESS_KEY
 # - IA_SECRET_KEY
-# - STREAM_SIGNING_SECRET
 # - BILLING_WEBHOOK_SECRET
 # - STRIPE_SECRET_KEY
-# - TADABBUR_ADMIN_TOKEN
-# - GROQ_API_KEY
+# - TELEGRAM_BOT_TOKEN           # Optional ops webhook
+# - TELEGRAM_ADMIN_CHAT_ID       # Optional ops webhook
+# - TELEGRAM_WEBHOOK_SECRET      # Optional ops webhook
+# - GITHUB_DISPATCH_TOKEN        # Optional upload auto-moderation trigger
+# - GITHUB_REPO                  # Optional (e.g., zainaxes/lawaih)
+

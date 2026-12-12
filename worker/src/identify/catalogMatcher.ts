@@ -1,5 +1,5 @@
 /**
- * Lawaih Unified Audio Identifier — Worker Path B: Lawaih Ecosystem Catalog Matcher
+ * Taffarus Unified Audio Identifier — Worker Path B: Taffarus Ecosystem Catalog Matcher
  *
  * Scores transcript matches against:
  *  1. Verified R2-cached track lyrics (`lyrics/<trackId>/original.json`) to find exact
@@ -176,7 +176,7 @@ export function scoreLyricsLinesMatch(
 }
 
 /**
- * Scores a transcript against a verified Lawaih track's title / scholar / collection metadata.
+ * Scores a transcript against a verified Taffarus track's title / scholar / collection metadata.
  */
 export function scoreTrackMetadataMatch(transcript: string, track: CatalogTrackRow): number {
   const qNorm = normalizeEcosystemText(transcript);
@@ -246,7 +246,7 @@ export function selectConfidentCatalogMatch(
     track: {
       id: top.track.id,
       title: String(top.track.title || '').trim(),
-      scholar_name: String(top.track.reciter_name || 'Lawaih Scholar').trim(),
+      scholar_name: String(top.track.reciter_name || 'Taffarus Scholar').trim(),
       category: normalizeCatalogCategory(top.track.category_slug, top.track.category_name),
       cover_url: cover,
       matched_ms: Math.max(0, Math.round(top.matchedMs || 0)),

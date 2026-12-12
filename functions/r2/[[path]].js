@@ -83,25 +83,25 @@ export async function onRequest(context) {
           version: 1,
           fallback: true,
           madinah: [
-            { id: 'fb-madinah-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/naat-madinah.webp', durationSec: 18, width: 720, height: 1280 },
-            { id: 'fb-madinah-2', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/madinah-courtyard.webp', durationSec: 18, width: 720, height: 1280 },
+            { id: 'fb-madinah-1', url: '', posterUrl: 'https://taffarus.com/categories/naat-madinah.webp', durationSec: 18, width: 720, height: 1280 },
+            { id: 'fb-madinah-2', url: '', posterUrl: 'https://taffarus.com/categories/madinah-courtyard.webp', durationSec: 18, width: 720, height: 1280 },
           ],
           makkah: [
-            { id: 'fb-makkah-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/haramain-hajj.webp', durationSec: 18, width: 720, height: 1280 },
+            { id: 'fb-makkah-1', url: '', posterUrl: 'https://taffarus.com/categories/haramain-hajj.webp', durationSec: 18, width: 720, height: 1280 },
           ],
           mosque: [
-            { id: 'fb-mosque-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/islamic-arch.webp', durationSec: 18, width: 720, height: 1280 },
-            { id: 'fb-mosque-2', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/aulia-architecture.webp', durationSec: 18, width: 720, height: 1280 },
-            { id: 'fb-mosque-3', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/azan-minaret.webp', durationSec: 18, width: 720, height: 1280 },
+            { id: 'fb-mosque-1', url: '', posterUrl: 'https://taffarus.com/categories/islamic-arch.webp', durationSec: 18, width: 720, height: 1280 },
+            { id: 'fb-mosque-2', url: '', posterUrl: 'https://taffarus.com/categories/aulia-architecture.webp', durationSec: 18, width: 720, height: 1280 },
+            { id: 'fb-mosque-3', url: '', posterUrl: 'https://taffarus.com/categories/azan-minaret.webp', durationSec: 18, width: 720, height: 1280 },
           ],
           nature: [
-            { id: 'fb-nature-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/dua-ramzan.webp', durationSec: 18, width: 720, height: 1280 },
+            { id: 'fb-nature-1', url: '', posterUrl: 'https://taffarus.com/categories/dua-ramzan.webp', durationSec: 18, width: 720, height: 1280 },
           ],
           rain: [
-            { id: 'fb-rain-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/namaz-prayer.webp', durationSec: 18, width: 720, height: 1280 },
+            { id: 'fb-rain-1', url: '', posterUrl: 'https://taffarus.com/categories/namaz-prayer.webp', durationSec: 18, width: 720, height: 1280 },
           ],
           night: [
-            { id: 'fb-night-1', url: '', posterUrl: 'https://lawaih.zainaxes.com/categories/meraj-aqsa.webp', durationSec: 18, width: 720, height: 1280 },
+            { id: 'fb-night-1', url: '', posterUrl: 'https://taffarus.com/categories/meraj-aqsa.webp', durationSec: 18, width: 720, height: 1280 },
           ],
           minimal: [],
         },

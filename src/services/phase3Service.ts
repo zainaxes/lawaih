@@ -1,9 +1,9 @@
 /**
- * Lawaih Phase 3 — Social Lock-In, Viral Sharing & Creator Studio Client Service
+ * Taffarus Phase 3 — Social Lock-In, Viral Sharing & Creator Studio Client Service
  *
  * Wraps Cloudflare Worker endpoints:
  *  - Halqah Live Synced Rooms (`/api/halqah/*` + Durable Object WebSocket)
- *  - Lawaih Blend (`/api/blend/*`)
+ *  - Taffarus Blend (`/api/blend/*`)
  *  - Reflection Recap (`/api/recap/:period`)
  *  - Scholar & Creator Studio Diagnostics & Lamhat Publisher (`/api/studio/*`)
  */
@@ -164,7 +164,7 @@ export function buildHalqahWsUrl(roomCode: string, userId: string, displayName: 
       roomCode
     )}/ws?userId=${encodeURIComponent(userId)}&name=${encodeURIComponent(displayName)}`;
   }
-  return `wss://lawaih.zainaxes.com/api/halqah/${encodeURIComponent(
+  return `wss://taffarus.com/api/halqah/${encodeURIComponent(
     roomCode
   )}/ws?userId=${encodeURIComponent(userId)}&name=${encodeURIComponent(displayName)}`;
 }

@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 0 — Module 4: Authenticated /api/v1/* User Library,
+ * Taffarus Phase 0 — Module 4: Authenticated /api/v1/* User Library,
  * Preferences, Playback State, & Account Deletion Compliance Routes
  *
  * Routes handled:

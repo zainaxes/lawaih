@@ -1,5 +1,5 @@
 /**
- * Lawaih Guide — Coarse Coverage Priority Request Endpoint
+ * Taffarus Guide — Coarse Coverage Priority Request Endpoint
  * Route: POST /api/guide/priority-request
  *
  * Privacy & security invariants:

@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Baby Names Library Cloudflare Worker Router
+ * Taffarus Tadabbur — Feature #4: Baby Names Library Cloudflare Worker Router
  * (`worker/routes/tadabburNames.ts`)
  *
  * Exposes read-only, edge-cached, cursor-paginated endpoints backed by Cloudflare D1 (`env.TADABBUR_DB`):
@@ -68,8 +68,8 @@ export const DEFAULT_NAMES_PAGE_LIMIT = 30;
 export const NAMES_CACHE_CONTROL = 'public, max-age=3600';
 
 const DEFAULT_ALLOWED_ORIGINS = [
-  'https://lawaih.zainaxes.com',
-  'https://www.lawaih.zainaxes.com',
+  'https://taffarus.com',
+  'https://www.taffarus.com',
   'http://localhost:3000',
   'http://127.0.0.1:3000',
   'http://localhost:8081',

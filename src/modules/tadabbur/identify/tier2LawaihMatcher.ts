@@ -1,5 +1,5 @@
 /**
- * Lawaih Unified Audio Identifier — Tier 2 Client Matcher
+ * Taffarus Unified Audio Identifier — Tier 2 Client Matcher
  *
  * Posts the 16 kHz mono WAV clip (`<= 260 KB`) from the rolling ring buffer to
  * Cloudflare Worker `POST /api/identify/audio` with `AbortController` support.
@@ -62,7 +62,7 @@ function parseCoordinate(raw: unknown): IdentifyCandidateCoordinate | null {
 
 /**
  * Executes Tier 2 audio identification (`ecosystem` or `quran_cloud_boost`) against
- * Lawaih's Cloudflare Worker endpoint. Aborts cleanly when `options.signal` fires.
+ * Taffarus's Cloudflare Worker endpoint. Aborts cleanly when `options.signal` fires.
  */
 export async function runTier2LawaihMatch(
   wavBlob: Blob,
@@ -123,7 +123,7 @@ export async function runTier2LawaihMatch(
       matched: false,
       kind: 'error',
       code: 'offline',
-      message: 'Could not reach Lawaih catalog. Check your internet connection and try again.',
+      message: 'Could not reach Taffarus catalog. Check your internet connection and try again.',
     };
   }
 
@@ -143,7 +143,7 @@ export async function runTier2LawaihMatch(
       matched: false,
       kind: 'error',
       code: 'tier2_failed',
-      message: 'Could not check Lawaih catalog right now. Please try again.',
+      message: 'Could not check Taffarus catalog right now. Please try again.',
     };
   }
 
@@ -156,7 +156,7 @@ export async function runTier2LawaihMatch(
       matched: false,
       kind: 'error',
       code: 'tier2_failed',
-      message: 'Received an invalid response from Lawaih catalog.',
+      message: 'Received an invalid response from Taffarus catalog.',
     };
   }
 
@@ -206,7 +206,7 @@ export async function runTier2LawaihMatch(
     const track: LawaihMatchedTrack = {
       id,
       title,
-      scholar_name: String(t.scholar_name || 'Lawaih Scholar').trim(),
+      scholar_name: String(t.scholar_name || 'Taffarus Scholar').trim(),
       category: normalizeCategory(t.category),
       cover_url: sanitizeCoverUrl(t.cover_url),
       matched_ms: Math.max(0, Math.round(Number(t.matched_ms) || 0)),

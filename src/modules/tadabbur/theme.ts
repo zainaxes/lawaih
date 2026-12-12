@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Design Tokens (Exact EXPERIENCE.md specification)
+ * Taffarus Tadabbur — Design Tokens (Exact EXPERIENCE.md specification)
  *
  * Quiet reading surface:
  * - Zero marketing hero, fake status badges, glass overlays, or ambient animations

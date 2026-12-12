@@ -1,5 +1,5 @@
 /**
- * Lawaih Unified Audio Identifier — Zero-Conflict Rolling PCM16 Audio Ring Buffer
+ * Taffarus Unified Audio Identifier — Zero-Conflict Rolling PCM16 Audio Ring Buffer
  *
  * Reuses the exact 16 kHz mono Int16Array frames emitted by Phase 1's `pcm16Worklet.ts`
  * without opening a second microphone stream or MediaRecorder (which breaks on Android/iOS

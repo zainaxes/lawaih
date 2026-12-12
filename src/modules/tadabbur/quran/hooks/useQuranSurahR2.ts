@@ -1,9 +1,9 @@
 /**
- * Lawaih Tadabbur — Quran Pillar Phase 4 (Final)
+ * Taffarus Tadabbur — Quran Pillar Phase 4 (Final)
  * Dual-Language Priority & Offline-First R2 Surah Hook
  * (`src/modules/tadabbur/quran/hooks/useQuranSurahR2.ts`)
  *
- * Bridges Lawaih's Dual Language Foundation (`useModuleContentLanguage`) with the
+ * Bridges Taffarus's Dual Language Foundation (`useModuleContentLanguage`) with the
  * 100% R2-Only Runtime Surah Loader (`quranR2Loader`):
  *  - Auto-prioritizes `ur-khazain-ul-irfan` for Urdu, `en-al-jalalayn` for English,
  *    and `tafsir-al-nasafi` for Arabic unless the user explicitly selects another

@@ -101,7 +101,7 @@ export const CoursesComingSoonPage: React.FC<CoursesComingSoonPageProps> = ({ on
           </h1>
           <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, color: '#8E9696', maxWidth: 640 }}>
             Structured Sunni Islamic learning with daily reminders, progress tracking, and live
-            scholar classrooms—free and ad-free inside Lawaih.
+            scholar classrooms—free and ad-free inside Taffarus.
           </p>
         </header>
 

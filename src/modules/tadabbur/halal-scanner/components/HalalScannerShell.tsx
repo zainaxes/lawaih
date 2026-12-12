@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3: Halal Scanner & Boycott Check Shell (Phase 3 Wired)
+ * Taffarus Tadabbur — Feature #3: Halal Scanner & Boycott Check Shell (Phase 3 Wired)
  *
  * 4-Tab Navigation: `Scan` | `E-Codes` | `Brands` | `Fiqh Guide`
  * Header Language Toggle: `EN | اردو` shared cleanly across all 4 tabs.

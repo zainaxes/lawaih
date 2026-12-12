@@ -1,5 +1,5 @@
 /**
- * Lawaih Unified Audio Identifier — 16 kHz Mono PCM16 Resampling Worklet
+ * Taffarus Unified Audio Identifier — 16 kHz Mono PCM16 Resampling Worklet
  *
  * Runs off the main UI thread inside an AudioWorkletProcessor:
  *  - Linear-interpolation downsamples from hardware rate (44.1k / 48k / etc.) to exact 16,000 Hz mono.

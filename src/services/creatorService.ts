@@ -13,9 +13,9 @@ const SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5uZnppaXpmd3lpY3FmZGRja3lrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTg2MDcsImV4cCI6MjExMTk3NDYwN30.TULRK4Z_kQVaKJEQ-15wSEK8pKHiDcK0mrNSUBT2brg';
 
 /**
- * Dedicated authenticated Supabase client for Lawaih for Creators.
+ * Dedicated authenticated Supabase client for Taffarus for Creators.
  * Keeps the main consumer platform strictly zero-login while persisting
- * creator sessions cleanly on creator.lawaih.zainaxes.com (and /creators/*).
+ * creator sessions cleanly on creator.taffarus.com (and /creators/*).
  */
 export const creatorSupabase: SupabaseClient = createClient(
   SUPABASE_URL,
@@ -123,7 +123,7 @@ export function buildCreatorHref(subPath: string): string {
 export function buildMainSiteHref(path: string): string {
   const clean = path.startsWith('/') ? path : `/${path}`;
   if (isCreatorsHostname()) {
-    return `https://lawaih.zainaxes.com${clean}`;
+    return `https://taffarus.com${clean}`;
   }
   return clean;
 }
@@ -140,6 +140,7 @@ export function sanitizeSlugInput(raw: string): string {
 
 const RESERVED_SLUGS = new Set([
   'admin',
+  'taffarus',
   'lawaih',
   'official',
   'support',
@@ -185,7 +186,7 @@ export async function checkSlugAvailability(
     return { available: false, reason: 'Minimum 3 characters required.' };
   }
   if (RESERVED_SLUGS.has(clean)) {
-    return { available: false, reason: 'This URL slug is reserved by Lawaih.' };
+    return { available: false, reason: 'This URL slug is reserved by Taffarus.' };
   }
 
   try {
@@ -230,10 +231,10 @@ export async function getCreatorSession(): Promise<Session | null> {
 export async function signInWithGoogleOAuth(): Promise<{ error?: string }> {
   const redirectTo =
     isCapacitorNative() || isTauriDesktop()
-      ? 'https://creator.lawaih.zainaxes.com/dashboard'
+      ? 'https://creator.taffarus.com/dashboard'
       : typeof window !== 'undefined'
       ? `${window.location.origin}${buildCreatorHref('/dashboard')}`
-      : 'https://creator.lawaih.zainaxes.com/dashboard';
+      : 'https://creator.taffarus.com/dashboard';
 
   return signInWithGooglePlatform(creatorSupabase, redirectTo);
 }
@@ -509,10 +510,10 @@ function resolveUploadApiBase(): string {
   if (typeof window !== 'undefined') {
     const host = window.location.hostname.toLowerCase();
     if (host.startsWith('creator.') || host.startsWith('creators.')) {
-      return 'https://lawaih.zainaxes.com';
+      return 'https://taffarus.com';
     }
   }
-  return getApiOrigin() || 'https://lawaih.zainaxes.com';
+  return getApiOrigin() || 'https://taffarus.com';
 }
 
 async function uploadMediaViaR2Pipeline(
@@ -659,8 +660,8 @@ async function uploadMediaViaR2Pipeline(
       item: trackItem,
       publicUrl:
         commitJson.data?.publicUrl ||
-        (trackId ? `https://lawaih.zainaxes.com/track/${encodeURIComponent(trackId)}` : undefined),
-      propagationNotice: 'Uploaded to Lawaih storage. Archiving runs in the background.',
+        (trackId ? `https://taffarus.com/track/${encodeURIComponent(trackId)}` : undefined),
+      propagationNotice: 'Uploaded to Taffarus storage. Archiving runs in the background.',
     };
   } catch (err: any) {
     return {
@@ -994,7 +995,7 @@ export async function submitModerationReport(payload: {
     : 'Banned Profile Report';
 
   const apiOrigin =
-    isCapacitorNative() || isTauriDesktop() ? 'https://lawaih.zainaxes.com' : '';
+    isCapacitorNative() || isTauriDesktop() ? 'https://taffarus.com' : '';
 
   let apiOk = false;
   let formOk = false;
@@ -1021,7 +1022,7 @@ export async function submitModerationReport(payload: {
     await sendReportViaFormSubmit({
       trackTitle: targetLabel,
       itemUrl: payload.profileSlug
-        ? `https://lawaih.zainaxes.com/scholar/${encodeURIComponent(payload.profileSlug)}`
+        ? `https://taffarus.com/scholar/${encodeURIComponent(payload.profileSlug)}`
         : undefined,
       reason: cleanReason,
       details: cleanDetails,

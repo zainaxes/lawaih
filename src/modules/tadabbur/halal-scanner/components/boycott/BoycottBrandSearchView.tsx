@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3, Phase 3 + Phase 4 Virtualized Offline Boycott Brand Search
+ * Taffarus Tadabbur — Feature #3, Phase 3 + Phase 4 Virtualized Offline Boycott Brand Search
  *
  * Strictly decoupled from Shariah Fiqh rulings.
  * Phase 4 Upgrade: Lightweight spacer-based windowed virtualization activates automatically when
@@ -269,8 +269,8 @@ export const BoycottBrandSearchView: React.FC<BoycottBrandSearchViewProps> = ({
           </div>
           <p className="hs-empty-sub" dir={isUrdu ? 'rtl' : 'ltr'} lang={lang}>
             {isUrdu
-              ? 'یہ برانڈ لوائح کے مصدقہ کارپوریٹ بائیکاٹ ڈیٹابیس میں درج نہیں ہے۔'
-              : 'This brand is not listed in Lawaih’s verified corporate boycott database.'}
+              ? 'یہ برانڈ تفرس کے مصدقہ کارپوریٹ بائیکاٹ ڈیٹابیس میں درج نہیں ہے۔'
+              : 'This brand is not listed in Taffarus’s verified corporate boycott database.'}
           </p>
         </div>
       ) : windowSlice.isVirtualized ? (

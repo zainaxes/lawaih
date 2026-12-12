@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Golden Offline Starter Pack (`goldenSeedNames.ts`)
+ * Taffarus Tadabbur — Feature #4: Golden Offline Starter Pack (`goldenSeedNames.ts`)
  *
  * Verified Hanafi starter Core Pack powering instant <16ms Airplane-Mode boot.
  * Covers all 5 Historical Tiers (`anbiya`, `righteous_pre_islam`, `ashab`, `awliya`,

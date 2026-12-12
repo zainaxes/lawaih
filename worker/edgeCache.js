@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 6 — Module 3a: Viral-Scale Edge SWR Cache & 250ms DB Circuit Breaker
+ * Taffarus Phase 6 — Module 3a: Viral-Scale Edge SWR Cache & 250ms DB Circuit Breaker
  *
  * Implements:
  *  - Cloudflare Edge Cache (`caches.default`) Stale-While-Revalidate wrapper

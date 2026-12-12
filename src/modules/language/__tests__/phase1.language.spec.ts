@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 1
+ * Taffarus Internationalization & Script Isolation Engine — Phase 1
  * Exhaustive Automated Verification Suite
  * (`src/modules/language/__tests__/phase1.language.spec.ts`)
  *
@@ -69,7 +69,7 @@ import type {
   TypographyRole,
 } from '../types/language.types';
 
-describe('Lawaih Language Engine — Phase 1 Verification Suite', () => {
+describe('Taffarus Language Engine — Phase 1 Verification Suite', () => {
   it('1. 4-Matrix Independence: switching appLanguage never mutates contentLanguage and vice versa', () => {
     const memory = createMemoryLanguageStorage();
     const store = createLanguageStore({

@@ -135,7 +135,7 @@ export async function onRequestGet(context) {
         method: 'GET',
         redirect: 'manual',
         headers: {
-          'User-Agent': 'LawaihMediaProxy/1.0 (+https://lawaih.zainaxes.com)',
+          'User-Agent': 'TaffarusMediaProxy/1.0 (+https://taffarus.com)',
           Accept: 'image/avif,image/webp,image/apng,image/jpeg,image/png,*/*;q=0.8',
         },
       });

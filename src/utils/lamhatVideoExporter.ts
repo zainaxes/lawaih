@@ -74,7 +74,7 @@ export function triggerVideoDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(cleanBlob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = filename || (isPng ? 'lawaih-clip.png' : 'lawaih-clip.mp4');
+  a.download = filename || (isPng ? 'taffarus-clip.png' : 'taffarus-clip.mp4');
   a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
@@ -106,7 +106,7 @@ export async function tryNativeVideoShareDetailed(opts: {
       isPng ? 'image/png' : 'video/mp4'
     );
     const file = new File([opts.blob], opts.filename, { type: cleanMime });
-    const shareTitle = formatShortClipTitle(opts.title || 'Lawaih Clip', null, 50);
+    const shareTitle = formatShortClipTitle(opts.title || 'Taffarus Clip', null, 50);
     // Deliberately omit `url` when sharing `files` for maximum Android & iOS Web Share compatibility
     const shareData: ShareData = {
       files: [file],

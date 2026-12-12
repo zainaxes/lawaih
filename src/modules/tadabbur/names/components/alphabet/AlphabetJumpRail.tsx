@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Dual-Script Alphabet Jump Rail (`AlphabetJumpRail.tsx`)
+ * Taffarus Tadabbur — Feature #4: Dual-Script Alphabet Jump Rail (`AlphabetJumpRail.tsx`)
  *
  * Compact, sticky, thumb-friendly letter selector rail:
  *  - Clean 2-pill script switcher: `A – Z` (`dir="ltr"`) | `ا – ی` (`dir="rtl" lang="ur"`)

@@ -137,7 +137,7 @@ async function handleBackfillEmbeddings(request: Request, env: EnvLike, cors: Re
   let updated = 0;
 
   for (const row of rows) {
-    const text = `${row.title || ''} | Scholar: Lawaih | Category: ${row.album_or_collection || 'General'} | Language: ${row.language || 'ur'} | Tags: ${Array.isArray(row.tags) ? row.tags.join(', ') : ''}`;
+    const text = `${row.title || ''} | Scholar: Taffarus | Category: ${row.album_or_collection || 'General'} | Language: ${row.language || 'ur'} | Tags: ${Array.isArray(row.tags) ? row.tags.join(', ') : ''}`;
     const vec = await embedText(env, text);
     if (!vec) continue;
     const dur = Number(row.duration_seconds || row.duration_sec || 0);
@@ -431,7 +431,7 @@ export async function handleRecommenderRoutes(
     const shelves = [
       { id: 'replays', title: 'Because You Replayed...', items: ranked.filter((i) => i.session_sim > 0.25 || i.collab_score > 0.15).slice(0, 12) },
       { id: 'most_replayed', title: 'Most Replayed Moments', items: ranked.filter((i) => i.highlight_start_sec > 0 || i.is_virtual_highlight).slice(0, 12) },
-      { id: 'trending', title: 'Trending Across Lawaih', items: [...ranked].sort((a, b) => b.trend_score - a.trend_score).slice(0, 12) },
+      { id: 'trending', title: 'Trending Across Taffarus', items: [...ranked].sort((a, b) => b.trend_score - a.trend_score).slice(0, 12) },
       { id: 'contextual', title: hijri.isFridayWindow ? 'Jumuah Essential Listening' : `Selected for ${hijri.contextBucket}`, items: ranked.slice(0, 12) },
       { id: 'discover', title: 'Discover New Scholars', items: [...ranked].sort((a, b) => b.thompson_sample - a.thompson_sample).slice(0, 12) },
     ];

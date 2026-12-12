@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3: Pure Deterministic Ingredient Analyzer & Barcode Validator
+ * Taffarus Tadabbur — Feature #3: Pure Deterministic Ingredient Analyzer & Barcode Validator
  *
  * Zero side effects, zero network calls, zero UI dependencies.
  * Designed for <5ms synchronous execution on budget Android devices and deterministic `node:test` verification.

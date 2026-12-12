@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Lawaih</string>
-    <string name="title_activity_main">Lawaih</string>
+    <string name="app_name">Taffarus</string>
+    <string name="title_activity_main">Taffarus</string>
     <string name="package_name">com.zainaxes.lawaih</string>
     <string name="custom_url_scheme">com.zainaxes.lawaih</string>
 </resources>

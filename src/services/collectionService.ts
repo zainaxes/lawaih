@@ -211,7 +211,7 @@ export async function fetchCollectionMixes(): Promise<{
       .map((e) => ({
         id: e.entity_id,
         title: e.metadata?.title || 'Saved Mix',
-        subtitle: e.metadata?.subtitle || 'Lawaih Mix',
+        subtitle: e.metadata?.subtitle || 'Taffarus Mix',
         cover_url: e.metadata?.cover_url || null,
         metadata: e.metadata,
       })),

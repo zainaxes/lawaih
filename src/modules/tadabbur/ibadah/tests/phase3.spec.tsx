@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Ibadah Phase 3 Guides & Single-Video R2 Timestamp Engine Test Suite
+ * Taffarus Tadabbur — Ibadah Phase 3 Guides & Single-Video R2 Timestamp Engine Test Suite
  */
 
 import test from 'node:test';

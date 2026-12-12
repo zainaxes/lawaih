@@ -1,10 +1,10 @@
 /**
- * Lawaih Unified Audio Identifier — Verified Mushaf Coordinate Lookup
+ * Taffarus Unified Audio Identifier — Verified Mushaf Coordinate Lookup
  *
  * NON-NEGOTIABLE QURAN INTEGRITY LAW:
  *  - Every Arabic word, verse text, Surah name, and continuation preview shown in the
  *    Identify confirmation or Mutashabihat disambiguation UI MUST come strictly from
- *    Lawaih's verified Mushaf store (`quran-kanzuliman-all.json` + `surahs-meta.json`).
+ *    Taffarus's verified Mushaf store (`quran-kanzuliman-all.json` + `surahs-meta.json`).
  *  - Zero raw ASR text is ever accepted or rendered.
  */
 
@@ -86,7 +86,7 @@ export function hydrateCandidateFromCorpus(
 
 /**
  * Hydrates an array of integer coordinate candidates into verified Mushaf cards
- * using Lawaih's cached `surahs-meta.json` and `quran-kanzuliman-all.json`.
+ * using Taffarus's cached `surahs-meta.json` and `quran-kanzuliman-all.json`.
  */
 export async function resolveVerifiedMushafCandidates(
   candidates: ReadonlyArray<IdentifyCandidateCoordinate>

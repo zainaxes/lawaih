@@ -44,7 +44,7 @@ export const LawaihPlusModal: React.FC<LawaihPlusModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Lawaih Plus"
+      aria-label="Taffarus Plus"
       onClick={onClose}
       style={{
         position: 'fixed',
@@ -105,7 +105,7 @@ export const LawaihPlusModal: React.FC<LawaihPlusModalProps> = ({
                 letterSpacing: '-0.02em',
               }}
             >
-              Lawaih Plus
+              Taffarus Plus
             </h2>
             <p style={{ margin: 0, color: ENCORE.textSecondary, fontSize: 13.5, lineHeight: 1.45 }}>
               Higher-fidelity audio and direct scholar patronage, built without ads.

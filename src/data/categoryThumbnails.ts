@@ -2,7 +2,7 @@ import { Track } from '../types/catalog';
 import { LAWAIH_TOKENS } from '../theme/tokens';
 
 /**
- * Cohesive Lawaih dark editorial palette for 24/7 Haramain & Scholar Radio cards
+ * Cohesive Taffarus dark editorial palette for 24/7 Haramain & Scholar Radio cards
  * (Deep Ceramic Teal, Deep Slate Teal, Dull Matte Charcoal & restrained warm gold accents).
  */
 export const RADIO_CARD_PALETTE: string[] = [

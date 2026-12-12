@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — sunni_grading_lock Deterministic Validator & Sanitizer
+ * Taffarus Tadabbur — sunni_grading_lock Deterministic Validator & Sanitizer
  *
  * Strictly enforces Ahl-us-Sunnah wal-Jama'ah (Hanafi) doctrinal integrity,
  * Zero-Duplicate Quranic Text invariants, and valid video timestamp ranges.

@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3: Halal Scanner R2 Pack Sync Service (Offline-First / SWR)
+ * Taffarus Tadabbur — Feature #3: Halal Scanner R2 Pack Sync Service (Offline-First / SWR)
  *
  * Guarantees:
  * 1. Offline boot from IndexedDB or GOLDEN_HALAL_SEED_PACK in <30ms with ZERO network calls.

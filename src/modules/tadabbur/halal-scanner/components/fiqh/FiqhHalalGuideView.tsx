@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3, Phase 3: 5-Card Hanafi Food & Product Reference Hub
+ * Taffarus Tadabbur — Feature #3, Phase 3: 5-Card Hanafi Food & Product Reference Hub
  *
  * Powered directly by `FIQH_HALAL_GUIDE_REGISTRY`.
  * Zero YouTube iframes mounted on initial render; enforces AT MOST 1 mounted iframe

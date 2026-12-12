@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3, Phase 3: Lazy Zero-Bloat Official Scholar Video Player (Cloudflare R2)
+ * Taffarus Tadabbur — Feature #3, Phase 3: Lazy Zero-Bloat Official Scholar Video Player (Cloudflare R2)
  *
  * Strictly mounts ZERO `<video>` tags on initial render.
  * Only mounts a single native `<video controls playsInline preload="metadata">` pointing to

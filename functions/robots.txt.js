@@ -1,6 +1,6 @@
 /**
  * Cloudflare Pages Function: GET /robots.txt
- * Hostname-aware robots policy for lawaih.zainaxes.com and creator.lawaih.zainaxes.com.
+ * Hostname-aware robots policy for taffarus.com and creator.taffarus.com.
  */
 export async function onRequestGet({ request }) {
   const url = new URL(request.url);
@@ -26,7 +26,7 @@ export async function onRequestGet({ request }) {
         'Disallow: /profile',
         'Disallow: /api/',
         '',
-        'Sitemap: https://creator.lawaih.zainaxes.com/sitemap.xml',
+        'Sitemap: https://creator.taffarus.com/sitemap.xml',
         '',
       ].join('\n')
     : [
@@ -60,7 +60,7 @@ export async function onRequestGet({ request }) {
         'Disallow: /collection/books',
         'Disallow: /api/',
         '',
-        'Sitemap: https://lawaih.zainaxes.com/sitemap.xml',
+        'Sitemap: https://taffarus.com/sitemap.xml',
         '',
       ].join('\n');
 

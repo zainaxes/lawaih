@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — 50-Item Offline Scan History Sheet
+ * Taffarus Tadabbur — 50-Item Offline Scan History Sheet
  */
 
 import React from 'react';

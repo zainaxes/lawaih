@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 6 — Module 1: Self-Tuning MLOps Off-Policy SNIPS + 95% CRM LCB Tuner
+ * Taffarus Phase 6 — Module 1: Self-Tuning MLOps Off-Policy SNIPS + 95% CRM LCB Tuner
  *
  * Implements:
  *  - Clipped Self-Normalized Inverse Propensity Scoring (`max_clip = 10.0`)

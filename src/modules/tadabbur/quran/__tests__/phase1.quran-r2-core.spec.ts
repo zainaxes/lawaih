@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Quran Pillar Phase 1
+ * Taffarus Tadabbur — Quran Pillar Phase 1
  * 114-Surah Core Pack, Qari Audio Segments & 6,236-Ayah Integrity Test Suite
  * (`src/modules/tadabbur/quran/__tests__/phase1.quran-r2-core.spec.ts`)
  */

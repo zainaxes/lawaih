@@ -109,7 +109,7 @@ export async function enqueueBackgroundClipExport(opts: EnqueueExportOptions): P
   controllers.set(clipId, ctrl);
 
   const shareUrl =
-    opts.clip.deep_link || `https://lawaih.zainaxes.com/clips/${encodeURIComponent(opts.clip.track_id)}`;
+    opts.clip.deep_link || `https://taffarus.com/clips/${encodeURIComponent(opts.clip.track_id)}`;
   const { shortTitle, shareTitle, shareText } = buildShortShareMeta(
     opts.clip.title,
     opts.clip.reciter_name,
@@ -245,7 +245,7 @@ export async function enqueueBackgroundClipExport(opts: EnqueueExportOptions): P
         filename: result.filename,
         title: shortTitle,
       });
-      const savedUri = saved?.uri || 'Movies/Lawaih';
+      const savedUri = saved?.uri || 'Movies/Taffarus';
       updateJob({
         status: 'ready',
         progress: 1,
@@ -270,8 +270,8 @@ export async function enqueueBackgroundClipExport(opts: EnqueueExportOptions): P
       try {
         const fsMod = await import('@tauri-apps/plugin-fs');
         const bytes = new Uint8Array(await cleanBlob.arrayBuffer());
-        await fsMod.mkdir('Lawaih', { baseDir: fsMod.BaseDirectory.Download, recursive: true }).catch(() => {});
-        await fsMod.writeFile(`Lawaih/${result.filename}`, bytes, {
+        await fsMod.mkdir('Taffarus', { baseDir: fsMod.BaseDirectory.Download, recursive: true }).catch(() => {});
+        await fsMod.writeFile(`Taffarus/${result.filename}`, bytes, {
           baseDir: fsMod.BaseDirectory.Download,
         });
         updateJob({
@@ -282,7 +282,7 @@ export async function enqueueBackgroundClipExport(opts: EnqueueExportOptions): P
           mimeType: cleanMime,
           isImageFallback: result.isImageFallback,
           isWebmFallback: false,
-          savedNativePath: `Downloads/Lawaih/${result.filename}`,
+          savedNativePath: `Downloads/Taffarus/${result.filename}`,
         });
         return;
       } catch {

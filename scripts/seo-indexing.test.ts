@@ -185,13 +185,13 @@ test('buildRouteSeo produces rich unique SSR HTML (>400 chars) for all previousl
     async () => {
       const seenTitles = new Set<string>();
       for (const route of routesToCheck) {
-        const seo = await buildRouteSeo(new URL(`https://lawaih.zainaxes.com${route}`), {}, null);
+        const seo = await buildRouteSeo(new URL(`https://taffarus.com${route}`), {}, null);
         assert.ok(seo, `Expected buildRouteSeo to handle ${route}`);
         assert.equal(seo.status, 200, `${route} should return 200`);
         assert.equal(Boolean(seo.noindex), false, `${route} should be indexable`);
         assert.equal(
           seo.canonical,
-          `https://lawaih.zainaxes.com${route}`,
+          `https://taffarus.com${route}`,
           `${route} canonical should self-reference cleanly`
         );
         assert.ok(!seenTitles.has(seo.title), `Duplicate title detected on ${route}: ${seo.title}`);
@@ -221,7 +221,7 @@ test('buildRouteSeo /track/:id renders unique metadata, valid hub breadcrumbs, r
     album_or_collection: 'Kalam-e-Raza Classics',
     duration_sec: 545,
     lyrics_or_translation: 'Mustafa Jaan-e-Rehmat pe lakhon salam, Sham-e-Bazm-e-Hidayat pe lakhon salam.',
-    cover_url: 'https://lawaih.zainaxes.com/og-image.png',
+    cover_url: 'https://taffarus.com/og-image.png',
     created_at: '2026-10-01T00:00:00Z',
   };
   const relatedTracks = [
@@ -243,23 +243,23 @@ test('buildRouteSeo /track/:id renders unique metadata, valid hub breadcrumbs, r
       return jsonRes([]);
     },
     async () => {
-      const seo = await buildRouteSeo(new URL(`https://lawaih.zainaxes.com/track/${trackId}`), {}, null);
+      const seo = await buildRouteSeo(new URL(`https://taffarus.com/track/${trackId}`), {}, null);
       assert.ok(seo);
       assert.equal(seo.status, 200);
-      assert.equal(seo.canonical, `https://lawaih.zainaxes.com/track/${trackId}`);
+      assert.equal(seo.canonical, `https://taffarus.com/track/${trackId}`);
       assert.equal(Boolean(seo.noindex), false);
       assert.ok(seo.bodyHtml.includes('href="/naats"'), 'Track breadcrumb must link to valid /naats hub');
       assert.ok(!seo.bodyHtml.includes('href="/naat-sharif"'), 'Track breadcrumb must never link to 404 /naat-sharif');
       assert.ok(seo.bodyHtml.includes('Kalam-e-Raza Classics'), 'Track SSR must include collection metadata');
       assert.ok(seo.bodyHtml.includes('Ya Nabi Salam Alaika'), 'Track SSR must include related tracks');
       assert.ok(
-        !seo.bodyHtml.includes('Lawaih is a 100% free, zero-ads Ahl-us-Sunnah wal-Jama'),
+        !seo.bodyHtml.includes('Taffarus is a 100% free, zero-ads Ahl-us-Sunnah wal-Jama'),
         'Track SSR must not repeat homepage boilerplate paragraph'
       );
       assert.ok(stripHtmlText(seo.bodyHtml).length >= 400, 'Track SSR must have >= 400 visible chars');
 
       const missing = await buildRouteSeo(
-        new URL('https://lawaih.zainaxes.com/track/00000000-0000-0000-0000-000000000000'),
+        new URL('https://taffarus.com/track/00000000-0000-0000-0000-000000000000'),
         {},
         null
       );
@@ -268,7 +268,7 @@ test('buildRouteSeo /track/:id renders unique metadata, valid hub breadcrumbs, r
       assert.equal(missing.noindex, true);
       assert.equal(missing.canonical, null);
 
-      const badId = await buildRouteSeo(new URL('https://lawaih.zainaxes.com/track/not-a-uuid'), {}, null);
+      const badId = await buildRouteSeo(new URL('https://taffarus.com/track/not-a-uuid'), {}, null);
       assert.ok(badId);
       assert.equal(badId.status, 404);
       assert.equal(badId.noindex, true);
@@ -292,7 +292,7 @@ test('buildRouteSeo /book/:id renders full bibliographic metadata, related books
     page_count: 842,
     file_size_mb: 18.4,
     description: 'Comprehensive encyclopedic work covering eighty branches of Quranic sciences and exegesis.',
-    cover_url: 'https://lawaih.zainaxes.com/og-image.png',
+    cover_url: 'https://taffarus.com/og-image.png',
     created_at: '2026-09-12T00:00:00Z',
   };
   const relatedBooks = [
@@ -313,17 +313,17 @@ test('buildRouteSeo /book/:id renders full bibliographic metadata, related books
       return jsonRes([]);
     },
     async () => {
-      const seo = await buildRouteSeo(new URL(`https://lawaih.zainaxes.com/book/${bookId}`), {}, null);
+      const seo = await buildRouteSeo(new URL(`https://taffarus.com/book/${bookId}`), {}, null);
       assert.ok(seo);
       assert.equal(seo.status, 200);
-      assert.equal(seo.canonical, `https://lawaih.zainaxes.com/book/${bookId}`);
+      assert.equal(seo.canonical, `https://taffarus.com/book/${bookId}`);
       assert.ok(seo.bodyHtml.includes('الإتقان في علوم القرآن'), 'Book SSR must include native title');
       assert.ok(seo.bodyHtml.includes('842'), 'Book SSR must include page count');
       assert.ok(seo.bodyHtml.includes('Tafsir al-Jalalayn'), 'Book SSR must include related books');
       assert.ok(stripHtmlText(seo.bodyHtml).length >= 400, 'Book SSR must have >= 400 visible chars');
 
       const missing = await buildRouteSeo(
-        new URL('https://lawaih.zainaxes.com/book/00000000-0000-0000-0000-000000000000'),
+        new URL('https://taffarus.com/book/00000000-0000-0000-0000-000000000000'),
         {},
         null
       );
@@ -379,19 +379,19 @@ test('buildRouteSeo /scholar/:slug handles authors, reciters, dirty slugs (noind
     },
     async () => {
       const authorSeo = await buildRouteSeo(
-        new URL('https://lawaih.zainaxes.com/scholar/shaykh-jalaluddin-suyuti'),
+        new URL('https://taffarus.com/scholar/shaykh-jalaluddin-suyuti'),
         {},
         null
       );
       assert.ok(authorSeo);
       assert.equal(authorSeo.status, 200);
       assert.equal(Boolean(authorSeo.noindex), false);
-      assert.equal(authorSeo.canonical, 'https://lawaih.zainaxes.com/scholar/shaykh-jalaluddin-suyuti');
+      assert.equal(authorSeo.canonical, 'https://taffarus.com/scholar/shaykh-jalaluddin-suyuti');
       assert.ok(authorSeo.bodyHtml.includes('Tafsir al-Jalalayn'), 'Author scholar page must render published books');
       assert.ok(stripHtmlText(authorSeo.bodyHtml).length >= 400);
 
       const dirtySeo = await buildRouteSeo(
-        new URL('https://lawaih.zainaxes.com/scholar/www-faizanenaat-com'),
+        new URL('https://taffarus.com/scholar/www-faizanenaat-com'),
         {},
         null
       );
@@ -402,14 +402,14 @@ test('buildRouteSeo /scholar/:slug handles authors, reciters, dirty slugs (noind
   );
 });
 
-test('buildCreatorRouteSeo produces rich SSR HTML for creator.lawaih.zainaxes.com/guide and public docs', () => {
+test('buildCreatorRouteSeo produces rich SSR HTML for creator.taffarus.com/guide and public docs', () => {
   const creatorPaths = ['/guide', '/get-started', '/access', '/publishing', '/support'];
   for (const p of creatorPaths) {
-    const seo = buildCreatorRouteSeo(new URL(`https://creator.lawaih.zainaxes.com${p}`));
+    const seo = buildCreatorRouteSeo(new URL(`https://creator.taffarus.com${p}`));
     assert.ok(seo, `Expected buildCreatorRouteSeo for ${p}`);
     assert.equal(seo.status, 200);
     assert.equal(seo.noindex, false);
-    assert.equal(seo.canonical, `https://creator.lawaih.zainaxes.com${p}`);
+    assert.equal(seo.canonical, `https://creator.taffarus.com${p}`);
     assert.ok(seo.bodyHtml.includes('<h1'), `Creator ${p} must include <h1>`);
     assert.ok(stripHtmlText(seo.bodyHtml).length >= 400, `Creator ${p} must have >= 400 visible chars`);
     assert.ok(Array.isArray(seo.jsonLd) && seo.jsonLd.length >= 2, `Creator ${p} must emit structured JSON-LD`);
@@ -429,12 +429,12 @@ test('injectSeoHtml deduplicates canonical/og:url/robots tags and static legal p
 
     const injected = injectSeoHtml(html, {
       status: 200,
-      title: `${label} · Lawaih`,
-      description: 'Legal document on Lawaih.',
-      canonical: `https://lawaih.zainaxes.com/${label.replace('.html', '')}`,
+      title: `${label} · Taffarus`,
+      description: 'Legal document on Taffarus.',
+      canonical: `https://taffarus.com/${label.replace('.html', '')}`,
       noindex: false,
       ogType: 'website',
-      ogImage: 'https://lawaih.zainaxes.com/og-image.png',
+      ogImage: 'https://taffarus.com/og-image.png',
       jsonLd: { '@context': 'https://schema.org', '@type': 'WebPage', name: label },
     });
 
@@ -447,12 +447,12 @@ test('injectSeoHtml deduplicates canonical/og:url/robots tags and static legal p
   }
 
   const noindexOut = injectSeoHtml(
-    '<!DOCTYPE html><html><head><title>Old</title><link rel="canonical" href="https://lawaih.zainaxes.com/" /><meta name="robots" content="index, follow" /></head><body><div id="root"></div></body></html>',
+    '<!DOCTYPE html><html><head><title>Old</title><link rel="canonical" href="https://taffarus.com/" /><meta name="robots" content="index, follow" /></head><body><div id="root"></div></body></html>',
     {
       status: 404,
-      title: 'Not Found · Lawaih',
+      title: 'Not Found · Taffarus',
       description: 'Not found',
-      canonical: 'https://lawaih.zainaxes.com/bad',
+      canonical: 'https://taffarus.com/bad',
       noindex: true,
     }
   );
@@ -469,8 +469,8 @@ test('clientSeo helpers normalize canonicals, preserve SSR on dynamic entity mou
   assert.equal(normalizeCanonicalPath('/category/quran'), '/quran');
   assert.equal(normalizeCanonicalPath('/privacy-policy'), '/privacy');
 
-  assert.equal(buildMainCanonicalUrl('/radios/'), 'https://lawaih.zainaxes.com/radios');
-  assert.equal(buildMainCanonicalUrl('/t/abc'), 'https://lawaih.zainaxes.com/track/abc');
+  assert.equal(buildMainCanonicalUrl('/radios/'), 'https://taffarus.com/radios');
+  assert.equal(buildMainCanonicalUrl('/t/abc'), 'https://taffarus.com/track/abc');
 
   assert.equal(isNoIndexRouteName('library', '/library'), true);
   assert.equal(isNoIndexRouteName('search', '/search'), true);
@@ -489,7 +489,7 @@ test('clientSeo helpers normalize canonicals, preserve SSR on dynamic entity mou
   assert.ok(getCategoryClientSeo('radios').desc.includes('Masjid al-Haram'));
 
   assert.deepEqual(getCreatorPortalSeoState('/guide'), {
-    canonical: 'https://creator.lawaih.zainaxes.com/guide',
+    canonical: 'https://creator.taffarus.com/guide',
     noindex: false,
   });
   assert.deepEqual(getCreatorPortalSeoState('/dashboard'), {

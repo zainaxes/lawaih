@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Core TypeScript Domain Contracts
+ * Taffarus Tadabbur — Core TypeScript Domain Contracts
  * Strictly isolated inside src/modules/tadabbur/ (zero host internals).
  */
 

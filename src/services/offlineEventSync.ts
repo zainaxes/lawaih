@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 4 — Offline Telemetry Queue & Idempotent Batch Sync
+ * Taffarus Phase 4 — Offline Telemetry Queue & Idempotent Batch Sync
  *
  * Buffers all offline `user_events` (plays, skips, completions, -10s rewinds, saves)
  * in IndexedDB (`lawaih_offline_events_v1`) with client-generated `event_uuid`.

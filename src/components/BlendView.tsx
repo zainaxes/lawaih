@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 3 — "Lawaih Blend" (Viral 1-to-1 Shared Taste Mix)
+ * Taffarus Phase 3 — "Taffarus Blend" (Viral 1-to-1 Shared Taste Mix)
  *
  * - Generate a shareable `/blend/<token>` invite link with one tap
  * - Computes fused vector `v_blend = normalize(0.5 * v_A + 0.5 * v_B)` + Spiritual Harmony %
@@ -120,7 +120,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
     if (res.ok && res.blend) {
       setBlend(res.blend);
       setInviteInfo(null);
-      showToast(`Lawaih Blend created — ${res.blend.harmony_pct}% Spiritual Harmony!`);
+      showToast(`Taffarus Blend created — ${res.blend.harmony_pct}% Spiritual Harmony!`);
     } else {
       showToast(res.error || 'Could not generate Blend');
     }
@@ -163,7 +163,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
     setExportingCard(true);
     try {
       const { dataUrl, blob } = await generateRecapStoryCard({
-        periodLabel: 'LAWAIH SPIRITUAL BLEND',
+        periodLabel: 'TAFFARUS SPIRITUAL BLEND',
         headline: `${blend.user_a_name} + ${blend.user_b_name}`,
         metricValue: `${blend.harmony_pct}%`,
         metricLabel: 'Spiritual Harmony Match',
@@ -171,7 +171,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
           ? `United by ${blend.shared_top_reciter_name} & 30 curated tracks`
           : '30 hand-blended Ahl-us-Sunnah recitations, bayans & naats',
         badgeTitle: blend.shared_top_reciter_name || 'Ahl-us-Sunnah Harmony',
-        badgeSubtitle: 'Create your own free Blend at lawaih.zainaxes.com/blend',
+        badgeSubtitle: 'Create your own free Blend at taffarus.com/blend',
         artworkUrl: blend.tracks[0]?.cover_url || null,
         accentHex: LAWAIH_TOKENS.accentPrimary,
       });
@@ -179,8 +179,8 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
         dataUrl,
         blob,
         `lawaih-blend-${blend.harmony_pct}.png`,
-        `${blend.user_a_name} & ${blend.user_b_name} have ${blend.harmony_pct}% Spiritual Harmony on Lawaih!`,
-        `https://lawaih.zainaxes.com/blend/${encodeURIComponent(blend.invite_token)}`
+        `${blend.user_a_name} & ${blend.user_b_name} have ${blend.harmony_pct}% Spiritual Harmony on Taffarus!`,
+        `https://taffarus.com/blend/${encodeURIComponent(blend.invite_token)}`
       );
       showToast('Blend Harmony card ready to share');
     } finally {
@@ -216,13 +216,13 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
               marginBottom: 14,
             }}
           >
-            Lawaih Blend · 1-to-1 Taste Fusion
+            Taffarus Blend · 1-to-1 Taste Fusion
           </span>
           <h1 style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 34, fontWeight: 800, margin: '0 0 12px' }}>
             Fuse Your Spiritual Taste With a Friend
           </h1>
           <p style={{ color: ENCORE.textSecondary, fontSize: 15, lineHeight: 1.65, maxWidth: 640, margin: '0 0 24px' }}>
-            Send a single WhatsApp link to a friend or spouse. Lawaih combines both of your favorite Qaris, scholars, and Naat Khawans into a balanced 50/50 playlist and reveals your Spiritual Harmony %.
+            Send a single WhatsApp link to a friend or spouse. Taffarus combines both of your favorite Qaris, scholars, and Naat Khawans into a balanced 50/50 playlist and reveals your Spiritual Harmony %.
           </p>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
@@ -312,7 +312,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
         </div>
       ) : loading ? (
         <div style={{ color: ENCORE.textSecondary, fontSize: 15, padding: 24 }}>
-          Loading Lawaih Blend…
+          Loading Taffarus Blend…
         </div>
       ) : inviteInfo && !blend ? (
         /* INVITE ACCEPTANCE & ZERO-FRICTION 15s ONBOARDING / IMPORTER FUNNEL */
@@ -325,10 +325,10 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
           }}
         >
           <div style={{ color: ENCORE.accentGreen, fontSize: 12.5, fontWeight: 800, textTransform: 'uppercase', marginBottom: 8 }}>
-            Lawaih Blend Invitation
+            Taffarus Blend Invitation
           </div>
           <h1 style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 30, fontWeight: 800, margin: '0 0 10px' }}>
-            {inviteInfo.creator_name} invited you to a Lawaih Blend
+            {inviteInfo.creator_name} invited you to a Taffarus Blend
           </h1>
           <p style={{ color: ENCORE.textSecondary, fontSize: 15, lineHeight: 1.6, margin: '0 0 22px' }}>
             Enter your name below to fuse both of your favorite Sunni Qaris, scholars, and Naats into a shared 30-track playlist.
@@ -339,7 +339,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
             <div style={{ marginBottom: 22 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                 <span style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 14, fontWeight: 700 }}>
-                  New to Lawaih? Tap 1–3 favorite Qaris/Scholars (15 seconds)
+                  New to Taffarus? Tap 1–3 favorite Qaris/Scholars (15 seconds)
                 </span>
                 <button
                   type="button"
@@ -448,7 +448,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
           >
             <div>
               <div style={{ color: ENCORE.accentGreen, fontSize: 12, fontWeight: 800, letterSpacing: '0.08em' }}>
-                LAWAIH BLEND · 50 / 50 TASTE FUSION
+                TAFFARUS BLEND · 50 / 50 TASTE FUSION
               </div>
               <h1 style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 32, fontWeight: 800, margin: '6px 0 8px' }}>
                 {blend.user_a_name} + {blend.user_b_name}
@@ -639,7 +639,7 @@ export const BlendView: React.FC<BlendViewProps> = ({ inviteToken, onNavigate })
             onClick={() => onNavigate('/blend')}
             style={{ background: 'transparent', border: 'none', color: ENCORE.accentGreen, cursor: 'pointer', fontWeight: 700 }}
           >
-            Create a new Lawaih Blend
+            Create a new Taffarus Blend
           </button>
         </div>
       )}

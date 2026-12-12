@@ -20,7 +20,7 @@
         <ImageView
             android:layout_width="24dp"
             android:layout_height="24dp"
-            android:contentDescription="Lawaih"
+            android:contentDescription="Taffarus"
             android:src="@drawable/ic_widget_lawaih" />
 
         <TextView
@@ -30,7 +30,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Search Lawaih"
+            android:text="Search Taffarus"
             android:textColor="#A0A6A6"
             android:textSize="15sp" />
 

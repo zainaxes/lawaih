@@ -24,6 +24,7 @@ const ALLOWED_IMAGE_HOST_SUFFIXES = [
   'xethub.hf.co',
   'supabase.co',
   'r2.dev',
+  'taffarus.com',
   'zainaxes.com',
   'wikimedia.org',
   'wikipedia.org',
@@ -179,7 +180,7 @@ async function handleDevImageProxy(req, res) {
     {
       method: 'GET',
       headers: {
-        'User-Agent': 'LawaihMediaProxy/1.0 (+https://lawaih.zainaxes.com)',
+        'User-Agent': 'TaffarusMediaProxy/1.0 (+https://taffarus.com)',
         Accept: 'image/avif,image/webp,image/apng,image/jpeg,image/png,*/*;q=0.8',
       },
     },
@@ -229,7 +230,7 @@ async function handleDevMediaProxy(req, res) {
   }
 
   const headers = {
-    'User-Agent': 'LawaihAudioStream/1.0 (+https://lawaih.zainaxes.com)',
+    'User-Agent': 'TaffarusAudioStream/1.0 (+https://taffarus.com)',
   };
   if (req.headers.range && /^bytes=\d*-\d*$/i.test(String(req.headers.range).trim())) {
     headers.Range = String(req.headers.range).trim();
@@ -281,10 +282,10 @@ async function handleDevMediaProxy(req, res) {
     outHeaders['Content-Range'] = upstream.headers.get('content-range');
   }
   if (reqUrl.searchParams.get('download') === '1') {
-    const rawName = String(reqUrl.searchParams.get('filename') || 'lawaih-audio.mp3')
+    const rawName = String(reqUrl.searchParams.get('filename') || 'taffarus-audio.mp3')
       .replace(/[\r\n"\\/]+/g, '')
       .trim()
-      .slice(0, 120) || 'lawaih-audio.mp3';
+      .slice(0, 120) || 'taffarus-audio.mp3';
     outHeaders['Content-Disposition'] = `attachment; filename="${rawName}"`;
   }
 
@@ -362,7 +363,7 @@ function tryServePublicFile(cleanPath, res) {
   }
 }
 
-const LIVE_API_ORIGIN = 'https://lawaih.zainaxes.com';
+const LIVE_API_ORIGIN = 'https://taffarus.com';
 
 async function readReqBodyBuffer(req) {
   const chunks = [];
@@ -388,7 +389,7 @@ async function handleDevLiveApiProxy(req, res) {
   for (const key of ['range', 'if-range', 'authorization', 'x-lawaih-user', 'accept', 'content-type']) {
     if (req.headers[key]) fwdHeaders[key] = req.headers[key];
   }
-  fwdHeaders['user-agent'] = 'LawaihDevProxy/1.0';
+  fwdHeaders['user-agent'] = 'TaffarusDevProxy/1.0';
 
   const method = (req.method || 'GET').toUpperCase();
   const body = method !== 'GET' && method !== 'HEAD' ? await readReqBodyBuffer(req) : undefined;
@@ -587,7 +588,7 @@ config.server = {
         return;
       }
       if (req.url === '/api/health') {
-        sendJson(res, 200, { ok: true, app: 'Lawaih', mode: 'dev-metro' });
+        sendJson(res, 200, { ok: true, app: 'Taffarus', mode: 'dev-metro' });
         return;
       }
       if (req.url && (req.url === '/api/check-update' || req.url.startsWith('/api/check-update?'))) {
@@ -596,7 +597,7 @@ config.server = {
           latestVersionCode: 1,
           latestVersionName: '1.0.0',
           updateAvailable: false,
-          releaseNotes: 'Lawaih production web & Android build.',
+          releaseNotes: 'Taffarus production web & Android build.',
         });
         return;
       }

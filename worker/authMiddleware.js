@@ -1,10 +1,10 @@
 /**
- * Lawaih Phase 0 — Server-Side Supabase JWT Auth Middleware & /api/v1 Envelope Helpers
+ * Taffarus Phase 0 — Server-Side Supabase JWT Auth Middleware & /api/v1 Envelope Helpers
  *
  * Security invariants:
  *  - Verifies every Bearer JWT directly with Supabase Auth (`/auth/v1/user`)
  *  - Loads authoritative `user_profiles.role` from Supabase via service role (never trusts client claims)
- *  - Restricts CORS on authenticated endpoints to explicit Lawaih / dev origins (no wildcard `*`)
+ *  - Restricts CORS on authenticated endpoints to explicit Taffarus / dev origins (no wildcard `*`)
  *  - Uniform `/api/v1/*` JSON envelope: `{ ok, data, next_cursor, error }`
  */
 
@@ -14,9 +14,14 @@ export const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const ALLOWED_AUTH_ORIGINS = new Set([
-  'https://lawaih.zainaxes.com',
-  'https://creator.lawaih.zainaxes.com',
-  'https://creators.lawaih.zainaxes.com',
+  'https://tafarrus.com',
+  'https://www.tafarrus.com',
+  'https://creator.tafarrus.com',
+  'https://creators.tafarrus.com',
+  'https://taffarus.com',
+  'https://www.taffarus.com',
+  'https://creator.taffarus.com',
+  'https://creators.taffarus.com',
   'https://lawaih.help-zyd.workers.dev',
   'http://localhost',
   'https://localhost',
@@ -30,13 +35,13 @@ const ALLOWED_AUTH_ORIGINS = new Set([
 
 export function resolveAuthCorsOrigin(request) {
   const origin = request?.headers?.get?.('Origin') || '';
-  if (!origin) return 'https://lawaih.zainaxes.com';
+  if (!origin) return 'https://tafarrus.com';
   if (ALLOWED_AUTH_ORIGINS.has(origin)) return origin;
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(origin)) return origin;
-  if (/^https:\/\/[a-z0-9-]+\.lawaih\.zainaxes\.com$/i.test(origin)) return origin;
-  if (/^https:\/\/[a-z0-9-]+\.lawaih(-creators)?\.pages\.dev$/i.test(origin)) return origin;
+  if (/^https:\/\/[a-z0-9-]+\.(tafarrus|taffarus)\.com$/i.test(origin)) return origin;
+  if (/^https:\/\/[a-z0-9-]+\.(tafarrus|lawaih)(-creators)?\.pages\.dev$/i.test(origin)) return origin;
   if (/^https:\/\/ais-(dev|pre)-[a-z0-9-]+\.[a-z0-9.-]+\.run\.app$/i.test(origin)) return origin;
-  return 'https://lawaih.zainaxes.com';
+  return 'https://tafarrus.com';
 }
 
 export function buildAuthHeaders(request, extra = {}) {

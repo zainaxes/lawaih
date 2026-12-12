@@ -1,8 +1,8 @@
 /**
- * Lawaih Host Adapter for TadabburBridge.
+ * Taffarus Host Adapter for TadabburBridge.
  *
  * Lives OUTSIDE `src/modules/tadabbur/` so ONLY the host app imports both
- * Lawaih services and the Tadabbur bridge contract.
+ * Taffarus services and the Tadabbur bridge contract.
  */
 import { Platform } from 'react-native';
 import {
@@ -75,7 +75,7 @@ export function createLawaihTadabburBridge(inputs: LawaihHostBridgeInputs): Tada
   const platform = resolveHostPlatform();
   const routeBase = validateRouteBase(inputs.routeBase ?? '/tadabbur');
   const origin = validateOriginUrl(
-    getApiOrigin() || (typeof window !== 'undefined' ? window.location.origin : 'https://lawaih.zainaxes.com')
+    getApiOrigin() || (typeof window !== 'undefined' ? window.location.origin : 'https://taffarus.com')
   );
 
   const configuredPackOrigin =
@@ -101,7 +101,7 @@ export function createLawaihTadabburBridge(inputs: LawaihHostBridgeInputs): Tada
       routeBase,
       apiBaseUrl: origin,
       packBaseUrl,
-      shareBaseUrl: 'https://lawaih.zainaxes.com',
+      shareBaseUrl: 'https://taffarus.com',
       defaultLocale: 'en',
       defaultScript: 'uthmani',
       publicSigningKeys: {},

@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 4 — OS-Level MediaSession, Lock-Screen & Headphone Focus Controller
+ * Taffarus Phase 4 — OS-Level MediaSession, Lock-Screen & Headphone Focus Controller
  *
  * - Sets rich `MediaMetadata` (Title, Scholar/Qari, Collection/Surah, multi-size SmartArtwork)
  * - Syncs lock-screen scrubber via `navigator.mediaSession.setPositionState`
@@ -191,8 +191,8 @@ class MediaSessionController {
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: track.title,
-        artist: track.reciter?.name || 'Lawaih',
-        album: track.album_or_collection || track.category?.name || 'Lawaih',
+        artist: track.reciter?.name || 'Taffarus',
+        album: track.album_or_collection || track.category?.name || 'Taffarus',
         artwork: toArtworkSources(track.cover_url || track.reciter?.avatar_url),
       });
     } catch {

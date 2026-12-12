@@ -372,13 +372,13 @@ export const AppShell: React.FC = () => {
       try {
         const parsed = new URL(trimmed);
         if (parsed.protocol === 'com.zainaxes.lawaih:') return null;
-        if (parsed.protocol === 'lawaih:') {
+        if (parsed.protocol === 'taffarus:' || parsed.protocol === 'lawaih:') {
           const hostPart = parsed.hostname ? `/${parsed.hostname}` : '';
           const pathPart = parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : '';
           const next = `${hostPart}${pathPart}${parsed.search}` || '/';
           return next;
         }
-        if (parsed.hostname.toLowerCase() === 'lawaih.zainaxes.com') {
+        if (parsed.hostname.toLowerCase() === 'taffarus.com') {
           return `${parsed.pathname || '/'}${parsed.search}`;
         }
       } catch {
@@ -558,7 +558,7 @@ export const AppShell: React.FC = () => {
     );
   }, [playback.isPlaying, playback.positionMillis, playback.durationMillis, playback.playbackRate]);
 
-  // Phase 4: Lawaih Connect atomic cross-device handoff & remote commands
+  // Phase 4: Taffarus Connect atomic cross-device handoff & remote commands
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     connectService.setHandlers({
@@ -594,7 +594,7 @@ export const AppShell: React.FC = () => {
     });
   }, [togglePlayPause, playTrack, playNext, playPrevious, seekTo, setVolume, setPlaybackRate]);
 
-  // Report local playback transitions to Lawaih Connect
+  // Report local playback transitions to Taffarus Connect
   useEffect(() => {
     if (Platform.OS !== 'web' || !playback.currentTrack) return;
     connectService.reportPlaybackState({
@@ -822,7 +822,7 @@ export const AppShell: React.FC = () => {
     if (pwa.isInstallable) {
       const outcome = await pwa.install();
       if (outcome === 'accepted') {
-        showToast('Lawaih installed for offline use');
+        showToast('Taffarus installed for offline use');
       }
       return;
     }
@@ -830,7 +830,7 @@ export const AppShell: React.FC = () => {
       setIosInstallModalOpen(true);
       return;
     }
-    showToast('Use your browser menu to install Lawaih to your Home Screen');
+    showToast('Use your browser menu to install Taffarus to your Home Screen');
   }, [pwa, showToast]);
 
   const handleOpenMenu = useCallback(
@@ -985,84 +985,84 @@ export const AppShell: React.FC = () => {
     // Do not overwrite server-rendered title/description on /book/:id, /track/:id, or /scholar/:slug before data loads
     if (shouldDeferClientHeadUpdate(route.name, hasEntityData)) {
       if (playback.isPlaying && playback.currentTrack) {
-        document.title = `▶ ${playback.currentTrack.title} · Lawaih`;
+        document.title = `▶ ${playback.currentTrack.title} · Taffarus`;
       }
       return;
     }
 
-    let title = 'Lawaih — Ahl-us-Sunnah Audio, Quran & Books';
+    let title = 'Taffarus — Ahl-us-Sunnah Audio, Quran & Books';
     let desc =
       '100% Free, Zero-Ads Ahl-us-Sunnah wal-Jama’ah Quran Tilawat, Bayans, Naats, and Classical Books.';
 
     if (route.name === 'landing') {
       const landingMeta = {
         home: {
-          title: 'Lawaih — Ahl-us-Sunnah Audio, Quran & Books',
+          title: 'Taffarus — Ahl-us-Sunnah Audio, Quran & Books',
           desc: 'Free, zero-ads Ahl-us-Sunnah wal-Jama’ah Quran Tilawat, Naat Sharif, Bayans, and Classical PDF Books.',
         },
         about: {
-          title: 'About · Lawaih',
+          title: 'About · Taffarus',
           desc: 'Preserving authentic Ahl-us-Sunnah audio and classical books with zero ads.',
         },
         events: {
-          title: 'Halqah & Gatherings · Lawaih',
+          title: 'Halqah & Gatherings · Taffarus',
           desc: 'Synchronized Quran and remembrance circles across the Ummah.',
         },
         legal: {
-          title: 'Legal & Publishing Notice · Lawaih',
-          desc: 'Lawaih privacy, terms, and copyright removal policies.',
+          title: 'Legal & Publishing Notice · Taffarus',
+          desc: 'Taffarus privacy, terms, and copyright removal policies.',
         },
       }[route.page];
       title = landingMeta.title;
       desc = landingMeta.desc;
     } else if (isNotFound) {
-      title = 'Page Not Found · Lawaih';
-      desc = 'The requested Lawaih page could not be found.';
+      title = 'Page Not Found · Taffarus';
+      desc = 'The requested Taffarus page could not be found.';
     } else if (route.name === 'explore') {
       const exploreTitles = {
-        home: 'Explore — New Releases, Charts & Moods · Lawaih',
-        'new-releases': 'New Releases · Lawaih',
-        charts: 'Charts — Top Tracks & Creators · Lawaih',
-        moods: 'Moods & Genres · Lawaih',
-        'mood-detail': `${(route.moodSlug || 'Mood').replace(/-/g, ' ')} · Explore · Lawaih`,
+        home: 'Explore — New Releases, Charts & Moods · Taffarus',
+        'new-releases': 'New Releases · Taffarus',
+        charts: 'Charts — Top Tracks & Creators · Taffarus',
+        moods: 'Moods & Genres · Taffarus',
+        'mood-detail': `${(route.moodSlug || 'Mood').replace(/-/g, ' ')} · Explore · Taffarus`,
       };
       title = exploreTitles[route.mode];
-      desc = 'Discover verified Ahl-us-Sunnah releases, daily/weekly/monthly charts, and curated spiritual moods on Lawaih.';
+      desc = 'Discover verified Ahl-us-Sunnah releases, daily/weekly/monthly charts, and curated spiritual moods on Taffarus.';
     } else if (route.name === 'release') {
-      title = `${route.slug.replace(/-/g, ' ')} · Official Release · Lawaih`;
-      desc = `Stream ${route.slug.replace(/-/g, ' ')} free and ad-free on Lawaih.`;
+      title = `${route.slug.replace(/-/g, ' ')} · Official Release · Taffarus`;
+      desc = `Stream ${route.slug.replace(/-/g, ' ')} free and ad-free on Taffarus.`;
     } else if (route.name === 'search') {
       title = route.query.trim()
-        ? `Search: ${route.query.trim()} · Lawaih`
-        : 'Search · Lawaih';
+        ? `Search: ${route.query.trim()} · Taffarus`
+        : 'Search · Taffarus';
     } else if (route.name === 'books') {
       title = route.subject
-        ? `${route.subject} Books · Lawaih`
-        : 'Books — Classical Islamic Library · Lawaih';
-      desc = 'Read and save authentic classical PDF books offline on Lawaih.';
+        ? `${route.subject} Books · Taffarus`
+        : 'Books — Classical Islamic Library · Taffarus';
+      desc = 'Read and save authentic classical PDF books offline on Taffarus.';
     } else if (route.name === 'book' && activeBook) {
       const authorLabel = activeBook.author?.name || 'Classical Sunni Scholar';
-      title = `${activeBook.title} by ${authorLabel} · Lawaih Books`;
-      desc = `Read or download ${activeBook.title} by ${authorLabel} (${activeBook.language || 'Islamic'}, ${activeBook.category || 'Islamic Books'}) free and ad-free on Lawaih.`;
+      title = `${activeBook.title} by ${authorLabel} · Taffarus Books`;
+      desc = `Read or download ${activeBook.title} by ${authorLabel} (${activeBook.language || 'Islamic'}, ${activeBook.category || 'Islamic Books'}) free and ad-free on Taffarus.`;
     } else if (route.name === 'track' && activeTrack) {
       const reciterLabel = activeTrack.reciter?.name || 'Verified Sunni Scholar';
       const catLabel = activeTrack.category?.name || activeTrack.category_slug || 'Islamic Audio';
-      title = `${activeTrack.title} — ${reciterLabel} · Lawaih`;
-      desc = `Listen to ${activeTrack.title} by ${reciterLabel} (${catLabel}) free and ad-free on Lawaih.`;
+      title = `${activeTrack.title} — ${reciterLabel} · Taffarus`;
+      desc = `Listen to ${activeTrack.title} by ${reciterLabel} (${catLabel}) free and ad-free on Taffarus.`;
     } else if (route.name === 'scholars') {
-      title = 'Verified Ahl-us-Sunnah Scholars & Reciters · Lawaih';
-      desc = 'Browse verified Qaris, Naat Khawans, and classical Ahl-us-Sunnah scholars on Lawaih.';
+      title = 'Verified Ahl-us-Sunnah Scholars & Reciters · Taffarus';
+      desc = 'Browse verified Qaris, Naat Khawans, and classical Ahl-us-Sunnah scholars on Taffarus.';
     } else if (route.name === 'scholar' && activeScholar) {
-      title = `${activeScholar.name} — Recitations, Bayans & Books · Lawaih`;
+      title = `${activeScholar.name} — Recitations, Bayans & Books · Taffarus`;
       desc =
         ('bio' in activeScholar && activeScholar.bio && activeScholar.bio.trim()) ||
-        `Listen to verified Quran Tilawat, Naat Sharif, Bayans, and Islamic Books by ${activeScholar.name} on Lawaih.`;
+        `Listen to verified Quran Tilawat, Naat Sharif, Bayans, and Islamic Books by ${activeScholar.name} on Taffarus.`;
     } else if (route.name === 'category') {
       const catSeo = getCategoryClientSeo(route.slug);
       title = catSeo.title;
       desc = catSeo.desc;
     } else if (route.name === 'library') {
-      title = 'Collection · Lawaih';
+      title = 'Collection · Taffarus';
     } else if (route.name === 'user_collection') {
       const collectionLabels = {
         mixes: 'Mixes & Radio',
@@ -1073,78 +1073,78 @@ export const AppShell: React.FC = () => {
         profiles: 'Profiles',
         saved: 'Save for Later',
       };
-      title = `${collectionLabels[route.section]} · Collection · Lawaih`;
+      title = `${collectionLabels[route.section]} · Collection · Taffarus`;
     } else if (route.name === 'upload') {
-      title = 'Upload · Lawaih for Creators';
+      title = 'Upload · Taffarus for Creators';
     } else if (route.name === 'creator_guidelines') {
-      title = 'Creator & Submission Guidelines · Lawaih';
+      title = 'Creator & Submission Guidelines · Taffarus';
       desc =
-        'Accepted audio and PDF formats, Ahl-us-Sunnah verification standards, metadata rules, and copyright policy for Lawaih Creators.';
+        'Accepted audio and PDF formats, Ahl-us-Sunnah verification standards, metadata rules, and copyright policy for Taffarus Creators.';
     } else if (route.name === 'user_profile') {
-      title = `@${route.handle} · Lawaih`;
+      title = `@${route.handle} · Taffarus`;
     } else if (route.name === 'lamhat') {
-      title = 'Clips — Short Islamic Reflections · Lawaih';
-      desc = 'Discover short Quran Tilawat, Naat, and scholarly reflection clips on Lawaih.';
+      title = 'Clips — Short Islamic Reflections · Taffarus';
+      desc = 'Discover short Quran Tilawat, Naat, and scholarly reflection clips on Taffarus.';
     } else if (route.name === 'offline') {
-      title = 'Offline Downloads · Lawaih';
+      title = 'Offline Downloads · Taffarus';
     } else if (route.name === 'halqah') {
-      title = route.code ? `Halqah #${route.code} · Live Listening Room · Lawaih` : 'Lawaih Halqah · Live Synced Rooms';
+      title = route.code ? `Halqah #${route.code} · Live Listening Room · Taffarus` : 'Taffarus Halqah · Live Synced Rooms';
     } else if (route.name === 'blend') {
-      title = 'Lawaih Blend · Shared Spiritual Taste Mix';
+      title = 'Taffarus Blend · Shared Spiritual Taste Mix';
     } else if (route.name === 'recap') {
-      title = 'Lawaih Reflection Recap · Your Journey';
+      title = 'Taffarus Reflection Recap · Your Journey';
     } else if (route.name === 'studio') {
-      title = 'Lawaih Scholar & Creator Studio';
+      title = 'Taffarus Scholar & Creator Studio';
     } else if (route.name === 'download') {
-      title = 'Download Lawaih — Android, iOS, Windows, macOS & Linux';
-      desc = 'Download Lawaih native apps for Android, iPhone, iPad, Windows, macOS, and Linux.';
+      title = 'Download Taffarus — Android, iOS, Windows, macOS & Linux';
+      desc = 'Download Taffarus native apps for Android, iPhone, iPad, Windows, macOS, and Linux.';
     } else if (route.name === 'tool') {
       const toolMeta = {
         salah: {
-          title: 'Salah Times & Qibla · Lawaih',
-          desc: 'Accurate Hanafi and Shafi’i daily prayer times and Qibla direction on Lawaih.',
+          title: 'Salah Times & Qibla · Taffarus',
+          desc: 'Accurate Hanafi and Shafi’i daily prayer times and Qibla direction on Taffarus.',
         },
         qibla: {
-          title: 'Qibla Compass · Lawaih',
-          desc: 'Exact Great-Circle Qibla direction from anywhere worldwide on Lawaih.',
+          title: 'Qibla Compass · Taffarus',
+          desc: 'Exact Great-Circle Qibla direction from anywhere worldwide on Taffarus.',
         },
         tasbih: {
-          title: 'Digital Tasbih · Lawaih',
-          desc: 'Distraction-free Zikr and Durood Shareef counter on Lawaih.',
+          title: 'Digital Tasbih · Taffarus',
+          desc: 'Distraction-free Zikr and Durood Shareef counter on Taffarus.',
         },
         hijri: {
-          title: 'Hijri Calendar & Islamic Events · Lawaih',
-          desc: 'Hijri calendar dates and notable Ahl-us-Sunnah Islamic occasions on Lawaih.',
+          title: 'Hijri Calendar & Islamic Events · Taffarus',
+          desc: 'Hijri calendar dates and notable Ahl-us-Sunnah Islamic occasions on Taffarus.',
         },
       }[route.tool];
       title = toolMeta.title;
       desc = toolMeta.desc;
     } else if (route.name === 'import') {
-      title = 'Import from Spotify & YouTube · Lawaih';
-      desc = 'Migrate your playlists or favorite Sunni Qaris and scholars into Lawaih in 15 seconds — no login required.';
+      title = 'Import from Spotify & YouTube · Taffarus';
+      desc = 'Migrate your playlists or favorite Sunni Qaris and scholars into Taffarus in 15 seconds — no login required.';
     } else if (route.name === 'settings') {
-      title = 'Settings · Lawaih';
-      desc = 'Manage Lawaih library backups, feed preferences, and offline settings.';
+      title = 'Settings · Taffarus';
+      desc = 'Manage Taffarus library backups, feed preferences, and offline settings.';
     } else if (route.name === 'legal') {
       const legalMeta = {
         about: {
-          title: 'About Lawaih · ZainAxes',
-          desc: 'Lawaih by ZainAxes — free, ad-free Ahl-us-Sunnah Islamic audio and classical PDF books.',
+          title: 'About Taffarus · ZainAxes',
+          desc: 'Taffarus by ZainAxes — free, ad-free Ahl-us-Sunnah Islamic audio and classical PDF books.',
         },
         privacy: {
-          title: 'Privacy Policy · Lawaih',
-          desc: 'How Lawaih handles user data: zero ads, local device storage, and transparent privacy practices.',
+          title: 'Privacy Policy · Taffarus',
+          desc: 'How Taffarus handles user data: zero ads, local device storage, and transparent privacy practices.',
         },
         terms: {
-          title: 'Terms & Conditions · Lawaih',
-          desc: 'Terms of use for Lawaih. All licenses belong to respective owners; no third-party media is hosted.',
+          title: 'Terms & Conditions · Taffarus',
+          desc: 'Terms of use for Taffarus. All licenses belong to respective owners; no third-party media is hosted.',
         },
         dmca: {
-          title: 'Copyright, Licensing & Removal · Lawaih',
+          title: 'Copyright, Licensing & Removal · Taffarus',
           desc: 'Rights-holder copyright notices and content removal requests via report@zainaxes.com.',
         },
         contact: {
-          title: 'Contact · Lawaih',
+          title: 'Contact · Taffarus',
           desc: 'Contact ZainAxes at contact@zainaxes.com or report content to report@zainaxes.com.',
         },
       }[route.page];
@@ -1153,7 +1153,7 @@ export const AppShell: React.FC = () => {
     }
 
     if (playback.isPlaying && playback.currentTrack) {
-      document.title = `▶ ${playback.currentTrack.title} · Lawaih`;
+      document.title = `▶ ${playback.currentTrack.title} · Taffarus`;
     } else {
       document.title = title;
     }
@@ -1665,7 +1665,7 @@ export const AppShell: React.FC = () => {
             >
               <button
                 type="button"
-                aria-label="Lawaih Home"
+                aria-label="Taffarus Home"
                 onClick={() => router.navigate('/')}
                 style={{
                   background: 'transparent',
@@ -1687,7 +1687,7 @@ export const AppShell: React.FC = () => {
                     letterSpacing: '-0.02em',
                   }}
                 >
-                  Lawaih
+                  Taffarus
                 </span>
               </button>
 
@@ -2330,7 +2330,7 @@ export const AppShell: React.FC = () => {
           </React.Suspense>
         ) : null}
 
-        {/* Phase 4: Lawaih Connect Device Picker & Car / Drive Mode */}
+        {/* Phase 4: Taffarus Connect Device Picker & Car / Drive Mode */}
         <DevicePickerPopover
           open={connectOpen}
           onClose={() => setConnectOpen(false)}
@@ -2489,14 +2489,14 @@ export const AppShell: React.FC = () => {
               }}
             >
               <div style={{ color: ENCORE.textPrimary, fontSize: 18, fontWeight: 700, marginBottom: 10 }}>
-                Install Lawaih on iPhone / iPad
+                Install Taffarus on iPhone / iPad
               </div>
               <div style={{ color: ENCORE.textSecondary, fontSize: 14, lineHeight: 1.65 }}>
                 1. Tap the <strong style={{ color: ENCORE.textPrimary }}>Share</strong> button in Safari&apos;s toolbar.
                 <br />
                 2. Scroll down and tap <strong style={{ color: ENCORE.textPrimary }}>Add to Home Screen</strong>.
                 <br />
-                3. Open Lawaih anytime for full-screen and offline listening.
+                3. Open Taffarus anytime for full-screen and offline listening.
               </div>
               <button
                 type="button"

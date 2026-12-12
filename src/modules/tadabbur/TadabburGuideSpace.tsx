@@ -45,7 +45,7 @@ export const TadabburGuideSpace: React.FC<TadabburGuideSpaceProps> = ({ theme })
   if (Platform.OS !== 'web') {
     return (
       <View style={{ flex: 1, backgroundColor: palette.bg, padding: 20 }}>
-        <Text style={{ color: palette.text, fontSize: 16 }}>Lawaih Guide</Text>
+        <Text style={{ color: palette.text, fontSize: 16 }}>Taffarus Guide</Text>
       </View>
     );
   }
@@ -91,7 +91,7 @@ export const TadabburGuideSpace: React.FC<TadabburGuideSpaceProps> = ({ theme })
             }}
           >
             <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em', color: palette.text }}>
-              Lawaih Guide
+              Taffarus Guide
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
               {QUICK_STARTERS.map((q) => (

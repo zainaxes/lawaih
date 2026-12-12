@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Dual-Script Alphabet Directory Tab (`AlphabetDirectoryView.tsx`)
+ * Taffarus Tadabbur — Feature #4: Dual-Script Alphabet Directory Tab (`AlphabetDirectoryView.tsx`)
  *
  * Complete `A–Z / ا–ی` directory assembling:
  *  - Sticky `<AlphabetJumpRail />` (`A – Z` LTR / `ا – ی` RTL)

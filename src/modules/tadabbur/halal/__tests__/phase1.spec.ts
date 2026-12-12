@@ -354,7 +354,7 @@ test('HalalPackSyncService boots offline from seed in <30ms with zero network ca
   const tamperedManifest: HalalPackManifest = {
     packVersion: '1.1.0',
     sha256: '0'.repeat(64),
-    r2PackUrl: 'https://cdn.lawaih.com/tadabbur/halal/pack-1.1.0.json',
+    r2PackUrl: 'https://cdn.taffarus.com/tadabbur/halal/pack-1.1.0.json',
   };
 
   const tamperedSyncService = new HalalPackSyncService({
@@ -376,7 +376,7 @@ test('HalalPackSyncService boots offline from seed in <30ms with zero network ca
   const validManifest: HalalPackManifest = {
     packVersion: '1.1.0',
     sha256: validSha,
-    r2PackUrl: 'https://cdn.lawaih.com/tadabbur/halal/pack-1.1.0.json',
+    r2PackUrl: 'https://cdn.taffarus.com/tadabbur/halal/pack-1.1.0.json',
   };
 
   const validSyncService = new HalalPackSyncService({

@@ -146,7 +146,7 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
       try {
         await (navigator as any).share({
           title: shareTitle,
-          text: `Listen free on Lawaih: ${shareTitle}`,
+          text: `Listen free on Taffarus: ${shareTitle}`,
           url,
         });
         return;
@@ -220,7 +220,7 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
                   textTransform: 'uppercase',
                 }}
               >
-                Playing from Lawaih
+                Playing from Taffarus
               </div>
               <div
                 style={{
@@ -318,7 +318,7 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
                   cursor: track.reciter?.slug ? 'pointer' : 'default',
                 }}
               >
-                {track.reciter?.name || 'Lawaih'}
+                {track.reciter?.name || 'Taffarus'}
               </div>
             </div>
 
@@ -802,7 +802,7 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
                           textOverflow: 'ellipsis',
                         }}
                       >
-                        {item.reciter?.name || 'Lawaih'}
+                        {item.reciter?.name || 'Taffarus'}
                       </div>
                     </div>
                     <button
@@ -879,7 +879,7 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
                     <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>
                       {track.reciter.is_verified_sunni === true
                         ? 'Verified Ahl-us-Sunnah'
-                        : 'Creator on Lawaih'}
+                        : 'Creator on Taffarus'}
                     </div>
                   </div>
                 </div>
@@ -948,7 +948,7 @@ export const NowPlayingModal: React.FC<NowPlayingModalProps> = ({
           />
         </View>
         <Text style={styles.nativeTitle}>{track.title}</Text>
-        <Text style={styles.nativeSub}>{track.reciter?.name || 'Lawaih'}</Text>
+        <Text style={styles.nativeSub}>{track.reciter?.name || 'Taffarus'}</Text>
         <View style={styles.nativeControls}>
           <TouchableOpacity onPress={playPrevious}>
             <Ionicons name="play-skip-back" size={28} color="#FFF" />

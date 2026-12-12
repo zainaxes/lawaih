@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Massive Baby Names Library (Phase 1 Test Suite)
+ * Taffarus Tadabbur — Feature #4: Massive Baby Names Library (Phase 1 Test Suite)
  *
  * Verifies:
  *  1. Hanafi Name Audit Lock (rejects unprefixed Allah-exclusive names, astrology/star metadata,
@@ -278,7 +278,7 @@ describe('Feature #4 Phase 1 — Test 4: Hybrid Service, Shortlist & Airplane Mo
 
     const service = new NamesHybridService({
       storage,
-      apiBaseUrl: 'https://lawaih.zainaxes.com',
+      apiBaseUrl: 'https://taffarus.com',
       fetchImpl: rejectingFetch,
       isOnline: () => false,
     });
@@ -340,7 +340,7 @@ describe('Feature #4 Phase 1 — Test 4: Hybrid Service, Shortlist & Airplane Mo
 
     const service = new NamesHybridService({
       storage,
-      apiBaseUrl: 'https://lawaih.zainaxes.com',
+      apiBaseUrl: 'https://taffarus.com',
       fetchImpl: mockFetch,
       isOnline: () => online,
     });
@@ -433,7 +433,7 @@ describe('Feature #4 Phase 1 — Test 5: D1 Schema, Worker Router Security & Ahk
 
     const env = {
       TADABBUR_DB: mockDb,
-      TADABBUR_ALLOWED_ORIGINS: 'https://lawaih.zainaxes.com,http://localhost:3000',
+      TADABBUR_ALLOWED_ORIGINS: 'https://taffarus.com,http://localhost:3000',
     };
 
     // FTS5 injection sanitization unit check
@@ -446,13 +446,13 @@ describe('Feature #4 Phase 1 — Test 5: D1 Schema, Worker Router Security & Ahk
 
     // Allowed origin + oversized limit (999 -> capped to 50 -> fetchLimit 51)
     const searchReq = new Request(
-      'https://lawaih.zainaxes.com/api/tadabbur/names/search?q=Muhammad%20OR%201%3D1%3B%20DROP%20TABLE%20names_entries&limit=999&gender=boy',
-      { headers: { Origin: 'https://lawaih.zainaxes.com' } }
+      'https://taffarus.com/api/tadabbur/names/search?q=Muhammad%20OR%201%3D1%3B%20DROP%20TABLE%20names_entries&limit=999&gender=boy',
+      { headers: { Origin: 'https://taffarus.com' } }
     );
     const searchRes = await handleTadabburNamesRequest(searchReq, env);
     assert.equal(searchRes.status, 200);
     assert.equal(searchRes.headers.get('Cache-Control'), NAMES_CACHE_CONTROL);
-    assert.equal(searchRes.headers.get('Access-Control-Allow-Origin'), 'https://lawaih.zainaxes.com');
+    assert.equal(searchRes.headers.get('Access-Control-Allow-Origin'), 'https://taffarus.com');
 
     const payload = (await searchRes.json()) as { items: NameEntry[]; limit: number };
     assert.equal(payload.limit, MAX_NAMES_PAGE_LIMIT);
@@ -466,7 +466,7 @@ describe('Feature #4 Phase 1 — Test 5: D1 Schema, Worker Router Security & Ahk
 
     // Evil origin must NOT receive Access-Control-Allow-Origin & OPTIONS preflight must 403
     const evilGet = await handleTadabburNamesRequest(
-      new Request('https://lawaih.zainaxes.com/api/tadabbur/names/by-tier?tier=anbiya', {
+      new Request('https://taffarus.com/api/tadabbur/names/by-tier?tier=anbiya', {
         headers: { Origin: 'https://evil.example' },
       }),
       env
@@ -475,7 +475,7 @@ describe('Feature #4 Phase 1 — Test 5: D1 Schema, Worker Router Security & Ahk
     assert.equal(evilGet.headers.get('Access-Control-Allow-Origin'), null);
 
     const evilOptions = await handleTadabburNamesRequest(
-      new Request('https://lawaih.zainaxes.com/api/tadabbur/names/by-tier?tier=anbiya', {
+      new Request('https://taffarus.com/api/tadabbur/names/by-tier?tier=anbiya', {
         method: 'OPTIONS',
         headers: { Origin: 'https://evil.example' },
       }),

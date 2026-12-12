@@ -1,5 +1,5 @@
 /**
- * Lawaih Prompt 1 — Single-App Profile Avatar & Direct R2 Upload Endpoints
+ * Taffarus Prompt 1 — Single-App Profile Avatar & Direct R2 Upload Endpoints
  *
  * Routes:
  *  - GET    /api/profile/handle-check?slug=<slug>
@@ -59,7 +59,7 @@ async function ensureCreatorAndReciter(env, user) {
   const fallbackName =
     user.user_metadata?.full_name ||
     user.user_metadata?.name ||
-    (user.email ? user.email.split('@')[0] : 'Lawaih Creator');
+    (user.email ? user.email.split('@')[0] : 'Taffarus Creator');
 
   if (!profile) {
     const slug = `${sanitizeSlug(fallbackName) || 'creator'}-${user.id.slice(0, 6)}`;
@@ -183,7 +183,7 @@ export async function handleStudioUploadsRoutes(request, env, url, pathname) {
       },
     });
 
-    const avatarUrl = `https://lawaih.zainaxes.com/r2/${r2Key}`;
+    const avatarUrl = `https://taffarus.com/r2/${r2Key}`;
     const profile = await ensureCreatorAndReciter(env, auth.user);
 
     await supabaseServiceFetch(env, `creator_profiles?id=eq.${encodeURIComponent(auth.user.id)}`, {
@@ -386,7 +386,7 @@ export async function handleStudioUploadsRoutes(request, env, url, pathname) {
     }
 
     const isNativeClip = mediaType === 'video' && durationSec <= 45;
-    const mediaPublicUrl = `https://lawaih.zainaxes.com/r2/${r2Key}`;
+    const mediaPublicUrl = `https://taffarus.com/r2/${r2Key}`;
 
     const insertPayload = {
       title,

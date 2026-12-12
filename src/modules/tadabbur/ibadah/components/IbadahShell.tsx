@@ -1,12 +1,12 @@
 /**
- * Lawaih Tadabbur — Ibadah Shell (`IbadahShell`)
+ * Taffarus Tadabbur — Ibadah Shell (`IbadahShell`)
  *
  * Complete Feature #1 Entry Container (Phases 1–4):
  *  - Wrapped in `IbadahErrorBoundary` with 1-tap `Reset Offline Cache & Reload`
  *  - Top segmented tab bar (`Duas & Azkar` | `Ibadah Guides`)
  *  - Sub-route state inside `Duas & Azkar`: `home` | `category/:id` | `sequence/:packKey` | `saved`
  *  - Sub-route state inside `Ibadah Guides`: `hub` | `detail` + `VariantSelectorSheet`
- *  - Inherits Lawaih's CSS custom properties (`--bg-surface`, `--bg-elevated`,
+ *  - Inherits Taffarus's CSS custom properties (`--bg-surface`, `--bg-elevated`,
  *    `--text-primary`, `--text-secondary`, `--brand-accent`, `--brand-accent-muted`,
  *    `--border-subtle`) with clean obsidian-dark / paper-light fallbacks
  */

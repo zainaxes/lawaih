@@ -12,6 +12,7 @@ export function isChunkFetchError(error: unknown): boolean {
     msg.includes('loading chunk') ||
     msg.includes('importing a module script failed') ||
     msg.includes('dynamically imported module') ||
+    msg.includes('requiring unknown module') ||
     msg.includes('networkerror')
   );
 }

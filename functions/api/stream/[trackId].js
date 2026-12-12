@@ -11,31 +11,17 @@
  *     yields no playable URL or the direct origin fails.
  */
 
-const WORKER_ORIGIN = 'https://lawaih.help-zyd.workers.dev';
-const MEDIA_ORIGIN = 'https://lawaihmedia.zainaxes.com';
+import { getDomainConfig, isAllowedDomainOrigin } from '../../../shared/domains.js';
+
+const LEGACY_MEDIA_ORIGIN = 'https://lawaihmedia.zainaxes.com';
 const DEFAULT_SUPABASE_URL = 'https://nnfziizfwyicqfddckyk.supabase.co';
 const DEFAULT_SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5uZnppaXpmd3lpY3FmZGRja3lrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTg2MDcsImV4cCI6MjExMTk3NDYwN30.TULRK4Z_kQVaKJEQ-15wSEK8pKHiDcK0mrNSUBT2brg';
 
-const ALLOWED_ORIGINS = new Set([
-  'https://lawaih.zainaxes.com',
-  'https://creator.lawaih.zainaxes.com',
-  'https://localhost',
-  'http://localhost',
-  'http://localhost:3000',
-  'http://localhost:8081',
-  'capacitor://localhost',
-  'tauri://localhost',
-  'http://tauri.localhost',
-  'https://tauri.localhost',
-]);
-
-function buildCorsHeaders(request) {
+function buildCorsHeaders(request, env) {
   const origin = request.headers.get('Origin') || '';
-  const allowOrigin =
-    ALLOWED_ORIGINS.has(origin) || origin.endsWith('.zainaxes.com')
-      ? origin
-      : 'https://lawaih.zainaxes.com';
+  const { siteOrigin } = getDomainConfig(env);
+  const allowOrigin = isAllowedDomainOrigin(origin, env) ? origin : siteOrigin;
   return {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
@@ -132,12 +118,12 @@ async function resolveTrackAudioMeta(trackId, env, originUrl, cache, waitUntil) 
   return row;
 }
 
-function pickAudioCandidateUrls(meta, tier) {
+function pickAudioCandidateUrls(meta, tier, mediaOrigin) {
   if (!meta) return [];
   const candidates = [];
   if (typeof meta.r2_hot_key === 'string' && meta.r2_hot_key.trim()) {
     const cleanKey = meta.r2_hot_key.trim().replace(/^\/+/, '');
-    candidates.push(`${MEDIA_ORIGIN}/${cleanKey}`);
+    candidates.push(`${mediaOrigin}/${cleanKey}`);
   }
   if (typeof meta.r2_audio_url === 'string' && meta.r2_audio_url.startsWith('http')) {
     candidates.push(meta.r2_audio_url.trim());
@@ -160,8 +146,8 @@ function pickAudioCandidateUrls(meta, tier) {
   return Array.from(new Set(candidates));
 }
 
-function buildStreamResponse(request, upstreamRes) {
-  const corsHeaders = buildCorsHeaders(request);
+function buildStreamResponse(request, upstreamRes, env) {
+  const corsHeaders = buildCorsHeaders(request, env);
   const headers = new Headers(corsHeaders);
   const passthrough = [
     'content-type',
@@ -191,13 +177,15 @@ function buildStreamResponse(request, upstreamRes) {
   });
 }
 
-export async function onRequestOptions({ request }) {
-  return new Response(null, { status: 204, headers: buildCorsHeaders(request) });
+export async function onRequestOptions({ request, env }) {
+  return new Response(null, { status: 204, headers: buildCorsHeaders(request, env) });
 }
 
 async function handleStreamRequest(context) {
   const { request, params, env, waitUntil } = context;
-  const corsHeaders = buildCorsHeaders(request);
+  const corsHeaders = buildCorsHeaders(request, env);
+  const { workerOrigin, mediaOrigin } = getDomainConfig(env);
+  const resolvedMediaOrigin = env?.MEDIA_ORIGIN ? mediaOrigin : LEGACY_MEDIA_ORIGIN;
   const trackId = String(params?.trackId || '').trim();
   if (!trackId) {
     return new Response(JSON.stringify({ ok: false, error: 'Missing trackId' }), {
@@ -216,7 +204,7 @@ async function handleStreamRequest(context) {
 
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   const meta = await resolveTrackAudioMeta(trackId, env, incomingUrl.origin, cache, waitUntil);
-  const candidates = pickAudioCandidateUrls(meta, tier);
+  const candidates = pickAudioCandidateUrls(meta, tier, resolvedMediaOrigin);
 
   for (const targetUrl of candidates) {
     try {
@@ -230,7 +218,7 @@ async function handleStreamRequest(context) {
         8000
       );
       if (upstreamRes.ok || upstreamRes.status === 206) {
-        return buildStreamResponse(request, upstreamRes);
+        return buildStreamResponse(request, upstreamRes, env);
       }
     } catch {
       // try next candidate URL
@@ -239,7 +227,7 @@ async function handleStreamRequest(context) {
 
   // Fallback to upstream Worker stream endpoint if direct resolution failed
   try {
-    const workerUrl = `${WORKER_ORIGIN}/api/stream/${encodeURIComponent(trackId)}${incomingUrl.search}`;
+    const workerUrl = `${workerOrigin}/api/stream/${encodeURIComponent(trackId)}${incomingUrl.search}`;
     const workerRes = await fetchWithTimeout(
       workerUrl,
       {
@@ -250,7 +238,7 @@ async function handleStreamRequest(context) {
       10000
     );
     if (workerRes.ok || workerRes.status === 206) {
-      return buildStreamResponse(request, workerRes);
+      return buildStreamResponse(request, workerRes, env);
     }
     return new Response(workerRes.body, {
       status: workerRes.status,

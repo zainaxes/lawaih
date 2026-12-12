@@ -1,14 +1,16 @@
 {
-  "name": "expo-spotify",
+  "name": "taffarus",
   "version": "1.0.32",
-  "description": "Spotify UI Clone with Expo",
-  "author": "Caleb Nance",
+  "description": "Taffarus — Free, zero-ads Ahl-us-Sunnah Islamic Audio, Quran Tadabbur, Hadith, Masail & Books",
+  "homepage": "https://taffarus.com",
+  "author": "ZainAxes",
   "license": "MIT",
   "keywords": [
+    "taffarus",
+    "islamic-audio",
+    "quran",
     "expo",
-    "react native",
-    "react navigation",
-    "spotify"
+    "react native"
   ],
   "main": "node_modules/expo/AppEntry.js",
   "scripts": {

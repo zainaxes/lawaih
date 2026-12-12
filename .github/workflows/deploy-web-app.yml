@@ -11,8 +11,10 @@ on:
       - "babel.config.js"
       - "metro.config.js"
       - "package.json"
-      - "package-lock.json"
+      - "bun.lock"
       - "public/**"
+      - "shared/**"
+      - "functions/**"
       - "scripts/build-web-and-ota.js"
       - "scripts/build-identify-worker.js"
       - "scripts/generate-capacitor-ota.js"
@@ -39,10 +41,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
 
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies (frozen bun.lock)
+        run: bun install --frozen-lockfile
 
       - name: Build web app and OTA assets
         env:

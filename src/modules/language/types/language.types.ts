@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 1
+ * Taffarus Internationalization & Script Isolation Engine — Phase 1
  * Strict TypeScript Contracts (`src/modules/language/types/language.types.ts`)
  *
  * Enforces complete decoupling between:

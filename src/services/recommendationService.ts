@@ -805,7 +805,7 @@ export async function importTasteFromInput(
     // Local fuzzy fallback
   }
 
-  // 2. Local safe fuzzy matching against verified Lawaih catalog (zero external fetch)
+  // 2. Local safe fuzzy matching against verified Taffarus catalog (zero external fetch)
   const cleaned = trimmed
     .replace(/https?:\/\/[^\s]+/gi, (url) => {
       try {
@@ -864,7 +864,7 @@ export async function importTasteFromInput(
     extractedTokens: tokens,
     message:
       matchedScholars.length > 0 || starterTracks.length > 0
-        ? `Matched ${matchedScholars.length} verified voices & ${starterTracks.length} tracks from Lawaih's Sunni library.`
+        ? `Matched ${matchedScholars.length} verified voices & ${starterTracks.length} tracks from Taffarus's Sunni library.`
         : 'No direct match found — try typing scholar names like "Mishary", "Owais Raza Qadri", "Saqib Raza", or "Surah Rahman".',
   };
 }

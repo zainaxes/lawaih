@@ -144,7 +144,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
     }
 
     setSourcePlatform(parsed.source_platform || 'text');
-    setPlaylistTitle(parsed.playlistTitle || 'Imported on Lawaih');
+    setPlaylistTitle(parsed.playlistTitle || 'Imported on Taffarus');
     setRawCount(parsed.rawCount || parsed.items.length);
 
     const matched = await matchImportItems(parsed.items, catalog?.tracks || []);
@@ -169,12 +169,12 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
     setStage('matching');
     const committed = await commitImportPlaylist({
       sourcePlatform,
-      playlistTitle: playlistTitle.trim() || 'Imported on Lawaih',
+      playlistTitle: playlistTitle.trim() || 'Imported on Taffarus',
       matches: chosenMatches,
       rawCount: rawCount || matches.length,
     });
 
-    // Save immediately into local Lawaih library playlist so it appears in Sidebar & Library
+    // Save immediately into local Taffarus library playlist so it appears in Sidebar & Library
     const localPl = await createPlaylist(committed.playlistTitle);
     const resolvedTracks: Track[] = [];
     const seenTrackIds = new Set<string>();
@@ -507,7 +507,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                       cursor: 'pointer',
                     }}
                   >
-                    Match to Lawaih Catalog
+                    Match to Taffarus Catalog
                   </button>
                 </div>
               </>
@@ -547,7 +547,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                 >
                   <div style={{ flex: 1, minWidth: 200 }}>
                     <label style={{ display: 'block', color: ENCORE.textSubdued, fontSize: 11, fontWeight: 700, marginBottom: 4 }}>
-                      NEW LAWAIH PLAYLIST NAME
+                      NEW TAFFARUS PLAYLIST NAME
                     </label>
                     <input
                       type="text"
@@ -763,7 +763,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
                   <Ionicons name="checkmark-done" size={34} color={ENCORE.accentGreen} />
                 </div>
                 <h3 style={{ margin: 0, color: LAWAIH_TOKENS.textPrimary, fontSize: 21, fontWeight: 800 }}>
-                  Welcome Home to Lawaih
+                  Welcome Home to Taffarus
                 </h3>
                 <p style={{ margin: 0, color: ENCORE.textSecondary, fontSize: 14, maxWidth: 440, lineHeight: 1.5 }}>
                   {commitResult.summaryText}
@@ -838,7 +838,7 @@ export const MigrationImporter: React.FC<MigrationImporterProps> = ({
             />
             {errorMsg ? <Text style={nativeStyles.error}>{errorMsg}</Text> : null}
             <TouchableOpacity style={nativeStyles.primaryBtn} onPress={handleRunParseAndMatch}>
-              <Text style={nativeStyles.primaryBtnText}>Match to Lawaih</Text>
+              <Text style={nativeStyles.primaryBtnText}>Match to Taffarus</Text>
             </TouchableOpacity>
           </ScrollView>
         </View>

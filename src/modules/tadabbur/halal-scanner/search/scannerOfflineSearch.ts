@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3, Phase 3 + Phase 4 High-Speed (<16ms) Offline Search Helpers
+ * Taffarus Tadabbur — Feature #3, Phase 3 + Phase 4 High-Speed (<16ms) Offline Search Helpers
  *
  * Pure synchronous lookup across the locally cached E-Code (400+) and Boycott Brand (1,500+)
  * directories using WeakMap-memoized normalized indices so per-keystroke latency stays ~1ms

@@ -1,9 +1,9 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 5 (Final)
+ * Taffarus Internationalization & Script Isolation Engine — Phase 5 (Final)
  * Vault-Safe Language Error Boundary (`src/modules/language/components/LanguageErrorBoundary.tsx`)
  *
  * Crash-Safety & Vault Preservation Contract:
- *  - Isolates unexpected language/render errors so the entire Lawaih app never white-screens.
+ *  - Isolates unexpected language/render errors so the entire Taffarus app never white-screens.
  *  - Provides a 1-tap `Reset Language Settings & Reload` action that clears ONLY
  *    `lawaih_lang_prefs_v1` — strictly preserving ALL user vaults (`saved_ayahs`,
  *    `saved_hadiths`, `saved_masail`, `shortlist`, and authentication tokens).

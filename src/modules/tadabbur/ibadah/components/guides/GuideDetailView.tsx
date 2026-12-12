@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Interactive Guide Detail & Stepper View (`GuideDetailView`)
+ * Taffarus Tadabbur — Interactive Guide Detail & Stepper View (`GuideDetailView`)
  */
 
 import React, { useMemo } from 'react';

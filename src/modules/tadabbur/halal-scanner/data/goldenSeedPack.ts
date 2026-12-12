@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Halal Scanner Golden Offline Seed Pack (v1.1.0)
+ * Taffarus Tadabbur — Halal Scanner Golden Offline Seed Pack (v1.1.0)
  *
  * Bundled for <30ms Airplane-Mode boot with zero network calls.
  * Powers Phase 2 Scan Engine AND Phase 3 Offline E-Codes + Brands Directories.

@@ -194,7 +194,7 @@ export const DownloadScreen: React.FC<{ onNavigate?: (path: string) => void }> =
             </span>
           </div>
           <h1 style={{ fontSize: 32, fontWeight: 800, margin: '0 0 10px', lineHeight: 1.15 }}>
-            Get Lawaih for {heroCard.name}
+            Get Taffarus for {heroCard.name}
           </h1>
           <p style={{ color: ENCORE.textSecondary, fontSize: 15, margin: '0 0 22px', lineHeight: 1.55 }}>
             Listen to Quran Tilawat, Naat Sharif, Bayans, and read classical Sunni Kutub with true
@@ -401,7 +401,7 @@ export const DownloadScreen: React.FC<{ onNavigate?: (path: string) => void }> =
               textDecoration: 'underline',
             }}
           >
-            Continue using Lawaih Web Player
+            Continue using Taffarus Web Player
           </button>
         </div>
       ) : null}

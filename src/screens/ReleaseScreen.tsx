@@ -111,7 +111,7 @@ export const ReleaseScreen: React.FC<ReleaseScreenProps> = ({
   }
 
   const totalSec = tracks.reduce((sum, t) => sum + (Number(t.duration_sec) || 0), 0);
-  const creatorName = release.creator?.name || tracks[0]?.reciter?.name || 'Lawaih';
+  const creatorName = release.creator?.name || tracks[0]?.reciter?.name || 'Taffarus';
   const creatorSlug = release.creator?.slug || slugifyLabel(creatorName);
 
   return (

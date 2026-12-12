@@ -1,5 +1,5 @@
 /**
- * Lawaih $0 Studio-Grade Multilingual Voice Search
+ * Taffarus $0 Studio-Grade Multilingual Voice Search
  *
  * Route: POST /api/search/voice
  * Accepts multipart/form-data (`file` or `audio`) or raw audio binary (<= 2 MB)

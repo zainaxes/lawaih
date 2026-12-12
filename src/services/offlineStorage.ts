@@ -223,7 +223,7 @@ async function fetchWithMediaProxyFallback(remoteUrl: string): Promise<Response>
   const isHttpsPage =
     typeof window !== 'undefined' && window.location?.protocol === 'https:';
   const proxyOrigin =
-    isCapacitorNative() || isTauriDesktop() ? 'https://lawaih.zainaxes.com' : '';
+    isCapacitorNative() || isTauriDesktop() ? 'https://taffarus.com' : '';
   const proxyUrl = `${proxyOrigin}/api/media?url=${encodeURIComponent(remoteUrl)}`;
 
   if (isHttpsPage && remoteUrl.startsWith('http://')) {

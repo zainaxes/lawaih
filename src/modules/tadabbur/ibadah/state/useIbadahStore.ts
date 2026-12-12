@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Ibadah Offline-First State Hook (`useIbadahStore`)
+ * Taffarus Tadabbur — Ibadah Offline-First State Hook (`useIbadahStore`)
  *
  * Wires Phase 1's data engines directly into React with zero blocking spinners:
  *  - Instant boot from `GOLDEN_SEED_PACK` + async IndexedDB hydration + silent R2 refresh

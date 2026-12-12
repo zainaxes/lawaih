@@ -205,7 +205,7 @@ function getPlatformInstallerUrl(
   release: UnifiedReleaseManifest | null,
   platform: LawaihPlatform
 ): string {
-  const fallback = 'https://lawaih.zainaxes.com/download';
+  const fallback = 'https://taffarus.com/download';
   if (!release) return fallback;
   if (platform === 'android') {
     return release.android?.apk_url || fallback;
@@ -339,7 +339,7 @@ async function runCapacitorUpdateCheck(opts: {
         status: 'downloading',
         channel: 'capacitor_ota',
         latestVersion: otaManifest.version,
-        releaseNotes: otaManifest.notes || 'New Lawaih remote update available.',
+        releaseNotes: otaManifest.notes || 'New Taffarus remote update available.',
         progressPct: 10,
         message: `Downloading update (${otaManifest.version})…`,
       });

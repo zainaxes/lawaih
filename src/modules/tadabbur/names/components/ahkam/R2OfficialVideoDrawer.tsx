@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Lazy Native Cloudflare R2 Video Drawer (`R2OfficialVideoDrawer.tsx`)
+ * Taffarus Tadabbur — Feature #4: Lazy Native Cloudflare R2 Video Drawer (`R2OfficialVideoDrawer.tsx`)
  *
  * Media invariants:
  *  - 100% self-hosted Cloudflare R2 fast-start MP4 playback (`${R2_PUBLIC_BASE_URL}/videos/baby-names/*.mp4`)

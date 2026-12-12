@@ -106,7 +106,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
               </View>
             ) : null}
             <Text style={styles.artist} numberOfLines={1}>
-              {track.reciter?.name || 'Lawaih'} ·{' '}
+              {track.reciter?.name || 'Taffarus'} ·{' '}
               <Text style={{ fontVariant: ['tabular-nums'] }}>{formatDuration(track.duration_sec)}</Text>
             </Text>
           </View>
@@ -175,7 +175,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
               {track.title}
             </Text>
             <Text style={styles.menuSub} numberOfLines={1}>
-              {track.reciter?.name || 'Lawaih'}
+              {track.reciter?.name || 'Taffarus'}
             </Text>
 
             <TouchableOpacity

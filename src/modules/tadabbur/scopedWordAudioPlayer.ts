@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Sample-Accurate Scoped Word Audio Player
+ * Taffarus Tadabbur — Sample-Accurate Scoped Word Audio Player
  *
  * Eliminates the 4 classic Quran word-audio bleed bugs:
  *  1. Never relies on `audio.ontimeupdate` (200–500ms lag).

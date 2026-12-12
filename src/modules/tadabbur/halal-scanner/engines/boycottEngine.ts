@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — 3-Layer Corporate Boycott & Multi-Alternative Engine
+ * Taffarus Tadabbur — 3-Layer Corporate Boycott & Multi-Alternative Engine
  *
  * Strictly decoupled from Shariah Fiqh Halal/Haram rulings.
  * Layer 1: <1ms offline GS1 Israel barcode prefix `729` check.
@@ -214,8 +214,8 @@ export function evaluateBoycott(
   return {
     status: 'NOT_LISTED',
     reason: {
-      en: 'Not listed in Lawaih’s verified corporate boycott database.',
-      ur: 'لوائح کے مصدقہ کارپوریٹ بائیکاٹ ڈیٹابیس میں شامل نہیں ہے۔',
+      en: 'Not listed in Taffarus’s verified corporate boycott database.',
+      ur: 'تفرس کے مصدقہ کارپوریٹ بائیکاٹ ڈیٹابیس میں شامل نہیں ہے۔',
     },
     proofSources: [],
     localAlternativesPk: [],

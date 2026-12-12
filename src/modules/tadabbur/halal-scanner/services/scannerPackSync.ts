@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Halal Scanner Offline-First Pack Boot & R2 Sync Service
+ * Taffarus Tadabbur — Halal Scanner Offline-First Pack Boot & R2 Sync Service
  *
  * Guarantees <30ms instant boot from IndexedDB or bundled Golden Seed Pack with ZERO
  * blocking network calls in Airplane Mode.

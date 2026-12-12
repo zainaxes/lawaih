@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Quran Pillar Phase 1
+ * Taffarus Tadabbur — Quran Pillar Phase 1
  * Shared Cloudflare R2 Pack & Manifest Contracts (`tadabbur-storage`)
  * (`src/modules/tadabbur/quran/types/r2QuranPack.types.ts`)
  *

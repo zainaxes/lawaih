@@ -7,7 +7,7 @@ export default {
   white: '#ffffff',
   blackBlur: '#161616',
 
-  // Lawaih dark editorial palette (synced with src/theme/tokens.ts)
+  // Taffarus dark editorial palette (synced with src/theme/tokens.ts)
   blackBg: '#121212',
   surfaceCard: '#162424',
   surfaceElevated: '#1F3333',

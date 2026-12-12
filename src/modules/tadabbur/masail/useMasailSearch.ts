@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur Phase 4 — Masail Search & Filter State Hook
+ * Taffarus Tadabbur Phase 4 — Masail Search & Filter State Hook
  *
  * - Debounced hybrid search (300ms) + instant Enter submit
  * - AbortController to cancel stale in-flight API requests

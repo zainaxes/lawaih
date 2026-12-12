@@ -1,5 +1,5 @@
 /**
- * Lawaih Engine V2 — Spotify + YouTube Music Superior Fusion (Cloudflare Worker)
+ * Taffarus Engine V2 — Spotify + YouTube Music Superior Fusion (Cloudflare Worker)
  *
  * Implements:
  *  - 8-Engine Multi-Retriever Fan-Out (`fanout_candidates_v2` RPC)
@@ -383,7 +383,7 @@ export function buildDiscoveryReason(candidate, { lastPlayedTitle = '' } = {}) {
     return 'Fresh verified Sunni upload matched to your taste';
   }
   if (candidate.candidate_source === 'velocity_spike') {
-    return 'Rising among Lawaih listeners right now';
+    return 'Rising among Taffarus listeners right now';
   }
   if (lastPlayedTitle) {
     return `Because you listened to ${lastPlayedTitle}`;

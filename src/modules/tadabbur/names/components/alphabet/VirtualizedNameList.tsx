@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: 60fps Windowed Virtualized Name List (`VirtualizedNameList.tsx`)
+ * Taffarus Tadabbur — Feature #4: 60fps Windowed Virtualized Name List (`VirtualizedNameList.tsx`)
  *
  * Lightweight, dependency-minimal windowed renderer for large letter buckets (1,000+ names):
  *  - Fixed row height (`72px`) for zero layout thrash

@@ -2,16 +2,17 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.zainaxes.lawaih',
-  appName: 'Lawaih',
+  appName: 'Taffarus',
   webDir: 'dist',
   backgroundColor: '#121212',
   server: {
     androidScheme: 'https',
     iosScheme: 'capacitor',
     allowNavigation: [
-      'lawaih.zainaxes.com',
-      'creator.lawaih.zainaxes.com',
-      'creators.lawaih.zainaxes.com',
+      'taffarus.com',
+      'www.taffarus.com',
+      'creator.taffarus.com',
+      'creators.taffarus.com',
       '*.supabase.co',
       'archive.org',
       '*.archive.org',

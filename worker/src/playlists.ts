@@ -1,5 +1,5 @@
 // ============================================================================
-// Lawaih Playlists API — Cloudflare Worker Module (JWT-authenticated)
+// Taffarus Playlists API — Cloudflare Worker Module (JWT-authenticated)
 // Routes:
 //   GET    /api/playlists
 //   POST   /api/playlists

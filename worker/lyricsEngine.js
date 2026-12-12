@@ -1,5 +1,5 @@
 /**
- * Lawaih v2 Lyrics & Multi-Language Translation Engine (Zero Paid Infrastructure)
+ * Taffarus v2 Lyrics & Multi-Language Translation Engine (Zero Paid Infrastructure)
  *
  * Rules & Architecture:
  *  1. Quran Majeed Strict Separation: Tracks with category `quran`/`tilawat` and surah 1..114
@@ -1181,7 +1181,7 @@ async function runSingleOrChunkedTranscription(env, deps, safeId, firstChunkByte
         method: 'GET',
         headers: {
           Range: `bytes=${cursorByte}-${endByte}`,
-          'User-Agent': 'LawaihLyrics/2.0',
+          'User-Agent': 'TaffarusLyrics/2.0',
         },
       },
       25000
@@ -1494,7 +1494,7 @@ export async function handleLyricsV2Api(request, env, ctx, trackId, deps) {
         method: 'GET',
         headers: {
           Range: `bytes=0-${CHUNK_TARGET_BYTES - 1}`,
-          'User-Agent': 'LawaihLyrics/2.0',
+          'User-Agent': 'TaffarusLyrics/2.0',
         },
       },
       25000

@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Ibadah Phase 4 Production Release Gate Suite (`phase4.release.spec.ts`)
+ * Taffarus Tadabbur — Ibadah Phase 4 Production Release Gate Suite (`phase4.release.spec.ts`)
  *
  * Enforces all 6 Phase 4 Production Release Gates:
  *  1. `manzil_33.json` passes `sunni_grading_lock` & 114-Surah `quranBounds` with ZERO
@@ -524,7 +524,7 @@ test('Gate 6: Airplane-Mode boot renders Duas, Manzil pointers, and all 17 Guide
     const syncService = new IbadahPackSyncService({
       storage,
       fetchImpl: failingFetch,
-      manifestUrl: 'https://cdn.lawaih.app/ibadah/ibadah_manifest.json',
+      manifestUrl: 'https://cdn.taffarus.com/ibadah/ibadah_manifest.json',
     });
 
     const booted = await syncService.bootOffline();

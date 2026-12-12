@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Ibadah Versioned IndexedDB Cache & Web Crypto SHA-256 Engine
+ * Taffarus Tadabbur — Ibadah Versioned IndexedDB Cache & Web Crypto SHA-256 Engine
  *
  * Version 2 stores:
  *  - `packs` & `meta` (Phase 1): atomic single-transaction persistence of R2 packs

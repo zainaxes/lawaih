@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Quran Pillar Phase 4 (Final)
+ * Taffarus Tadabbur — Quran Pillar Phase 4 (Final)
  * Versioned IndexedDB Offline Surah Cache (`lawaih_tadabbur_quran_r2_v1`)
  * (`src/modules/tadabbur/quran/storage/quranOfflineDb.ts`)
  *

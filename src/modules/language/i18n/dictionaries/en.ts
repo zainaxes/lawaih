@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 1
+ * Taffarus Internationalization & Script Isolation Engine — Phase 1
  * Canonical English UI Dictionary (`src/modules/language/i18n/dictionaries/en.ts`)
  *
  * Defines the compile-time schema (`AppDictionarySchema`) and typed dot-key union
@@ -8,7 +8,7 @@
 
 export const enDictionary = {
   common: {
-    appName: 'Lawaih',
+    appName: 'Taffarus',
     save: 'Save',
     saved: 'Saved',
     cancel: 'Cancel',
@@ -53,7 +53,7 @@ export const enDictionary = {
     contentLanguageLabel: 'Islamic Library Language',
     contentLanguageHint: 'Quran translations, Hadith, Masail, guides, and scholar videos',
     previewLabel: 'Live Preview',
-    getStarted: 'Continue to Lawaih',
+    getStarted: 'Continue to Taffarus',
     skip: 'Skip for Now',
   },
   settings: {

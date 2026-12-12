@@ -1,8 +1,8 @@
 /**
- * Lawaih Tadabbur — Open Food Facts Raw v2 Lookup Client
+ * Taffarus Tadabbur — Open Food Facts Raw v2 Lookup Client
  *
  * Fetches raw product metadata (name, brand, ingredients_text, additives_tags, labels_tags)
- * and NEVER trusts third-party Halal verdicts — all rulings pass through Lawaih's local Hanafi engine.
+ * and NEVER trusts third-party Halal verdicts — all rulings pass through Taffarus's local Hanafi engine.
  */
 
 import type {

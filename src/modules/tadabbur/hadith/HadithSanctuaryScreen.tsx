@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur Phase 5 — 3-Portion Classical Sunni Hadith Sanctuary (/tadabbur/hadith)
+ * Taffarus Tadabbur Phase 5 — 3-Portion Classical Sunni Hadith Sanctuary (/tadabbur/hadith)
  *
  * - Sticky Header: Back to /tadabbur + Hadith + Saved (N) + Theme toggle
  * - Sticky Search Bar + Filter Drawer button (Filter · N) + `/` or `Ctrl+K` shortcut

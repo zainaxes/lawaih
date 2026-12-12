@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Golden Seed Pack (v1.0.0)
+ * Taffarus Tadabbur — Golden Seed Pack (v1.0.0)
  *
  * Bundled offline-first starter corpus guaranteeing instant (<30ms) boot on fresh install
  * even in airplane mode. Contains:

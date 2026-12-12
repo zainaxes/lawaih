@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur Phase 5 — Verified Offline / Local-Dev Hadith Fallback Catalog
+ * Taffarus Tadabbur Phase 5 — Verified Offline / Local-Dev Hadith Fallback Catalog
  *
  * The Hadith Sanctuary ALWAYS queries live Cloudflare Edge `/api/tadabbur/hadith/*` first.
  * When the remote Worker API is unreachable (offline or local Expo web preview without Wrangler),

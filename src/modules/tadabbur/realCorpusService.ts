@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur & Guide — Real Verbatim Corpus Service
+ * Taffarus Tadabbur & Guide — Real Verbatim Corpus Service
  *
  * Strictly isolated inside `src/modules/tadabbur/` (zero host internals).
  * Serves ONLY real, verbatim religious texts from verified open-access sources

@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 6 — Module 2: Live A/B Experimentation & Automated Regression Kill-Switch
+ * Taffarus Phase 6 — Module 2: Live A/B Experimentation & Automated Regression Kill-Switch
  *
  * Implements:
  *  - Cross-platform deterministic SHA-256 bucketing: `SHA256(user_id + ":" + experiment_key) % 100`

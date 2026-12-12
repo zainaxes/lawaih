@@ -19,9 +19,9 @@ export function syncMediaSessionMetadata(info: MediaSessionTrackInfo): void {
   if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
   const art = info.artworkUrl || '/logo-mark.png';
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: info.title || 'Lawaih',
-    artist: info.artist || 'Lawaih',
-    album: info.album || 'Lawaih',
+    title: info.title || 'Taffarus',
+    artist: info.artist || 'Taffarus',
+    album: info.album || 'Taffarus',
     artwork: [
       { src: art, sizes: '96x96', type: 'image/webp' },
       { src: art, sizes: '192x192', type: 'image/webp' },

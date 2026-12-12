@@ -3,13 +3,13 @@
  * Official Podcast RSS feed compliant with Apple Podcasts, Spotify, and Google/YouTube Podcasts.
  */
 
-const SITE_URL = 'https://lawaih.zainaxes.com';
+const SITE_URL = 'https://taffarus.com';
 const DEFAULT_SUPABASE_URL = 'https://nnfziizfwyicqfddckyk.supabase.co';
 const DEFAULT_SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5uZnppaXpmd3lpY3FmZGRja3lrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTg2MDcsImV4cCI6MjExMTk3NDYwN30.TULRK4Z_kQVaKJEQ-15wSEK8pKHiDcK0mrNSUBT2brg';
 
 const CANONICAL_DESC =
-  'Lawaih is an Islamic knowledge and media platform founded in 2026 by Zain Ul Abidin under ZainAxes, headquartered in Layyah, Pakistan. Built to serve as a single reliable reference for Muslims worldwide, Lawaih brings together authentic Islamic audio, Quran, books, and scholarly media in one ad-free place.';
+  'Taffarus is an Islamic knowledge and media platform founded in 2026 by Zain Ul Abidin under ZainAxes, headquartered in Layyah, Pakistan. Built to serve as a single reliable reference for Muslims worldwide, Taffarus brings together authentic Islamic audio, Quran, books, and scholarly media in one ad-free place.';
 
 function xmlEscape(str = '') {
   return String(str || '')
@@ -56,10 +56,10 @@ async function fetchFeedItems(env) {
       .map((r) => ({
         id: r.id,
         title: r.title,
-        creator_name: r.reciter_name || 'Lawaih',
+        creator_name: r.reciter_name || 'Taffarus',
         description:
           (r.lyrics_or_translation && String(r.lyrics_or_translation).slice(0, 400).trim()) ||
-          `Listen to ${r.title} by ${r.reciter_name || 'Lawaih'} free and ad-free on Lawaih.`,
+          `Listen to ${r.title} by ${r.reciter_name || 'Taffarus'} free and ad-free on Taffarus.`,
         audio_url: r.audio_320k_url || r.audio_64k_url || '',
         duration_sec: r.duration_sec || 0,
         artwork_url: r.cover_url || r.reciter_avatar_url || `${SITE_URL}/pwa-512x512.png`,
@@ -97,7 +97,7 @@ export async function onRequestGet(context) {
       <guid isPermaLink="true">${xmlEscape(link)}</guid>
       <pubDate>${xmlEscape(pubDate)}</pubDate>
       <description>${xmlEscape(item.description)}</description>
-      <itunes:author>${xmlEscape(item.creator_name || 'Lawaih')}</itunes:author>
+      <itunes:author>${xmlEscape(item.creator_name || 'Taffarus')}</itunes:author>
       <itunes:summary>${xmlEscape(item.description)}</itunes:summary>
       <itunes:duration>${formatRssDuration(item.duration_sec)}</itunes:duration>
       <itunes:image href="${xmlEscape(item.artwork_url || `${SITE_URL}/pwa-512x512.png`)}" />
@@ -109,14 +109,14 @@ export async function onRequestGet(context) {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>Lawaih</title>
+    <title>Taffarus</title>
     <link>${SITE_URL}/</link>
     <atom:link href="${SITE_URL}/rss/podcast.xml" rel="self" type="application/rss+xml" />
     <language>en</language>
-    <copyright>Lawaih (ZainAxes)</copyright>
-    <author>Lawaih (ZainAxes)</author>
+    <copyright>Taffarus (ZainAxes)</copyright>
+    <author>Taffarus (ZainAxes)</author>
     <description>${xmlEscape(CANONICAL_DESC)}</description>
-    <itunes:author>Lawaih (ZainAxes)</itunes:author>
+    <itunes:author>Taffarus (ZainAxes)</itunes:author>
     <itunes:summary>${xmlEscape(CANONICAL_DESC)}</itunes:summary>
     <itunes:explicit>false</itunes:explicit>
     <itunes:category text="Religion &amp; Spirituality">

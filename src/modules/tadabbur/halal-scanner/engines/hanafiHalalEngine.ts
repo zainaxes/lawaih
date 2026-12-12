@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Hanafi Halal E-Code & Ingredient Evaluation Engine
+ * Taffarus Tadabbur — Hanafi Halal E-Code & Ingredient Evaluation Engine
  *
  * Pure, synchronous, zero-network (<5ms) analyzer adhering strictly to Sunni Hanafi Fiqh
  * (Darul Ifta Ahlesunnat, Bahar-e-Shariat, SANHA, HMC).

@@ -15,7 +15,7 @@ export function toSameOriginOrCorsUrl(rawUrl?: string | null): string {
   }
   try {
     const u = new URL(rawUrl);
-    if (u.hostname.toLowerCase() === 'lawaihmedia.zainaxes.com') {
+    if (u.hostname.toLowerCase() === 'media.taffarus.com' || u.hostname.toLowerCase() === 'lawaihmedia.zainaxes.com') {
       return rawUrl;
     }
   } catch {
@@ -34,7 +34,7 @@ export function toImageCorsUrl(rawUrl?: string | null): string {
   }
   try {
     const u = new URL(rawUrl);
-    if (u.hostname.toLowerCase() === 'lawaihmedia.zainaxes.com') {
+    if (u.hostname.toLowerCase() === 'media.taffarus.com' || u.hostname.toLowerCase() === 'lawaihmedia.zainaxes.com') {
       return rawUrl;
     }
   } catch {
@@ -238,7 +238,7 @@ function drawTopMicroLockup(
   ctx.save();
   const centerY = H * 0.112;
   const markSize = Math.round(32 * scale);
-  const text = 'Lawaih';
+  const text = 'Taffarus';
   const fontPx = Math.round(26 * scale);
   ctx.font = `500 ${fontPx}px "Plus Jakarta Sans", system-ui, sans-serif`;
   setCanvasTextSpacing(ctx, `${(fontPx * 0.06).toFixed(1)}px`, '0px');
@@ -362,7 +362,7 @@ export function drawClipFrame(opts: DrawClipFrameOptions): void {
   ctx.fillStyle = bottomScrim;
   ctx.fillRect(0, H * 0.78, W, H * 0.22);
 
-  // 3. Top Safe-Zone [Lawaih Icon] Lawaih micro-lockup
+  // 3. Top Safe-Zone [Taffarus Icon] Taffarus micro-lockup
   drawTopMicroLockup(ctx, W, H, logoImg);
 
   // 4. Universal Safe-Zone Container (1080x1920 reference)
@@ -593,7 +593,7 @@ export function drawClipFrame(opts: DrawClipFrameOptions): void {
 
   ctx.fillStyle = 'rgba(229, 229, 231, 0.78)';
   ctx.font = `500 ${Math.round(25 * scale)}px "Plus Jakarta Sans", system-ui, sans-serif`;
-  const bottomCreator = wrapLines(ctx, clip.reciter_name || 'Lawaih', safeWidth, 1)[0] || 'Lawaih';
+  const bottomCreator = wrapLines(ctx, clip.reciter_name || 'Taffarus', safeWidth, 1)[0] || 'Taffarus';
   ctx.fillText(bottomCreator, metaX, metaY + Math.round(45 * scale));
   ctx.restore();
 

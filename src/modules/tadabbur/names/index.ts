@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Massive Baby Names Library Public Barrel (Phases 1–4)
+ * Taffarus Tadabbur — Feature #4: Massive Baby Names Library Public Barrel (Phases 1–4)
  */
 
 // Phase 1: Data contracts, Hanafi Audit Lock, IndexedDB, Offline Search, Hybrid Service & Registries

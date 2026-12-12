@@ -83,7 +83,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
           />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.brandTitle}>Lawaih</Text>
+          <Text style={styles.brandTitle}>Taffarus</Text>
           <Text style={styles.brandSub}>100% Free · Halal</Text>
         </View>
         <TouchableOpacity onPress={openSettings} style={styles.settingsBtn}>

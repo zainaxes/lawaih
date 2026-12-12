@@ -64,7 +64,7 @@ export const TrendingNowShelf: React.FC<TrendingNowShelfProps> = ({
   const renderRow = (track: Track) => {
     const isActive = currentTrackId === track.id;
     const isActivePlaying = isActive && isPlaying;
-    const creatorName = track.reciter?.name || 'Lawaih';
+    const creatorName = track.reciter?.name || 'Taffarus';
     const playsOrDur =
       formatPlaysLabel(track.play_count) ||
       (track.duration_sec > 0 ? formatDuration(track.duration_sec, false) : null);
@@ -252,7 +252,7 @@ export const TrendingNowShelf: React.FC<TrendingNowShelfProps> = ({
                 marginTop: 2,
               }}
             >
-              Most played &amp; searched across Lawaih
+              Most played &amp; searched across Taffarus
             </div>
           </div>
 
@@ -414,7 +414,7 @@ export const TrendingNowShelf: React.FC<TrendingNowShelfProps> = ({
               {track.title}
             </Text>
             <Text style={nativeStyles.sub} numberOfLines={1}>
-              {track.reciter?.name || 'Lawaih'}
+              {track.reciter?.name || 'Taffarus'}
             </Text>
           </View>
         </TouchableOpacity>

@@ -576,11 +576,9 @@ test('Phase 5 D1 translation batches stay within Cloudflare D1 bind-parameter li
     const sqliteExecutor = createSqliteExecutor(sqlite);
     let translationBatches = 0;
     let maxBoundParameters = 0;
-    let writeStatements = 0;
     const d1WithCloudflareLimit: D1Executor = {
       async query<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
-        if (!/^\s*SELECT\b/i.test(sql)) writeStatements += 1;
-        if (/INSERT INTO hadith_translations/i.test(sql)) {
+        if (/^\s*INSERT INTO hadith_translations\s*\(/i.test(sql)) {
           translationBatches += 1;
           maxBoundParameters = Math.max(maxBoundParameters, params.length);
           if (params.length > 100) {
@@ -594,92 +592,165 @@ test('Phase 5 D1 translation batches stay within Cloudflare D1 bind-parameter li
     const result = await syncRegistryToTargets({
       reader: createLocalDirReader(tmpDir),
       d1: d1WithCloudflareLimit,
-      maxD1Rows: 8,
     });
 
-    assert.equal(result.rowsUpserted, 8);
-    assert.equal(translationBatches, 2);
-    assert.equal(maxBoundParameters, 98);
-    assert.equal(
-      sqlite.prepare('SELECT COUNT(*) AS count FROM hadith_translations').get()?.count,
-      8
-    );
-
-    const revisedHadiths = hadiths.map((hadith, index) =>
-      index === 4 || index === 11
-        ? {
-            ...hadith,
-            text_display: `Revised hadith ${index + 1}`,
-            text_search: `Revised hadith ${index + 1}`,
-          }
-        : hadith
-    );
-    const revisedPackBytes = Buffer.from(JSON.stringify({ ...pack, hadiths: revisedHadiths }));
-    const revisedSha = crypto.createHash('sha256').update(revisedPackBytes).digest('hex');
-    fs.writeFileSync(path.join(tmpDir, packKey), revisedPackBytes);
-    const revisedAuditPath = path.join(tmpDir, auditKey);
-    const revisedAudit = JSON.parse(fs.readFileSync(revisedAuditPath, 'utf8')) as Record<string, unknown>;
-    revisedAudit.sha256 = revisedSha;
-    fs.writeFileSync(revisedAuditPath, JSON.stringify(revisedAudit));
-    const manifestPath = path.join(tmpDir, 'hadith/v1/manifests/hadith_registry.json');
-    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
-      editions: Array<{ sha256: string }>;
-    };
-    manifest.editions[0].sha256 = revisedSha;
-    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
-
-    const resumed = await syncRegistryToTargets({
-      reader: createLocalDirReader(tmpDir),
-      d1: d1WithCloudflareLimit,
-      maxD1Rows: 4,
-    });
-    assert.equal(resumed.rowsUpserted, 4);
+    assert.equal(result.rowsUpserted, hadiths.length);
     assert.equal(translationBatches, 3);
-
-    const completedResume = await syncRegistryToTargets({
-      reader: createLocalDirReader(tmpDir),
-      d1: d1WithCloudflareLimit,
-      maxD1Rows: hadiths.length,
-    });
-    assert.equal(completedResume.rowsUpserted, 4);
-    assert.equal(translationBatches, 4);
+    assert.equal(maxBoundParameters, 98);
     assert.equal(
       sqlite.prepare('SELECT COUNT(*) AS count FROM hadith_translations').get()?.count,
       hadiths.length
     );
-    assert.equal(
-      sqlite.prepare('SELECT text_display FROM hadith_translations WHERE canonical_id = ?')
-        .get('batch_test:5')?.text_display,
-      'Revised hadith 5'
-    );
-    assert.equal(
-      sqlite.prepare('SELECT text_display FROM hadith_translations WHERE canonical_id = ?')
-        .get('batch_test:12')?.text_display,
-      'Revised hadith 12'
-    );
 
-    const writesAfterResume = writeStatements;
-    const alreadySynced = await syncRegistryToTargets({
+    // Re-running without --force-d1 must skip already-synced editions with 0 translation writes
+    const batchesBeforeResync = translationBatches;
+    const resync = await syncRegistryToTargets({
       reader: createLocalDirReader(tmpDir),
       d1: d1WithCloudflareLimit,
-      maxD1Rows: hadiths.length,
     });
-    assert.equal(alreadySynced.rowsUpserted, 0);
-    assert.equal(writeStatements, writesAfterResume);
+    assert.equal(resync.editionsSkippedD1, 1);
+    assert.equal(resync.rowsUpserted, 0);
+    assert.equal(translationBatches, batchesBeforeResync);
+  } finally {
+    sqlite.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
 
-    let vectorized = 0;
-    const vectorOnly = await syncRegistryToTargets({
-      reader: createLocalDirReader(tmpDir),
+test('Phase 5 Option 3: --skip-d1 runs Vectorize alone and --max-d1-rows resumes missing rows with incremental FTS5', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lawaih-phase5-option3-'));
+  const sqlite = new DatabaseSync(':memory:');
+  try {
+    sqlite.exec(MIGRATION_0001);
+    sqlite.exec(MIGRATION_I18N);
+
+    const editionId = 'en_resume_test';
+    const packKey = 'hadith/v1/live/packs/en/resume_test.json';
+    const auditKey = `hadith/v1/audits/${editionId}_audit.json`;
+    const hadiths = Array.from({ length: 15 }, (_, index) => ({
+      canonical_id: `resume_test:${index + 1}`,
+      hadith_number: String(index + 1),
+      text_display: `Patience and gratitude entry token_${index + 1}`,
+      text_search: `Patience and gratitude entry token_${index + 1}`,
+      grades: [],
+    }));
+    const pack = {
+      edition_id: editionId,
+      book_slug: 'resume_test',
+      lang: 'en',
+      translator: 'Test',
+      publisher: 'Test',
+      aqeedah_school: 'Test',
+      non_empty_records: hadiths.length,
+      hadiths,
+    };
+    const packBytes = Buffer.from(JSON.stringify(pack));
+    const sha256 = crypto.createHash('sha256').update(packBytes).digest('hex');
+
+    for (const [key, contents] of [
+      [packKey, packBytes],
+      [
+        auditKey,
+        Buffer.from(
+          JSON.stringify({ edition_id: editionId, audit_pass: '2/2', sha256, banned_graders_wiped: 0 })
+        ),
+      ],
+      [
+        'hadith/v1/manifests/hadith_registry.json',
+        Buffer.from(
+          JSON.stringify({
+            schema_version: '1.0.0',
+            bucket: 'tadabbur-storage',
+            generated_at: '2026-12-11T00:00:00Z',
+            total_editions: 1,
+            editions: [
+              {
+                edition_id: editionId,
+                book_slug: 'resume_test',
+                lang: 'en',
+                title_native: 'Resume Test',
+                title_en: 'Resume Test',
+                translator: 'Test',
+                publisher: 'Test',
+                aqeedah_school: 'Test',
+                r2_pack_key: packKey,
+                r2_audit_key: auditKey,
+                non_empty_records: hadiths.length,
+                audit_pass: '2/2',
+                sha256,
+                verified_at: '2026-12-11T00:00:00Z',
+              },
+            ],
+          })
+        ),
+      ],
+    ] as Array<[string, Buffer]>) {
+      const filePath = path.join(tmpDir, key);
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      fs.writeFileSync(filePath, contents);
+    }
+
+    const reader = createLocalDirReader(tmpDir);
+
+    // 1) Vectorize-only (--skip-d1): runs with d1 undefined and upserts all 15 vectors
+    let vectorCount = 0;
+    const vecOnly = await syncRegistryToTargets({
+      reader,
+      d1: undefined,
       vectorize: {
         async embedAndUpsert(items) {
-          vectorized += items.length;
+          vectorCount += items.length;
           return items.length;
         },
       },
     });
-    assert.equal(vectorOnly.rowsUpserted, 0);
-    assert.equal(vectorOnly.vectorsUpserted, hadiths.length);
-    assert.equal(vectorized, hadiths.length);
+    assert.equal(vecOnly.rowsUpserted, 0);
+    assert.equal(vecOnly.vectorsUpserted, 15);
+    assert.equal(vectorCount, 15);
+    assert.equal(vecOnly.editionsIndexed, 1);
+
+    // 2) Day 1 D1 budget cap (--max-d1-rows 5): inserts exactly 5 rows, stops cleanly, and indexes them in FTS5
+    const d1Exec = createSqliteExecutor(sqlite);
+    const day1 = await syncRegistryToTargets({
+      reader,
+      d1: d1Exec,
+      maxD1Rows: 5,
+    });
+    assert.equal(day1.rowsUpserted, 5);
+    assert.equal(day1.stoppedAtBudget, true);
+    assert.deepEqual(day1.remainingEditions, [editionId]);
+    assert.equal(
+      sqlite.prepare('SELECT COUNT(*) AS count FROM hadith_translations').get()?.count,
+      5
+    );
+    const ftsHit5 = sqlite
+      .prepare(`SELECT canonical_id FROM hadith_translations_fts WHERE hadith_translations_fts MATCH 'token_5'`)
+      .all() as Array<{ canonical_id: string }>;
+    assert.equal(ftsHit5.length, 1);
+    assert.equal(ftsHit5[0].canonical_id, 'resume_test:5');
+
+    // 3) Day 2 D1 resume: inserts only the remaining 10 rows and incrementally indexes them in FTS5
+    const day2 = await syncRegistryToTargets({
+      reader,
+      d1: d1Exec,
+    });
+    assert.equal(day2.rowsUpserted, 10);
+    assert.equal(day2.stoppedAtBudget, false);
+    assert.deepEqual(day2.remainingEditions, []);
+    assert.equal(
+      sqlite.prepare('SELECT COUNT(*) AS count FROM hadith_translations').get()?.count,
+      15
+    );
+    const ftsHit15 = sqlite
+      .prepare(`SELECT canonical_id FROM hadith_translations_fts WHERE hadith_translations_fts MATCH 'token_15'`)
+      .all() as Array<{ canonical_id: string }>;
+    assert.equal(ftsHit15.length, 1);
+    assert.equal(ftsHit15[0].canonical_id, 'resume_test:15');
+    // Ensure token_5 was not duplicated in FTS5
+    const ftsHit5After = sqlite
+      .prepare(`SELECT canonical_id FROM hadith_translations_fts WHERE hadith_translations_fts MATCH 'token_5'`)
+      .all() as Array<{ canonical_id: string }>;
+    assert.equal(ftsHit5After.length, 1);
   } finally {
     sqlite.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -1,6 +1,6 @@
-# Lawaih
+# Taffarus
 
-Lawaih is an Islamic knowledge and media platform founded in 2026 by Zain Ul Abidin under ZainAxes, headquartered in Layyah, Pakistan. Built to serve as a single reliable reference for Muslims worldwide, Lawaih brings together authentic Islamic audio, Quran, books, and scholarly media in one ad-free place.
+Taffarus is an Islamic knowledge and media platform founded in 2026 by Zain Ul Abidin under ZainAxes, headquartered in Layyah, Pakistan. Built to serve as a single reliable reference for Muslims worldwide, Taffarus brings together authentic Islamic audio, Quran, books, and scholarly media in one ad-free place.
 
 ## Key Facts
 - Founded: 2026
@@ -10,17 +10,17 @@ Lawaih is an Islamic knowledge and media platform founded in 2026 by Zain Ul Abi
 - License: Proprietary
 
 ## Canonical Hubs
-- Home (Web Player): https://lawaih.zainaxes.com/
-- Quran Recitations: https://lawaih.zainaxes.com/quran
-- Bayans & Lectures: https://lawaih.zainaxes.com/bayans
-- Naats & Nasheeds: https://lawaih.zainaxes.com/naats
-- Islamic Books: https://lawaih.zainaxes.com/books
-- Short Reflection Clips: https://lawaih.zainaxes.com/clips
-- 24/7 Live Radios: https://lawaih.zainaxes.com/radios
-- Download Lawaih App: https://lawaih.zainaxes.com/download
-- About Lawaih: https://lawaih.zainaxes.com/about
-- Lawaih for Creators: https://creator.lawaih.zainaxes.com/
+- Home (Web Player): https://taffarus.com/
+- Quran Recitations: https://taffarus.com/quran
+- Bayans & Lectures: https://taffarus.com/bayans
+- Naats & Nasheeds: https://taffarus.com/naats
+- Islamic Books: https://taffarus.com/books
+- Short Reflection Clips: https://taffarus.com/clips
+- 24/7 Live Radios: https://taffarus.com/radios
+- Download Taffarus App: https://taffarus.com/download
+- About Taffarus: https://taffarus.com/about
+- Taffarus for Creators: https://creator.taffarus.com/
 
 ## Feeds & Discovery
-- Sitemap Index: https://lawaih.zainaxes.com/sitemap.xml
-- Official Podcast RSS: https://lawaih.zainaxes.com/rss/podcast.xml
+- Sitemap Index: https://taffarus.com/sitemap.xml
+- Official Podcast RSS: https://taffarus.com/rss/podcast.xml

@@ -1,8 +1,8 @@
 /**
- * Lawaih Tadabbur — Mushaf Pointer Resolver (Zero-Duplicate Quranic Text Engine)
+ * Taffarus Tadabbur — Mushaf Pointer Resolver (Zero-Duplicate Quranic Text Engine)
  *
  * Dynamically resolves `QuranPointer[]` (e.g., Manzil's 33 Quranic passages,
- * Ayat-ul-Kursi, Quls, and Quranic duas) directly from Lawaih's verified Mushaf +
+ * Ayat-ul-Kursi, Quls, and Quranic duas) directly from Taffarus's verified Mushaf +
  * Kanz-ul-Iman corpus without duplicating Quranic Arabic scripture inside Ibadah packs.
  */
 
@@ -213,7 +213,7 @@ export function createInMemoryMushafAdapter(
 }
 
 /**
- * Production adapter lazily wired to Lawaih's existing Mushaf + Kanz-ul-Iman bundle
+ * Production adapter lazily wired to Taffarus's existing Mushaf + Kanz-ul-Iman bundle
  * (`src/modules/tadabbur/realCorpusService.ts`), keeping Ibadah decoupled at import time.
  */
 export function createLawaihMushafAdapter(): MushafStoreAdapter {

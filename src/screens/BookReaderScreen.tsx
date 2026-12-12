@@ -137,7 +137,7 @@ export const BookReaderScreen: React.FC<BookReaderScreenProps> = ({
       if (navigator.share) {
         await navigator.share({
           title: book.title,
-          text: `${book.title} — ${book.author?.name || 'Lawaih Sunni Kutub'}`,
+          text: `${book.title} — ${book.author?.name || 'Taffarus Sunni Kutub'}`,
           url,
         });
         return;

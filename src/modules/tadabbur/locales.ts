@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Multi-Language Locale Registry (8 Locales)
+ * Taffarus Tadabbur — Multi-Language Locale Registry (8 Locales)
  *
  * Supports: English (en), Urdu (ur), Roman Urdu (roman_ur), Turkish (tr),
  * Indonesian (id), Bengali (bn), French (fr), and Hindi (hi).

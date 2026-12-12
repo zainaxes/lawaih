@@ -101,8 +101,8 @@ public class LawaihMediaService extends Service {
 
     private void updateNotificationAndWidget() {
         SharedPreferences prefs = getSharedPreferences("lawaih_np", Context.MODE_PRIVATE);
-        String title = prefs.getString("title", "Lawaih Audio");
-        String creator = prefs.getString("creator", "Lawaih");
+        String title = prefs.getString("title", "Taffarus Audio");
+        String creator = prefs.getString("creator", "Taffarus");
         boolean isPlaying = prefs.getBoolean("is_playing", false);
 
         if (mediaSession != null) {
@@ -174,7 +174,7 @@ public class LawaihMediaService extends Service {
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel ch = new NotificationChannel(
-                CHANNEL_ID, "Lawaih Playback", NotificationManager.IMPORTANCE_LOW
+                CHANNEL_ID, "Taffarus Playback", NotificationManager.IMPORTANCE_LOW
             );
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) nm.createNotificationChannel(ch);

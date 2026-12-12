@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Ibadah Phase 2 Component & Integration Test Suite
+ * Taffarus Tadabbur — Ibadah Phase 2 Component & Integration Test Suite
  *
  * Verifies all 5 Phase 2 acceptance criteria:
  *  1. IbadahShell offline boot from GOLDEN_SEED_PACK, TimeContextStrip active time slot
@@ -288,7 +288,7 @@ test('DuaCard enforces RTL/LTR bidi attributes, hydrates quranPointers cleanly, 
     showPhonetics: true,
   });
 
-  // Verify Copy/Share plain-text formatting respects enabled translations & Lawaih signature
+  // Verify Copy/Share plain-text formatting respects enabled translations & Taffarus signature
   const shared = buildDuaShareText({
     dua: wakingDua,
     arabicText: wakingDua.arabic ?? '',
@@ -300,7 +300,7 @@ test('DuaCard enforces RTL/LTR bidi attributes, hydrates quranPointers cleanly, 
   assert.ok(shared.includes(wakingDua.translation.ur));
   assert.ok(!shared.includes(wakingDua.translation.en));
   assert.ok(shared.includes('Sahih al-Bukhari'));
-  assert.ok(shared.endsWith('— Lawaih'));
+  assert.ok(shared.endsWith('— Taffarus'));
 });
 
 /* ============================================================================

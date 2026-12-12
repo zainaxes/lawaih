@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Canonical 3-Vault & Continuity Types
+ * Taffarus Tadabbur — Canonical 3-Vault & Continuity Types
  *
  * Strictly separates Saved Quran Ayahs, Saved Hadiths, and Saved Hanafi Masail
  * into three independent schemas so items are never mixed across vaults.

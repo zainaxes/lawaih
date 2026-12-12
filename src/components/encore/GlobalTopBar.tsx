@@ -39,7 +39,7 @@ export const LawaihMarkSvg: React.FC<{ size?: number }> = ({ size = 36 }) => {
     return (
       <img
         src="/logo-mark.png"
-        alt="Lawaih"
+        alt="Taffarus"
         width={size}
         height={size}
         draggable={false}
@@ -61,7 +61,7 @@ export const LawaihMarkSvg: React.FC<{ size?: number }> = ({ size = 36 }) => {
       source={LAWAIH_MARK_NATIVE}
       style={{ width: size, height: size }}
       resizeMode="contain"
-      accessibilityLabel="Lawaih"
+      accessibilityLabel="Taffarus"
     />
   );
 };
@@ -152,7 +152,7 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
   const isMacDesktop = isTauriDesktop() && getPlatform() === 'macos';
   const isProdMainHost =
     typeof window !== 'undefined' &&
-    window.location.hostname.toLowerCase() === 'lawaih.zainaxes.com';
+    window.location.hostname.toLowerCase() === 'taffarus.com';
 
   return (
     <header
@@ -187,9 +187,9 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
       >
         <a
           href="/"
-          aria-label="Lawaih Home"
-          title="Lawaih Home"
-          data-tooltip="Lawaih Home"
+          aria-label="Taffarus Home"
+          title="Taffarus Home"
+          data-tooltip="Taffarus Home"
           data-tooltip-align="left"
           onClick={(e) => {
             e.preventDefault();
@@ -709,7 +709,7 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
                 >
                   <Ionicons name="sparkles-outline" size={17} color="#B3B3B3" />
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700 }}>Lawaih Plus</div>
+                    <div style={{ fontSize: 13, fontWeight: 700 }}>Taffarus Plus</div>
                     <div style={{ fontSize: 11, color: ENCORE.textSecondary }}>Coming soon</div>
                   </div>
                 </button>

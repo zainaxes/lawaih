@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 2
+ * Taffarus Internationalization & Script Isolation Engine — Phase 2
  * Self-Hosted Offline-First Font Declarations (`src/modules/language/styles/lawaih-fonts.css`)
  *
  * Root CSS Integration (Phase 2 documentation):
@@ -9,7 +9,7 @@
  *
  * Offline & Unicode-Range Invariants:
  *  - Primary font sources are self-hosted at `/fonts/NotoNastaliqUrdu-*.woff2`
- *    (optional R2 CDN mirror: `https://media.lawaih.zainaxes.com/fonts/NotoNastaliqUrdu-*.woff2`,
+ *    (optional R2 CDN mirror: `https://media.taffarus.com/fonts/NotoNastaliqUrdu-*.woff2`,
  *    pre-warmed into Cache Storage `lawaih-fonts-v1` by `ensureUrduFontReady()`).
  *  - Strict Arabic/Urdu `unicode-range` ensures Latin characters, numbers, and timestamps
  *    NEVER bleed into Nastaleeq and always stay crisp Latin sans-serif.
@@ -33,7 +33,7 @@
   /* Self-hosted primary + Cloudflare R2 CDN fallback */
   src:
     url("/fonts/NotoNastaliqUrdu-Regular.woff2") format("woff2"),
-    url("https://media.lawaih.zainaxes.com/fonts/NotoNastaliqUrdu-Regular.woff2") format("woff2");
+    url("https://media.taffarus.com/fonts/NotoNastaliqUrdu-Regular.woff2") format("woff2");
   unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
 }
 
@@ -45,6 +45,6 @@
   /* Self-hosted primary + Cloudflare R2 CDN fallback */
   src:
     url("/fonts/NotoNastaliqUrdu-Bold.woff2") format("woff2"),
-    url("https://media.lawaih.zainaxes.com/fonts/NotoNastaliqUrdu-Bold.woff2") format("woff2");
+    url("https://media.taffarus.com/fonts/NotoNastaliqUrdu-Bold.woff2") format("woff2");
   unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
 }

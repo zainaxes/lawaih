@@ -3,7 +3,7 @@
     android:height="48dp"
     android:viewportWidth="48"
     android:viewportHeight="48">
-    <!-- Circular Lawaih dark-teal emblem -->
+    <!-- Circular Taffarus dark-teal emblem -->
     <path
         android:fillColor="#162627"
         android:pathData="M24,2 A22,22 0 1,1 23.99,2 Z" />

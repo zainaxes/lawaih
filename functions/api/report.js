@@ -85,7 +85,7 @@ export async function onRequestPost({ request, env }) {
 
   // Forward silently to admin mail inbox without exposing transport in client response
   const mailPayload = {
-    _subject: `[Lawaih Report] ${reason} — ${profileSlug || trackTitle}`.slice(0, 180),
+    _subject: `[Taffarus Report] ${reason} — ${profileSlug || trackTitle}`.slice(0, 180),
     _template: 'table',
     _captcha: 'false',
     _honey: '',
@@ -105,8 +105,8 @@ export async function onRequestPost({ request, env }) {
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      Origin: 'https://lawaih.zainaxes.com',
-      Referer: 'https://lawaih.zainaxes.com/',
+      Origin: 'https://taffarus.com',
+      Referer: 'https://taffarus.com/',
     },
     body: JSON.stringify(mailPayload),
   }).catch(() => null);

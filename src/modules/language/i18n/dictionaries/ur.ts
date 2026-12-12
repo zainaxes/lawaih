@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 1
+ * Taffarus Internationalization & Script Isolation Engine — Phase 1
  * Authentic Idiomatic Urdu UI Dictionary (`src/modules/language/i18n/dictionaries/ur.ts`)
  *
  * Strictly typed against `AppDictionarySchema` — any missing or renamed key fails
@@ -10,7 +10,7 @@ import type { AppDictionarySchema } from './en';
 
 export const urDictionary: AppDictionarySchema = {
   common: {
-    appName: 'لوائح',
+    appName: 'تفرس',
     save: 'محفوظ کریں',
     saved: 'محفوظ شدہ',
     cancel: 'منسوخ کریں',
@@ -55,7 +55,7 @@ export const urDictionary: AppDictionarySchema = {
     contentLanguageLabel: 'اسلامی لائبریری کی زبان',
     contentLanguageHint: 'قرآنی تراجم، احادیث، مسائل، عبادات کے رہنما اور علما کی ویڈیوز',
     previewLabel: 'براہِ راست جھلک',
-    getStarted: 'لوائح شروع کریں',
+    getStarted: 'تفرس شروع کریں',
     skip: 'ابھی چھوڑیں',
   },
   settings: {

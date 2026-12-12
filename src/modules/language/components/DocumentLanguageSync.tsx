@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 2
+ * Taffarus Internationalization & Script Isolation Engine — Phase 2
  * Root Document Language & Direction Bridge (`src/modules/language/components/DocumentLanguageSync.tsx`)
  *
  * Mounted once inside `<LanguageProvider>`:

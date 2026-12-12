@@ -84,7 +84,7 @@ export const QualityPickerSheet: React.FC = () => {
                 {downloadSheetTrack.title}
               </Text>
               <Text style={styles.subtitle} numberOfLines={1}>
-                {downloadSheetTrack.reciter?.name || 'Lawaih'} · Save for Offline
+                {downloadSheetTrack.reciter?.name || 'Taffarus'} · Save for Offline
               </Text>
             </View>
             <TouchableOpacity onPress={closeDownloadSheet} style={styles.closeBtn}>

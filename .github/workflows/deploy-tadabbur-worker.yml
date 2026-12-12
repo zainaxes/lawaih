@@ -22,13 +22,14 @@ on:
       - "wrangler.toml"
       - "wrangler.jsonc"
       - "migrations/**"
+      - "shared/**"
       - "worker/**"
       - "src/worker/**"
 
 env:
   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
   CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-  D1_DB_NAME: "lawaih-tadabbur-db"
+  D1_DB_NAME: ${{ vars.CLOUDFLARE_D1_DATABASE_NAME || 'lawaih-tadabbur-db' }}
   WORKER_DIR: "."
 
 jobs:
@@ -42,6 +43,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
 
       - name: Verify Node.js runtime
         run: |
@@ -85,8 +89,6 @@ jobs:
         if: github.event_name == 'push' || inputs.deploy_worker == true
         working-directory: ${{ env.WORKER_DIR }}
         run: |
-          # npm ci exits when package.json and package-lock.json are out of sync.
-          # npm install reconciles the lockfile and installs dependencies in this runner.
-          npm install --no-audit --no-fund
+          bun install --frozen-lockfile
           npm run build
           npx --yes wrangler@latest deploy

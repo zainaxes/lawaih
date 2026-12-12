@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 3 — "Halqah" Real-Time Synced Listening Rooms
+ * Taffarus Phase 3 — "Halqah" Real-Time Synced Listening Rooms
  *
  * Powered by Cloudflare Durable Objects (`HalqahRoomDO`) over WebSockets:
  *  - Sub-150ms NTP-style clock-drift playback sync across host & guests
@@ -288,7 +288,7 @@ export const HalqahRoom: React.FC<HalqahRoomProps> = ({ roomCode, onNavigate }) 
           } else if (msg.type === 'room:state') {
             const nextState: HalqahRoomState = {
               room_code: msg.room_code || roomCode,
-              title: msg.title || 'Lawaih Halqah',
+              title: msg.title || 'Taffarus Halqah',
               template_type: msg.template_type || 'custom',
               host_id: msg.host_id || '',
               host_name: msg.host_name || 'Host',
@@ -406,7 +406,7 @@ export const HalqahRoom: React.FC<HalqahRoomProps> = ({ roomCode, onNavigate }) 
 
   const handleCopyInvite = async () => {
     if (!roomCode || typeof navigator === 'undefined') return;
-    const url = `https://lawaih.zainaxes.com/halqah/${encodeURIComponent(roomCode)}`;
+    const url = `https://taffarus.com/halqah/${encodeURIComponent(roomCode)}`;
     await navigator.clipboard?.writeText(url).catch(() => {});
     showToast('Halqah invite link copied');
   };
@@ -493,7 +493,7 @@ export const HalqahRoom: React.FC<HalqahRoomProps> = ({ roomCode, onNavigate }) 
             </span>
           </div>
           <h1 style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 32, fontWeight: 800, margin: '0 0 10px' }}>
-            Lawaih Halqah
+            Taffarus Halqah
           </h1>
           <p style={{ color: ENCORE.textSecondary, fontSize: 15, lineHeight: 1.6, maxWidth: 680, margin: '0 0 22px' }}>
             Listen to Surah Al-Kahf on Fridays, Quran Tilawat, Bayans, or Naat Sharif in perfect lockstep with family and friends anywhere in the world.
@@ -881,7 +881,7 @@ export const HalqahRoom: React.FC<HalqahRoomProps> = ({ roomCode, onNavigate }) 
           }}
         >
           <span style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 13.5 }}>
-            Enjoying this Halqah? Personalize your free, ad-free Lawaih feed in 15 seconds.
+            Enjoying this Halqah? Personalize your free, ad-free Taffarus feed in 15 seconds.
           </span>
           <div style={{ display: 'flex', gap: 8 }}>
             <button
@@ -937,7 +937,7 @@ export const HalqahRoom: React.FC<HalqahRoomProps> = ({ roomCode, onNavigate }) 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'center' }}>
           <SmartArtwork
             uri={roomState?.track_meta?.cover_url || undefined}
-            title={roomState?.track_meta?.title || 'Lawaih Halqah'}
+            title={roomState?.track_meta?.title || 'Taffarus Halqah'}
             categoryHint={roomState?.track_meta?.category_slug || 'quran'}
             size={128}
             borderRadius={12}

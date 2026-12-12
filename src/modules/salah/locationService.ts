@@ -1,5 +1,5 @@
 /**
- * Offline-First Location Service for Lawaih Salah Engine.
+ * Offline-First Location Service for Taffarus Salah Engine.
  *
  * Primary: GPS coordinates (enableHighAccuracy: false, timeout: 8000) reverse-resolved
  * purely offline to the nearest bundled Pakistan district/tehsil or international city.

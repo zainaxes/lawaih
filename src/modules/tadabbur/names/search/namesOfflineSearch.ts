@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Sub-16ms Offline Multilingual Names Search Engine
+ * Taffarus Tadabbur — Feature #4: Sub-16ms Offline Multilingual Names Search Engine
  * (`namesOfflineSearch.ts`)
  *
  * WeakMap-memoized offline search across:

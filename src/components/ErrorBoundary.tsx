@@ -28,7 +28,7 @@ export class ErrorBoundary extends React.Component<
 
   componentDidCatch(error: Error) {
     if (typeof console !== 'undefined') {
-      console.error('[Lawaih ErrorBoundary]', error);
+      console.error('[Taffarus ErrorBoundary]', error);
     }
     if (Platform.OS === 'web' && isChunkFetchError(error)) {
       triggerGuardedChunkReload();
@@ -72,7 +72,7 @@ export class ErrorBoundary extends React.Component<
           </View>
           <Text style={styles.title}>Something interrupted playback</Text>
           <Text style={styles.body}>
-            Lawaih encountered an unexpected error. Your saved playlists and offline library remain safe.
+            Taffarus encountered an unexpected error. Your saved playlists and offline library remain safe.
           </Text>
           {this.state.errorMessage ? (
             <Text style={styles.detail} numberOfLines={3}>
@@ -81,7 +81,7 @@ export class ErrorBoundary extends React.Component<
           ) : null}
           <View style={styles.actions}>
             <TouchableOpacity style={styles.primaryBtn} onPress={this.handleReload}>
-              <Text style={styles.primaryBtnText}>Reload Lawaih</Text>
+              <Text style={styles.primaryBtnText}>Reload Taffarus</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.secondaryBtn} onPress={this.handleResetCache}>
               <Text style={styles.secondaryBtnText}>Reset Cache</Text>

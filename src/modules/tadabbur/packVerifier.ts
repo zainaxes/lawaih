@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Client & Runtime Pack Manifest Verifier
+ * Taffarus Tadabbur — Client & Runtime Pack Manifest Verifier
  *
  * Enforces:
  * - Ed25519 signature verification against a pinned public key (no signing private keys in client)

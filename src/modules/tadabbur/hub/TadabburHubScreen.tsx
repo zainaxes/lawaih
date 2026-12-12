@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Minimal 3-Row Hub Dashboard ("App Inside an App")
+ * Taffarus Tadabbur — Minimal 3-Row Hub Dashboard ("App Inside an App")
  *
  * Visual parity with Explore:
  *  - Dark obsidian canvas (#141416), elevated card surface (#1C1D20), hover (#242528),

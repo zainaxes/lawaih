@@ -44,7 +44,7 @@ export const CreatorLandingScreen: React.FC<CreatorLandingScreenProps> = ({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.text}>Redirecting to Lawaih...</Text>
+      <Text style={styles.text}>Redirecting to Taffarus...</Text>
     </View>
   );
 };

@@ -103,7 +103,7 @@ export function ensureBookDatasetsLoaded(): Promise<void> {
   const fixesUrl =
     Platform.OS === 'web'
       ? '/data/bookMetadataFixes.json'
-      : 'https://lawaih.zainaxes.com/data/bookMetadataFixes.json';
+      : 'https://taffarus.com/data/bookMetadataFixes.json';
   const loadFixes = fetch(fixesUrl)
     .then((res) => (res.ok ? res.json() : null))
     .then(
@@ -427,7 +427,7 @@ export function passesModerationRules(
   return true;
 }
 
-function cleanLabel(val?: string | null, fallback = 'Lawaih Selection') {
+function cleanLabel(val?: string | null, fallback = 'Taffarus Selection') {
   return cleanTrackTitle(val, fallback);
 }
 

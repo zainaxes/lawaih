@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Lawaih $0 Hands-Free Automated AI Moderation Scanner
+Taffarus $0 Hands-Free Automated AI Moderation Scanner
 Runs on GitHub Actions Free Tier (< 45s) via `repository_dispatch`.
 
 Checks:
@@ -288,7 +288,7 @@ def run_groq_policy_audit(title, category_slug, transcripts):
     if not GROQ_API_KEY:
         return {"title_matches_audio": True, "is_clean_non_haram": True, "is_authentic_islamic_content": True, "reason": ""}
     prompt = (
-        "You are a strict Islamic content trust & safety auditor for Lawaih (Ahl-us-Sunnah wal-Jama'ah).\n"
+        "You are a strict Islamic content trust & safety auditor for Taffarus (Ahl-us-Sunnah wal-Jama'ah).\n"
         f"Title: {title}\n"
         f"Category: {category_slug}\n"
         f"Transcript excerpts from 15%, 50%, 85%: {json.dumps(transcripts, ensure_ascii=False)}\n\n"
@@ -384,7 +384,7 @@ def main():
                 track_id,
                 sha256,
                 audio_fp,
-                "Musical instruments, song, or concert audio detected — Lawaih accepts vocals-only Islamic audio.",
+                "Musical instruments, song, or concert audio detected — Taffarus accepts vocals-only Islamic audio.",
                 scores,
             )
 

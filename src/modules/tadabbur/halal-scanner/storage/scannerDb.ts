@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Halal Scanner Versioned IndexedDB Cache & 50-Item Offline Scan History
+ * Taffarus Tadabbur — Halal Scanner Versioned IndexedDB Cache & 50-Item Offline Scan History
  */
 
 import type {

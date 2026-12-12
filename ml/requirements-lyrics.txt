@@ -1,4 +1,4 @@
-# Lawaih Offline Forced Alignment Pipeline (Optional GPU/CPU Batch Tooling)
+# Taffarus Offline Forced Alignment Pipeline (Optional GPU/CPU Batch Tooling)
 whisperx>=3.1.5
 torch>=2.2.0
 torchaudio>=2.2.0

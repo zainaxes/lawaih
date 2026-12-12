@@ -177,7 +177,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <LawaihMarkSvg size={26} />
           <span style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-0.03em' }}>
-            Lawaih for Creators
+            Taffarus for Creators
           </span>
         </div>
         <button
@@ -229,7 +229,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
               lineHeight: 1.6,
             }}
           >
-            This profile appears live on <strong style={{ color: LAWAIH_TOKENS.textPrimary }}>lawaih.zainaxes.com</strong> using Lawaih&apos;s exact public scholar layout. You can edit it anytime from Studio.
+            This profile appears live on <strong style={{ color: LAWAIH_TOKENS.textPrimary }}>taffarus.com</strong> using Taffarus&apos;s exact public scholar layout. You can edit it anytime from Studio.
           </p>
 
           {error ? (
@@ -406,7 +406,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                   htmlFor="onboarding-slug"
                   style={{ display: 'block', marginBottom: 8, fontSize: 14, fontWeight: 700 }}
                 >
-                  Permanent Lawaih URL
+                  Permanent Taffarus URL
                 </label>
                 <div
                   style={{
@@ -436,7 +436,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    lawaih.zainaxes.com/scholar/
+                    taffarus.com/scholar/
                   </span>
                   <input
                     id="onboarding-slug"
@@ -467,7 +467,7 @@ export const CreatorOnboardingScreen: React.FC<CreatorOnboardingScreenProps> = (
                     <span style={{ color: ENCORE.textSecondary }}>Checking availability...</span>
                   ) : slugStatus.available === true ? (
                     <span style={{ color: ENCORE.accentGreen, fontWeight: 600 }}>
-                      Available · https://lawaih.zainaxes.com/scholar/{cleanSlugPreview}
+                      Available · https://taffarus.com/scholar/{cleanSlugPreview}
                     </span>
                   ) : slugStatus.available === false ? (
                     <span style={{ color: '#FF7C88', fontWeight: 600 }}>

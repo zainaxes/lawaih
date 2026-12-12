@@ -1,5 +1,5 @@
 /**
- * Lawaih Prompt 2 — $0 Automated Moderation Pre-Check, Dispatch & Community Reports
+ * Taffarus Prompt 2 — $0 Automated Moderation Pre-Check, Dispatch & Community Reports
  */
 
 import { UUID_RE, requireAuth, supabaseServiceFetch, v1Json } from '../authMiddleware.js';
@@ -80,7 +80,7 @@ export async function dispatchAutoModeration(env, trackId) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'LawaihWorkerModeration/1.0',
+      'User-Agent': 'TaffarusWorkerModeration/1.0',
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({

@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Multilingual Synchronous Offline Search Index (<16ms Engine)
+ * Taffarus Tadabbur — Multilingual Synchronous Offline Search Index (<16ms Engine)
  *
  * Supports Arabic (with full Harakat/Tashkeel & Alef/Ta-Marbuta/Ya folding),
  * Urdu script normalization, English, and Roman Urdu phonetic aliases

@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 6 — Admin MLOps, Live A/B Kill-Switch & Monthly Payout Console
+ * Taffarus Phase 6 — Admin MLOps, Live A/B Kill-Switch & Monthly Payout Console
  * Route: /admin/mlops
  *
  * Requires an authenticated Admin Supabase session (`role = 'admin'`).
@@ -191,7 +191,7 @@ export const AdminMLOpsDashboard: React.FC<AdminMLOpsDashboardProps> = ({ onNavi
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 24 }}>
         <div>
           <div style={{ color: ENCORE.accentGreen, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-            Phase 6 · Lawaih MLOps Control Plane
+            Phase 6 · Taffarus MLOps Control Plane
           </div>
           <h1 style={{ margin: '4px 0 0', fontSize: 28, fontWeight: 800 }}>
             SNIPS Auto-Tuner, A/B Kill-Switch &amp; Payouts

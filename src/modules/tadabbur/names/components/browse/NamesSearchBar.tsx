@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Sticky Zero-Debounce Universal Names Search Bar
+ * Taffarus Tadabbur — Feature #4: Sticky Zero-Debounce Universal Names Search Bar
  * (`NamesSearchBar.tsx`)
  *
  * Includes:

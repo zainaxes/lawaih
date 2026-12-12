@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Public Barrel (Phases 1–5)
+ * Taffarus Internationalization & Script Isolation Engine — Public Barrel (Phases 1–5)
  * (`src/modules/language/index.ts`)
  */
 

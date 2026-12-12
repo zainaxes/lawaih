@@ -133,7 +133,7 @@ public class MainActivity extends BridgeActivity {
         Uri data = intent.getData();
         if (data == null) return;
         String scheme = data.getScheme();
-        if ("lawaih".equalsIgnoreCase(scheme)) {
+        if ("taffarus".equalsIgnoreCase(scheme) || "lawaih".equalsIgnoreCase(scheme)) {
             if ("voice-search".equalsIgnoreCase(data.getHost())) {
                 launchNativeVoiceSearch();
                 return;
@@ -144,7 +144,7 @@ public class MainActivity extends BridgeActivity {
             String target = (host + path + query);
             if (target.isEmpty()) target = "/";
             LawaihNativePlugins.LawaihMediaBridgePlugin.dispatchDeepLink(target);
-        } else if ("https".equalsIgnoreCase(scheme) && "lawaih.zainaxes.com".equalsIgnoreCase(data.getHost())) {
+        } else if ("https".equalsIgnoreCase(scheme) && ("taffarus.com".equalsIgnoreCase(data.getHost()) || "www.taffarus.com".equalsIgnoreCase(data.getHost()))) {
             String path = data.getPath() != null && !data.getPath().isEmpty() ? data.getPath() : "/";
             String query = data.getEncodedQuery() != null ? "?" + data.getEncodedQuery() : "";
             LawaihNativePlugins.LawaihMediaBridgePlugin.dispatchDeepLink(path + query);

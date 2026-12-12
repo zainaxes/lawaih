@@ -450,7 +450,7 @@ function formatCompactCount(n: number): string {
 }
 
 function buildSocialLinksFallback(shareUrl: string, title: string) {
-  const text = encodeURIComponent(`${title} — Listen on Lawaih`);
+  const text = encodeURIComponent(`${title} — Listen on Taffarus`);
   const url = encodeURIComponent(shareUrl);
   return {
     whatsapp: `https://wa.me/?text=${encodeURIComponent(`${title}\n${shareUrl}`)}`,
@@ -1242,7 +1242,7 @@ const ClipSlide: React.FC<ClipSlideProps> = React.memo(
                     textShadow: '0 2px 14px rgba(0, 0, 0, 0.82)',
                   }}
                 >
-                  Lawaih
+                  Taffarus
                 </span>
               </div>
 
@@ -3296,7 +3296,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
   const handleShareClip = useCallback(async (clip: LamhatClip) => {
     if (Platform.OS !== 'web') return;
     const shareUrl =
-      clip.deep_link || `https://lawaih.zainaxes.com/clips/${encodeURIComponent(clip.track_id)}`;
+      clip.deep_link || `https://taffarus.com/clips/${encodeURIComponent(clip.track_id)}`;
     const { shareTitle, shareText } = buildShortShareMeta(
       clip.title,
       clip.reciter_name,
@@ -4233,7 +4233,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
             {(() => {
               const link =
                 shareSheetClip.deep_link ||
-                `https://lawaih.zainaxes.com/clips/${encodeURIComponent(shareSheetClip.track_id)}`;
+                `https://taffarus.com/clips/${encodeURIComponent(shareSheetClip.track_id)}`;
               const { shareTitle } = buildShortShareMeta(
                 shareSheetClip.title,
                 shareSheetClip.reciter_name,
@@ -4483,7 +4483,7 @@ export const LamhatPlayer: React.FC<LamhatPlayerProps> = ({
                 onPress: async () => {
                   const link =
                     moreMenuClip.deep_link ||
-                    `https://lawaih.zainaxes.com/clips/${encodeURIComponent(moreMenuClip.track_id)}`;
+                    `https://taffarus.com/clips/${encodeURIComponent(moreMenuClip.track_id)}`;
                   if (navigator.clipboard?.writeText) {
                     await navigator.clipboard.writeText(link).catch(() => {});
                     showToast('Clip link copied');

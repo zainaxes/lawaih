@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 3 — Social Lock-In, Viral Sharing & Creator Studio Routes
+ * Taffarus Phase 3 — Social Lock-In, Viral Sharing & Creator Studio Routes
  * Cloudflare Worker Module (`worker/socialRoutes.js`)
  *
  * Routes:
@@ -215,7 +215,7 @@ export async function handleHalqahApi(request, env, pathname) {
       tahajjud_mulk: 'Night Halqah · Surah Al-Mulk & Calm Tilawat',
       seerah_circle: 'Seerah & Sunnah Study Circle',
       naat_mehfil: 'Mehfil-e-Naat & Durood Sharif',
-      custom: `${hostName}'s Lawaih Halqah`,
+      custom: `${hostName}'s Taffarus Halqah`,
     };
     const title = sanitizeLabel(body.title, 80, defaultTitles[templateType]);
     const queueMode = body.queue_mode === 'collaborative' ? 'collaborative' : 'host_only';
@@ -297,7 +297,7 @@ export async function handleHalqahApi(request, env, pathname) {
       host_name: hostName,
       queue_mode: queueMode,
       track_meta: trackMeta,
-      share_url: `https://lawaih.zainaxes.com/halqah/${roomCode}`,
+      share_url: `https://taffarus.com/halqah/${roomCode}`,
     });
   }
 
@@ -373,7 +373,7 @@ export async function handleHalqahApi(request, env, pathname) {
 }
 
 // ============================================================================
-// 2. LAWAIH BLEND ROUTES (/api/blend/*)
+// 2. TAFFARUS BLEND ROUTES (/api/blend/*)
 // ============================================================================
 export async function handleBlendApi(request, env, pathname) {
   // POST /api/blend/invite -> Create 1-to-1 invite link
@@ -409,7 +409,7 @@ export async function handleBlendApi(request, env, pathname) {
       ok: true,
       invite_token: token,
       creator_name: creatorName,
-      share_url: `https://lawaih.zainaxes.com/blend/${token}`,
+      share_url: `https://taffarus.com/blend/${token}`,
     });
   }
 
@@ -524,7 +524,7 @@ export async function handleBlendApi(request, env, pathname) {
     return p3Json({
       ok: true,
       status: 'pending',
-      invite: { invite_token: token, creator_name: 'A Lawaih Listener' },
+      invite: { invite_token: token, creator_name: 'A Taffarus Listener' },
     });
   }
 

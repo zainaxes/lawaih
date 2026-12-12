@@ -32,7 +32,7 @@ public class LawaihNativePlugins {
         @PluginMethod
         public void shareClip(PluginCall call) {
             String base64 = call.getString("base64", "");
-            String filename = call.getString("filename", "lawaih-clip.mp4");
+            String filename = call.getString("filename", "taffarus-clip.mp4");
             String target = call.getString("target", "system");
             if (base64 == null || base64.isEmpty()) {
                 call.reject("Missing clip data");
@@ -63,7 +63,7 @@ public class LawaihNativePlugins {
                     if ("whatsapp".equalsIgnoreCase(target)) {
                         shareIntent.setPackage("com.whatsapp");
                     }
-                    shareIntent = Intent.createChooser(shareIntent, "Share Lawaih Clip");
+                    shareIntent = Intent.createChooser(shareIntent, "Share Taffarus Clip");
                 }
                 getActivity().startActivity(shareIntent);
                 call.resolve(new JSObject().put("ok", true));
@@ -124,7 +124,7 @@ public class LawaihNativePlugins {
                 conn.setInstanceFollowRedirects(false);
                 conn.setConnectTimeout(timeoutMs);
                 conn.setReadTimeout(timeoutMs * 2);
-                conn.setRequestProperty("User-Agent", "LawaihAndroidUpdater/1.0");
+                conn.setRequestProperty("User-Agent", "TaffarusAndroidUpdater/1.0");
                 int code = conn.getResponseCode();
                 if (code == HttpURLConnection.HTTP_MOVED_TEMP
                     || code == HttpURLConnection.HTTP_MOVED_PERM
@@ -154,7 +154,7 @@ public class LawaihNativePlugins {
             new Thread(() -> {
                 try {
                     HttpURLConnection conn = openHttpsWithRedirects(
-                        "https://lawaih.zainaxes.com/releases/latest.json?t=" + System.currentTimeMillis(),
+                        "https://taffarus.com/releases/latest.json?t=" + System.currentTimeMillis(),
                         8000
                     );
                     if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) {
@@ -185,7 +185,7 @@ public class LawaihNativePlugins {
                         call.resolve(new JSObject().put("available", false));
                         return;
                     }
-                    File apkFile = new File(getContext().getCacheDir(), "lawaih-update.apk");
+                    File apkFile = new File(getContext().getCacheDir(), "taffarus-update.apk");
                     HttpURLConnection dl = openHttpsWithRedirects(apkUrl, 15000);
                     if (dl.getResponseCode() != HttpURLConnection.HTTP_OK) {
                         dl.disconnect();
@@ -273,8 +273,8 @@ public class LawaihNativePlugins {
 
         @PluginMethod
         public void updateState(PluginCall call) {
-            String title = call.getString("title", "Lawaih Audio");
-            String creator = call.getString("creator", "Lawaih");
+            String title = call.getString("title", "Taffarus Audio");
+            String creator = call.getString("creator", "Taffarus");
             String coverUrl = call.getString("coverUrl", "");
             boolean isPlaying = Boolean.TRUE.equals(call.getBoolean("isPlaying", false));
 
@@ -308,7 +308,7 @@ public class LawaihNativePlugins {
         public void startForeground(PluginCall call) {
             Intent svc = new Intent(getContext(), LawaihExportService.class);
             svc.setAction(LawaihExportService.ACTION_START);
-            svc.putExtra("title", call.getString("title", "Lawaih Clip"));
+            svc.putExtra("title", call.getString("title", "Taffarus Clip"));
             svc.putExtra("progress", call.getInt("progress", 0));
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 ContextCompat.startForegroundService(getContext(), svc);
@@ -322,7 +322,7 @@ public class LawaihNativePlugins {
         public void updateProgress(PluginCall call) {
             Intent svc = new Intent(getContext(), LawaihExportService.class);
             svc.setAction(LawaihExportService.ACTION_PROGRESS);
-            svc.putExtra("title", call.getString("title", "Lawaih Clip"));
+            svc.putExtra("title", call.getString("title", "Taffarus Clip"));
             svc.putExtra("progress", call.getInt("progress", 0));
             getContext().startService(svc);
             call.resolve();
@@ -339,22 +339,22 @@ public class LawaihNativePlugins {
         @PluginMethod
         public void saveToMovies(PluginCall call) {
             String base64 = call.getString("base64", "");
-            String filename = call.getString("filename", "lawaih-clip.mp4");
-            String title = call.getString("title", "Lawaih Clip");
+            String filename = call.getString("filename", "taffarus-clip.mp4");
+            String title = call.getString("title", "Taffarus Clip");
             if (base64 == null || base64.isEmpty()) {
                 call.reject("Missing MP4 payload");
                 return;
             }
             try {
                 byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
-                String savedUri = "Movies/Lawaih/" + filename;
+                String savedUri = "Movies/Taffarus/" + filename;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     android.content.ContentValues values = new android.content.ContentValues();
                     values.put(android.provider.MediaStore.Video.Media.DISPLAY_NAME, filename);
                     values.put(android.provider.MediaStore.Video.Media.MIME_TYPE, "video/mp4");
                     values.put(
                         android.provider.MediaStore.Video.Media.RELATIVE_PATH,
-                        android.os.Environment.DIRECTORY_MOVIES + "/Lawaih"
+                        android.os.Environment.DIRECTORY_MOVIES + "/Taffarus"
                     );
                     Uri itemUri = getContext().getContentResolver().insert(
                         android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values
@@ -366,7 +366,7 @@ public class LawaihNativePlugins {
                         savedUri = itemUri.toString();
                     }
                 } else {
-                    File outDir = new File(getContext().getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES), "Lawaih");
+                    File outDir = new File(getContext().getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES), "Taffarus");
                     if (!outDir.exists()) outDir.mkdirs();
                     File outFile = new File(outDir, filename);
                     try (FileOutputStream fos = new FileOutputStream(outFile)) {
@@ -389,7 +389,7 @@ public class LawaihNativePlugins {
         @PluginMethod
         public void shareVideo(PluginCall call) {
             String rawUri = call.getString("uri", "");
-            String title = call.getString("title", "Lawaih Clip");
+            String title = call.getString("title", "Taffarus Clip");
             String text = call.getString("text", "");
             if (rawUri == null || rawUri.isEmpty()) {
                 call.reject("Missing video URI");

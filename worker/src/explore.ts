@@ -1,5 +1,5 @@
 // ============================================================================
-// Lawaih Explore, Charts, Releases, Infinite Radio Mix & Reports — Worker Module
+// Taffarus Explore, Charts, Releases, Infinite Radio Mix & Reports — Worker Module
 // Routes:
 //   GET  /api/explore/home
 //   GET  /api/explore/new-releases?type=all|album|series|mushaf|single|book&limit=30
@@ -196,7 +196,7 @@ function normalizeTrackRow(t: any) {
     track_number: t.track_number ?? null,
     mood_tags: Array.isArray(t.mood_tags) ? t.mood_tags : [],
     genre_tags: Array.isArray(t.genre_tags) ? t.genre_tags : [],
-    album_or_collection: t.album_or_collection || 'Lawaih',
+    album_or_collection: t.album_or_collection || 'Taffarus',
     cover_url: t.cover_url || t.reciter_avatar_url || null,
     audio_64k_url: t.audio_64k_url || null,
     audio_320k_url: t.audio_320k_url || null,
@@ -378,7 +378,7 @@ async function fetchReleasesWithFallback(
   const groups = new Map<string, any>();
   for (const t of tracks) {
     const col = String(t.album_or_collection || '').trim();
-    if (!col || /^(single|singles|lawaih|general|unknown)$/i.test(col)) continue;
+    if (!col || /^(single|singles|taffarus|lawaih|general|unknown)$/i.test(col)) continue;
     const key = `${t.reciter_id}::${col.toLowerCase()}`;
     const existing = groups.get(key);
     if (existing) {
@@ -389,14 +389,14 @@ async function fetchReleasesWithFallback(
     } else {
       const cat = String(t.category_slug || '').toLowerCase();
       const rType = cat === 'quran' ? 'mushaf' : cat === 'bayans' || cat === 'seerah' ? 'series' : 'album';
-      const relSlug = slugify(`${t.reciter_slug || t.reciter_name || 'lawaih'}-${col}`).slice(0, 96);
+      const relSlug = slugify(`${t.reciter_slug || t.reciter_name || 'taffarus'}-${col}`).slice(0, 96);
       groups.set(key, {
         id: `synth-${relSlug}`,
         slug: relSlug,
         creator_id: t.reciter_id,
         release_type: rType,
         title: col,
-        description: `Verified collection by ${t.reciter_name || 'Lawaih'}.`,
+        description: `Verified collection by ${t.reciter_name || 'Taffarus'}.`,
         cover_url: t.cover_url || t.reciter_avatar_url || null,
         release_year: t.created_at ? new Date(t.created_at).getUTCFullYear() : 2026,
         language: cat === 'quran' ? 'Arabic' : 'Urdu',
@@ -931,7 +931,7 @@ async function handleReleaseDetail(
         creator_id: first.reciter_id,
         release_type: cat === 'quran' ? 'mushaf' : cat === 'bayans' ? 'series' : 'album',
         title: first.album_or_collection || first.title,
-        description: `Verified collection by ${first.reciter_name || 'Lawaih'}.`,
+        description: `Verified collection by ${first.reciter_name || 'Taffarus'}.`,
         cover_url: first.cover_url || first.reciter_avatar_url || null,
         release_year: first.created_at ? new Date(first.created_at).getUTCFullYear() : 2026,
         language: cat === 'quran' ? 'Arabic' : 'Urdu',

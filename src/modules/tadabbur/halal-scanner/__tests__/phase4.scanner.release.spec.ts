@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3, Phase 4: Production Release Gate Test Suite
+ * Taffarus Tadabbur — Feature #3, Phase 4: Production Release Gate Test Suite
  *
  * Enforces all 5 Phase 4 release invariants deterministically:
  * 1. TechForPalestine CSV importer parses cited rows & drops malformed/uncited rows cleanly.

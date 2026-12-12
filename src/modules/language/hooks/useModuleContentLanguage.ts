@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 4
+ * Taffarus Internationalization & Script Isolation Engine — Phase 4
  * Universal Module Content-Language Hook (`src/modules/language/hooks/useModuleContentLanguage.ts`)
  *
  * Responsibilities:
@@ -307,7 +307,7 @@ export function createModuleContentLanguageController(
 }
 
 /**
- * React hook giving every Lawaih knowledge screen instant access to global `contentLanguage`
+ * React hook giving every Taffarus knowledge screen instant access to global `contentLanguage`
  * with an ephemeral per-screen override and lazy, deduped R2 secondary pack loading.
  */
 export function useModuleContentLanguage(

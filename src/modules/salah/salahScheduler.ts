@@ -1,5 +1,5 @@
 /**
- * Lawaih 7-Day Salah Reminder & Native Android Masjid Auto-Silent Scheduler.
+ * Taffarus 7-Day Salah Reminder & Native Android Masjid Auto-Silent Scheduler.
  *
  * - Strictly schedules reminders 5 minutes BEFORE each prayer / Nafl time across the next 7 days.
  * - On Android (Capacitor): dispatches exact AlarmManager intents via the native LawaihSilentPlugin

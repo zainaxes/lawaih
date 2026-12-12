@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 3 — Halqah Real-Time Synced Listening Rooms
+ * Taffarus Phase 3 — Halqah Real-Time Synced Listening Rooms
  * Cloudflare Durable Object (`HalqahRoomDO`)
  *
  * Implements:
@@ -51,7 +51,7 @@ export class HalqahRoomDO {
     this.sessions = new Map(); // WebSocket -> { userId, displayName, joinedAt, lastReactionAt }
     this.roomState = {
       room_code: '',
-      title: 'Lawaih Halqah',
+      title: 'Taffarus Halqah',
       template_type: 'custom',
       host_id: '',
       host_name: 'Host',
@@ -139,7 +139,7 @@ export class HalqahRoomDO {
       this.roomState = {
         ...this.roomState,
         room_code: sanitizeRoomText(body.room_code || this.roomState.room_code, 24),
-        title: sanitizeRoomText(body.title || 'Lawaih Halqah', 80) || 'Lawaih Halqah',
+        title: sanitizeRoomText(body.title || 'Taffarus Halqah', 80) || 'Taffarus Halqah',
         template_type: ['custom', 'friday_kahf', 'tahajjud_mulk', 'seerah_circle', 'naat_mehfil'].includes(body.template_type)
           ? body.template_type
           : 'custom',

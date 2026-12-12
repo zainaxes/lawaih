@@ -1,7 +1,7 @@
 /**
  * Cloudflare Pages Function: GET /sitemap.xml
- * Serves a paginated <sitemapindex> on lawaih.zainaxes.com covering 100% of verified books, tracks, and scholars,
- * and a dedicated creator sitemap on creator.lawaih.zainaxes.com.
+ * Serves a paginated <sitemapindex> on taffarus.com covering 100% of verified books, tracks, and scholars,
+ * and a dedicated creator sitemap on creator.taffarus.com.
  */
 
 const DEFAULT_SUPABASE_URL = 'https://nnfziizfwyicqfddckyk.supabase.co';
@@ -64,7 +64,7 @@ export async function onRequestGet(context) {
   const today = new Date().toISOString().slice(0, 10);
 
   if (isCreator) {
-    const origin = 'https://creator.lawaih.zainaxes.com';
+    const origin = 'https://creator.taffarus.com';
     const creatorPages = [
       { path: '/', freq: 'weekly', prio: '1.0' },
       { path: '/marketing/events/', freq: 'weekly', prio: '0.9' },
@@ -94,7 +94,7 @@ export async function onRequestGet(context) {
     });
   }
 
-  const origin = 'https://lawaih.zainaxes.com';
+  const origin = 'https://taffarus.com';
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   const cacheKey = new Request(`${origin}/sitemap.xml`, { method: 'GET' });
   if (cache) {

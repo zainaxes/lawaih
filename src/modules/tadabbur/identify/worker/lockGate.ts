@@ -1,5 +1,5 @@
 /**
- * Lawaih Unified Audio Identifier — Pure Lock Gate & Coordinate Normalizer
+ * Taffarus Unified Audio Identifier — Pure Lock Gate & Coordinate Normalizer
  *
  * Strictly zero DOM/Worker dependencies so unit tests (`tsx --test`) can verify
  * Mutashabihat disambiguation, lock margins, and PCM16->Float32 conversion directly.

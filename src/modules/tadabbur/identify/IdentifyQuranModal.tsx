@@ -1,5 +1,5 @@
 /**
- * Lawaih Unified Audio Identifier — Focused Blurred-Backdrop Modal & Trigger Icon
+ * Taffarus Unified Audio Identifier — Focused Blurred-Backdrop Modal & Trigger Icon
  *
  * Design System (Strict Compliance):
  *  - Dull Matte Black canvas/surfaces: #0A0B0C / #141416 / #1C1D20
@@ -399,7 +399,7 @@ export const IdentifyQuranModal: React.FC<IdentifyQuranModalProps> = ({
                 Identify Recitation &amp; Audio
               </h2>
               <span style={{ fontSize: 12, color: '#8E9696' }}>
-                Offline Quran · Lawaih Naat &amp; Bayan catalog
+                Offline Quran · Taffarus Naat &amp; Bayan catalog
               </span>
             </div>
           </div>
@@ -629,7 +629,7 @@ export const IdentifyQuranModal: React.FC<IdentifyQuranModalProps> = ({
           </div>
         ) : null}
 
-        {/* State 2B: Checking Lawaih Catalog / Noisy-Quran Cloud Boost */}
+        {/* State 2B: Checking Taffarus Catalog / Noisy-Quran Cloud Boost */}
         {orchestrator.state === 'checking_catalog' || orchestrator.state === 'cloud_boost' ? (
           <div
             data-testid={
@@ -669,7 +669,7 @@ export const IdentifyQuranModal: React.FC<IdentifyQuranModalProps> = ({
               <span style={{ fontSize: 15, fontWeight: 600, color: '#E5E5E7' }}>
                 {orchestrator.state === 'cloud_boost'
                   ? 'Matching against verified Mushaf…'
-                  : 'Checking Lawaih catalog…'}
+                  : 'Checking Taffarus catalog…'}
               </span>
               <span style={{ fontSize: 12.5, color: '#8E9696', lineHeight: 1.45 }}>
                 {orchestrator.state === 'cloud_boost'
@@ -769,7 +769,7 @@ export const IdentifyQuranModal: React.FC<IdentifyQuranModalProps> = ({
           </div>
         ) : null}
 
-        {/* State 3B: Matched Lawaih Ecosystem Track (Naat / Bayan / Nasheed) */}
+        {/* State 3B: Matched Taffarus Ecosystem Track (Naat / Bayan / Nasheed) */}
         {orchestrator.state === 'lawaih_track' && orchestrator.matchedTrack ? (
           <div
             data-testid="identify-state-lawaih-track"
@@ -793,7 +793,7 @@ export const IdentifyQuranModal: React.FC<IdentifyQuranModalProps> = ({
               }}
             >
               <span style={{ color: '#348888', fontWeight: 600, letterSpacing: '0.01em' }}>
-                {formatCategoryLabel(orchestrator.matchedTrack.category)} · Lawaih Library
+                {formatCategoryLabel(orchestrator.matchedTrack.category)} · Taffarus Library
               </span>
               {orchestrator.matchedTrack.matched_ms > 0 ? (
                 <span
@@ -883,7 +883,7 @@ export const IdentifyQuranModal: React.FC<IdentifyQuranModalProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                {orchestrator.trackHandoffPending ? 'Opening in Player…' : 'Play in Lawaih'}
+                {orchestrator.trackHandoffPending ? 'Opening in Player…' : 'Play in Taffarus'}
               </button>
 
               {orchestrator.trackHandoffPending ? (
@@ -1051,7 +1051,7 @@ export const IdentifyQuranModal: React.FC<IdentifyQuranModalProps> = ({
           </div>
         ) : null}
 
-        {/* State 4B: Not in Lawaih's Library Yet (Phase 3 Stub Boundary — Zero External URLs) */}
+        {/* State 4B: Not in Taffarus's Library Yet (Phase 3 Stub Boundary — Zero External URLs) */}
         {orchestrator.state === 'not_in_ecosystem' ? (
           <div
             data-testid="identify-state-not-in-ecosystem"
@@ -1068,11 +1068,11 @@ export const IdentifyQuranModal: React.FC<IdentifyQuranModalProps> = ({
             }}
           >
             <span style={{ fontSize: 15, fontWeight: 600, color: '#E5E5E7' }}>
-              Not in Lawaih&apos;s library yet
+              Not in Taffarus&apos;s library yet
             </span>
             <p style={{ margin: 0, fontSize: 13, color: '#8E9696', lineHeight: 1.55 }}>
               We heard the audio clearly, but no matching verified Quran verse, Naat, or Bayan was
-              found in Lawaih&apos;s catalog.
+              found in Taffarus&apos;s catalog.
             </p>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingTop: 4 }}>
               <button

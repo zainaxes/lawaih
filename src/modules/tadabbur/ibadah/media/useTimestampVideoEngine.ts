@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Single-Video Timestamp-Pinned Stepper Media Engine (Cloudflare R2 Native)
+ * Taffarus Tadabbur — Single-Video Timestamp-Pinned Stepper Media Engine (Cloudflare R2 Native)
  *
  * Drives a single native HTML5 `<video preload="metadata" playsInline>` element
  * (with an explicit `NativeVideoAdapter` boundary for Expo Native `expo-video`)

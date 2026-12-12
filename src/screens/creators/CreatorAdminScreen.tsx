@@ -352,7 +352,7 @@ export const CreatorAdminScreen: React.FC<CreatorAdminScreenProps> = ({
           <LawaihMarkSvg size={26} />
           <div>
             <div style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-0.03em' }}>
-              Lawaih Admin Console
+              Taffarus Admin Console
             </div>
             <div style={{ fontSize: 11.5, color: ENCORE.accentVerified, fontWeight: 700 }}>
               Verification · Moderation · Archive Cleanup

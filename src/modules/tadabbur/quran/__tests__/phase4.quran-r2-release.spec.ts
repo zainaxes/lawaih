@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Quran Pillar Phase 4 (Final Release Gate)
+ * Taffarus Tadabbur — Quran Pillar Phase 4 (Final Release Gate)
  * 100% R2-Only Serving, Dual-Language Priority, Bandwidth-Smart Offline Download,
  * Vault-Safe Error Recovery & Full 114-Surah Airplane-Mode Test Suite
  * (`src/modules/tadabbur/quran/__tests__/phase4.quran-r2-release.spec.ts`)

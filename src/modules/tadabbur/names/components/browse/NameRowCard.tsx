@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Scannable Name Row Card (`NameRowCard.tsx`)
+ * Taffarus Tadabbur — Feature #4: Scannable Name Row Card (`NameRowCard.tsx`)
  *
  * Ergonomic invariants:
  *  - Row height >= 56px (`min-height: 68px`)

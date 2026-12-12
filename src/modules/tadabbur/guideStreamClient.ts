@@ -1,5 +1,5 @@
 /**
- * Lawaih Guide — Client-Side SSE Streaming Client
+ * Taffarus Guide — Client-Side SSE Streaming Client
  * Calls server-side POST /api/guide/chat (zero API keys in browser).
  */
 

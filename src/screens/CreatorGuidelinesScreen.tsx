@@ -8,7 +8,7 @@ interface CreatorGuidelinesScreenProps {
   onNavigate: (path: string) => void;
 }
 
-const CREATOR_STUDIO_URL = 'https://creator.lawaih.zainaxes.com/dashboard';
+const CREATOR_STUDIO_URL = 'https://creator.taffarus.com/dashboard';
 
 interface GuidelineSection {
   icon: keyof typeof Ionicons.glyphMap;
@@ -59,8 +59,8 @@ const GUIDELINE_SECTIONS: GuidelineSection[] = [
     icon: 'document-text-outline',
     title: 'Copyright, Licensing & Content Removal',
     items: [
-      'Only upload recordings, lectures, or manuscripts you created, own rights to, or are explicitly authorized to distribute freely on Lawaih.',
-      'Lawaih is 100% free and ad-free; uploaded works are distributed strictly without monetization or intrusive advertising.',
+      'Only upload recordings, lectures, or manuscripts you created, own rights to, or are explicitly authorized to distribute freely on Taffarus.',
+      'Taffarus is 100% free and ad-free; uploaded works are distributed strictly without monetization or intrusive advertising.',
       'Rights-holder copyright notices and content removal requests are handled promptly at report@zainaxes.com (see full DMCA & Licensing details at /dmca).',
     ],
   },
@@ -82,7 +82,7 @@ export const CreatorGuidelinesScreen: React.FC<CreatorGuidelinesScreenProps> = (
           Creator & Submission Guidelines
         </Text>
         <Text style={{ color: LAWAIH_TOKENS.textSubdued, fontSize: 14, lineHeight: 20 }}>
-          Standards for submitting Quran recitations, Naat Sharif, scholarly Bayans, and classical PDF books to Lawaih.
+          Standards for submitting Quran recitations, Naat Sharif, scholarly Bayans, and classical PDF books to Taffarus.
         </Text>
         {GUIDELINE_SECTIONS.map((sec) => (
           <View
@@ -201,7 +201,7 @@ export const CreatorGuidelinesScreen: React.FC<CreatorGuidelinesScreenProps> = (
             }}
           >
             Standards for publishing authentic Quran Tilawat, Sunni Bayans, Naat Sharif, and
-            classical PDF books on Lawaih.
+            classical PDF books on Taffarus.
           </p>
         </div>
 

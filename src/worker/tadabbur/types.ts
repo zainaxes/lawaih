@@ -1,6 +1,6 @@
 /**
  * Canonical Cloudflare Worker bindings and API contracts for
- * Lawaih Tadabbur Phase 3 Edge Knowledge Engine (D1 + FTS5 + Vectorize + KV + R2).
+ * Taffarus Tadabbur Phase 3 Edge Knowledge Engine (D1 + FTS5 + Vectorize + KV + R2).
  */
 
 export interface D1ResultMeta {

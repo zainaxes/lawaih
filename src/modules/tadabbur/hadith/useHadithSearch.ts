@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur Phase 5 — Hybrid Hadith Search, Meta & URL Sync Hook
+ * Taffarus Tadabbur Phase 5 — Hybrid Hadith Search, Meta & URL Sync Hook
  *
  * - Queries live Cloudflare Edge `/api/tadabbur/hadith/meta` & `/api/tadabbur/hadith/search` first.
  * - Falls back cleanly to `hadithFallbackCatalog.ts` when offline or in local Expo preview without Wrangler.

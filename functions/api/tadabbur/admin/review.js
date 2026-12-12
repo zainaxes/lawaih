@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Protected Private Admin Review API
+ * Taffarus Tadabbur — Protected Private Admin Review API
  * Route: /api/tadabbur/admin/review
  *
  * Security invariants:
@@ -15,8 +15,8 @@
 const MAX_BODY_BYTES = 32 * 1024;
 const ALLOWED_ACTIONS = new Set(['submit_review', 'approve', 'reject', 'publish', 'withdraw']);
 const ALLOWED_ORIGINS = new Set([
-  'https://lawaih.zainaxes.com',
-  'https://creator.lawaih.zainaxes.com',
+  'https://taffarus.com',
+  'https://creator.taffarus.com',
   'http://localhost:3000',
   'http://127.0.0.1:3000',
 ]);

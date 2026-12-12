@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — 5-Card Hanafi Food & Product Fiqh Reference Registry
+ * Taffarus Tadabbur — 5-Card Hanafi Food & Product Fiqh Reference Registry
  * (`src/modules/tadabbur/halal-scanner/data/fiqhHalalGuideRegistry.ts`)
  *
  * Strictly grounded in Ahl-us-Sunnah wal-Jama'ah (Hanafi) Fiqh:

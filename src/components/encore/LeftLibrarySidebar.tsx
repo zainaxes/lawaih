@@ -228,7 +228,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                   },
                   {
                     icon: 'sparkles-outline' as const,
-                    label: 'Create a Lawaih Blend',
+                    label: 'Create a Taffarus Blend',
                     action: () => {
                       closeCreateMenu();
                       onNavigate('/blend');
@@ -799,9 +799,9 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                 Communities &amp; Creators
               </div>
               {typeof window !== 'undefined' &&
-              window.location.hostname.toLowerCase() === 'lawaih.zainaxes.com' ? (
+              window.location.hostname.toLowerCase() === 'taffarus.com' ? (
                 <a
-                  href="https://creator.lawaih.zainaxes.com/dashboard"
+                  href="https://creator.taffarus.com/dashboard"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="encore-link-hover"
@@ -815,7 +815,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                     gap: 4,
                   }}
                 >
-                  <span>Lawaih for Creators</span>
+                  <span>Taffarus for Creators</span>
                   <Ionicons name="open-outline" size={12} color="currentColor" />
                 </a>
               ) : (
@@ -833,7 +833,7 @@ export const LeftLibrarySidebar: React.FC<LeftLibrarySidebarProps> = ({
                     cursor: 'pointer',
                   }}
                 >
-                  Lawaih for Creators
+                  Taffarus for Creators
                 </button>
               )}
             </div>

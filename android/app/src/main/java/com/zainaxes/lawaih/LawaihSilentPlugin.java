@@ -21,7 +21,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Native Capacitor Plugin for Lawaih Masjid Auto-Silent (Do Not Disturb) & Exact Prayer Alarms.
+ * Native Capacitor Plugin for Taffarus Masjid Auto-Silent (Do Not Disturb) & Exact Prayer Alarms.
  *
  * Exposes:
  * - checkPermission()

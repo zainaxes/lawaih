@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 1
+ * Taffarus Internationalization & Script Isolation Engine — Phase 1
  * Bandwidth-Saving Cloudflare R2 Language Pack Filter
  * (`src/modules/language/resolvers/r2LanguagePackFilter.ts`)
  *

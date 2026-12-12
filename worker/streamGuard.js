@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 6 — Module 3b: HMAC-SHA256 Stream Token Guard & Token-Bucket Rate Limiter
+ * Taffarus Phase 6 — Module 3b: HMAC-SHA256 Stream Token Guard & Token-Bucket Rate Limiter
  *
  * Protects `/api/v1/stream/:trackId` against scraping & bandwidth abuse:
  *  - Short-lived HMAC-SHA256 signed stream tokens bound to `(trackId, exp)`

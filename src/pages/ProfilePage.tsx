@@ -639,7 +639,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
                 />
                 <div>
                   <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#FFFFFF' }}>
-                    {displayName || 'Lawaih Creator'}
+                    {displayName || 'Taffarus Creator'}
                   </h1>
                   <div style={{ fontSize: 13, color: '#8E9696' }}>
                     {slug ? `@${slug}` : session.user.email}
@@ -1243,7 +1243,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
               Delete Upload?
             </h3>
             <p style={{ margin: 0, fontSize: 13.5, color: '#8E9696' }}>
-              Permanently remove "{deleteTarget.title}" from Lawaih and storage?
+              Permanently remove "{deleteTarget.title}" from Taffarus and storage?
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
               <button

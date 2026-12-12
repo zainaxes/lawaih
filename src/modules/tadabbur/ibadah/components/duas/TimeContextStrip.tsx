@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Context-Aware Time Strip (`TimeContextStrip`)
+ * Taffarus Tadabbur — Context-Aware Time Strip (`TimeContextStrip`)
  *
  * Horizontal, zero-wrap quick-action strip surfacing the active Salah-time
  * Azkar pack first (`Subah Azkar`, `Shaam Azkar`, or `Sone Ki Duain` with

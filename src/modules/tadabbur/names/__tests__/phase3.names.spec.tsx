@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Massive Baby Names Library (Phase 3 Test Suite)
+ * Taffarus Tadabbur — Feature #4: Massive Baby Names Library (Phase 3 Test Suite)
  *
  * Verifies all 6 Phase 3 acceptance criteria:
  *  1. AlphabetDirectoryView switches cleanly between A–Z (dir="ltr") and ا–ی (dir="rtl"),

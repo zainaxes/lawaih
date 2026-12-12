@@ -1,8 +1,8 @@
 /**
- * Lawaih Tadabbur — Subpath-Agnostic Hub Router
+ * Taffarus Tadabbur — Subpath-Agnostic Hub Router
  *
  * Supports running both:
- *  - Embedded inside Lawaih Explore at `/tadabbur/*` (default `basePath = '/tadabbur'`)
+ *  - Embedded inside Taffarus Explore at `/tadabbur/*` (default `basePath = '/tadabbur'`)
  *  - Spun off standalone at root `/*` (`basePath = '/'`)
  *
  * Routes:

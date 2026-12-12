@@ -1,8 +1,11 @@
 import type { TadabburWorkerEnv } from './types';
 
 const DEFAULT_ALLOWED_ORIGINS = [
-  'https://lawaih.zainaxes.com',
-  'https://creator.lawaih.zainaxes.com',
+  'https://tafarrus.com',
+  'https://www.tafarrus.com',
+  'https://creator.tafarrus.com',
+  'https://taffarus.com',
+  'https://creator.taffarus.com',
   'https://lawaih.help-zyd.workers.dev',
   'http://localhost:3000',
   'http://localhost:8081',

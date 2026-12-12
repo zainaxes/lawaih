@@ -63,7 +63,7 @@ export async function onRequestGet(context) {
     currentOta && latestOtaVersion && currentOta !== latestOtaVersion
   );
 
-  let downloadUrl = 'https://lawaih.zainaxes.com/download';
+  let downloadUrl = 'https://taffarus.com/download';
   if (platform === 'android' && releaseManifest?.android?.apk_url) {
     downloadUrl = releaseManifest.android.apk_url;
   } else if (platform === 'macos' && releaseManifest?.platforms?.['darwin-universal']) {
@@ -96,7 +96,7 @@ export async function onRequestGet(context) {
     downloadUrl,
     releaseNotes:
       releaseManifest?.notes ||
-      'Lawaih — Latest audio, synced lyrics, and cross-platform updates.',
+      'Taffarus — Latest audio, synced lyrics, and cross-platform updates.',
     pubDate: releaseManifest?.pub_date || otaManifest?.builtAt || null,
   });
 

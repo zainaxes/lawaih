@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 4 — "Lawaih Connect" Device Picker & Stream Quality Popover
+ * Taffarus Phase 4 — "Taffarus Connect" Device Picker & Stream Quality Popover
  *
  * Clean Spotify-style device switcher popover anchored to the Player Bar:
  *  - Shows all live devices connected to `UserConnectDO`
@@ -118,7 +118,7 @@ export const DevicePickerPopover: React.FC<DevicePickerPopoverProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div>
             <div style={{ color: LAWAIH_TOKENS.textPrimary, fontSize: 15, fontWeight: 800 }}>
-              Lawaih Connect
+              Taffarus Connect
             </div>
             <div style={{ color: ENCORE.textSecondary, fontSize: 12 }}>
               {connected ? 'Live cross-device sync ready' : 'Local playback mode'}

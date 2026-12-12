@@ -81,10 +81,10 @@ export async function sendReportViaFormSubmit(
     payload.itemUrl ||
     (Platform.OS === 'web' && typeof window !== 'undefined'
       ? window.location.href
-      : 'Lawaih Mobile App');
+      : 'Taffarus Mobile App');
 
   const fields: Record<string, string> = {
-    _subject: `[Lawaih Report] ${safeReason} — ${safeTitle}`.slice(0, 180),
+    _subject: `[Taffarus Report] ${safeReason} — ${safeTitle}`.slice(0, 180),
     _template: 'table',
     _captcha: 'false',
     _honey: '',
@@ -126,7 +126,7 @@ export async function sendContactViaFormSubmit(
   }
 
   const fields: Record<string, string> = {
-    _subject: `[Lawaih Contact] ${safeSubject}`.slice(0, 180),
+    _subject: `[Taffarus Contact] ${safeSubject}`.slice(0, 180),
     _template: 'table',
     _captcha: 'false',
     _replyto: safeEmail,

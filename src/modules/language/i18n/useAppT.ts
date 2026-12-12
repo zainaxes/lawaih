@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 1
+ * Taffarus Internationalization & Script Isolation Engine — Phase 1
  * Compile-Time Typed Translation Hook & Bidi-Safe Interpolation Engine
  * (`src/modules/language/i18n/useAppT.ts`)
  *

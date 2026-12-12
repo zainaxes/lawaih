@@ -4,7 +4,7 @@
  * Self-hosted Expo Updates Protocol v1 server for silent Android OTA auto-updates.
  * Reads `/ota/android-manifest.json` generated automatically by GitHub Actions
  * on every push to `main` and serves a standards-compliant Expo Updates v1
- * multipart/mixed manifest so installed Lawaih Android APKs update silently
+ * multipart/mixed manifest so installed Taffarus Android APKs update silently
  * in the background with ZERO prompt and ZERO APK reinstall.
  */
 

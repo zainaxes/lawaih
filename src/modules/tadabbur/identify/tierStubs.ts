@@ -1,8 +1,8 @@
 /**
- * Lawaih Unified Audio Identifier — Tier 3 Phase-Locked Stub
+ * Taffarus Unified Audio Identifier — Tier 3 Phase-Locked Stub
  *
  * PHASE 2 SCOPE LOCK:
- *  - Tier 2 (Lawaih Catalog Matcher + Noisy-Quran Cloud Boost) is ACTIVE in `tier2LawaihMatcher.ts`.
+ *  - Tier 2 (Taffarus Catalog Matcher + Noisy-Quran Cloud Boost) is ACTIVE in `tier2LawaihMatcher.ts`.
  *  - Tier 3 (Internet Fallback Search) remains a strictly typed no-op stub until Phase 3.
  *  - Zero external browser redirects, external search URLs, or catalog request table writes in Phase 2.
  */

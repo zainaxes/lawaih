@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Versioned IndexedDB Storage Wrapper (`namesDb.ts`)
+ * Taffarus Tadabbur — Feature #4: Versioned IndexedDB Storage Wrapper (`namesDb.ts`)
  *
  * Database: `lawaih_tadabbur_names_v1` (Version 1)
  * Object Stores:

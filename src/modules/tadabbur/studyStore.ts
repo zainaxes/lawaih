@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Personal Study Store, Guest Merge, Offline Pack Manager & Playback Focus Controller
+ * Taffarus Tadabbur — Personal Study Store, Guest Merge, Offline Pack Manager & Playback Focus Controller
  *
  * Uses the exact tadabbur-bridge/v1 contract (bridge.storage & bridge.media).
  * Guarantees:

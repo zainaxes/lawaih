@@ -340,7 +340,7 @@ async function exportSpotifyQuotePng(
   ctx.fillStyle = 'rgba(255,255,255,0.72)';
   ctx.font = '600 28px "Plus Jakarta Sans", sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(track.reciter?.name || 'Lawaih', 96, 140);
+  ctx.fillText(track.reciter?.name || 'Taffarus', 96, 140);
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '800 38px "Plus Jakarta Sans", sans-serif';
@@ -406,12 +406,12 @@ async function exportSpotifyQuotePng(
   ctx.textAlign = 'left';
   ctx.fillStyle = LAWAIH_TOKENS.accentPrimary;
   ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('LAWAIH', 96, H - 96);
+  ctx.fillText('TAFFARUS', 96, H - 96);
 
   ctx.fillStyle = 'rgba(255,255,255,0.65)';
   ctx.font = '500 24px "Plus Jakarta Sans", sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText('lawaih.zainaxes.com · 100% Free & Ad-Free', W - 96, H - 96);
+  ctx.fillText('taffarus.com · 100% Free & Ad-Free', W - 96, H - 96);
 
   const blob: Blob | null = await new Promise((resolve) =>
     canvas.toBlob((b) => resolve(b), 'image/png')
@@ -882,14 +882,14 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
       const quoteLines = !payload.is_rtl ? chosen.map((l) => l.text) : undefined;
       const surahRef = track.surah_number
         ? `Surah ${track.surah_number}${chosen[0].ayahNumber ? ` · Ayah ${chosen[0].ayahNumber}` : ''}`
-        : `${track.category?.name || 'Lawaih'} · ${formatDuration(startSec)}`;
+        : `${track.category?.name || 'Taffarus'} · ${formatDuration(startSec)}`;
 
       const { dataUrl, blob, deepLink } = await generateQuoteShareCard({
         arabicText,
         translationText,
         quoteLines,
         title: track.title,
-        subtitle: track.reciter?.name || 'Lawaih',
+        subtitle: track.reciter?.name || 'Taffarus',
         surahOrReference: surahRef,
         artworkUrl: track.cover_url || track.reciter?.avatar_url || null,
         trackId: track.id,
@@ -901,7 +901,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
         dataUrl,
         blob,
         `lawaih-${shareAspect}-${track.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32)}.png`,
-        `${track.title} — ${track.reciter?.name || 'Lawaih'} (${deepLink})`,
+        `${track.title} — ${track.reciter?.name || 'Taffarus'} (${deepLink})`,
         deepLink
       );
       if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -1070,7 +1070,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({
                   textOverflow: 'ellipsis',
                 }}
               >
-                {track.reciter?.name || 'Lawaih'}
+                {track.reciter?.name || 'Taffarus'}
               </div>
             </div>
           </div>

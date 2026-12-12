@@ -1,13 +1,13 @@
 import { LAWAIH_TOKENS } from '../theme/tokens';
 /**
- * Lawaih Phase 3 — High-Resolution Client-Side Share Card Generator
+ * Taffarus Phase 3 — High-Resolution Client-Side Share Card Generator
  *
  * Generates crisp 1080×1920 (9:16 WhatsApp Status / Instagram Story)
  * and 1080×1080 (1:1 Square Feed) PNG cards on an offscreen HTML5 Canvas:
  *  - Extracts dominant ambient palette from SmartArtwork image (via /api/img?url=...)
  *  - Renders Uthmani Arabic, Urdu Nastaliq, and English typography with crisp wrapping
- *  - Includes Scholar / Surah attribution, Lawaih branding badge, and deep link
- *    (`https://lawaih.zainaxes.com/t/<trackId>?t=<startSec>&clip=1`)
+ *  - Includes Scholar / Surah attribution, Taffarus branding badge, and deep link
+ *    (`https://taffarus.com/t/<trackId>?t=<startSec>&clip=1`)
  *  - Also exports Reflection Recap & Blend Harmony cards as downloadable PNGs
  */
 
@@ -41,8 +41,8 @@ export interface RecapCardPayload {
 }
 
 export function buildDeepClipLink(trackId?: string, startSec?: number): string {
-  if (!trackId) return 'https://lawaih.zainaxes.com';
-  const base = `https://lawaih.zainaxes.com/t/${encodeURIComponent(trackId)}`;
+  if (!trackId) return 'https://taffarus.com';
+  const base = `https://taffarus.com/t/${encodeURIComponent(trackId)}`;
   const t = typeof startSec === 'number' && Number.isFinite(startSec) && startSec > 0 ? Math.floor(startSec) : 0;
   return t > 0 ? `${base}?t=${t}&clip=1` : `${base}?clip=1`;
 }
@@ -347,7 +347,7 @@ export async function generateQuoteShareCard(
   ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
   ctx.fillRect(innerX, footerY - 26, innerW, 2);
 
-  // Lawaih Emerald mark
+  // Taffarus Emerald mark
   ctx.fillStyle = palette.accentHex;
   ctx.beginPath();
   ctx.arc(innerX + 22, footerY + 26, 22, 0, Math.PI * 2);
@@ -363,7 +363,7 @@ export async function generateQuoteShareCard(
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '800 28px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('Lawaih', innerX + 58, footerY + 2);
+  ctx.fillText('Taffarus', innerX + 58, footerY + 2);
 
   ctx.fillStyle = '#A7B8AF';
   ctx.font = '500 21px "Plus Jakarta Sans", sans-serif';
@@ -372,7 +372,7 @@ export async function generateQuoteShareCard(
   ctx.textAlign = 'right';
   ctx.fillStyle = palette.accentHex;
   ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('lawaih.zainaxes.com', innerX + innerW, footerY + 18);
+  ctx.fillText('taffarus.com', innerX + innerW, footerY + 18);
 
   const dataUrl = canvas.toDataURL('image/png', 0.95);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/png', 0.95));
@@ -380,7 +380,7 @@ export async function generateQuoteShareCard(
 }
 
 /**
- * Generate a 1080×1920 PNG Story card for Reflection Recap or Lawaih Blend.
+ * Generate a 1080×1920 PNG Story card for Reflection Recap or Taffarus Blend.
  */
 export async function generateRecapStoryCard(
   payload: RecapCardPayload
@@ -485,10 +485,10 @@ export async function generateRecapStoryCard(
   const footerY = height - 150;
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '800 32px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('Lawaih Reflection Recap', pad, footerY);
+  ctx.fillText('Taffarus Reflection Recap', pad, footerY);
   ctx.fillStyle = accent;
   ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('lawaih.zainaxes.com · 100% Free & Ad-Free', pad, footerY + 46);
+  ctx.fillText('taffarus.com · 100% Free & Ad-Free', pad, footerY + 46);
 
   const dataUrl = canvas.toDataURL('image/png', 0.95);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/png', 0.95));
@@ -508,8 +508,8 @@ export async function downloadOrShareCardPng(
       const navAny = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
       if (!navAny.canShare || navAny.canShare({ files: [file] })) {
         await navigator.share({
-          title: 'Lawaih Reflection Card',
-          text: shareText || 'Listen free and ad-free on Lawaih',
+          title: 'Taffarus Reflection Card',
+          text: shareText || 'Listen free and ad-free on Taffarus',
           url: shareUrl,
           files: [file],
         });

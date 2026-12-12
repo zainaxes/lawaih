@@ -80,7 +80,7 @@ export function parseAppPath(rawPath: string): ParsedRoute {
   const normalized = pathOnly.replace(/\/+$/, '') || '/';
   const params = new URLSearchParams(queryString);
 
-  // Dedicated subdomain: https://creator.lawaih.zainaxes.com/* (and legacy creators.*)
+  // Dedicated subdomain: https://creator.taffarus.com/* (and legacy creators.*)
   if (
     Platform.OS === 'web' &&
     typeof window !== 'undefined' &&

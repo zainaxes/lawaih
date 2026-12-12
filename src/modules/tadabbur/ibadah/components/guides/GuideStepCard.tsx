@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Interactive Guide Step Card (`GuideStepCard`)
+ * Taffarus Tadabbur — Interactive Guide Step Card (`GuideStepCard`)
  */
 
 import React from 'react';

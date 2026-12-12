@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Pure Subpath-Agnostic Route Parser
+ * Taffarus Tadabbur — Pure Subpath-Agnostic Route Parser
  *
  * Zero DOM / React / React-Native dependencies so Node unit tests and standalone
  * builds can import routing helpers cleanly.

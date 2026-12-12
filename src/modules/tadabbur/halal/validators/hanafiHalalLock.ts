@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3: Hanafi Halal Doctrinal & Schema Validator (`hanafi_halal_lock`)
+ * Taffarus Tadabbur — Feature #3: Hanafi Halal Doctrinal & Schema Validator (`hanafi_halal_lock`)
  *
  * Strictly enforces:
  * 1. Ahl-us-Sunnah wal-Jama'ah (Hanafi) doctrinal integrity (blocks non-Sunni / Salafi / Albani

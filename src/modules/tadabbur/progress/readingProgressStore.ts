@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Synchronous Reading Progress Store &
+ * Taffarus Tadabbur — Synchronous Reading Progress Store &
  * Deterministic "Maximum Updated Version" Startup Priority Engine
  */
 

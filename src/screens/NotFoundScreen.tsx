@@ -115,7 +115,7 @@ export const NotFoundScreen: React.FC<NotFoundScreenProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search Quran, Naats, Bayans, or Kutub..."
-            aria-label="Search Lawaih catalog"
+            aria-label="Search Taffarus catalog"
             style={{
               flex: 1,
               minWidth: 0,

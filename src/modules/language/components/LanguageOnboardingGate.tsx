@@ -1,5 +1,5 @@
 /**
- * Lawaih Internationalization & Script Isolation Engine — Phase 3
+ * Taffarus Internationalization & Script Isolation Engine — Phase 3
  * First-Launch Onboarding Language Gate (`src/modules/language/components/LanguageOnboardingGate.tsx`)
  *
  * Design Contract:
@@ -130,7 +130,7 @@ export const LanguageOnboardingGate: React.FC<LanguageOnboardingGateProps> = ({
           boxSizing: 'border-box',
         }}
       >
-        {/* Minimal Lawaih Mark & Heading */}
+        {/* Minimal Taffarus Mark & Heading */}
         <header style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span

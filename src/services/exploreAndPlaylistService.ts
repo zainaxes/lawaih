@@ -103,7 +103,7 @@ export function buildLocalReleasesFromCatalog(catalog: CatalogSnapshot | null, l
   const groups = new Map<string, Release>();
   for (const t of catalog.tracks) {
     const col = String(t.album_or_collection || '').trim();
-    if (!col || /^(single|singles|lawaih|general|unknown)$/i.test(col)) continue;
+    if (!col || /^(single|singles|taffarus|lawaih|general|unknown)$/i.test(col)) continue;
     const key = `${t.reciter_id}::${col.toLowerCase()}`;
     const existing = groups.get(key);
     if (existing) {
@@ -115,14 +115,14 @@ export function buildLocalReleasesFromCatalog(catalog: CatalogSnapshot | null, l
       const cat = String(t.category?.slug || t.category_slug || '').toLowerCase();
       const release_type: Release['release_type'] =
         cat === 'quran' ? 'mushaf' : cat === 'bayans' || cat === 'seerah' ? 'series' : 'album';
-      const relSlug = slugifyLabel(`${t.reciter?.slug || t.reciter?.name || 'lawaih'}-${col}`).slice(0, 96);
+      const relSlug = slugifyLabel(`${t.reciter?.slug || t.reciter?.name || 'taffarus'}-${col}`).slice(0, 96);
       groups.set(key, {
         id: `local-rel-${relSlug}`,
         slug: relSlug,
         creator_id: t.reciter_id,
         release_type,
         title: col,
-        description: `Verified Ahl-us-Sunnah collection by ${t.reciter?.name || 'Lawaih'}.`,
+        description: `Verified Ahl-us-Sunnah collection by ${t.reciter?.name || 'Taffarus'}.`,
         cover_url: t.cover_url || t.reciter?.avatar_url || null,
         release_year: t.created_at ? new Date(t.created_at).getUTCFullYear() : 2026,
         language: cat === 'quran' ? 'Arabic' : 'Urdu',
@@ -586,7 +586,7 @@ export async function fetchReleaseDetail(
       creator_id: first.reciter_id,
       release_type: cat === 'quran' ? 'mushaf' : cat === 'bayans' || cat === 'seerah' ? 'series' : 'album',
       title: first.album_or_collection || first.title,
-      description: `Verified collection by ${first.reciter?.name || 'Lawaih'}.`,
+      description: `Verified collection by ${first.reciter?.name || 'Taffarus'}.`,
       cover_url: first.cover_url || first.reciter?.avatar_url || null,
       release_year: first.created_at ? new Date(first.created_at).getUTCFullYear() : 2026,
       language: cat === 'quran' ? 'Arabic' : 'Urdu',

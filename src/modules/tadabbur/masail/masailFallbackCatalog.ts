@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur Phase 4 — Verified Offline / Local-Dev Fallback Catalog
+ * Taffarus Tadabbur Phase 4 — Verified Offline / Local-Dev Fallback Catalog
  *
  * The Masail Desk ALWAYS queries live Cloudflare Edge `/api/tadabbur/masail/*` first.
  * When the remote Worker API is unreachable (e.g., offline or local Expo preview without

@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur Phase 5 — Sihah Sitta Book, Chapter & Direct Deep-Link Reader
+ * Taffarus Tadabbur Phase 5 — Sihah Sitta Book, Chapter & Direct Deep-Link Reader
  *
  * Handles three clean routes:
  *  1. `/tadabbur/hadith/book/:bookSlug`

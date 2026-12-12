@@ -583,7 +583,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
             Scholar profile not found
           </div>
           <div style={{ color: ENCORE.textSecondary, fontSize: 14 }}>
-            This scholar link could not be found in the verified Lawaih catalog.
+            This scholar link could not be found in the verified Taffarus catalog.
           </div>
           <button
             type="button"
@@ -643,8 +643,8 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
     try {
       if (navigator.share) {
         await navigator.share({
-          title: `${reciter.name} · Lawaih`,
-          text: `Listen to ${reciter.name} on Lawaih`,
+          title: `${reciter.name} · Taffarus`,
+          text: `Listen to ${reciter.name} on Taffarus`,
           url,
         });
         return;
@@ -751,7 +751,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                     fontWeight: 600,
                   }}
                 >
-                  Creator Profile · Lawaih
+                  Creator Profile · Taffarus
                 </span>
               )}
             </div>
@@ -791,7 +791,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                   if (scholarBooks.length > 0) {
                     return `${scholarBooks.length} ${scholarBooks.length === 1 ? 'book' : 'books'}${sunniSuffix}`;
                   }
-                  return reciter.is_verified_sunni === true ? 'Verified Ahl-us-Sunnah' : 'Lawaih Creator';
+                  return reciter.is_verified_sunni === true ? 'Verified Ahl-us-Sunnah' : 'Taffarus Creator';
                 }
                 const knownDurTracks = tracks.filter((t) => (t.duration_sec || 0) > 0);
                 const hasAllTracksLoaded = effectiveTotal <= tracks.length;
@@ -1256,7 +1256,7 @@ export const ReciterScreen: React.FC<ReciterScreenProps> = ({
                   }}
                 >
                   {reciter.bio ||
-                    `${reciter.name} is a verified Ahl-us-Sunnah wal-Jama'ah ${roleDisplayName} featured on Lawaih. All recordings are 100% free and ad-free.`}
+                    `${reciter.name} is a verified Ahl-us-Sunnah wal-Jama'ah ${roleDisplayName} featured on Taffarus. All recordings are 100% free and ad-free.`}
                 </p>
               </div>
             </>

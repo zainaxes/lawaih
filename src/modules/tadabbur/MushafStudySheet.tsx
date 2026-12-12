@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Scope-Gated Contextual Selection Bar & Study Sheet
+ * Taffarus Tadabbur — Scope-Gated Contextual Selection Bar & Study Sheet
  *
  * Strictly enforces:
  *  - SINGLE_WORD: word meaning only (EN/UR + transliteration), never full Ayah translation;

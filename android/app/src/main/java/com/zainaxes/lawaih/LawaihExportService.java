@@ -22,7 +22,7 @@ public class LawaihExportService extends Service {
         super.onCreate();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel ch = new NotificationChannel(
-                CHANNEL_ID, "Lawaih Clip Exports", NotificationManager.IMPORTANCE_LOW
+                CHANNEL_ID, "Taffarus Clip Exports", NotificationManager.IMPORTANCE_LOW
             );
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) nm.createNotificationChannel(ch);
@@ -34,7 +34,7 @@ public class LawaihExportService extends Service {
         if (intent == null) return START_NOT_STICKY;
         String action = intent.getAction();
         String title = intent.getStringExtra("title");
-        if (title == null || title.isEmpty()) title = "Lawaih Clip";
+        if (title == null || title.isEmpty()) title = "Taffarus Clip";
         int progress = intent.getIntExtra("progress", 0);
 
         if (ACTION_STOP.equals(action)) {
@@ -45,7 +45,7 @@ public class LawaihExportService extends Service {
 
         if (ACTION_DONE.equals(action)) {
             Notification doneNotif = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("Saved to Movies/Lawaih")
+                .setContentTitle("Saved to Movies/Taffarus")
                 .setContentText(title + " — Ready to Share")
                 .setSmallIcon(R.drawable.ic_widget_lawaih)
                 .setAutoCancel(true)
@@ -58,7 +58,7 @@ public class LawaihExportService extends Service {
         }
 
         Notification notif = new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Preparing Lawaih Clip… " + progress + "%")
+            .setContentTitle("Preparing Taffarus Clip… " + progress + "%")
             .setContentText(title)
             .setSmallIcon(R.drawable.ic_widget_lawaih)
             .setProgress(100, Math.max(0, Math.min(100, progress)), false)

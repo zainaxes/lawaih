@@ -348,7 +348,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                         action: () => onNavigate('/halqah'),
                       },
                       {
-                        label: 'Lawaih Blend',
+                        label: 'Taffarus Blend',
                         icon: 'people-outline' as const,
                         action: () => onNavigate('/blend'),
                       },

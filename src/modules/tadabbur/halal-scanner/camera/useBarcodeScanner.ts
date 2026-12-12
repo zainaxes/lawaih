@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Live Camera Barcode Scanner Hook
+ * Taffarus Tadabbur — Live Camera Barcode Scanner Hook
  *
  * Platform-safe camera lifecycle:
  * - Zero hardware leaks (always stops every MediaStreamTrack on unmount/tab switch/pause).

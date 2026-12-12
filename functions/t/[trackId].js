@@ -3,7 +3,7 @@
  * Route: /t/:trackId?t=<startSec>&clip=1
  *
  * Serves rich WhatsApp Status, Instagram, iMessage, and X link previews opening directly
- * at the shared Ayah / second inside Lawaih.
+ * at the shared Ayah / second inside Taffarus.
  */
 
 import { injectSeoHtml } from '../middleware/seoSsr.js';
@@ -28,10 +28,10 @@ export async function onRequestGet(context) {
   const startSec = Math.max(0, Number.parseInt(reqUrl.searchParams.get('t') || '0', 10) || 0);
   const isClip = reqUrl.searchParams.get('clip') === '1';
 
-  let title = 'Listen on Lawaih — Free Ad-Free Islamic Audio';
+  let title = 'Listen on Taffarus — Free Ad-Free Islamic Audio';
   let description =
     'Stream verified Ahl-us-Sunnah Quran Tilawat, Bayans, Naat Sharif & Kutub with synced word-by-word Mushaf.';
-  let imageUrl = 'https://lawaih.zainaxes.com/og-image.png';
+  let imageUrl = 'https://taffarus.com/og-image.png';
   let trackFound = false;
 
   if (UUID_RE.test(rawTrackId)) {
@@ -54,13 +54,13 @@ export async function onRequestGet(context) {
           trackFound = true;
           const reciter = track.reciter_name || 'Verified Sunni Scholar';
           const timeSuffix = startSec > 0 ? ` (${formatSecLabel(startSec)})` : '';
-          title = `${track.title} — ${reciter}${timeSuffix} | Lawaih`;
+          title = `${track.title} — ${reciter}${timeSuffix} | Taffarus`;
           description = isClip
-            ? `Listen to this highlighted moment from ${track.title} by ${reciter} with synced Mushaf & zero ads on Lawaih.`
-            : `Listen to ${track.title} by ${reciter} — 100% free and ad-free on Lawaih.`;
+            ? `Listen to this highlighted moment from ${track.title} by ${reciter} with synced Mushaf & zero ads on Taffarus.`
+            : `Listen to ${track.title} by ${reciter} — 100% free and ad-free on Taffarus.`;
           const rawArt = track.cover_url || track.reciter_avatar_url;
           if (rawArt && /^https?:\/\//i.test(rawArt)) {
-            imageUrl = `https://lawaih.zainaxes.com/api/img?url=${encodeURIComponent(rawArt)}`;
+            imageUrl = `https://taffarus.com/api/img?url=${encodeURIComponent(rawArt)}`;
           }
         }
       }
@@ -70,7 +70,7 @@ export async function onRequestGet(context) {
   }
 
   const canonicalTrackUrl = UUID_RE.test(rawTrackId)
-    ? `https://lawaih.zainaxes.com/track/${encodeURIComponent(rawTrackId)}`
+    ? `https://taffarus.com/track/${encodeURIComponent(rawTrackId)}`
     : null;
   const spaRes = next ? await next() : null;
   const baseHtml =

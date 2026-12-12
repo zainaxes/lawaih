@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #4: Massive Baby Names Library (Phase 1)
+ * Taffarus Tadabbur — Feature #4: Massive Baby Names Library (Phase 1)
  *
  * Strictly typed, standalone data contracts for the hybrid offline-first + Cloudflare D1
  * Islamic Baby Names library (Hanafi / Ahl-us-Sunnah wal-Jama'ah curated).

@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Feature #3, Phase 3 Automated Test Suite
+ * Taffarus Tadabbur — Feature #3, Phase 3 Automated Test Suite
  *
  * Verifies all 5 Phase 3 acceptance criteria:
  * 1. Offline E-Codes search (<16ms, E/INS normalization, tier filtering)

@@ -1,8 +1,8 @@
 /**
- * Lawaih Tadabbur — Standalone Host Rehearsal Mount
+ * Taffarus Tadabbur — Standalone Host Rehearsal Mount
  *
  * Proves the Tadabbur module can mount cleanly at root `/` in a minimal host using
- * ONLY TadabburBridge + config — with ZERO imports from Lawaih Home, Clips,
+ * ONLY TadabburBridge + config — with ZERO imports from Taffarus Home, Clips,
  * Creator Studio, or LawaihContext.
  */
 

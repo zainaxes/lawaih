@@ -1,5 +1,5 @@
 /**
- * Lawaih Phase 4 — On-Device Offline Fallback Ranker
+ * Taffarus Phase 4 — On-Device Offline Fallback Ranker
  *
  * When `navigator.onLine === false`, ranks all locally cached tracks
  * (`lawaih_offline_index_v1` + user-pinned `getDownloadedTracks()`) using:

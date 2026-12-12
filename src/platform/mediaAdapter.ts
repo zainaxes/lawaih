@@ -35,13 +35,13 @@ export interface PlatformMediaHandlers {
 
 function resolveHttpsArtwork(track: Track | null): string {
   const raw = track?.cover_url || track?.reciter?.avatar_url || '';
-  if (!raw) return 'https://lawaih.zainaxes.com/logo-mark.png';
+  if (!raw) return 'https://taffarus.com/logo-mark.png';
   if (raw.startsWith('https://')) return raw;
-  if (raw.startsWith('/')) return `${getApiOrigin() || 'https://lawaih.zainaxes.com'}${raw}`;
+  if (raw.startsWith('/')) return `${getApiOrigin() || 'https://taffarus.com'}${raw}`;
   if (raw.startsWith('http://')) {
-    return `${getApiOrigin() || 'https://lawaih.zainaxes.com'}/api/img?url=${encodeURIComponent(raw)}`;
+    return `${getApiOrigin() || 'https://taffarus.com'}/api/img?url=${encodeURIComponent(raw)}`;
   }
-  return 'https://lawaih.zainaxes.com/logo-mark.png';
+  return 'https://taffarus.com/logo-mark.png';
 }
 
 class PlatformMediaAdapter {
@@ -49,8 +49,8 @@ class PlatformMediaAdapter {
   private bridgeListenerHandle: { remove: () => Promise<void> } | null = null;
   private boundMobile = false;
 
-  private lastTitle = 'Lawaih Audio';
-  private lastCreator = 'Lawaih';
+  private lastTitle = 'Taffarus Audio';
+  private lastCreator = 'Taffarus';
   private lastCoverUrl = '';
   private lastIsPlaying = false;
 
@@ -153,10 +153,10 @@ class PlatformMediaAdapter {
   public async syncMetadata(track: Track | null): Promise<void> {
     if (!track) return;
     const artwork = resolveHttpsArtwork(track);
-    const artist = track.reciter?.name || track.album_or_collection || 'Lawaih';
-    const album = track.album_or_collection || track.category?.name || 'Lawaih';
+    const artist = track.reciter?.name || track.album_or_collection || 'Taffarus';
+    const album = track.album_or_collection || track.category?.name || 'Taffarus';
 
-    this.lastTitle = track.title || 'Lawaih Audio';
+    this.lastTitle = track.title || 'Taffarus Audio';
     this.lastCreator = artist;
     this.lastCoverUrl = artwork;
 

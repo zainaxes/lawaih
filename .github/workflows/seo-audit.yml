@@ -33,7 +33,7 @@ jobs:
                 try { JSON.parse(m[1]); } catch (e) { fail(`${label} invalid JSON-LD: ${e.message}`); }
               }
               const can = html.match(/<link[^>]*rel=["'\'']canonical["'\''][^>]*href=["'\'']([^"'\'']+)["'\'']/i)?.[1];
-              if (!can || !can.startsWith("https://lawaih.zainaxes.com")) fail(`${label} bad canonical: ${can}`);
+              if (!can || !can.startsWith("https://taffarus.com")) fail(`${label} bad canonical: ${can}`);
               const mainHtml = html.match(/<main[^>]*>[\s\S]*?<\/main>/i)?.[0] || "";
               const visibleLen = stripTags(mainHtml).length;
               if (visibleLen <= 400) fail(`${label} SSR root text too short (${visibleLen})`);
@@ -41,54 +41,54 @@ jobs:
             };
 
             const staticPages = [
-              ["https://lawaih.zainaxes.com/", "Home"],
-              ["https://lawaih.zainaxes.com/about", "About"],
-              ["https://lawaih.zainaxes.com/download", "Download"],
-              ["https://lawaih.zainaxes.com/quran", "Quran"],
-              ["https://lawaih.zainaxes.com/bayans", "Bayans"],
-              ["https://lawaih.zainaxes.com/naats", "Naats"],
+              ["https://taffarus.com/", "Home"],
+              ["https://taffarus.com/about", "About"],
+              ["https://taffarus.com/download", "Download"],
+              ["https://taffarus.com/quran", "Quran"],
+              ["https://taffarus.com/bayans", "Bayans"],
+              ["https://taffarus.com/naats", "Naats"],
             ];
             for (const [u, l] of staticPages) await checkPage(u, l);
 
             // Live track & scholar extracted from Home SSR links
-            const homeHtml = await (await fetch("https://lawaih.zainaxes.com/")).text();
+            const homeHtml = await (await fetch("https://taffarus.com/")).text();
             const trackPath = homeHtml.match(/\/track\/[0-9a-f-]+/i)?.[0] || "/track/00025df7-1dec-476b-ba94-fa1ad8929bd1";
             const scholarPath = homeHtml.match(/\/scholar\/[a-z0-9-]+/i)?.[0] || "/scholar/mishary-rashid-alafasy";
-            await checkPage("https://lawaih.zainaxes.com" + trackPath, "LiveTrack");
-            await checkPage("https://lawaih.zainaxes.com" + scholarPath, "LiveScholar");
+            await checkPage("https://taffarus.com" + trackPath, "LiveTrack");
+            await checkPage("https://taffarus.com" + scholarPath, "LiveScholar");
 
             // 404 check on nonexistent track
-            const r404 = await fetch("https://lawaih.zainaxes.com/track/nonexistent-id-check");
+            const r404 = await fetch("https://taffarus.com/track/nonexistent-id-check");
             if (r404.status !== 404) fail(`/track/nonexistent-id-check returned ${r404.status}, expected 404`);
             else console.log("PASS 404 check: /track/nonexistent-id-check -> 404");
 
             // llms.txt & podcast.xml
-            const llms = await fetch("https://lawaih.zainaxes.com/llms.txt");
+            const llms = await fetch("https://taffarus.com/llms.txt");
             if (llms.status !== 200 || !(llms.headers.get("content-type") || "").includes("text/plain")) fail("llms.txt failed");
             const llmsText = await llms.text();
             if (/github\.com/i.test(llmsText)) fail("llms.txt contains github.com reference");
             else console.log("PASS llms.txt");
 
-            const rss = await fetch("https://lawaih.zainaxes.com/rss/podcast.xml");
+            const rss = await fetch("https://taffarus.com/rss/podcast.xml");
             if (rss.status !== 200 || !(rss.headers.get("content-type") || "").includes("xml")) fail("rss/podcast.xml failed");
             else console.log("PASS rss/podcast.xml");
 
             // scholars.xml zero www- slugs
-            const scholarsXml = await (await fetch("https://lawaih.zainaxes.com/sitemaps/scholars.xml")).text();
+            const scholarsXml = await (await fetch("https://taffarus.com/sitemaps/scholars.xml")).text();
             if (/\/scholar\/www-/i.test(scholarsXml)) fail("scholars.xml contains www- slug");
             else console.log("PASS scholars.xml clean");
 
             // creators subdomain 301
-            const r301 = await fetch("https://creators.lawaih.zainaxes.com/", { redirect: "manual" });
+            const r301 = await fetch("https://creators.taffarus.com/", { redirect: "manual" });
             const loc = r301.headers.get("location") || "";
-            if (r301.status !== 301 || !loc.startsWith("https://creator.lawaih.zainaxes.com/")) fail(`creators 301 failed: ${r301.status} -> ${loc}`);
+            if (r301.status !== 301 || !loc.startsWith("https://creator.taffarus.com/")) fail(`creators 301 failed: ${r301.status} -> ${loc}`);
             else console.log("PASS creators subdomain 301 ->", loc);
 
             // creator portal canonical & title
-            const cHtml = await (await fetch("https://creator.lawaih.zainaxes.com/")).text();
+            const cHtml = await (await fetch("https://creator.taffarus.com/")).text();
             const cTitle = cHtml.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || "";
             const cCan = cHtml.match(/<link[^>]*rel=["'\'']canonical["'\''][^>]*href=["'\'']([^"'\'']+)["'\'']/i)?.[1] || "";
-            if (!cTitle.includes("Lawaih for Creators") || cCan !== "https://creator.lawaih.zainaxes.com/") {
+            if (!cTitle.includes("Taffarus for Creators") || cCan !== "https://creator.taffarus.com/") {
               fail(`Creator portal meta mismatch: title=${cTitle}, canonical=${cCan}`);
             } else {
               console.log("PASS creator portal title & canonical");

@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Manual Barcode & Local-Product Ingredients Paste / OCR Modal
+ * Taffarus Tadabbur — Manual Barcode & Local-Product Ingredients Paste / OCR Modal
  */
 
 import React, { useRef, useState } from 'react';

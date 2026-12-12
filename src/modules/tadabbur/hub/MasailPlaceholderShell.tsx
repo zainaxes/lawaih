@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Phase B Masail Mount Shell (/tadabbur/masail/*)
+ * Taffarus Tadabbur — Phase B Masail Mount Shell (/tadabbur/masail/*)
  *
  * Clean, minimal mount point with header, back navigation to Tadabbur Hub,
  * and direct access to Saved Masail so Phase B (30×5 Hanafi Masail engine)

@@ -1,8 +1,8 @@
 /**
- * Lawaih Unified Audio Identifier — Worker Text Normalization & Token Utilities
+ * Taffarus Unified Audio Identifier — Worker Text Normalization & Token Utilities
  *
  * Pure functions shared by Path A (Noisy Quran Corpus Matcher) and Path B
- * (Lawaih Ecosystem Catalog Matcher).
+ * (Taffarus Ecosystem Catalog Matcher).
  */
 
 const ARABIC_DIACRITICS_RE =

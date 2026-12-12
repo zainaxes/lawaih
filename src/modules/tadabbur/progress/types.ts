@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Canonical Data Models for Daily Reading Continuity,
+ * Taffarus Tadabbur — Canonical Data Models for Daily Reading Continuity,
  * Auto Exit-Save Priority Engine & 20-Hour Smart Local Reminders
  */
 

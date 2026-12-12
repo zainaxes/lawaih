@@ -42,25 +42,25 @@ const PAGE_DATA: Record<
   { title: string; updated?: string; lead: string; sections: SectionBlock[] }
 > = {
   about: {
-    title: 'About Lawaih',
-    lead: 'Lawaih is a free, ad-free platform created to spread authentic Ahl-us-Sunnah wal-Jama’ah Islamic knowledge—Quran Tilawat, Bayans, Naat Sharif, and classical Sunni books.',
+    title: 'About Taffarus',
+    lead: 'Taffarus is a free, ad-free platform created to spread authentic Ahl-us-Sunnah wal-Jama’ah Islamic knowledge—Quran Tilawat, Bayans, Naat Sharif, and classical Sunni books.',
     sections: [
       {
         heading: 'Purpose',
         body: [
-          'Lawaih exists solely to make authentic Islamic audio and classical books freely accessible without ads, paywalls, or account sign-ups.',
+          'Taffarus exists solely to make authentic Islamic audio and classical books freely accessible without ads, paywalls, or account sign-ups.',
         ],
       },
       {
         heading: 'No Media Hosting',
         body: [
-          'Lawaih does not host audio files or PDF books on its servers. Content is indexed from and streamed directly through publicly available third-party archives. All rights and licenses remain with their respective owners.',
+          'Taffarus does not host audio files or PDF books on its servers. Content is indexed from and streamed directly through publicly available third-party archives. All rights and licenses remain with their respective owners.',
         ],
       },
       {
         heading: 'Publisher',
         body: [
-          'Published by Lawaih (lawaih.zainaxes.com).',
+          'Published by Taffarus (taffarus.com).',
         ],
       },
       {
@@ -81,7 +81,7 @@ const PAGE_DATA: Record<
   privacy: {
     title: 'Privacy Policy',
     updated: 'Last updated: December 2026',
-    lead: 'Lawaih is built to work without accounts, logins, or personal profiles. Below is how data is handled when you use the web or Android app.',
+    lead: 'Taffarus is built to work without accounts, logins, or personal profiles. Below is how data is handled when you use the web or Android app.',
     sections: [
       {
         heading: 'No Account or Personal Profile',
@@ -111,7 +111,7 @@ const PAGE_DATA: Record<
         heading: 'Third-Party Media Sources & Basic Analytics',
         body: [
           'Audio streams and PDF books load from external public archives (such as Internet Archive, MP3Quran, and HuggingFace), which process standard HTTP requests under their own privacy policies.',
-          'Basic aggregated web traffic analytics (Google Tag Manager) may be used on the website to monitor performance and usage. Lawaih runs zero advertisements and never sells user data.',
+          'Basic aggregated web traffic analytics (Google Tag Manager) may be used on the website to monitor performance and usage. Taffarus runs zero advertisements and never sells user data.',
         ],
       },
       {
@@ -125,42 +125,42 @@ const PAGE_DATA: Record<
   terms: {
     title: 'Terms & Conditions',
     updated: 'Last updated: December 2026',
-    lead: 'By accessing Lawaih (lawaih.zainaxes.com or the Lawaih Android app), you agree to the following terms.',
+    lead: 'By accessing Taffarus (taffarus.com or the Taffarus Android app), you agree to the following terms.',
     sections: [
       {
         heading: 'Purpose & Free Access',
         body: [
-          'Lawaih is a free, non-commercial platform dedicated solely to sharing authentic Islamic knowledge.',
+          'Taffarus is a free, non-commercial platform dedicated solely to sharing authentic Islamic knowledge.',
         ],
       },
       {
         heading: 'No Hosting of Third-Party Media',
         body: [
-          'Lawaih does not upload or host third-party audio recordings or PDF books on its own servers. The app indexes and streams publicly available links from external archives.',
+          'Taffarus does not upload or host third-party audio recordings or PDF books on its own servers. The app indexes and streams publicly available links from external archives.',
         ],
       },
       {
         heading: 'Ownership & Licenses',
         body: [
-          'All audio recordings, recitations, lectures, books, titles, and trademarks belong strictly to their respective authors, scholars, reciters, and publishers. Lawaih claims no ownership over third-party works.',
+          'All audio recordings, recitations, lectures, books, titles, and trademarks belong strictly to their respective authors, scholars, reciters, and publishers. Taffarus claims no ownership over third-party works.',
         ],
       },
       {
         heading: 'Acceptable Use',
         body: [
-          'Content accessed through Lawaih is intended for personal listening, study, and educational use. Users must respect the copyrights of original owners and must not abuse, scrape, or disrupt the service.',
+          'Content accessed through Taffarus is intended for personal listening, study, and educational use. Users must respect the copyrights of original owners and must not abuse, scrape, or disrupt the service.',
         ],
       },
       {
         heading: 'Prompt Content Removal',
         body: [
-          'If you own rights to any indexed audio or book and prefer it not to appear on Lawaih, email report@zainaxes.com and the link will be removed promptly.',
+          'If you own rights to any indexed audio or book and prefer it not to appear on Taffarus, email report@zainaxes.com and the link will be removed promptly.',
         ],
       },
       {
         heading: 'Disclaimer',
         body: [
-          'Lawaih is provided "as is" without warranties of uninterrupted availability, as external streams and files depend on third-party hosts.',
+          'Taffarus is provided "as is" without warranties of uninterrupted availability, as external streams and files depend on third-party hosts.',
         ],
       },
     ],
@@ -168,19 +168,19 @@ const PAGE_DATA: Record<
   dmca: {
     title: 'Copyright, Licensing & Removal',
     updated: 'Last updated: December 2026',
-    lead: 'All licenses and copyrights belong to their respective owners. Lawaih does not host third-party audio or book files.',
+    lead: 'All licenses and copyrights belong to their respective owners. Taffarus does not host third-party audio or book files.',
     sections: [
       {
         heading: 'Respective Owners',
         body: [
-          'Every Quran recitation, lecture, naat, and book indexed on Lawaih remains the intellectual property of its original scholar, reciter, author, or publisher. Lawaih only indexes publicly available third-party links for free Islamic education.',
+          'Every Quran recitation, lecture, naat, and book indexed on Taffarus remains the intellectual property of its original scholar, reciter, author, or publisher. Taffarus only indexes publicly available third-party links for free Islamic education.',
         ],
       },
       {
         heading: 'How to Request Removal',
         body: [
           'Send a removal or content report email to report@zainaxes.com (or use the in-app Report button) containing:',
-          '1. The title or link of the item on Lawaih.',
+          '1. The title or link of the item on Taffarus.',
           '2. Your reason for removal (copyright ownership, unauthorized upload, musical instruments, or doctrinal issue).',
           '3. Your contact email for confirmation.',
         ],
@@ -188,14 +188,14 @@ const PAGE_DATA: Record<
       {
         heading: 'Response',
         body: [
-          'Valid takedown and content reports are reviewed and delisted promptly from Lawaih.',
+          'Valid takedown and content reports are reviewed and delisted promptly from Taffarus.',
         ],
       },
     ],
   },
   contact: {
     title: 'Contact',
-    lead: 'Reach the developer of Lawaih for general inquiries, feedback, or content removal requests.',
+    lead: 'Reach the developer of Taffarus for general inquiries, feedback, or content removal requests.',
     sections: [
       {
         heading: 'General Inquiries',
@@ -208,7 +208,7 @@ const PAGE_DATA: Record<
       {
         heading: 'Platform',
         body: [
-          'Lawaih — https://lawaih.zainaxes.com',
+          'Taffarus — https://taffarus.com',
         ],
       },
     ],

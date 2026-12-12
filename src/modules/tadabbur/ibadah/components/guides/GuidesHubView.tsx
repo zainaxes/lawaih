@@ -1,5 +1,5 @@
 /**
- * Lawaih Tadabbur — Ibadah Guides Hub (`GuidesHubView`)
+ * Taffarus Tadabbur — Ibadah Guides Hub (`GuidesHubView`)
  */
 
 import React, { useMemo } from 'react';

@@ -81,7 +81,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({ onOpenFullPlayer }) => {
                 />
               ) : null}
               <Text style={styles.mobileArtist} numberOfLines={1}>
-                {track.reciter?.name || 'Lawaih'}
+                {track.reciter?.name || 'Taffarus'}
               </Text>
             </View>
           </View>
@@ -140,7 +140,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({ onOpenFullPlayer }) => {
             {track.title}
           </Text>
           <Text style={styles.desktopArtist} numberOfLines={1}>
-            {track.reciter?.name || 'Lawaih'}
+            {track.reciter?.name || 'Taffarus'}
           </Text>
         </View>
         <TouchableOpacity

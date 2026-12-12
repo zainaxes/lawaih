@@ -183,7 +183,7 @@ export const SaveToPlaylistModal: React.FC = () => {
                 textOverflow: 'ellipsis',
               }}
             >
-              {saveToPlaylistTrack.reciter?.name || 'Lawaih'}
+              {saveToPlaylistTrack.reciter?.name || 'Taffarus'}
             </div>
           </div>
         </div>

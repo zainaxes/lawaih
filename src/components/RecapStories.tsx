@@ -184,7 +184,7 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
       },
       {
         id: 'share',
-        eyebrow: `Lawaih ${periodLabel}`,
+        eyebrow: `Taffarus ${periodLabel}`,
         headline: 'Share Recap',
         metric: `${hydratedRecap.total_minutes} min listened` as string | null,
         accent: LAWAIH_TOKENS.accentPrimary,
@@ -200,10 +200,10 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
     setExporting(true);
     try {
       const { dataUrl, blob } = await generateRecapStoryCard({
-        periodLabel: `LAWAIH ${periodLabel.toUpperCase()}`,
+        periodLabel: `TAFFARUS ${periodLabel.toUpperCase()}`,
         headline: hydratedRecap.temporal_badge,
         metricValue: `${hydratedRecap.total_minutes} min`,
-        metricLabel: hydratedRecap.top_reciter_name || 'Lawaih',
+        metricLabel: hydratedRecap.top_reciter_name || 'Taffarus',
         secondaryLine: `${hydratedRecap.longest_streak_days}d streak · ${
           hydratedRecap.top_track_title || 'Daily Listening'
         }`,
@@ -216,8 +216,8 @@ export const RecapStories: React.FC<RecapStoriesProps> = ({ initialPeriod, onNav
         dataUrl,
         blob,
         `lawaih-recap-${period}.png`,
-        `My Lawaih ${periodLabel}: ${hydratedRecap.total_minutes} min`,
-        'https://lawaih.zainaxes.com/recap'
+        `My Taffarus ${periodLabel}: ${hydratedRecap.total_minutes} min`,
+        'https://taffarus.com/recap'
       );
       showToast('Recap image saved');
     } finally {
