@@ -24,7 +24,7 @@ migrations_dir = "migrations"
 
 [[kv_namespaces]]
 binding = "SEARCH_KV"
-id = "e6c872ba2d3b427ea6caa25ef6857b71"
+id = "d73ab8e68ec8401192a7c00a48764f97"
 
 [[vectorize]]
 binding = "MASAIL_VEC"
