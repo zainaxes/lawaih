@@ -129,23 +129,71 @@ export async function handleContentReportApi(request, env, ctx) {
 
   if (!insertRes.ok) {
     const errText = await insertRes.text().catch(() => '');
+    if (errText.includes('REPORT_RATE_LIMIT_EXCEEDED')) {
+      return v1Json(
+        request,
+        { ok: false, error: 'Daily report limit reached (maximum 5 reports per 24 hours).' },
+        429
+      );
+    }
     return v1Json(
       request,
-      { ok: false, error: errText || 'Could not submit report' },
+      { ok: false, error: 'Could not submit report' },
       400
     );
   }
 
-  // Check if Postgres trigger flipped track to `under_review` (>= 3 distinct reporters)
+  // Fetch track + official/verified status to determine manual-review alert vs auto-hide
   const checkRes = await supabaseServiceFetch(
     env,
-    `tracks?id=eq.${encodeURIComponent(trackId)}&select=id,title,category_slug,moderation_status,uploaded_by&limit=1`
+    `tracks?id=eq.${encodeURIComponent(trackId)}&select=id,title,category_slug,moderation_status,uploaded_by,reciter_id,is_verified_partner&limit=1`
   );
   const tracks = checkRes.ok ? await checkRes.json() : [];
   const track = Array.isArray(tracks) ? tracks[0] : null;
 
-  if (track?.moderation_status === 'under_review') {
-    const notifyPromise = sendTelegramModerationAlert(env, track, reason).catch(() => {});
+  let isOfficialProtected = Boolean(track?.is_verified_partner);
+  if (!isOfficialProtected && track?.reciter_id) {
+    const recRes = await supabaseServiceFetch(
+      env,
+      `reciters?id=eq.${encodeURIComponent(track.reciter_id)}&select=is_official,verified_badge&limit=1`
+    );
+    const recs = recRes.ok ? await recRes.json() : [];
+    if (Array.isArray(recs) && recs[0] && (recs[0].is_official || recs[0].verified_badge)) {
+      isOfficialProtected = true;
+    }
+  }
+  if (!isOfficialProtected && track?.uploaded_by) {
+    const cpRes = await supabaseServiceFetch(
+      env,
+      `creator_profiles?id=eq.${encodeURIComponent(track.uploaded_by)}&select=is_official&limit=1`
+    );
+    const cps = cpRes.ok ? await cpRes.json() : [];
+    if (Array.isArray(cps) && cps[0]?.is_official) {
+      isOfficialProtected = true;
+    }
+  }
+
+  // Notify moderators on auto-hide OR when an official/verified track accumulates >= 3 reports (manual review only — never auto-hidden)
+  let shouldNotify = track?.moderation_status === 'under_review';
+  if (!shouldNotify && isOfficialProtected && track) {
+    const repRes = await supabaseServiceFetch(
+      env,
+      `content_reports?track_id=eq.${encodeURIComponent(trackId)}&select=reporter_user_id`
+    );
+    const reps = repRes.ok ? await repRes.json() : [];
+    const distinctReporters = new Set(
+      Array.isArray(reps) ? reps.map((r) => r?.reporter_user_id).filter(Boolean) : []
+    );
+    if (distinctReporters.size >= 3) {
+      shouldNotify = true;
+    }
+  }
+
+  if (shouldNotify && track) {
+    const alertReason = isOfficialProtected
+      ? `${reason} (OFFICIAL TRACK — manual review only; auto-hide disabled)`
+      : reason;
+    const notifyPromise = sendTelegramModerationAlert(env, track, alertReason).catch(() => {});
     if (ctx?.waitUntil) ctx.waitUntil(notifyPromise);
     else await notifyPromise;
   }
@@ -156,7 +204,8 @@ export async function handleContentReportApi(request, env, ctx) {
       ok: true,
       data: {
         track_id: trackId,
-        moderation_status: track?.moderation_status || 'published',
+        moderation_status: isOfficialProtected ? 'published' : track?.moderation_status || 'published',
+        official_protected: isOfficialProtected,
       },
     },
     201

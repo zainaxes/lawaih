@@ -7,7 +7,6 @@
 # D1 / R2 S3-to-S3 / Vectorize migration & `wrangler secret put` commands.
 #
 # CRITICAL FEATURE SCOPE:
-#   - DROPPED: Guide AI (Phase 6) — NO `GEMINI_API_KEY`, NO Guide AI routes/secrets.
 #   - KEPT:    Shazam for Quran (`POST /api/identify/audio`), Voice Search
 #              (`POST /api/search/voice`), Automated Moderation, Masail & Hadith
 #              hybrid search (`D1` + `SEARCH_KV` + `Vectorize` + `Workers AI`),
@@ -237,16 +236,15 @@ rclone size cf_old_r2:${OLD_R2_UPDATES_BUCKET} && rclone size cf_new_r2:${NEW_R2
 rclone size cf_old_r2:${OLD_R2_MEDIA_BUCKET}   && rclone size cf_new_r2:${NEW_R2_MEDIA_BUCKET}
 EOF
 
-section "8. Required Worker & Pages Secrets Checklist (KEEP vs DROP)"
+section "8. Required Worker & Pages Secrets Checklist"
 cat <<'EOF'
 # Run each command below with CLOUDFLARE_ACCOUNT_ID=<NEW_ACCOUNT_ID> set.
-# DO NOT provision GEMINI_API_KEY (Guide AI Phase 6 is stripped out).
 
 # --- REQUIRED CORE & KEPT AI SECRETS (Shazam for Quran, Voice Search, Moderation) ---
 npx --yes wrangler@latest secret put SUPABASE_URL
 npx --yes wrangler@latest secret put SUPABASE_ANON_KEY
 npx --yes wrangler@latest secret put SUPABASE_SERVICE_ROLE_KEY
-npx --yes wrangler@latest secret put GROQ_API_KEY             # Shazam for Quran, Lyrics, Moderation
+npx --yes wrangler@latest secret put GROQ_API_KEY             # Shazam for Quran, Voice Search, Lyrics, Moderation
 npx --yes wrangler@latest secret put STREAM_SIGNING_SECRET
 npx --yes wrangler@latest secret put TADABBUR_ADMIN_TOKEN
 npx --yes wrangler@latest secret put REC_ADMIN_SECRET
@@ -256,7 +254,8 @@ npx --yes wrangler@latest secret put TURNSTILE_SECRET_KEY     # From NEW Cloudfl
 # --- EXTERNAL INTEGRATIONS (Keep if active) ---
 npx --yes wrangler@latest secret put IA_ACCESS_KEY
 npx --yes wrangler@latest secret put IA_SECRET_KEY
-npx --yes wrangler@latest secret put BILLING_WEBHOOK_SECRET
+npx --yes wrangler@latest secret put STRIPE_WEBHOOK_SECRET
+npx --yes wrangler@latest secret put PADDLE_WEBHOOK_SECRET
 npx --yes wrangler@latest secret put STRIPE_SECRET_KEY
 npx --yes wrangler@latest secret put GITHUB_TOKEN             # For /releases/latest.json GitHub API rate limit
 npx --yes wrangler@latest secret put GITHUB_DISPATCH_TOKEN    # Triggers auto-moderate-upload.yml
@@ -266,9 +265,6 @@ npx --yes wrangler@latest secret put GITHUB_REPO              # e.g. zainaxes/la
 # npx --yes wrangler@latest secret put TELEGRAM_BOT_TOKEN
 # npx --yes wrangler@latest secret put TELEGRAM_ADMIN_CHAT_ID
 # npx --yes wrangler@latest secret put TELEGRAM_WEBHOOK_SECRET
-
-# --- EXPLICITLY DROPPED (DO NOT SET ON NEW ACCOUNT) ---
-# - GEMINI_API_KEY  (Guide AI Phase 6 — stripped)
 EOF
 
 section "9. Durable Objects, Workers AI & Cron Triggers (Auto-Provisioned on Deploy)"

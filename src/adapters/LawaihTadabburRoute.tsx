@@ -78,7 +78,6 @@ export const LawaihTadabburRoute: React.FC<LawaihTadabburRouteProps> = ({
     <TadabburApp
       bridge={bridge}
       subPath={subPath}
-      guideEnabled={true}
       onNavigateApp={onNavigate}
     />
   );

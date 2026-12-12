@@ -343,7 +343,7 @@ export const AdminVerifyConsole: React.FC<AdminVerifyConsoleProps> = ({
           Surah 1 Pilot Seven-Row Checklist (1:1 – 1:7)
         </Text>
         <Text style={{ color: '#AAB4B4', fontSize: 12 }}>
-          Each layer holds an independent status; real content stays CONTENT_HOLD until signed scholarly review is complete.
+          Each layer holds an independent status; verified editions remain pending until signed scholarly review is complete.
         </Text>
         {checklistRows.map((row) => (
           <View

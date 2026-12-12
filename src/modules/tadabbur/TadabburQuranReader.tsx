@@ -22,20 +22,16 @@ import type {
 import type { AyahAudioTimingTrack, AyahRecord, SurahPackContent } from './types';
 import { ScopedWordAudioPlayer } from './scopedWordAudioPlayer';
 import {
-  LAWAIH_AI_GUIDE_ENABLED,
   TADABBUR_PALETTE,
   hasSeenTadabburDemo,
   markTadabburDemoSeen,
   type TadabburColorScheme,
-  type TranslationLanguage,
 } from './tadabburState';
 import {
-  buildSelectionGuideContext,
   computeWordTimingWindows,
   findPageIndexForAyah,
   getNextMushafLocation,
   getPrevMushafLocation,
-  normalizeWordSelection,
   paginateSurahAyahs,
   resolveActiveWordIndex,
   resolveSeekTimeForWord,
@@ -71,7 +67,6 @@ import { useReadingContinuity } from './progress/useReadingContinuity';
 import { useSavedAyahs } from './vaults/useTadabburVaults';
 import { notifyContinueStripUpdated } from './vaults/continueProgressStore';
 import { MushafSelectionBar, MushafStudyModal } from './MushafStudySheet';
-import type { GuideAttachedContext } from './guideStreamClient';
 
 import { IdentifyTriggerButton } from './identify/IdentifyQuranModal';
 
@@ -84,7 +79,6 @@ export interface TadabburQuranReaderProps {
   initialPage?: number;
   fromReminder?: boolean;
   fromIdentify?: boolean;
-  onAskGuide: (context: GuideAttachedContext) => void;
   onPauseHostAudio?: () => Promise<void> | void;
   onOpenIdentify?: () => void;
 }
@@ -158,7 +152,6 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
   initialPage,
   fromReminder,
   fromIdentify,
-  onAskGuide,
   onPauseHostAudio,
   onOpenIdentify,
 }) => {
@@ -1642,19 +1635,6 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
     [reciterId]
   );
 
-  const handleAskGuideSelected = useCallback(() => {
-    const sel = selectionRef.current;
-    const p = packRef.current;
-    if (!sel || !p) return;
-    const firstRef = sel.selectedWordRefs[0];
-    const lastRef = sel.selectedWordRefs[sel.selectedWordRefs.length - 1];
-    const compat = normalizeWordSelection(sel.primaryAyah, firstRef.wordIndex, lastRef.wordIndex);
-    const guideLang: TranslationLanguage = translationLang === 'ur' ? 'ur' : 'en';
-    const ctx = buildSelectionGuideContext(p.name_en, sel.primaryAyah, compat, guideLang);
-    dismissSelectionAndMaybeResume();
-    onAskGuide(ctx);
-  }, [translationLang, dismissSelectionAndMaybeResume, onAskGuide]);
-
   // Keyboard shortcuts (Escape dismisses + auto-resumes; Left/Right turns pages when not reciting)
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
@@ -2755,7 +2735,6 @@ export const TadabburQuranReader: React.FC<TadabburQuranReaderProps> = ({
           onOpenTab={handleOpenStudyTab}
           onToggleMarkStop={handleToggleMarkStop}
           onToggleSaveAyah={handleToggleSaveAyah}
-          onAskGuide={LAWAIH_AI_GUIDE_ENABLED ? handleAskGuideSelected : undefined}
         />
       ) : null}
 

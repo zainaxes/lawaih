@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
 import {
-  LAWAIH_AI_GUIDE_ENABLED,
   TADABBUR_PALETTE,
   type TadabburColorScheme,
 } from './tadabburState';
@@ -10,12 +9,10 @@ import {
   searchMasailEntries,
   type VerifiedMasalaItem,
 } from './verifiedSunniCorpus';
-import type { GuideAttachedContext } from './guideStreamClient';
 
 export interface TadabburMasailSpaceProps {
   theme: TadabburColorScheme;
   initialSlug?: string;
-  onAskGuide: (ctx: GuideAttachedContext) => void;
 }
 
 const TOPICS = ['All', 'Taharah', 'Salah', 'Sawm', 'Zakat', 'Muamalat'] as const;
@@ -25,7 +22,6 @@ const SANS_FONT = "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-
 export const TadabburMasailSpace: React.FC<TadabburMasailSpaceProps> = ({
   theme,
   initialSlug,
-  onAskGuide,
 }) => {
   const palette = TADABBUR_PALETTE[theme];
   const [topic, setTopic] = useState<string>('All');
@@ -198,30 +194,6 @@ export const TadabburMasailSpace: React.FC<TadabburMasailSpaceProps> = ({
                   <span className="tabular-nums">
                     {item.topic} · {item.bookTitle} · {item.volume}, {item.part}, {item.page}
                   </span>
-                  {LAWAIH_AI_GUIDE_ENABLED ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onAskGuide({
-                          kind: 'masala',
-                          label: `${item.bookTitle} (${item.volume}, ${item.page})`,
-                          reference: `${item.bookTitle}, ${item.volume}, ${item.part}, ${item.page}`,
-                          translation: `${item.questionEn} — ${item.rulingEn}`,
-                        })
-                      }
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        padding: 0,
-                        color: palette.accentText,
-                        fontSize: 12,
-                        fontWeight: 500,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Ask Guide
-                    </button>
-                  ) : null}
                 </div>
 
                 <h3

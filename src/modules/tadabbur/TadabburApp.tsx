@@ -4,7 +4,6 @@ import { TadabburBridgeProvider } from './TadabburBridgeProvider';
 import type { TadabburBridge } from './bridge';
 import type { SurahPackContent } from './types';
 import {
-  LAWAIH_AI_GUIDE_ENABLED,
   TADABBUR_PALETTE,
   loadTadabburTheme,
   saveTadabburTheme,
@@ -15,8 +14,6 @@ import { TadabburRouter } from './hub/TadabburRouter';
 import { TadabburQuranReader } from './TadabburQuranReader';
 import { TadabburHadithSpace } from './TadabburHadithSpace';
 import { TadabburMasailSpace } from './TadabburMasailSpace';
-import { TadabburGuideSpace } from './TadabburGuideSpace';
-import type { GuideAttachedContext } from './guideStreamClient';
 
 export interface TadabburRouteState {
   space: TadabburSpace;
@@ -54,7 +51,7 @@ export function parseTadabburSubPath(subPath: string, search = ''): TadabburRout
 
   if (head === 'hadith') return { space: 'hadith' };
   if (head === 'masail') return { space: 'masail', masailSlug: parts[1] };
-  if (head === 'guide') return { space: LAWAIH_AI_GUIDE_ENABLED ? 'guide' : 'quran' };
+  if (head === 'guide') return { space: 'quran' };
   if (head === 'quran') {
     const s = parts[1] ? Number.parseInt(parts[1], 10) : undefined;
     const a = parts[2] ? Number.parseInt(parts[2], 10) : undefined;
@@ -85,35 +82,21 @@ export interface TadabburAppProps {
   bridge: TadabburBridge;
   subPath?: string;
   packContent?: SurahPackContent | null;
-  guideEnabled?: boolean;
   onNavigateApp?: (path: string) => void;
-  onAskGuide?: (ctx: GuideAttachedContext) => void;
-  renderGuideDrawer?: (props: {
-    open: boolean;
-    onClose: () => void;
-    initialAyahKey?: string;
-    initialWordId?: string;
-  }) => React.ReactNode;
   renderMasailPublic?: (slug?: string) => React.ReactNode;
   renderAdminConsole?: (mode: 'verify' | 'masail') => React.ReactNode;
 }
 
-const ALL_SPACES: ReadonlyArray<{ id: TadabburSpace; label: string; path: string }> = [
+const SPACES: ReadonlyArray<{ id: TadabburSpace; label: string; path: string }> = [
   { id: 'quran', label: 'Quran', path: '/tadabbur/quran' },
   { id: 'hadith', label: 'Hadith', path: '/tadabbur/hadith' },
   { id: 'masail', label: 'Masail', path: '/tadabbur/masail' },
-  { id: 'guide', label: 'Guide', path: '/tadabbur/guide' },
 ];
-
-const SPACES = LAWAIH_AI_GUIDE_ENABLED
-  ? ALL_SPACES
-  : ALL_SPACES.filter((s) => s.id !== 'guide');
 
 export const TadabburApp: React.FC<TadabburAppProps> = ({
   bridge,
   subPath = '/',
   onNavigateApp,
-  onAskGuide,
 }) => {
   const parsed = useMemo(() => {
     const search =
@@ -143,14 +126,6 @@ export const TadabburApp: React.FC<TadabburAppProps> = ({
       onNavigateApp?.(path);
     },
     [onNavigateApp]
-  );
-
-  const handleAskGuide = useCallback(
-    (ctx: GuideAttachedContext) => {
-      if (!LAWAIH_AI_GUIDE_ENABLED) return;
-      onAskGuide?.(ctx);
-    },
-    [onAskGuide]
   );
 
   const handleBackToLawaih = useCallback(() => {
@@ -227,18 +202,14 @@ export const TadabburApp: React.FC<TadabburAppProps> = ({
               initialAyah={parsed.ayah}
               initialPage={parsed.page}
               fromReminder={parsed.fromReminder}
-              onAskGuide={handleAskGuide}
             />
           ) : activeSpace === 'hadith' ? (
-            <TadabburHadithSpace theme={theme} onAskGuide={handleAskGuide} />
-          ) : activeSpace === 'masail' ? (
+            <TadabburHadithSpace theme={theme} />
+          ) : (
             <TadabburMasailSpace
               theme={theme}
               initialSlug={parsed.masailSlug}
-              onAskGuide={handleAskGuide}
             />
-          ) : (
-            <TadabburGuideSpace theme={theme} />
           )}
         </View>
       </TadabburBridgeProvider>
@@ -256,7 +227,6 @@ export const TadabburApp: React.FC<TadabburAppProps> = ({
         onToggleTheme={handleToggleTheme}
         onNavigateApp={onNavigateApp}
         onExitToHost={handleBackToLawaih}
-        onAskGuide={handleAskGuide}
         onPauseHostAudio={bridge.media.pauseExternalAudio}
         onPlayExternalTrack={handlePlayExternalTrack}
         requestWakeLock={bridge.requestWakeLock}

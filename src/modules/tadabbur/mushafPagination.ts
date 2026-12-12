@@ -3,7 +3,6 @@
  */
 
 import type { AyahRecord, ReciterWordSegment, WordToken } from './types';
-import type { GuideAttachedContext } from './guideStreamClient';
 
 export interface MushafPage {
   pageIndex: number;
@@ -191,51 +190,6 @@ export function normalizeWordSelection(
     startWordIdx,
     endWordIdx,
     isFullAyah,
-  };
-}
-
-export function buildSelectionGuideContext(
-  surahNameEn: string,
-  ayah: AyahRecord,
-  selection: WordSelectionState,
-  translationLang: 'ur' | 'en'
-): GuideAttachedContext {
-  const selectedWords = ayah.words.slice(selection.startWordIdx, selection.endWordIdx + 1);
-  const arabicText = selection.isFullAyah
-    ? ayah.text_uthmani
-    : selectedWords.map((w) => w.text_uthmani).join(' ');
-
-  const kanzEntry =
-    ayah.translations.find((t) => t.language === translationLang) || ayah.translations[0];
-
-  const wordCount = selectedWords.length;
-  const kind: GuideAttachedContext['kind'] = selection.isFullAyah
-    ? 'quran_ayah'
-    : wordCount === 1
-      ? 'quran_word'
-      : 'quran_phrase';
-
-  const reference = selection.isFullAyah
-    ? `Surah ${surahNameEn} ${ayah.key}`
-    : `Surah ${surahNameEn} ${ayah.key} (${arabicText})`;
-
-  const wordGlosses = selectedWords
-    .map((w) => (translationLang === 'ur' ? w.meaning_ur || w.meaning_en : w.meaning_en || w.meaning_ur))
-    .filter(Boolean)
-    .join(' · ');
-
-  return {
-    kind,
-    label: selection.isFullAyah
-      ? `${surahNameEn} ${ayah.key}`
-      : `${surahNameEn} ${ayah.key} · ${arabicText}`,
-    reference,
-    arabic: arabicText,
-    translation: selection.isFullAyah
-      ? kanzEntry?.text
-      : wordGlosses
-        ? `${wordGlosses} — Ayah (${kanzEntry?.edition_label || 'Kanzul Iman'}): ${kanzEntry?.text || ''}`
-        : kanzEntry?.text,
   };
 }
 

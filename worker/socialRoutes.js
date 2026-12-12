@@ -597,13 +597,75 @@ async function authorizeStudioRequest(request, env) {
   }
 }
 
+async function authorizeStudioDiagnosticsRequest(request, env, scholarId) {
+  const authHeader = request.headers.get('Authorization') || '';
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!bearer) return { status: 401, error: 'Unauthorized: creator or admin sign-in required' };
+  if (env.REC_ADMIN_SECRET && bearer === env.REC_ADMIN_SECRET) return { status: 200 };
+  if (env.SUPABASE_SERVICE_ROLE_KEY && bearer === env.SUPABASE_SERVICE_ROLE_KEY) return { status: 200 };
+
+  const { url, anonKey, serviceKey } = getSupabaseConfig(env);
+  const apiKey = serviceKey || anonKey;
+  if (!apiKey) return { status: 401, error: 'Unauthorized' };
+
+  try {
+    const uRes = await fetch(`${url}/auth/v1/user`, {
+      headers: { apikey: apiKey, Authorization: `Bearer ${bearer}` },
+    });
+    if (!uRes.ok) return { status: 401, error: 'Invalid or expired session token' };
+    const user = await uRes.json();
+    if (!user?.id || !UUID_RE.test(user.id)) {
+      return { status: 401, error: 'Invalid user identity' };
+    }
+
+    const [cpRes, upRes] = await Promise.all([
+      sbFetch(
+        env,
+        `creator_profiles?id=eq.${encodeURIComponent(user.id)}&select=role,is_verified,is_banned,linked_reciter_id&limit=1`,
+        { useService: true }
+      ),
+      sbFetch(
+        env,
+        `user_profiles?id=eq.${encodeURIComponent(user.id)}&select=role,verified_scholar_id&limit=1`,
+        { useService: true }
+      ),
+    ]);
+
+    const cp = Array.isArray(cpRes.data) ? cpRes.data[0] : null;
+    const up = Array.isArray(upRes.data) ? upRes.data[0] : null;
+
+    if (cp?.is_banned) {
+      return { status: 403, error: 'Forbidden: creator account is suspended' };
+    }
+
+    const isAdmin = cp?.role === 'admin' || up?.role === 'admin';
+    const ownsScholar =
+      user.id === scholarId ||
+      (cp?.linked_reciter_id && String(cp.linked_reciter_id) === scholarId) ||
+      (up?.verified_scholar_id && String(up.verified_scholar_id) === scholarId);
+
+    if (!isAdmin && !ownsScholar) {
+      return { status: 403, error: 'Forbidden: insufficient privilege for requested scholar diagnostics' };
+    }
+
+    return { status: 200, userId: user.id };
+  } catch {
+    return { status: 401, error: 'Unauthorized' };
+  }
+}
+
 export async function handleCreatorStudioApi(request, env, pathname) {
-  // GET /api/studio/diagnostics?scholarId=<uuid>
+  // GET /api/studio/diagnostics?scholarId=<uuid> (authenticated owner or admin ONLY)
   if (pathname === '/api/studio/diagnostics' && request.method === 'GET') {
     const reqUrl = new URL(request.url);
     const scholarId = String(reqUrl.searchParams.get('scholarId') || '').trim();
     if (!UUID_RE.test(scholarId)) {
       return p3Json({ error: 'Valid UUID scholarId is required' }, 400);
+    }
+
+    const authz = await authorizeStudioDiagnosticsRequest(request, env, scholarId);
+    if (authz.status !== 200) {
+      return p3Json({ error: authz.error || 'Unauthorized' }, authz.status);
     }
 
     const res = await sbFetch(env, 'rpc/get_creator_diagnostics', {

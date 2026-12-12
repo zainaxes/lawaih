@@ -18,7 +18,8 @@
  */
 
 import { UUID_RE, requireAuth, supabaseServiceFetch, v1Json } from './authMiddleware.js';
-import { timingSafeEqualStr } from './streamGuard.js';
+
+export const WEBHOOK_MAX_AGE_SECONDS = 300; // 5-minute replay protection window
 
 export const PLANS = {
   plus_monthly: {
@@ -48,50 +49,169 @@ export function getEntitlementsForTier(tier) {
 }
 
 /**
- * Verifies an HMAC-SHA256 hex webhook signature cleanly in constant time.
+ * Constant-time byte-buffer comparison using bitwise XOR.
+ * Never uses `===` or `!==` on signature digest strings.
  */
-export async function verifyBillingWebhookSignature(rawBody, signatureHeader, secret) {
-  if (!rawBody || !signatureHeader || !secret) return false;
-  const sigHex = String(signatureHeader)
-    .trim()
-    .replace(/^sha256=/i, '')
-    .toLowerCase();
-  if (!/^[0-9a-f]{64}$/.test(sigHex)) return false;
+export function constantTimeEqualBytes(a, b) {
+  if (!(a instanceof Uint8Array) || !(b instanceof Uint8Array)) return false;
+  if (a.length === 0 || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
 
+function hexToSha256Bytes(hex) {
+  const clean = String(hex || '').trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(clean)) return null;
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 32; i += 1) {
+    out[i] = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+async function computeHmacSha256Bytes(secret, message) {
+  const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
     'raw',
-    new TextEncoder().encode(String(secret)),
+    enc.encode(String(secret)),
     { name: 'HMAC', hash: 'SHA-256' },
     false,
     ['sign']
   );
-  const digest = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(rawBody));
-  const expectedHex = Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+  const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(String(message)));
+  return new Uint8Array(sigBuf);
+}
 
-  return timingSafeEqualStr(sigHex, expectedHex);
+/**
+ * Verifies Stripe `Stripe-Signature` header (`t=<unix_ts>,v1=<hex>[,v1=<hex>...]`)
+ * over `${t}.${rawBody}` using `STRIPE_WEBHOOK_SECRET` with +/- 300s replay protection
+ * and constant-time byte-buffer comparison.
+ */
+export async function verifyStripeWebhookSignature(
+  rawBody,
+  signatureHeader,
+  secret,
+  nowSec = Math.floor(Date.now() / 1000)
+) {
+  if (typeof rawBody !== 'string' || rawBody.length === 0) return false;
+  const cleanSecret = String(secret || '').trim();
+  const cleanHeader = String(signatureHeader || '').trim();
+  if (!cleanSecret || !cleanHeader) return false;
+
+  let timestampStr = '';
+  const v1HexList = [];
+
+  for (const part of cleanHeader.split(',')) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const key = part.slice(0, eqIdx).trim();
+    const val = part.slice(eqIdx + 1).trim();
+    if (key === 't' && !timestampStr) {
+      timestampStr = val;
+    } else if (key === 'v1' && val) {
+      v1HexList.push(val);
+    }
+  }
+
+  if (!/^\d+$/.test(timestampStr) || v1HexList.length === 0) return false;
+  const ts = Number.parseInt(timestampStr, 10);
+  if (!Number.isSafeInteger(ts) || Math.abs(nowSec - ts) > WEBHOOK_MAX_AGE_SECONDS) {
+    return false;
+  }
+
+  const expectedBytes = await computeHmacSha256Bytes(cleanSecret, `${timestampStr}.${rawBody}`);
+
+  let matched = false;
+  for (const candidateHex of v1HexList) {
+    const candidateBytes = hexToSha256Bytes(candidateHex);
+    if (candidateBytes && constantTimeEqualBytes(candidateBytes, expectedBytes)) {
+      matched = true;
+    }
+  }
+  return matched;
+}
+
+/**
+ * Verifies Paddle `Paddle-Signature` header (`ts=<unix_ts>;h1=<hex>`)
+ * over `${ts}:${rawBody}` using `PADDLE_WEBHOOK_SECRET` with +/- 300s replay protection
+ * and constant-time byte-buffer comparison.
+ */
+export async function verifyPaddleWebhookSignature(
+  rawBody,
+  signatureHeader,
+  secret,
+  nowSec = Math.floor(Date.now() / 1000)
+) {
+  if (typeof rawBody !== 'string' || rawBody.length === 0) return false;
+  const cleanSecret = String(secret || '').trim();
+  const cleanHeader = String(signatureHeader || '').trim();
+  if (!cleanSecret || !cleanHeader) return false;
+
+  let timestampStr = '';
+  const h1HexList = [];
+
+  for (const part of cleanHeader.split(';')) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const key = part.slice(0, eqIdx).trim();
+    const val = part.slice(eqIdx + 1).trim();
+    if (key === 'ts' && !timestampStr) {
+      timestampStr = val;
+    } else if (key === 'h1' && val) {
+      h1HexList.push(val);
+    }
+  }
+
+  if (!/^\d+$/.test(timestampStr) || h1HexList.length === 0) return false;
+  const ts = Number.parseInt(timestampStr, 10);
+  if (!Number.isSafeInteger(ts) || Math.abs(nowSec - ts) > WEBHOOK_MAX_AGE_SECONDS) {
+    return false;
+  }
+
+  const expectedBytes = await computeHmacSha256Bytes(cleanSecret, `${timestampStr}:${rawBody}`);
+
+  let matched = false;
+  for (const candidateHex of h1HexList) {
+    const candidateBytes = hexToSha256Bytes(candidateHex);
+    if (candidateBytes && constantTimeEqualBytes(candidateBytes, expectedBytes)) {
+      matched = true;
+    }
+  }
+  return matched;
 }
 
 export async function handleBillingV1Route(request, env, pathname, url) {
-  // POST /api/v1/billing/webhook — Server-to-server signed webhook (no user JWT)
+  // POST /api/v1/billing/webhook — Server-to-server signed Stripe / Paddle webhook (no user JWT)
   if (pathname === '/api/v1/billing/webhook') {
     if (request.method !== 'POST') {
       return v1Json(request, { ok: false, error: 'Method not allowed' }, 405);
     }
-    const webhookSecret = String(env?.BILLING_WEBHOOK_SECRET || '').trim();
-    if (!webhookSecret) {
-      return v1Json(request, { ok: false, error: 'Billing webhook secret is not configured' }, 503);
+
+    // Read raw body BEFORE JSON.parse so cryptographic HMAC runs over exact received bytes
+    const rawBody = await request.text();
+    const stripeSigHeader = request.headers.get('Stripe-Signature');
+    const paddleSigHeader = request.headers.get('Paddle-Signature');
+
+    let isValid = false;
+    if (stripeSigHeader) {
+      const stripeSecret = String(env?.STRIPE_WEBHOOK_SECRET || '').trim();
+      if (!stripeSecret) {
+        return v1Json(request, { ok: false, error: 'Unauthorized: webhook verification failed' }, 401);
+      }
+      isValid = await verifyStripeWebhookSignature(rawBody, stripeSigHeader, stripeSecret);
+    } else if (paddleSigHeader) {
+      const paddleSecret = String(env?.PADDLE_WEBHOOK_SECRET || '').trim();
+      if (!paddleSecret) {
+        return v1Json(request, { ok: false, error: 'Unauthorized: webhook verification failed' }, 401);
+      }
+      isValid = await verifyPaddleWebhookSignature(rawBody, paddleSigHeader, paddleSecret);
+    } else {
+      return v1Json(request, { ok: false, error: 'Missing Stripe-Signature or Paddle-Signature header' }, 401);
     }
 
-    const rawBody = await request.text();
-    const sigHeader =
-      request.headers.get('X-Lawaih-Signature') ||
-      request.headers.get('Paddle-Signature') ||
-      request.headers.get('Stripe-Signature') ||
-      '';
-
-    const isValid = await verifyBillingWebhookSignature(rawBody, sigHeader, webhookSecret);
     if (!isValid) {
       return v1Json(request, { ok: false, error: 'Invalid webhook signature' }, 401);
     }

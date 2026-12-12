@@ -6,14 +6,8 @@
  * Accent: Teal (#14B8A6) strictly as accent only (active tab underline, spoken word highlight, active toggle dot)
  */
 
-/**
- * Master frontend visibility switch for the AI Guide (floating chat, Guide tab, Ask Guide triggers).
- * Kept intact in the codebase; flip to `true` when ready to expose publicly.
- */
-export const LAWAIH_AI_GUIDE_ENABLED = false;
-
 export type TadabburColorScheme = 'dark' | 'light';
-export type TadabburSpace = 'quran' | 'hadith' | 'masail' | 'guide';
+export type TadabburSpace = 'quran' | 'hadith' | 'masail';
 export type TranslationLanguage = 'ur' | 'en';
 
 export interface TadabburThemeTokens {

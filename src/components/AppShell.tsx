@@ -123,7 +123,6 @@ const LawaihTadabburRoute = lazyWithRetry(() =>
   import('../adapters/LawaihTadabburRoute').then((m) => ({ default: m.LawaihTadabburRoute }))
 );
 import { isTadabburEnabled } from '../modules/tadabbur/bridge';
-import { FloatingGuideChat } from './FloatingGuideChat';
 import { App as CapApp } from '@capacitor/app';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { SplashScreen } from '@capacitor/splash-screen';
@@ -2813,9 +2812,6 @@ export const AppShell: React.FC = () => {
             ) : null}
           </div>
         ) : null}
-
-        {/* Persistent WhatsApp-Style Floating Guide Chat across all app screens */}
-        <FloatingGuideChat isTadabburRoute={false} />
       </div>
     );
   }

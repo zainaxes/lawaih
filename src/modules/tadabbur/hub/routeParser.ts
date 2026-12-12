@@ -5,7 +5,6 @@
  * builds can import routing helpers cleanly.
  */
 
-import { LAWAIH_AI_GUIDE_ENABLED } from '../tadabburState';
 import type { VaultType } from '../vaults/types';
 
 export type TadabburHubRoute =
@@ -38,8 +37,7 @@ export type TadabburHubRoute =
   | { kind: 'saved'; vaultType: VaultType }
   | { kind: 'ibadah'; subPath?: string }
   | { kind: 'names'; subPath?: string }
-  | { kind: 'halal_scanner'; subPath?: string }
-  | { kind: 'guide' };
+  | { kind: 'halal_scanner'; subPath?: string };
 
 const VALID_VAULTS = new Set<VaultType>(['quran', 'hadith', 'masail']);
 
@@ -169,7 +167,7 @@ export function parseTadabburHubRoute(subPath: string, search = ''): TadabburHub
   }
 
   if (head === 'guide') {
-    return LAWAIH_AI_GUIDE_ENABLED ? { kind: 'guide' } : { kind: 'hub' };
+    return { kind: 'hub' };
   }
 
   if (head === 'quran') {

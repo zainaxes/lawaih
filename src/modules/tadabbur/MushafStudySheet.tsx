@@ -15,10 +15,7 @@
 
 import React from 'react';
 import type { SurahPackContent } from './types';
-import {
-  LAWAIH_AI_GUIDE_ENABLED,
-  type TadabburThemeTokens,
-} from './tadabburState';
+import type { TadabburThemeTokens } from './tadabburState';
 import {
   composeSelectedPhraseTranslation,
   getSelectionAudioAction,
@@ -91,7 +88,6 @@ export interface MushafSelectionBarProps {
   onOpenTab: (tab: StudyTabId) => void;
   onToggleMarkStop: () => void;
   onToggleSaveAyah?: () => void;
-  onAskGuide?: () => void;
 }
 
 export const MushafSelectionBar: React.FC<MushafSelectionBarProps> = ({
@@ -106,7 +102,6 @@ export const MushafSelectionBar: React.FC<MushafSelectionBarProps> = ({
   onOpenTab,
   onToggleMarkStop,
   onToggleSaveAyah,
-  onAskGuide,
 }) => {
   const hasVerifiedShan = selection.selectedAyahs.some(
     (a) =>
@@ -270,28 +265,6 @@ export const MushafSelectionBar: React.FC<MushafSelectionBarProps> = ({
             filled={isSavedAyah}
           />
           <span>{isSavedAyah ? 'Saved' : 'Save'}</span>
-        </button>
-      ) : null}
-
-      {LAWAIH_AI_GUIDE_ENABLED && onAskGuide ? (
-        <button
-          type="button"
-          data-testid="selection-action-guide"
-          onClick={onAskGuide}
-          style={{
-            height: 30,
-            padding: '0 10px',
-            border: 'none',
-            borderLeft: `1px solid ${palette.border}`,
-            background: 'transparent',
-            color: palette.accentText,
-            fontSize: 12,
-            fontWeight: 600,
-            cursor: 'pointer',
-            flexShrink: 0,
-          }}
-        >
-          Ask Guide
         </button>
       ) : null}
     </div>

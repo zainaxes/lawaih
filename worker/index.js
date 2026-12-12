@@ -1763,7 +1763,12 @@ export default {
     }
 
     if (request.method === 'OPTIONS') {
-      if (pathname.startsWith('/api/v1/')) {
+      if (
+        pathname.startsWith('/api/v1/') ||
+        pathname === '/api/search/voice' ||
+        pathname === '/api/reports' ||
+        pathname === '/api/studio/diagnostics'
+      ) {
         return handleV1Preflight(request);
       }
       if (

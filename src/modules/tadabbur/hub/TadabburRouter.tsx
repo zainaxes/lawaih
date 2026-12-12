@@ -28,12 +28,10 @@ import { HadithBookReaderScreen } from '../hadith/HadithBookReaderScreen';
 import { MasailDeskScreen } from '../masail/MasailDeskScreen';
 import { MasailPdfDeepViewer } from '../masail/MasailPdfDeepViewer';
 import { TadabburQuranReader } from '../TadabburQuranReader';
-import { TadabburGuideSpace } from '../TadabburGuideSpace';
 import { IbadahShell } from '../ibadah/components/IbadahShell';
 import { HalalScannerShell } from '../halal-scanner/components/HalalScannerShell';
 import { NamesShell } from '../names/components/NamesShell';
 import { IdentifyQuranModal } from '../identify/IdentifyQuranModal';
-import type { GuideAttachedContext } from '../guideStreamClient';
 import {
   joinTadabburPath,
   parseTadabburHubRoute,
@@ -51,7 +49,6 @@ export interface TadabburRouterProps {
   onToggleTheme: () => void;
   onNavigateApp?: (path: string) => void;
   onExitToHost: () => void;
-  onAskGuide: (ctx: GuideAttachedContext) => void;
   onPauseHostAudio?: () => Promise<void> | void;
   onPlayExternalTrack?: (trackId: string, startSec: number) => Promise<void> | void;
   requestWakeLock?: () => Promise<() => void>;
@@ -68,7 +65,6 @@ export const TadabburRouter: React.FC<TadabburRouterProps> = ({
   onToggleTheme,
   onNavigateApp,
   onExitToHost,
-  onAskGuide,
   onPauseHostAudio,
   onPlayExternalTrack,
   requestWakeLock,
@@ -391,10 +387,6 @@ export const TadabburRouter: React.FC<TadabburRouterProps> = ({
             <HalalScannerShell />
           </div>
         </div>
-      ) : route.kind === 'guide' ? (
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-          <TadabburGuideSpace theme={theme} />
-        </div>
       ) : (
         /* Quran Mushaf Route — Zero extra overflow-y wrapper! */
         <>
@@ -531,7 +523,6 @@ export const TadabburRouter: React.FC<TadabburRouterProps> = ({
               initialPage={route.page}
               fromReminder={route.fromReminder}
               fromIdentify={route.fromIdentify}
-              onAskGuide={onAskGuide}
               onPauseHostAudio={onPauseHostAudio}
               onOpenIdentify={handleOpenIdentify}
             />

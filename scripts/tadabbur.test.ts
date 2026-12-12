@@ -6,7 +6,6 @@ import {
   getNextMushafLocation,
   getPrevMushafLocation,
   normalizeWordSelection,
-  buildSelectionGuideContext,
   computeWordTimingWindows,
   resolveActiveWordIndex,
   resolveSeekTimeForWord,
@@ -91,30 +90,34 @@ test('Mushaf pagination splits Surahs into balanced single pages and navigates a
   assert.equal(getPrevMushafLocation(1, 0), null);
 });
 
-test('Word-range selection supports single word, multi-word drag, and full Ayah with Guide context', () => {
+test('Word-range selection supports single word, multi-word drag, and full Ayah', () => {
   const ayah = makeMockAyah(1, 5, 'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ');
 
   // Single word
   const single = normalizeWordSelection(ayah, 1, 1);
   assert.equal(single.isFullAyah, false);
-  const singleCtx = buildSelectionGuideContext('Al-Fatihah', ayah, single, 'en');
-  assert.equal(singleCtx.kind, 'quran_word');
-  assert.equal(singleCtx.arabic, 'نَعْبُدُ');
+  assert.equal(single.startWordIdx, 1);
+  assert.equal(single.endWordIdx, 1);
+  assert.equal(ayah.words[single.startWordIdx].text_uthmani, 'نَعْبُدُ');
 
   // Reversed multi-word drag (from index 2 back to 0)
   const phrase = normalizeWordSelection(ayah, 2, 0);
+  assert.equal(phrase.isFullAyah, false);
   assert.equal(phrase.startWordIdx, 0);
   assert.equal(phrase.endWordIdx, 2);
-  const phraseCtx = buildSelectionGuideContext('Al-Fatihah', ayah, phrase, 'en');
-  assert.equal(phraseCtx.kind, 'quran_phrase');
-  assert.equal(phraseCtx.arabic, 'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ');
+  assert.equal(
+    ayah.words
+      .slice(phrase.startWordIdx, phrase.endWordIdx + 1)
+      .map((w) => w.text_uthmani)
+      .join(' '),
+    'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ'
+  );
 
   // Full Ayah
   const full = normalizeWordSelection(ayah, 0, 3);
   assert.equal(full.isFullAyah, true);
-  const fullCtx = buildSelectionGuideContext('Al-Fatihah', ayah, full, 'ur');
-  assert.equal(fullCtx.kind, 'quran_ayah');
-  assert.equal(fullCtx.translation, 'Urdu translation 1:5');
+  assert.equal(full.startWordIdx, 0);
+  assert.equal(full.endWordIdx, 3);
 });
 
 test('Spoken-word timing resolves active word highlight and instant tap-to-seek timestamp', () => {

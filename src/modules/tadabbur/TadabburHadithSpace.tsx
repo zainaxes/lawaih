@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
 import { loadHadithBook, type LoadedHadithBook } from './realCorpusService';
 import {
-  LAWAIH_AI_GUIDE_ENABLED,
   TADABBUR_PALETTE,
   type TadabburColorScheme,
 } from './tadabburState';
@@ -11,11 +10,9 @@ import {
   searchHadithEntries,
   type VerifiedHadithItem,
 } from './verifiedSunniCorpus';
-import type { GuideAttachedContext } from './guideStreamClient';
 
 export interface TadabburHadithSpaceProps {
   theme: TadabburColorScheme;
-  onAskGuide: (ctx: GuideAttachedContext) => void;
 }
 
 const ARABIC_FONT = "'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', serif";
@@ -24,7 +21,6 @@ const PAGE_BATCH = 30;
 
 export const TadabburHadithSpace: React.FC<TadabburHadithSpaceProps> = ({
   theme,
-  onAskGuide,
 }) => {
   const palette = TADABBUR_PALETTE[theme];
   const [collection, setCollection] = useState<'bukhari' | 'muslim'>('bukhari');
@@ -243,32 +239,6 @@ export const TadabburHadithSpace: React.FC<TadabburHadithSpaceProps> = ({
                     {' · '}
                     <span style={{ color: palette.accentText }}>{h.grade}</span>
                   </span>
-
-                  {LAWAIH_AI_GUIDE_ENABLED ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onAskGuide({
-                          kind: 'hadith',
-                          label: `${h.collectionLabel} #${h.hadithNumber}`,
-                          reference: `${h.collectionLabel} #${h.hadithNumber} (${h.bookName})`,
-                          arabic: h.arabic,
-                          translation: h.english,
-                        })
-                      }
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        padding: 0,
-                        color: palette.accentText,
-                        fontSize: 12,
-                        fontWeight: 500,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Ask Guide
-                    </button>
-                  ) : null}
                 </div>
 
                 {/* Arabic Matn */}

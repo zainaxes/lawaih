@@ -72,18 +72,18 @@ enabled = true
 invocation_logs = true
 
 # Required Cloudflare Worker secrets (set via `wrangler secret put <NAME>`):
-# (Guide AI / GEMINI_API_KEY is stripped — do NOT provision it on the new account)
 # - SUPABASE_URL
 # - SUPABASE_ANON_KEY
 # - SUPABASE_SERVICE_ROLE_KEY
-# - GROQ_API_KEY                 # Required for Shazam for Quran, Lyrics, & Moderation
+# - GROQ_API_KEY                 # Required for Shazam for Quran, Voice Search, Lyrics, & Moderation
 # - STREAM_SIGNING_SECRET
 # - TADABBUR_ADMIN_TOKEN
 # - REC_ADMIN_SECRET
 # - ADMIN_API_KEY
 # - IA_ACCESS_KEY
 # - IA_SECRET_KEY
-# - BILLING_WEBHOOK_SECRET
+# - STRIPE_WEBHOOK_SECRET        # Required for Stripe billing webhook verification
+# - PADDLE_WEBHOOK_SECRET        # Required for Paddle billing webhook verification
 # - STRIPE_SECRET_KEY
 # - TELEGRAM_BOT_TOKEN           # Optional ops webhook
 # - TELEGRAM_ADMIN_CHAT_ID       # Optional ops webhook
